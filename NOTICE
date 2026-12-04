@@ -1,0 +1,6 @@
+RoboScenario
+Copyright 2026 RoboGoGoGo contributors
+
+Uses RoboGoGoGo's native simulator and episode interfaces. Simulator dependencies
+and their robot assets retain their respective licenses. See docs/review.md for
+related research; citations do not imply inclusion of upstream generator code.

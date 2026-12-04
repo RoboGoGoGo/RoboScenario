@@ -1,0 +1,115 @@
+"""Bounded recipe inputs; scene and behavior sampling share an explicit seed."""
+
+from dataclasses import asdict, dataclass
+
+import numpy as np
+
+SCHEMA = "roboscenario-job-v1"
+RECIPE = "panda-red-block-lift-v1"
+INSTRUCTION = "Pick up and hold the red block above the table."
+
+
+@dataclass(frozen=True)
+class Scenario:
+    train_seeds: tuple[int, ...] = (0, 1)
+    validation_seeds: tuple[int, ...] = (100000,)
+    max_steps: int = 220
+    camera_size: int = 128
+    schema: str = SCHEMA
+    recipe: str = RECIPE
+
+    def __post_init__(self):
+        if self.schema != SCHEMA or self.recipe != RECIPE:
+            raise ValueError("Unsupported scenario schema or recipe")
+        seeds = (*self.train_seeds, *self.validation_seeds)
+        if not self.train_seeds or not self.validation_seeds or not 2 <= len(seeds) <= 256:
+            raise ValueError("Provide nonempty train/validation seeds, at most 256 attempts total")
+        if any(type(seed) is not int or not 0 <= seed < 1000000 for seed in seeds):
+            raise ValueError("Seeds must be integers in [0, 1000000)")
+        if len(set(seeds)) != len(seeds):
+            raise ValueError("Train/validation seeds must be distinct and disjoint")
+        if type(self.max_steps) is not int or not 1 <= self.max_steps <= 400:
+            raise ValueError("max_steps must be an integer in [1, 400]")
+        if type(self.camera_size) is not int or self.camera_size not in (64, 128, 256):
+            raise ValueError("camera_size must be 64, 128 or 256")
+
+    @classmethod
+    def from_dict(cls, value):
+        value = dict(value)
+        for key in ("train_seeds", "validation_seeds"):
+            if key in value:
+                if not isinstance(value[key], list):
+                    raise ValueError(f"{key} must be a list")
+                value[key] = tuple(value[key])
+        return cls(**value)
+
+    def to_dict(self):
+        return asdict(self)
+
+    def attempts(self):
+        for split, seeds in (("train", self.train_seeds), ("validation", self.validation_seeds)):
+            for seed in seeds:
+                yield split, seed
+
+    def task_config(self):
+        from robogogogo.workbench.contracts import TaskConfig
+
+        return TaskConfig(
+            backend="robosuite",
+            task="Lift",
+            instruction=INSTRUCTION,
+            robots=("Panda",),
+            control_hz=20,
+            max_steps=self.max_steps,
+            cameras=("agentview", "robot0_eye_in_hand"),
+            camera_size=(self.camera_size, self.camera_size),
+            kwargs={"state_mode": "eef", "policy_profile": "libero-osc"},
+        )
+
+
+def sample_behavior(seed):
+    rng = np.random.default_rng(seed)
+    return {
+        "gain": float(rng.uniform(9, 13)),
+        "approach_height": float(rng.uniform(0.12, 0.16)),
+        "lift_height": float(rng.uniform(0.17, 0.21)),
+        "close_steps": int(rng.integers(18, 25)),
+    }
+
+
+class LiftProgram:
+    """Feedback-controlled stages; receives ground truth only as a declared teacher."""
+
+    def __init__(self, cube_position, parameters):
+        self.origin = np.asarray(cube_position, dtype=float).copy()
+        self.parameters = parameters
+        self.stage = "approach"
+        self.stage_steps = 0
+
+    def act(self, state):
+        target = self.origin.copy()
+        height = {
+            "approach": self.parameters["approach_height"],
+            "descend": 0.005,
+            "close": 0.005,
+            "lift": self.parameters["lift_height"],
+            "hold": self.parameters["lift_height"],
+        }[self.stage]
+        target[2] += height
+        grip = 1 if self.stage in ("close", "lift", "hold") else -1
+        action = np.r_[
+            np.clip((target - state[:3]) * self.parameters["gain"], -0.5, 0.5), 0, 0, 0, grip
+        ]
+        stage = self.stage
+        self.stage_steps += 1
+        # The emitted action belongs to the old stage; transitions affect the next action.
+        distance = np.linalg.norm(target - state[:3])
+        if self.stage == "approach" and distance < 0.012:
+            self.stage, self.stage_steps = "descend", 0
+        elif self.stage == "descend" and distance < 0.008:
+            self.stage, self.stage_steps = "close", 0
+        elif self.stage == "close" and self.stage_steps >= self.parameters["close_steps"]:
+            self.stage, self.stage_steps = "lift", 0
+        elif self.stage == "lift" and distance < 0.015:
+            self.stage, self.stage_steps = "hold", 0
+        return action, stage

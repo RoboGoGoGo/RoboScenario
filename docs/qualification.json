@@ -1,0 +1,122 @@
+{
+  "schema": "roboscenario-local-qualification-v1",
+  "date": "2026-12-04",
+  "scope": "Scripted teacher physics and data I/O; no learned-policy or transfer result",
+  "platform": "Linux x86_64, EGL",
+  "python": "3.12.16",
+  "runtime": {
+    "robosuite": "1.5.2",
+    "mujoco": "3.3.7",
+    "numpy": "1.26.4"
+  },
+  "configuration": {
+    "train_seeds": [
+      0,
+      1
+    ],
+    "validation_seeds": [
+      100000
+    ],
+    "max_steps": 220,
+    "camera_size": 64,
+    "schema": "roboscenario-job-v1",
+    "recipe": "panda-red-block-lift-v1"
+  },
+  "source_sha256": {
+    "scenario.py": "0ab0ed143dc7e04ca0facf50f304708e7adc29560672c2e43b541bea3e47313d",
+    "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+    "generate.py": "3a1d6b49168edd4811a5ed282857ff5db4d455cdf0eea55f7e751fd1f489c971"
+  },
+  "execution_source_sha256": {
+    "robogogogo.workbench.contracts": "8d97d1ad5d63f0bb360db7188558629a36ff1c0d6f22357edc5b44e43dc64114",
+    "robogogogo.workbench.episodes": "be11352af7140fdd98432e409e57ee6586ca6da438f06c1a05dbfe05c3485991",
+    "robogogogo.workbench.robosuite_backend": "d8fbdc81a14a3af5450ba8b3eee212b1023d56ec026f56cf589fb16f895ebacb"
+  },
+  "episodes": [
+    {
+      "seed": 0,
+      "split": "train",
+      "steps": 94,
+      "success": true,
+      "episode_sha256": "65380d05b81484bde3d3a340f8f1b0b68433cdb729acc4dbf58206afa3750bec",
+      "validator": {
+        "success": true,
+        "native_success": true,
+        "height_above_rest_m": 0.1616575673422589,
+        "linear_speed_m_s": 0.010498212691336986,
+        "grasp_contact": true,
+        "valid_hold_steps": 5,
+        "cube_position_m": [
+          0.01059692660884515,
+          0.007160733444031796,
+          0.9820088785834641
+        ],
+        "behavior_stage": "hold"
+      }
+    },
+    {
+      "seed": 1,
+      "split": "train",
+      "steps": 109,
+      "success": true,
+      "episode_sha256": "ad1244d8c477796fea9bad98c83ce6e4ca0e69ebe94e72db7b2fbfac86791d17",
+      "validator": {
+        "success": true,
+        "native_success": true,
+        "height_above_rest_m": 0.16473022910690605,
+        "linear_speed_m_s": 0.013087533977176739,
+        "grasp_contact": true,
+        "valid_hold_steps": 5,
+        "cube_position_m": [
+          0.029703330025370966,
+          0.027655170266010515,
+          0.9856372248858674
+        ],
+        "behavior_stage": "hold"
+      }
+    },
+    {
+      "seed": 100000,
+      "split": "validation",
+      "steps": 103,
+      "success": true,
+      "episode_sha256": "3c9dc3adce0d63d54d35cbcd24ce66908ecd7cdd4c41ef1a75fb77906d9d8621",
+      "validator": {
+        "success": true,
+        "native_success": true,
+        "height_above_rest_m": 0.19696300317105675,
+        "linear_speed_m_s": 0.014216183365806873,
+        "grasp_contact": true,
+        "valid_hold_steps": 5,
+        "cube_position_m": [
+          -0.017721639580546757,
+          0.020743829800372045,
+          1.0183324482554648
+        ],
+        "behavior_stage": "hold"
+      }
+    }
+  ],
+  "dataset_contract_sha256": "c9c3dfbe0edf3bda34d5752f8729cc14a843d5966e69334334d3129eeb52c460",
+  "failure_budget_check": {
+    "max_steps": 1,
+    "attempted": 2,
+    "successful": 0,
+    "errors": 0,
+    "all_attempts_retained": true
+  },
+  "checks": {
+    "pytest_passed": 15,
+    "native_tests_included": true,
+    "ruff": "passed",
+    "sdist_and_wheel": "built",
+    "wheel_consumer": "describe/dry-run outside source checkout; no full clean dependency installation"
+  },
+  "limitations": [
+    "Three layouts of one task/robot family",
+    "No downstream training or held-out learned-policy evaluation",
+    "No real-world transfer",
+    "External runs not registered in live workbench UI",
+    "Initial 128-pixel batch used the earlier 15 cm/s validator; final 64-pixel integration evidence uses 3 cm/s"
+  ]
+}

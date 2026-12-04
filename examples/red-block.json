@@ -1,0 +1,8 @@
+{
+  "schema": "roboscenario-job-v1",
+  "recipe": "panda-red-block-lift-v1",
+  "train_seeds": [0, 1],
+  "validation_seeds": [100000],
+  "max_steps": 220,
+  "camera_size": 128
+}

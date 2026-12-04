@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roboscenario"
+version = "0.1.0"
+description = "Programmable robot scenarios and traceable synthetic data generation"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = ["numpy>=1.26,<3", "robogogogo @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@5901bbd676382a394e84d6cc5cc2749e9923d938"]
+
+[project.optional-dependencies]
+sim = ["robosuite==1.5.2", "mujoco==3.3.7", "numpy==1.26.4"]
+policy = ["robopolicy @ git+https://github.com/RoboGoGoGo/RoboPolicy.git@cb3b5b20bf5894f68fd95707fa6d6dfe379dc268"]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1", "build>=1.2,<2"]
+
+[project.scripts]
+roboscenario = "roboscenario.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/RoboGoGoGo/RoboScenario"
+Issues = "https://github.com/RoboGoGoGo/RoboScenario/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
