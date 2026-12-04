@@ -10,6 +10,60 @@ execution, camera capture and episode inspection.
 [RoboPolicy](https://github.com/RoboGoGoGo/RoboPolicy) supplies dataset processing,
 learning and policy releases. Each package keeps its own responsibility.
 
+## Start with one command
+
+From the parent workspace:
+
+```sh
+make roboscenario/run
+```
+
+From a standalone checkout:
+
+```sh
+git clone https://github.com/RoboGoGoGo/RoboScenario.git
+cd RoboScenario
+make run
+```
+
+Open **http://localhost:8766/**. The launcher creates its own local environment
+and opens your browser, following RoboGoGoGo's startup pattern. You do not need
+to activate a virtual environment, install a simulator by hand, or clone
+RoboGoGoGo/RoboPolicy separately. First app setup needs network access and may
+take several minutes. Python 3.12 (or 3.11), or `uv`, must be available.
+
+1. Keep the starter scenario **Pick up the red block**.
+2. Choose the training and validation episode counts, then **Generate episodes**.
+3. Watch setup and progress, then select **Inspect recordings** or download episodes.
+
+Only the first generation prepares the separate simulator environment. The app
+shows queued/setup/generating/finished/error/stopped states, active-run count,
+attempts, successes, failures and a run log. **Stop generation** preserves completed
+and available partial recordings. Your runs survive app restarts; interrupted runs
+are identified. Run links include `?run=…`, so refreshing keeps the selected run.
+
+The browser workspace is intentionally small. It generates this supported recipe;
+it does not replace RoboGoGoGo's general simulation workbench or RoboPolicy's
+training interface. No custom program editor is supplied yet.
+
+```sh
+make run PORT=8767                 # Choose another port
+make run ARGS="--no-browser"       # Print the URL for remote/headless use
+make setup                        # Prepare the app without starting a server
+./roboscenario --workspace /path/to/my-workspace
+```
+
+A matching server/workspace is reused on repeated launches. An occupied port
+belonging to another app is reported clearly. The service binds to loopback.
+App dependencies stay in `.venv-launcher/`; default browser jobs, cache and the
+separate simulator stay under ignored `runs/workspace/`. Existing robot runtimes
+and experiments are not modified.
+
+The initial physics path is qualified on Linux with working EGL rendering.
+`MUJOCO_GL=osmesa` can select that native rendering driver when installed; other
+platforms/drivers require separate qualification. The generator downloads no model
+weights or robot datasets. Its simulator dependencies include their native assets.
+
 ## First implemented path
 
 A scripted **Panda picks up and holds a red block** in native robosuite/MuJoCo:
@@ -38,25 +92,23 @@ are not implemented. Generated-data learning gains and sim-to-real transfer
 have not been established. See [research review](docs/review.md) for prior art
 and [local qualification](docs/validation.md) for measured evidence.
 
-## Install and run
+## Optional direct commands
 
-Use Python 3.12 (supported range: 3.11–3.12). On a Linux machine with working EGL rendering:
+The same launcher also handles direct generation, including automatic simulator
+setup. No JSON file is required for a small default batch:
 
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -e ".[sim]"
-python -m roboscenario describe
-python -m roboscenario generate --config examples/red-block.json --output runs/red-block --dry-run
-MUJOCO_GL=egl python -m roboscenario generate --config examples/red-block.json --output runs/red-block --report
-python -m roboscenario inspect runs/red-block
+./roboscenario describe
+./roboscenario generate --output runs/my-first-batch --report
+./roboscenario inspect runs/my-first-batch
 ```
 
-The public source dependencies are pinned in `pyproject.toml`; this does not
-assume unpublished package versions exist on PyPI. `MUJOCO_GL=osmesa` is an option
-when that native rendering driver is installed; other platforms/rendering drivers
-need separate qualification. No model weights or robot datasets are downloaded
-by the generator. Simulator dependencies contain their own native assets.
+For explicit source-controlled scenario settings:
+
+```sh
+./roboscenario generate --config examples/red-block.json --output runs/experiment --dry-run
+./roboscenario generate --config examples/red-block.json --output runs/experiment --report
+```
 
 The default job attempts **two training layouts and one validation layout** at
 128×128 RGB from `agentview` and `robot0_eye_in_hand`, at 20 Hz, with at most
@@ -74,7 +126,8 @@ marks the job incomplete. Automatic process-kill recovery/resume is not yet supp
 
 ## Inspect in RoboGoGoGo and load in RoboPolicy
 
-Open `runs/red-block/report.html` in a browser. This is RoboGoGoGo's existing
+Select **Inspect recordings** in the browser workspace, or open the `report.html`
+in a direct command's output directory. This is RoboGoGoGo's existing
 offline inspector with synchronized camera samples, state/actions and outcomes.
 All camera frames remain lossless PNGs in the archives; the report samples at
 most 40 frames per episode to limit its size. The current workbench does not
@@ -132,11 +185,20 @@ metadata; they do not replace native episode or learning contracts.
 
 ## Development
 
+The browser is bundled HTML/CSS/JavaScript; users do not need Node or a frontend
+build. Maintainers can add test tools to the launcher environment:
+
 ```sh
-python -m pip install -e ".[sim,policy,dev]"
-make check
-MUJOCO_GL=egl ROBOSCENARIO_NATIVE_TESTS=1 python -m pytest -q tests/test_native.py
-python -m build
+make setup
+.venv-launcher/bin/python -m pip install -e ".[dev]"
+make test lint
+.venv-launcher/bin/python -m build
+```
+
+Use a separately prepared environment with `[sim,policy,dev]` for native tests:
+
+```sh
+MUJOCO_GL=egl ROBOSCENARIO_NATIVE_TESTS=1 python -m pytest -q
 ```
 
 Default tests check split leakage, resource bounds, reproducible variation,

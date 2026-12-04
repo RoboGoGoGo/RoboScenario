@@ -1,17 +1,20 @@
-PYTHON ?= python3
-OUTPUT ?= runs/red-block
-.PHONY: help describe generate test check
+.DEFAULT_GOAL := help
+PORT ?= 8766
+ARGS ?=
+TEST_PYTHON ?= .venv-launcher/bin/python
+.PHONY: help roboscenario run setup check describe generate test lint
 help:
-	@echo 'make describe   Show the supported programmed task'
-	@echo 'make generate   Generate three native episodes and an offline inspector'
-	@echo 'make test check Run local tests and source checks'
-	@echo 'PYTHON=/path/to/python OUTPUT=runs/new-job'
+	@printf '%s\n' 'make run        Open RoboScenario; first setup is automatic' 'make setup      Prepare the local app without starting it' 'make check      Show the local workspace' 'make describe   Show the supported programmed task' 'make generate   Generate a small batch directly (no browser)' 'make test lint  Development checks (install dev extras first)' 'PORT=8766 ARGS="--no-browser"'
+roboscenario run:
+	./roboscenario --port "$(PORT)" $(ARGS)
+setup check:
+	./roboscenario --check $(ARGS)
 describe:
-	$(PYTHON) -m roboscenario describe
+	./roboscenario describe
 generate:
-	MUJOCO_GL=$${MUJOCO_GL:-egl} $(PYTHON) -m roboscenario generate --config examples/red-block.json --output "$(OUTPUT)" --report
+	./roboscenario generate --output runs/batch-$$(date -u +%Y%m%dT%H%M%S)-$$$$ --report $(ARGS)
 test:
-	$(PYTHON) -m pytest -q
-check: test
-	$(PYTHON) -m ruff check src tests
-	$(PYTHON) -m ruff format --check src tests
+	$(TEST_PYTHON) -m pytest -q
+lint:
+	$(TEST_PYTHON) -m ruff check src tests scripts
+	$(TEST_PYTHON) -m ruff format --check src tests scripts

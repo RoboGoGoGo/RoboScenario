@@ -1,0 +1,159 @@
+"""Small local workspace: choose a recipe, generate data, inspect your results."""
+
+import http.client
+import json
+import socket
+import sys
+import threading
+from contextlib import asynccontextmanager
+from importlib.resources import files
+from pathlib import Path
+
+from .workspace import Workspace
+
+
+def create_app(workspace, *, checkout=None):
+    from fastapi import FastAPI, HTTPException, Request
+    from fastapi.responses import FileResponse, HTMLResponse
+    from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+    jobs = Workspace(workspace, checkout=checkout)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        yield
+        jobs.close()
+
+    app = FastAPI(
+        title="RoboScenario",
+        lifespan=lifespan,
+        telemetry={
+            "tracing": False,
+            "metrics": False,
+            "logs": False,
+            "operation_spans": False,
+            "auto_configure": False,
+        },
+    )
+    app.state.jobs = jobs
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+    )
+
+    @app.middleware("http")
+    async def local_requests(request: Request, call_next):
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            if origin and origin != str(request.base_url).rstrip("/"):
+                from fastapi.responses import JSONResponse
+
+                return JSONResponse(
+                    {"detail": "Use the local RoboScenario page to start or stop runs"},
+                    status_code=403,
+                )
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @app.get("/", response_class=HTMLResponse)
+    def home():
+        return files("roboscenario").joinpath("web.html").read_text()
+
+    @app.get("/api/app")
+    def identity():
+        return {"product": "roboscenario", "workspace": str(Path(workspace).resolve())}
+
+    @app.get("/api/runs")
+    def runs():
+        return {"runs": jobs.list()}
+
+    @app.post("/api/runs", status_code=202)
+    def generate(value: dict):
+        try:
+            return jobs.submit(value)
+        except (ValueError, TypeError) as error:
+            raise HTTPException(400, str(error)) from error
+
+    @app.get("/api/runs/{identity}")
+    def run(identity: str):
+        try:
+            return jobs.get(identity)
+        except KeyError as error:
+            raise HTTPException(404, "Run not found") from error
+
+    @app.post("/api/runs/{identity}/stop")
+    def stop(identity: str):
+        try:
+            return jobs.cancel(identity)
+        except KeyError as error:
+            raise HTTPException(404, "Run not found") from error
+
+    @app.get("/api/runs/{identity}/files/{name}")
+    def artifact(identity: str, name: str):
+        try:
+            path = jobs.file(identity, name)
+        except KeyError as error:
+            raise HTTPException(404, "Artifact not found") from error
+        return FileResponse(path, media_type="text/html" if name == "report.html" else None)
+
+    return app
+
+
+def running_workspace(port):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        connection.request("GET", "/api/app")
+        response = connection.getresponse()
+        raw = response.read(100000)
+        value = json.loads(raw) if response.status == 200 else {}
+        return value.get("workspace") if value.get("product") == "roboscenario" else None
+    except (OSError, ValueError, http.client.HTTPException):
+        return None
+    finally:
+        connection.close()
+
+
+def serve(*, port, workspace, checkout=None, no_browser=False):
+    import uvicorn
+    from robogogogo.workbench.workflows.__main__ import open_browser_url
+
+    workspace = Path(workspace).expanduser().resolve()
+    url = f"http://127.0.0.1:{port}/"
+    listener = socket.socket()
+    try:
+        listener.bind(("127.0.0.1", port))
+    except OSError:
+        listener.close()
+        if running_workspace(port) == str(workspace):
+            print(f"RoboScenario is already running.\n{url}\nWorkspace: {workspace}", flush=True)
+            if not no_browser:
+                open_browser_url(url)
+            return 0
+        print(f"Port {port} is in use by another app/workspace; choose --port.", file=sys.stderr)
+        return 2
+    try:
+        app = create_app(workspace, checkout=checkout)
+        print(f"RoboScenario\n{url}\nWorkspace: {workspace}", flush=True)
+        server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+        if not no_browser:
+
+            def browser():
+                import time
+
+                for _ in range(100):
+                    if server.started:
+                        open_browser_url(url)
+                        return
+                    if server.should_exit:
+                        return
+                    time.sleep(0.1)
+
+            threading.Thread(target=browser, daemon=True).start()
+        server.run(sockets=[listener])
+        return 0
+    except (ValueError, OSError) as error:
+        print(f"RoboScenario: {error}", file=sys.stderr)
+        return 2
+    finally:
+        listener.close()

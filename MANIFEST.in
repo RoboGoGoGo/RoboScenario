@@ -1,0 +1,5 @@
+include roboscenario Makefile
+recursive-include scripts *.py
+recursive-include examples *.json
+recursive-include docs *.md *.json
+include tests/browser.mjs

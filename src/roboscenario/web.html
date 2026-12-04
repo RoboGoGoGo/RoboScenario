@@ -1,0 +1,760 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>RoboScenario · Generate robot data</title>
+    <style>
+      :root {
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          sans-serif;
+        color: #17243b;
+        background: #f6f8fb;
+        font-synthesis: none;
+        --blue: #215bd7;
+        --muted: #657388;
+        --line: #dce3ed;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button,
+      a,
+      input,
+      select,
+      summary {
+        outline-offset: 4px;
+      }
+      a {
+        color: var(--blue);
+      }
+      header {
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+        padding: 20px 5vw;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: inherit;
+        text-decoration: none;
+        font-size: 20px;
+        font-weight: 750;
+      }
+      .mark {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        background: #17243b;
+        color: white;
+        border-radius: 10px;
+        font-size: 14px;
+      }
+      header small {
+        color: var(--muted);
+      }
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 44px 24px;
+      }
+      h1 {
+        font-size: clamp(27px, 4vw, 36px);
+        letter-spacing: -0.04em;
+        margin: 0 0 12px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 0 0 16px;
+      }
+      h3 {
+        margin: 0;
+        font-size: 17px;
+      }
+      p {
+        line-height: 1.6;
+      }
+      .lead {
+        color: var(--muted);
+        max-width: 650px;
+        margin: 0 0 30px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 350px minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+      .layout > section {
+        min-width: 0;
+      }
+      .panel {
+        min-width: 0;
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 24px;
+      }
+      .eyebrow {
+        font-size: 11px;
+        font-weight: 750;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        margin-bottom: 12px;
+      }
+      .recipe {
+        border-left: 3px solid var(--blue);
+        padding: 0 0 0 14px;
+        margin-bottom: 24px;
+      }
+      .recipe p {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 8px 0;
+      }
+      .stages {
+        font-size: 12px;
+        color: #4b5b72;
+        line-height: 1.9;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      input,
+      select {
+        width: 100%;
+        border: 1px solid #c9d2df;
+        border-radius: 8px;
+        padding: 10px;
+        background: white;
+        color: inherit;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 10px 0 18px;
+      }
+      details {
+        margin: 16px 0;
+      }
+      summary {
+        cursor: pointer;
+        font-size: 13px;
+        color: #4b5b72;
+      }
+      details label {
+        margin-top: 14px;
+      }
+      .primary,
+      .secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border-radius: 9px;
+        padding: 11px 16px;
+        font-size: 13px;
+        font-weight: 650;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .primary {
+        border: 1px solid var(--blue);
+        background: var(--blue);
+        color: #fff;
+      }
+      .primary:hover {
+        background: #1748b5;
+      }
+      .secondary {
+        border: 1px solid #c9d2df;
+        background: white;
+        color: #34445d;
+      }
+      .full {
+        width: 100%;
+        margin-top: 10px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      .status {
+        font-size: 12px;
+        border-radius: 20px;
+        padding: 6px 10px;
+        background: #edf1f7;
+        white-space: nowrap;
+        color: #4b5b72;
+      }
+      .status.active {
+        background: #e6eeff;
+        color: #194eaf;
+      }
+      .status.success {
+        background: #e5f5ed;
+        color: #146341;
+      }
+      .status.error {
+        background: #fff0ee;
+        color: #a63324;
+      }
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .section-head h2 {
+        margin: 0;
+      }
+      .empty {
+        padding: 36px 16px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .empty strong {
+        display: block;
+        color: #34445d;
+        margin-bottom: 8px;
+      }
+      .run-list {
+        display: grid;
+        gap: 10px;
+        margin-bottom: 24px;
+      }
+      .run-button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border: 1px solid var(--line);
+        background: white;
+        border-radius: 10px;
+        padding: 14px;
+        width: 100%;
+        text-align: left;
+        cursor: pointer;
+      }
+      .run-button[aria-current="true"] {
+        border-color: var(--blue);
+        box-shadow: 0 0 0 1px var(--blue);
+      }
+      .run-title {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .run-date {
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 5px;
+      }
+      .run-message {
+        font-size: 13px;
+        color: var(--muted);
+        min-height: 20px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        margin: 18px 0;
+        overflow: hidden;
+      }
+      .metric {
+        padding: 16px 12px;
+        border-right: 1px solid var(--line);
+      }
+      .metric:last-child {
+        border: 0;
+      }
+      .metric strong {
+        display: block;
+        font-size: 24px;
+        font-variant-numeric: tabular-nums;
+      }
+      .metric span {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      progress {
+        width: 100%;
+        height: 8px;
+        accent-color: var(--blue);
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 18px 0;
+      }
+      .table-wrap {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      th,
+      td {
+        padding: 11px 8px;
+        text-align: left;
+        border-bottom: 1px solid #edf0f5;
+        white-space: nowrap;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .good {
+        color: #146341;
+      }
+      .bad {
+        color: #a63324;
+      }
+      pre {
+        font:
+          11px/1.65 ui-monospace,
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        background: #111e32;
+        color: #d8e1ef;
+        padding: 16px;
+        border-radius: 8px;
+        max-height: 300px;
+        overflow: auto;
+      }
+      .notice {
+        font-size: 13px;
+        padding: 14px;
+        background: #fff3ed;
+        border: 1px solid #f0cfbd;
+        border-radius: 9px;
+        color: #833c20;
+        margin-bottom: 20px;
+      }
+      .note {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 22px;
+      }
+      .hidden {
+        display: none !important;
+      }
+      footer {
+        font-size: 11px;
+        color: var(--muted);
+        line-height: 1.8;
+        margin-top: 32px;
+      }
+      .location {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 760px) {
+        main {
+          padding: 28px 16px;
+        }
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .layout > section {
+          min-width: 0;
+        }
+        .panel {
+          min-width: 0;
+          padding: 20px;
+        }
+        header {
+          flex-wrap: wrap;
+          padding: 16px;
+        }
+        .brand {
+          font-size: 18px;
+        }
+        header small {
+          display: none;
+        }
+        .metrics .metric {
+          padding: 12px 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"
+        ><span class="mark" aria-hidden="true">RS</span>RoboScenario</a
+      ><span id="activity" class="status" role="status">Connecting…</span>
+    </header>
+    <main>
+      <div class="eyebrow">Robot data generation</div>
+      <h1>Program a task. Generate experience.</h1>
+      <p class="lead">
+        Create varied robot demonstrations in simulation, without collecting
+        seed demonstrations. Generate a small batch, inspect what happened, then
+        use the recordings for learning.
+      </p>
+      <div id="error" class="notice hidden" role="alert"></div>
+      <div class="layout">
+        <section class="panel" aria-labelledby="scenario-title">
+          <div class="eyebrow">1 · Choose your scenario</div>
+          <div class="recipe">
+            <h2 id="scenario-title">Pick up the red block</h2>
+            <p>Panda arm · MuJoCo physics · 2 cameras</p>
+            <div class="stages">Approach → descend → grasp → lift → hold</div>
+          </div>
+          <form id="generate-form">
+            <div class="eyebrow">2 · Generate a batch</div>
+            <div class="fields">
+              <div>
+                <label for="train-count">Training episodes</label
+                ><input
+                  id="train-count"
+                  type="number"
+                  min="1"
+                  max="128"
+                  value="2"
+                  required
+                />
+              </div>
+              <div>
+                <label for="validation-count">Validation episodes</label
+                ><input
+                  id="validation-count"
+                  type="number"
+                  min="1"
+                  max="128"
+                  value="1"
+                  required
+                />
+              </div>
+            </div>
+            <p class="hint">
+              Start small. Validation uses separate scene seeds. Failed attempts
+              are kept for inspection.
+            </p>
+            <details>
+              <summary>Recording settings</summary>
+              <label for="camera-size">Camera resolution</label
+              ><select id="camera-size">
+                <option value="128">128 × 128 · quick first run</option>
+                <option value="256">256 × 256 · more image detail</option>
+                <option value="64">64 × 64 · small test</option>
+              </select>
+              <p class="hint">
+                Both cameras record lossless RGB at 20 Hz. Each attempt stops
+                after 220 control steps.
+              </p>
+            </details>
+            <button class="primary full" id="generate" type="submit">
+              Generate episodes
+            </button>
+            <p class="hint">
+              The first generation installs its simulator automatically.
+              Everything stays on this machine.
+            </p>
+          </form>
+        </section>
+        <section>
+          <div class="panel">
+            <div class="section-head">
+              <h2>Your generation runs</h2>
+              <span class="status" id="run-count">0 runs</span>
+            </div>
+            <div id="run-list" class="run-list"></div>
+            <div id="empty" class="empty">
+              <strong>Your first dataset starts here.</strong>Choose the episode
+              counts and select Generate episodes.<br />Setup, progress and
+              recordings will appear here.
+            </div>
+            <div id="selected" class="hidden">
+              <div class="eyebrow">3 · Inspect your results</div>
+              <div class="section-head">
+                <h3 id="run-title">Generation run</h3>
+                <span id="run-status" class="status"></span>
+              </div>
+              <p
+                id="run-message"
+                class="run-message"
+                role="status"
+                aria-live="polite"
+              ></p>
+              <label class="hint" for="progress" id="progress-label"
+                >Preparing</label
+              ><progress id="progress" max="1" value="0"></progress>
+              <div class="metrics">
+                <div class="metric">
+                  <strong id="attempted">0 / 0</strong
+                  ><span>attempts recorded</span>
+                </div>
+                <div class="metric">
+                  <strong id="successful">0</strong
+                  ><span>successful demonstrations</span>
+                </div>
+                <div class="metric">
+                  <strong id="failed">0</strong
+                  ><span>failed or errored attempts</span>
+                </div>
+              </div>
+              <div class="actions">
+                <a
+                  id="inspect"
+                  class="primary hidden"
+                  target="_blank"
+                  rel="noopener"
+                  >Inspect recordings</a
+                ><button id="stop" type="button" class="secondary hidden">
+                  Stop generation</button
+                ><a id="download-summary" class="secondary hidden" download
+                  >Download summary</a
+                >
+              </div>
+              <div class="table-wrap">
+                <table id="episodes" class="hidden">
+                  <thead>
+                    <tr>
+                      <th>Split / seed</th>
+                      <th>Outcome</th>
+                      <th>Steps</th>
+                      <th>Recording</th>
+                    </tr>
+                  </thead>
+                  <tbody id="episode-rows"></tbody>
+                </table>
+              </div>
+              <details id="log-details">
+                <summary>Setup and run log</summary>
+                <pre id="log">Waiting for the run to start.</pre>
+              </details>
+              <p class="note">
+                These are scripted demonstrations. Generation success measures
+                the program; learned-policy performance needs separate training
+                and evaluation.
+              </p>
+            </div>
+          </div>
+          <footer>
+            RoboScenario generates the experience. RoboGoGoGo provides native
+            execution and recording inspection. RoboPolicy provides learning.<br /><span
+              id="workspace"
+              class="location"
+            ></span>
+          </footer>
+        </section>
+      </div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id),
+        active = new Set(["queued", "preparing", "running", "stopping"]);
+      const labels = {
+        queued: "Queued",
+        preparing: "Setting up",
+        running: "Generating",
+        stopping: "Stopping",
+        complete: "Finished",
+        cancelled: "Stopped",
+        error: "Error",
+        interrupted: "Interrupted",
+      };
+      const esc = (value) =>
+        String(value ?? "").replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      let selected = new URL(location.href).searchParams.get("run"),
+        current = null,
+        busy = false;
+      async function api(path, options = {}) {
+        const response = await fetch(path, {
+          ...options,
+          headers: { "Content-Type": "application/json", ...options.headers },
+        });
+        const data = await response.json();
+        if (!response.ok) throw Error(data.detail || "Request failed");
+        return data;
+      }
+      function error(message) {
+        $("error").textContent = message;
+        $("error").classList.toggle("hidden", !message);
+      }
+      function badge(status) {
+        return active.has(status)
+          ? "status active"
+          : status === "complete"
+            ? "status success"
+            : ["error", "interrupted"].includes(status)
+              ? "status error"
+              : "status";
+      }
+      function selectRun(id) {
+        selected = id;
+        const url = new URL(location.href);
+        url.searchParams.set("run", id);
+        history.replaceState(null, "", url);
+        refresh();
+      }
+      function files(id, name) {
+        return `/api/runs/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`;
+      }
+      async function refresh() {
+        if (busy) return;
+        busy = true;
+        try {
+          const data = await api("/api/runs");
+          const runs = data.runs;
+          const running = runs.filter((r) => active.has(r.status));
+          $("activity").textContent = running.length
+            ? `${running.length} generation running`
+            : "No generation running";
+          $("activity").className = running.length ? "status active" : "status";
+          $("generate").disabled = running.length > 0;
+          $("generate").textContent = running.length
+            ? "Generation in progress…"
+            : "Generate episodes";
+          $("run-count").textContent =
+            `${runs.length} run${runs.length === 1 ? "" : "s"}`;
+          $("empty").classList.toggle("hidden", runs.length > 0);
+          $("run-list").replaceChildren();
+          if (!selected && runs.length) selected = runs[0].id;
+          for (const run of runs) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "run-button";
+            button.setAttribute("aria-current", String(run.id === selected));
+            button.innerHTML = `<span><span class="run-title">Red block · ${run.attempts} episodes</span><span class="run-date" style="display:block">Your run · ${esc(new Date(run.created_at * 1000).toLocaleString())}</span></span><span class="${badge(run.status)}">${esc(labels[run.status] || run.status)}</span>`;
+            button.onclick = () => selectRun(run.id);
+            $("run-list").append(button);
+          }
+          if (selected) {
+            current = await api(`/api/runs/${encodeURIComponent(selected)}`);
+            render(current);
+          } else $("selected").classList.add("hidden");
+        } catch (e) {
+          error(e.message);
+        } finally {
+          busy = false;
+        }
+      }
+      function render(run) {
+        $("selected").classList.remove("hidden");
+        $("run-title").textContent = "Red block generation";
+        $("run-status").textContent = labels[run.status] || run.status;
+        $("run-status").className = badge(run.status);
+        $("run-message").textContent = run.message;
+        const summary = run.summary || {},
+          rows = summary.episodes || [];
+        const successes = rows.filter(
+          (r) => r.success === true && !r.error,
+        ).length;
+        const failed = rows.filter(
+          (r) => r.success === false || r.error,
+        ).length;
+        $("attempted").textContent = `${rows.length} / ${run.attempts}`;
+        $("successful").textContent = successes;
+        $("failed").textContent = failed;
+        $("progress").max = run.attempts;
+        if (
+          run.status === "preparing" ||
+          (run.status === "running" && !rows.length)
+        )
+          $("progress").removeAttribute("value");
+        else $("progress").value = rows.length;
+        $("progress-label").textContent =
+          run.status === "preparing"
+            ? "Preparing the simulation runtime"
+            : `${rows.length} of ${run.attempts} attempts recorded`;
+        $("stop").classList.toggle("hidden", !active.has(run.status));
+        $("stop").disabled = run.status === "stopping";
+        $("inspect").classList.toggle("hidden", !run.report_ready);
+        $("inspect").href = files(run.id, "report.html");
+        $("download-summary").classList.toggle("hidden", !run.summary);
+        $("download-summary").href = files(run.id, "summary.json");
+        $("log").textContent = run.log || "Waiting for the run to start.";
+        if (run.status === "error") $("log-details").open = true;
+        $("episodes").classList.toggle("hidden", !rows.length);
+        $("episode-rows").innerHTML = rows
+          .map(
+            (row) =>
+              `<tr><td>${row.split === "train" ? "Training" : "Validation"} · ${esc(row.seed)}</td><td class="${row.success && !row.error ? "good" : "bad"}">${row.error ? "Error" : row.success ? "Success" : "Not solved"}</td><td>${esc(row.steps)}</td><td>${row.episode ? `<a href="${files(run.id, row.episode)}" download>Download episode</a>` : "No recording"}</td></tr>`,
+          )
+          .join("");
+      }
+      $("generate-form").onsubmit = async (event) => {
+        event.preventDefault();
+        error("");
+        $("generate").disabled = true;
+        try {
+          const job = await api("/api/runs", {
+            method: "POST",
+            body: JSON.stringify({
+              train_count: Number($("train-count").value),
+              validation_count: Number($("validation-count").value),
+              camera_size: Number($("camera-size").value),
+            }),
+          });
+          selectRun(job.id);
+        } catch (e) {
+          error(e.message);
+          $("generate").disabled = false;
+        }
+      };
+      $("stop").onclick = async () => {
+        if (!current) return;
+        try {
+          await api(`/api/runs/${current.id}/stop`, { method: "POST" });
+          refresh();
+        } catch (e) {
+          error(e.message);
+        }
+      };
+      api("/api/app")
+        .then((info) => {
+          $("workspace").textContent =
+            `Your local workspace: ${info.workspace}`;
+        })
+        .catch((e) => error(e.message));
+      refresh();
+      setInterval(refresh, 1500);
+    </script>
+  </body>
+</html>

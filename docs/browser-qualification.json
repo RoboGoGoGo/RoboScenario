@@ -1,0 +1,55 @@
+{
+  "schema": "roboscenario-browser-qualification-v1",
+  "date": "2026-12-04",
+  "platform": "Linux x86_64, Python 3.12.16, EGL, managed launcher and separate managed simulation environment",
+  "app_setup": "Fresh isolated app environment created by ./roboscenario --check; automatic editable public sibling overrides",
+  "simulation_setup": "First browser generation created and installed its own simulation environment; no manual simulator preparation",
+  "commands": [
+    "make roboscenario/run",
+    "make run",
+    "./roboscenario --check",
+    "./roboscenario generate --config CONFIG --output OUTPUT --report"
+  ],
+  "checks": {
+    "unit_service_tests_passed": 25,
+    "native_pytest_tests_skipped": 3,
+    "real_browser_native_generation": true,
+    "desktop_and_phone_layout": true,
+    "phone_width_px": 390,
+    "browser_javascript_errors": 0,
+    "saved_run_url_reload": true,
+    "matching_server_reuse": true,
+    "recording_inspector_http": 200,
+    "stop_native_generation": "cancelled",
+    "stopped_attempts_retained": 2,
+    "direct_cli_automatic_setup": true,
+    "wheel_and_sdist": "built"
+  },
+  "generation": {
+    "attempted": 3,
+    "successful": 3,
+    "errors": 0,
+    "camera_size": 128,
+    "cameras": [
+      "agentview",
+      "robot0_eye_in_hand"
+    ],
+    "steps": [
+      94,
+      109,
+      103
+    ]
+  },
+  "source_sha256": {
+    "src/roboscenario/web.py": "d8d2f850190fbd1eac73d564668b32b8973481175b8647c08f449c4af42ff845",
+    "src/roboscenario/workspace.py": "2d5abcc8c769c99eaf01e971c98c7300494dc593c0447a53a5d9cfd4b2070949",
+    "src/roboscenario/runtime.py": "651a2e61c208e3655415b03e3d0ec120ec37b870aa9e3f829a6d3cee0e0c60ab",
+    "scripts/launch.py": "2241655b6cf67a11011e7ef456cf0a7138e9e415a72dc6a1e03b512c0ed89425",
+    "src/roboscenario/web.html": "8aca1d18512ae0bedcc9ecdcfbe257ba5dcffc4d3f52587d6923c1f7b007258c"
+  },
+  "limits": [
+    "One recipe/robot/controller; same-family layout variations",
+    "Existing data-contract tests retained; no new learned-policy result",
+    "Standalone public dependency branch inspected; fresh install qualification used sibling workspace source overrides"
+  ]
+}

@@ -1,0 +1,267 @@
+"""One-at-a-time local generation with persistent status and preserved artifacts."""
+
+import copy
+import json
+import os
+import re
+import signal
+import subprocess
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from .generate import write_json
+from .runtime import ensure_simulator
+from .scenario import Scenario
+
+ACTIVE = {"queued", "preparing", "running", "stopping"}
+
+
+class Cancelled(Exception):
+    pass
+
+
+class Workspace:
+    def __init__(self, root, *, checkout=None):
+        self.root = Path(root).resolve()
+        self.checkout = Path(checkout).resolve() if checkout else None
+        self.runs = self.root / "jobs"
+        self.runs.mkdir(parents=True, exist_ok=True)
+        import fcntl
+
+        self.lease = (self.root / ".server.lock").open("a")
+        try:
+            fcntl.flock(self.lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.lease.close()
+            raise ValueError(
+                "Another RoboScenario is using this workspace; open its URL."
+            ) from None
+        self.lock = threading.RLock()
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="roboscenario")
+        self.jobs, self.processes, self.cancelled = {}, {}, set()
+        self.closed = False
+        for path in self.runs.glob("*/job.json"):
+            try:
+                value = json.loads(path.read_text())
+                if value["id"] != path.parent.name or not re.fullmatch(
+                    r"[0-9a-f]{32}", value["id"]
+                ):
+                    continue
+                if value["status"] in ACTIVE:
+                    value.update(
+                        status="interrupted",
+                        message="The app stopped before this run finished. Start a new run; recordings are preserved.",
+                    )
+                    write_json(path, value)
+                self.jobs[value["id"]] = value
+            except (ValueError, KeyError, OSError):
+                continue
+
+    def _save(self, job):
+        write_json(self.runs / job["id"] / "job.json", job)
+
+    def list(self):
+        with self.lock:
+            return [
+                copy.deepcopy(job)
+                for job in sorted(self.jobs.values(), key=lambda j: j["created_at"], reverse=True)
+            ]
+
+    def get(self, identity):
+        with self.lock:
+            if identity not in self.jobs:
+                raise KeyError("Run not found")
+            job = copy.deepcopy(self.jobs[identity])
+        folder = self.runs / identity
+        summary = folder / "data/summary.json"
+        if summary.is_file():
+            try:
+                job["summary"] = json.loads(summary.read_text())
+            except (ValueError, OSError):
+                pass  # The next poll will retry a transient partial read.
+        job["report_ready"] = (folder / "data/report.html").is_file()
+        log = folder / "run.log"
+        if log.is_file():
+            with log.open("rb") as stream:
+                stream.seek(max(0, log.stat().st_size - 16000))
+                job["log"] = stream.read().decode(errors="replace")
+        else:
+            job["log"] = ""
+        return job
+
+    def submit(self, value):
+        # Keep the normal UI to a single recipe and sensible, reproducible split defaults.
+        allowed = {"train_count", "validation_count", "camera_size"}
+        if set(value) - allowed:
+            raise ValueError("Unsupported generation options")
+        train, validation = value.get("train_count", 2), value.get("validation_count", 1)
+        if any(type(n) is not int or not 1 <= n <= 128 for n in (train, validation)):
+            raise ValueError("Choose 1–128 training and validation episodes (256 total maximum)")
+        scenario = Scenario(
+            train_seeds=tuple(range(train)),
+            validation_seeds=tuple(range(100000, 100000 + validation)),
+            camera_size=value.get("camera_size", 128),
+        )
+        with self.lock:
+            if self.closed:
+                raise ValueError("The workspace is shutting down")
+            if any(job["status"] in ACTIVE for job in self.jobs.values()):
+                raise ValueError(
+                    "A generation job is already active. Wait for it or stop it first."
+                )
+            identity = uuid.uuid4().hex
+            folder = self.runs / identity
+            folder.mkdir()
+            write_json(folder / "config.json", scenario.to_dict())
+            job = {
+                "id": identity,
+                "status": "queued",
+                "created_at": time.time(),
+                "message": "Waiting to start",
+                "scenario": scenario.to_dict(),
+                "origin": "user",
+                "attempts": train + validation,
+                "finished_at": None,
+            }
+            self.jobs[identity] = job
+            self._save(job)
+            self.pool.submit(self._generate, identity)
+            return copy.deepcopy(job)
+
+    def _update(self, identity, **changes):
+        with self.lock:
+            self.jobs[identity].update(changes)
+            self._save(self.jobs[identity])
+
+    def _command(self, identity, command):
+        folder = self.runs / identity
+        env = {
+            **os.environ,
+            "PYTHONUNBUFFERED": "1",
+            "MUJOCO_GL": os.environ.get("MUJOCO_GL", "egl"),
+            "UV_CACHE_DIR": os.environ.get("UV_CACHE_DIR", str(self.root / "cache/uv")),
+            "UV_PYTHON_INSTALL_DIR": str(self.root / "cache/python"),
+        }
+        # Source overrides are editable; no PYTHONPATH or environment mutation is needed.
+        with (folder / "run.log").open("a") as log:
+            with self.lock:
+                if identity in self.cancelled:
+                    raise Cancelled()
+                process = subprocess.Popen(
+                    command,
+                    cwd=folder,
+                    env=env,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                )
+                self.processes[identity] = process
+            interrupted = None
+            while process.poll() is None:
+                with self.lock:
+                    cancelled = identity in self.cancelled
+                if cancelled:
+                    if interrupted is None:
+                        try:
+                            os.killpg(process.pid, signal.SIGINT)
+                        except ProcessLookupError:
+                            pass
+                        interrupted = time.monotonic()
+                    elif time.monotonic() - interrupted > 10:
+                        try:
+                            os.killpg(process.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                time.sleep(0.2)
+            with self.lock:
+                self.processes.pop(identity, None)
+                if identity in self.cancelled:
+                    raise Cancelled()
+            if process.returncode:
+                raise RuntimeError(
+                    f"Command failed (exit {process.returncode}). Open the run log for details."
+                )
+
+    def _generate(self, identity):
+        folder = self.runs / identity
+        try:
+            self._update(
+                identity,
+                status="preparing",
+                message="Preparing the simulator. First setup may take several minutes; existing installs are reused.",
+            )
+            python = ensure_simulator(
+                self.root, checkout=self.checkout, run=lambda args: self._command(identity, args)
+            )
+            self._update(
+                identity,
+                status="running",
+                message="Generating native robot episodes and recording both cameras.",
+            )
+            self._command(
+                identity,
+                [
+                    python,
+                    "-m",
+                    "roboscenario",
+                    "generate",
+                    "--config",
+                    str(folder / "config.json"),
+                    "--output",
+                    str(folder / "data"),
+                    "--report",
+                ],
+            )
+            self._update(
+                identity,
+                status="complete",
+                message="Generation finished. Inspect task outcomes below.",
+            )
+        except Cancelled:
+            self._update(
+                identity,
+                status="cancelled",
+                message="Stopped. Completed and partial recordings are preserved.",
+            )
+        except Exception as error:
+            self._update(identity, status="error", message=str(error))
+        finally:
+            self._update(identity, finished_at=time.time())
+
+    def cancel(self, identity):
+        with self.lock:
+            if identity not in self.jobs:
+                raise KeyError("Run not found")
+            if self.jobs[identity]["status"] in ACTIVE:
+                self.cancelled.add(identity)
+                self._update(
+                    identity, status="stopping", message="Stopping and saving available recordings…"
+                )
+        return self.get(identity)
+
+    def file(self, identity, name):
+        self.get(identity)
+        folder = self.runs / identity
+        if name == "run.log":
+            path = folder / name
+        elif name in {"report.html", "summary.json", "scenario.json"}:
+            path = folder / "data" / name
+        elif re.fullmatch(r"(?:train|validation)-[0-9]{6}\.zip", name):
+            path = folder / "data" / name
+        else:
+            raise KeyError("Artifact not found")
+        if not path.is_file() or path.is_symlink():
+            raise KeyError("Artifact not found")
+        return path
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            for job in self.jobs.values():
+                if job["status"] in ACTIVE:
+                    self.cancelled.add(job["id"])
+        self.pool.shutdown(wait=True)
+        self.lease.close()

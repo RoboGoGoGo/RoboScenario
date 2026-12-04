@@ -12,7 +12,16 @@ from .scenario import Scenario
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument("--port", type=int, default=8766, help="Local browser port (default: 8766)")
+    parser.add_argument("--workspace", type=Path, help="Keep local generation runs here")
+    parser.add_argument(
+        "--no-browser", action="store_true", help="Print the URL without opening it"
+    )
+    parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--check", action="store_true", help="Show the workspace without starting a server"
+    )
+    sub = parser.add_subparsers(dest="command")
     sub.add_parser("describe", help="Describe the supported recipe and default bounded job")
     generate = sub.add_parser("generate", help="Run actual robot controls and retain all attempts")
     generate.add_argument(
@@ -31,7 +40,34 @@ def main(argv=None):
     export.add_argument("directory", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command == "describe":
+        if args.command is None:
+            if not 1024 <= args.port <= 65535:
+                raise ValueError("Port must be between 1024 and 65535")
+            checkout = args.checkout.resolve() if args.checkout else None
+            workspace = (
+                (
+                    args.workspace
+                    or (
+                        checkout / "runs/workspace"
+                        if checkout
+                        else Path.home() / ".local/share/roboscenario"
+                    )
+                )
+                .expanduser()
+                .resolve()
+            )
+            if args.check:
+                result = {"workspace": str(workspace), "url": f"http://127.0.0.1:{args.port}/"}
+            else:
+                from .web import serve
+
+                return serve(
+                    port=args.port,
+                    workspace=workspace,
+                    checkout=checkout,
+                    no_browser=args.no_browser,
+                )
+        elif args.command == "describe":
             result = Scenario().to_dict()
         elif args.command == "generate":
             scenario = (

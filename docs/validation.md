@@ -6,6 +6,42 @@ recording/reporting and RoboPolicy dataset consumption. The compact
 predicates, source/episode/contract hashes and test counts. Bulk artifacts remain
 in ignored `runs/` directories.
 
+## One-command browser workspace
+
+The [browser qualification record](browser-qualification.json) covers the simpler
+startup and generation experience, checked on 4 December 2026:
+
+- `./roboscenario --check` created and installed a fresh app environment. Launching
+  the browser did not install a simulator. No manual activation was needed.
+- A browser click created the separate native simulation environment automatically,
+  then generated **three successful episodes at 128×128 from two cameras**, with
+  94/109/103 transitions and no runtime errors. The existing 3 cm/s hold predicate
+  was preserved. The recording inspector was served successfully.
+- Desktop and 390-pixel phone checks passed without JavaScript errors or page
+  overflow. A saved `?run=…` link survived refresh and retained its inspector.
+- `make roboscenario/run` reused the matching server/workspace. Active status,
+  immutable run directories, failure state/logs and restart interruption are covered.
+- Stopping a second real native job preserved two recorded attempts; the completed
+  archive remained downloadable. A direct CLI job also provisioned its simulator
+  automatically and retained its two deliberate one-step timeouts without errors.
+- **25 unit/service tests passed**, with three opt-in native pytest tests skipped in
+  that run. The browser tests executed real native generation separately. The earlier
+  generator/data-contract native qualification below remains applicable.
+- Wheel and source archives build, and the wheel bundles the browser HTML. Maintainer
+  browser automation uses Playwright; running the app does not need Node or a frontend
+  build. The maintained opt-in check is `tests/browser.mjs`.
+
+The fresh launcher selected FastAPI 0.165.1 and OpenTelemetry API 1.46.0, exposing
+an incompatible native telemetry call before request handling. This local app now
+explicitly disables optional telemetry and passes real HTTP/browser checks with
+that dependency combination. Logs from failed checks and the recordings remain
+local; the compact records contain the final passing scope.
+
+App setup was tested in this workspace with automatic editable public sibling
+source overrides. The standalone branch retains pinned public dependency URLs
+and is covered by source/provisioning tests; a separate clean remote clone install
+was not repeated. Existing robot runtimes, experiments and servers were preserved.
+
 ## Final native checks
 
 - Linux x86_64, EGL, Python 3.12.16; robosuite 1.5.2, MuJoCo 3.3.7, NumPy 1.26.4.
@@ -56,7 +92,8 @@ learning or RSI.
 
 Only the declared Panda/OSC/Lift pairing and Linux EGL runtime were tested. No
 arbitrary-asset or motion-planner coverage is implied. Reports provide offline
-RoboGoGoGo inspection; live Runs/Train registration is not implemented. Recovery
+RoboGoGoGo inspection; live RoboGoGoGo Runs/Train registration is not implemented. RoboScenario now has its own
+small browser workspace for generation status and recording inspection. Automatic job resume
 after a hard process kill, large distributed jobs, advanced sensor calibration
 and bimanual programs remain subsequent work. No existing runtime dependencies,
 user experiments or servers were changed.
