@@ -6,7 +6,50 @@ recording/reporting and RoboPolicy dataset consumption. The compact
 predicates, source/episode/contract hashes and test counts. Bulk artifacts remain
 in ignored `runs/` directories.
 
-## One-command browser workspace
+## Live environment and shared application design
+
+Current [live qualification record](live-qualification.json), checked on
+4 December 2026:
+
+- **32 tests passed**, including native physics, live/episode alignment, source
+  refresh, shared CSS/font delivery and RoboPolicy dataset loading. No native
+  tests were skipped in the final run.
+- **Preview environment** loaded the original scene and wrist cameras without
+  generating dataset episodes. The next browser run recorded **3/3 successful
+  lifts at 256×256** from both cameras, with 94/109/103 control transitions.
+- Browser automation observed **113 different frame updates while generation
+  was running**, covering approach, descend, grasp, lift and hold. Simulation
+  time and step information came from the same native observations. This count
+  demonstrates changing live observations; it is not a throughput benchmark.
+- The final camera snapshot survived page refresh. A separate stopped native
+  run preserved its last frame and partial archive; the view became **Last frame**
+  and stayed unchanged after stopping.
+- A direct browser comparison against RoboGoGoGo's rebuilt production studio
+  confirmed equal palette tokens, loaded DM Sans/IBM Plex Mono fonts, header
+  height/background and phone navigation, with no page overflow or JavaScript
+  errors. Both consume the same packaged CSS/font resources, pinned to public
+  RoboGoGoGo revision `25846b196d4823769b99b23c1ed199fa24a911d0`.
+- RoboGoGoGo's studio build and type check passed, and its wheel contains the
+  shared CSS plus all six original WOFF2 files and their OFL licenses/checksums.
+  RoboScenario's wheel and source archive build successfully.
+
+Run the opt-in `tests/live.browser.mjs` with a disposable RoboScenario workspace
+and the built RoboGoGoGo static reference server, using `ROBOSCENARIO_TEST_URL`
+and `ROBOGOGOGO_REFERENCE_URL`. It needs the maintainer's Playwright/browser tools;
+users launch the app without Node. The native test command below remains valid.
+
+Browser generation targets native 20 Hz control pacing for watchability; slower
+hardware may lag. JPEG preview updates are throttled (up to roughly 8 Hz at the
+publisher), while recording retains the original aligned observations. Direct
+CLI generation remains unpaced unless `--realtime` is requested.
+
+The normal launcher was tested with a new separate simulation environment. We
+also fixed local dependency-copy freshness: source and shared-asset edits change
+the setup signature and trigger a refreshed install instead of leaving older
+fonts/styles in the environment. Existing robot experiments and unrelated
+runtimes/servers were preserved.
+
+## Initial one-command browser workspace (historical)
 
 The [browser qualification record](browser-qualification.json) covers the simpler
 startup and generation experience, checked on 4 December 2026:
@@ -37,12 +80,12 @@ explicitly disables optional telemetry and passes real HTTP/browser checks with
 that dependency combination. Logs from failed checks and the recordings remain
 local; the compact records contain the final passing scope.
 
-App setup was tested in this workspace with automatic editable public sibling
-source overrides. The standalone branch retains pinned public dependency URLs
+App setup was tested in this workspace with public sibling source overrides.
+These install dependency copies; RoboScenario itself is editable. The standalone branch retains pinned public dependency URLs
 and is covered by source/provisioning tests; a separate clean remote clone install
 was not repeated. Existing robot runtimes, experiments and servers were preserved.
 
-## Final native checks
+## Initial generator qualification (historical)
 
 - Linux x86_64, EGL, Python 3.12.16; robosuite 1.5.2, MuJoCo 3.3.7, NumPy 1.26.4.
 - **15 tests passed**, including the three explicitly enabled native integration

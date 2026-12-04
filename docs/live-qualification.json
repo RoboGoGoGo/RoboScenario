@@ -1,0 +1,82 @@
+{
+  "schema": "roboscenario-live-browser-v1",
+  "status": "passed",
+  "checks": [
+    "Identical shared palette/fonts and 64px header to built RoboGoGoGo",
+    "Native two-camera environment preview before generation; no dataset attempts",
+    "Camera frames, simulation time and program stages update during native generation; final image survives reload",
+    "Phone viewport, shared mobile navigation and no page overflow"
+  ],
+  "theme": {
+    "palette": {
+      "--canvas": "#0f1116",
+      "--surface-0": "#14171d",
+      "--surface-1": "#1b1f27",
+      "--surface-2": "#232832",
+      "--stroke": "#394252",
+      "--text": "#edf2fa",
+      "--accent": "#4f8cff",
+      "--success": "#56c99a",
+      "--danger": "#f08c94"
+    },
+    "font": "\"DM Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+    "header": {
+      "height": "64px",
+      "background": "rgb(35, 40, 50)"
+    },
+    "fontLoaded": true,
+    "mono": "\"IBM Plex Mono\", monospace"
+  },
+  "generationId": "9881eeee03bf471b824ff1ce0187fc65",
+  "previewId": "b82ed6dae69e426a9ad005b3b2d78f23",
+  "summary": {
+    "attempted": 3,
+    "successful": 3,
+    "steps": [
+      94,
+      109,
+      103
+    ],
+    "cameraSize": 256
+  },
+  "frames": 113,
+  "stages": [
+    "approach",
+    "descend",
+    "close",
+    "lift",
+    "hold"
+  ],
+  "date": "2026-12-04",
+  "pytest": {
+    "passed": 32,
+    "skipped": 0,
+    "includes_native_physics_and_policy_loading": true
+  },
+  "core_revision": "25846b196d4823769b99b23c1ed199fa24a911d0",
+  "stop_check": {
+    "id": "6689889d9005405d8e28c4673bdbd66a",
+    "status": "cancelled",
+    "last_step": 12,
+    "cameras": 2,
+    "partial_archive_retained": true,
+    "snapshot_label": "Last frame",
+    "snapshot_stable": true
+  },
+  "source_sha256": {
+    "src/roboscenario/generate.py": "01c81f91d4682c89dedd522214472c4ec5dd7d14d8430e576e1a747546a8d1fc",
+    "src/roboscenario/preview.py": "180995334ae0096ea54515e0ea46c9b3b44c0bc2df3609e6bb216a829580bf31",
+    "src/roboscenario/web.py": "b2e70f38182eca2a80b116d6039f2315fa9b7cbcfac8ea8d80455134cca03904",
+    "src/roboscenario/web.html": "031869c0370b7bb1d60875e03c2e4fbe1aff44e52be604b6ce0c85a94b2d536b",
+    "src/roboscenario/workspace.py": "90757f48161b98083b3c620418dd8dbeb7671b9d97ae7aacd09d308b30918aeb",
+    "src/roboscenario/runtime.py": "ea94b09b414016891f89fa9e71382ab17b45bf12ecd69e1ed54cb6dafa5df7f3",
+    "scripts/launch.py": "48e3132c8f10da84ebbf5ad451cc49ef8d453c7b00db13c4c0c934c008528e69"
+  },
+  "limitations": [
+    "One Panda Lift recipe and controller pairing",
+    "Native camera images; no interactive 3D scene editor",
+    "Preview updates are throttled JPEGs; native archives retain lossless camera frames",
+    "No new learned-policy, cross-robot or real-world transfer result",
+    "Managed installations qualified with public sibling sources; clean remote clone installation not repeated"
+  ]
+}

@@ -3,88 +3,80 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="dark" />
     <title>RoboScenario · Generate robot data</title>
+    <link rel="stylesheet" href="/assets/design/base.css" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>
       :root {
-        font-family:
-          Inter,
-          ui-sans-serif,
-          system-ui,
-          -apple-system,
-          sans-serif;
-        color: #17243b;
-        background: #f6f8fb;
-        font-synthesis: none;
-        --blue: #215bd7;
-        --muted: #657388;
-        --line: #dce3ed;
-      }
-      * {
-        box-sizing: border-box;
+        color-scheme: dark;
       }
       body {
-        margin: 0;
-      }
-      button,
-      input,
-      select {
-        font: inherit;
-      }
-      button,
-      a,
-      input,
-      select,
-      summary {
-        outline-offset: 4px;
-      }
-      a {
-        color: var(--blue);
+        background: var(--surface-1);
       }
       header {
-        background: #fff;
-        border-bottom: 1px solid var(--line);
-        padding: 20px 5vw;
+        height: var(--application-nav-height);
+        padding: 0 24px;
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 16px;
+        gap: 30px;
+        background: var(--surface-2);
+        border-bottom: 1px solid var(--stroke);
+        position: sticky;
+        top: 0;
+        z-index: 10;
       }
       .brand {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        color: inherit;
-        text-decoration: none;
-        font-size: 20px;
-        font-weight: 750;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -1px;
+        white-space: nowrap;
       }
-      .mark {
-        display: grid;
-        place-items: center;
-        width: 36px;
-        height: 36px;
-        background: #17243b;
-        color: white;
-        border-radius: 10px;
+      .brand span {
+        color: var(--accent);
+      }
+      header nav {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+      }
+      header nav a {
+        padding: 11px 13px;
+        border-radius: 6px;
+        color: var(--text-secondary);
         font-size: 14px;
       }
-      header small {
-        color: var(--muted);
+      header nav a:hover,
+      header nav a[aria-current] {
+        background: var(--accent-soft);
+        color: var(--accent-text);
+      }
+      .navigation-meta {
+        margin-left: auto;
+        display: flex;
+        gap: 16px;
+        align-items: center;
+      }
+      .navigation-meta a {
+        color: var(--text-muted);
+        font-size: 13px;
       }
       main {
-        max-width: 1180px;
+        max-width: 1440px;
         margin: 0 auto;
-        padding: 44px 24px;
+        padding: 32px 24px 56px;
+        min-height: calc(100dvh - var(--application-nav-height));
       }
       h1 {
-        font-size: clamp(27px, 4vw, 36px);
-        letter-spacing: -0.04em;
-        margin: 0 0 12px;
+        font-size: clamp(30px, 4vw, 44px);
+        letter-spacing: -1px;
+        line-height: 1.15;
+        margin: 10px 0 16px;
       }
       h2 {
         font-size: 18px;
-        margin: 0 0 16px;
+        line-height: 1.3;
+        margin: 0 0 14px;
       }
       h3 {
         margin: 0;
@@ -94,14 +86,15 @@
         line-height: 1.6;
       }
       .lead {
-        color: var(--muted);
-        max-width: 650px;
-        margin: 0 0 30px;
+        color: var(--text-secondary);
+        max-width: 780px;
+        margin: 0 0 28px;
+        font-size: 15px;
       }
       .layout {
         display: grid;
-        grid-template-columns: 350px minmax(0, 1fr);
-        gap: 24px;
+        grid-template-columns: 320px minmax(0, 1fr);
+        gap: 20px;
         align-items: start;
       }
       .layout > section {
@@ -109,33 +102,31 @@
       }
       .panel {
         min-width: 0;
-        background: white;
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        padding: 24px;
+        background: var(--surface-2);
+        border: 1px solid var(--stroke-strong);
+        border-radius: 10px;
+        padding: 22px;
       }
       .eyebrow {
-        font-size: 11px;
-        font-weight: 750;
+        font: 11px var(--mono);
+        letter-spacing: 1.5px;
+        color: var(--accent-text);
         text-transform: uppercase;
-        letter-spacing: 0.1em;
-        color: var(--muted);
         margin-bottom: 12px;
       }
       .recipe {
-        border-left: 3px solid var(--blue);
-        padding: 0 0 0 14px;
-        margin-bottom: 24px;
+        border-left: 3px solid var(--accent);
+        padding-left: 14px;
+        margin-bottom: 20px;
       }
       .recipe p {
-        font-size: 13px;
-        color: var(--muted);
+        font-size: 12px;
+        color: var(--text-muted);
         margin: 8px 0;
       }
       .stages {
-        font-size: 12px;
-        color: #4b5b72;
-        line-height: 1.9;
+        font: 10px/1.9 var(--mono);
+        color: var(--text-secondary);
       }
       .fields {
         display: grid;
@@ -144,22 +135,23 @@
       }
       label {
         display: block;
-        font-size: 13px;
-        font-weight: 600;
+        font-size: 12px;
+        font-weight: 500;
         margin-bottom: 8px;
+        color: var(--text-secondary);
       }
       input,
       select {
         width: 100%;
-        border: 1px solid #c9d2df;
-        border-radius: 8px;
+        border: 1px solid var(--stroke-strong);
+        border-radius: 6px;
         padding: 10px;
-        background: white;
-        color: inherit;
+        background: var(--surface-0);
+        color: var(--text);
       }
       .hint {
         font-size: 12px;
-        color: var(--muted);
+        color: var(--text-muted);
         margin: 10px 0 18px;
       }
       details {
@@ -167,8 +159,9 @@
       }
       summary {
         cursor: pointer;
-        font-size: 13px;
-        color: #4b5b72;
+        font-size: 12px;
+        color: var(--text-secondary);
+        outline-offset: 4px;
       }
       details label {
         margin-top: 14px;
@@ -179,53 +172,52 @@
         align-items: center;
         justify-content: center;
         gap: 8px;
-        border-radius: 9px;
+        border-radius: 6px;
         padding: 11px 16px;
-        font-size: 13px;
-        font-weight: 650;
+        font-size: 14px;
+        font-weight: 600;
         text-decoration: none;
         cursor: pointer;
       }
       .primary {
-        border: 1px solid var(--blue);
-        background: var(--blue);
-        color: #fff;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: var(--on-accent);
       }
       .primary:hover {
-        background: #1748b5;
+        background: var(--accent-hover);
       }
       .secondary {
-        border: 1px solid #c9d2df;
-        background: white;
-        color: #34445d;
+        border: 1px solid var(--text-dim);
+        color: var(--text);
+        background: transparent;
+      }
+      .secondary:hover {
+        background: var(--stroke);
       }
       .full {
         width: 100%;
         margin-top: 10px;
       }
-      button:disabled {
-        opacity: 0.5;
-        cursor: wait;
-      }
       .status {
-        font-size: 12px;
-        border-radius: 20px;
-        padding: 6px 10px;
-        background: #edf1f7;
+        font: 10px var(--mono);
+        border-radius: 4px;
+        padding: 5px 8px;
+        background: var(--stroke);
         white-space: nowrap;
-        color: #4b5b72;
+        color: var(--text-secondary);
       }
       .status.active {
-        background: #e6eeff;
-        color: #194eaf;
+        background: var(--accent-soft);
+        color: var(--accent-text);
       }
       .status.success {
-        background: #e5f5ed;
-        color: #146341;
+        background: var(--success-soft);
+        color: var(--success);
       }
       .status.error {
-        background: #fff0ee;
-        color: #a63324;
+        background: var(--danger-soft);
+        color: var(--danger);
       }
       .section-head {
         display: flex;
@@ -238,84 +230,82 @@
         margin: 0;
       }
       .empty {
-        padding: 36px 16px;
+        padding: 32px 12px;
         text-align: center;
-        color: var(--muted);
-        font-size: 14px;
+        color: var(--text-muted);
+        font-size: 13px;
       }
       .empty strong {
         display: block;
-        color: #34445d;
+        color: var(--text-secondary);
         margin-bottom: 8px;
       }
       .run-list {
         display: grid;
         gap: 10px;
-        margin-bottom: 24px;
+        margin-bottom: 22px;
       }
       .run-button {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        border: 1px solid var(--line);
-        background: white;
-        border-radius: 10px;
-        padding: 14px;
+        border: 1px solid var(--stroke);
+        background: var(--surface-1);
+        border-radius: 6px;
+        padding: 13px;
         width: 100%;
         text-align: left;
         cursor: pointer;
       }
       .run-button[aria-current="true"] {
-        border-color: var(--blue);
-        box-shadow: 0 0 0 1px var(--blue);
+        border-color: var(--accent);
       }
       .run-title {
         font-size: 13px;
         font-weight: 600;
       }
       .run-date {
-        font-size: 11px;
-        color: var(--muted);
+        font: 10px var(--mono);
+        color: var(--text-muted);
         margin-top: 5px;
       }
       .run-message {
         font-size: 13px;
-        color: var(--muted);
+        color: var(--text-secondary);
         min-height: 20px;
       }
       .metrics {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        border: 1px solid var(--line);
-        border-radius: 10px;
+        border: 1px solid var(--stroke);
+        border-radius: 6px;
         margin: 18px 0;
         overflow: hidden;
       }
       .metric {
-        padding: 16px 12px;
-        border-right: 1px solid var(--line);
+        padding: 14px 10px;
+        border-right: 1px solid var(--stroke);
       }
       .metric:last-child {
         border: 0;
       }
       .metric strong {
         display: block;
-        font-size: 24px;
-        font-variant-numeric: tabular-nums;
+        font: 22px var(--mono);
       }
       .metric span {
         font-size: 11px;
-        color: var(--muted);
+        color: var(--text-muted);
       }
       progress {
         width: 100%;
-        height: 8px;
-        accent-color: var(--blue);
+        height: 7px;
+        accent-color: var(--accent);
       }
       .actions {
         display: flex;
-        gap: 10px;
+        gap: 12px;
         flex-wrap: wrap;
         margin: 18px 0;
       }
@@ -331,44 +321,47 @@
       td {
         padding: 11px 8px;
         text-align: left;
-        border-bottom: 1px solid #edf0f5;
+        border-bottom: 1px solid var(--stroke);
         white-space: nowrap;
       }
       th {
-        color: var(--muted);
+        color: var(--text-muted);
         font-weight: 500;
       }
+      td a {
+        color: var(--accent-text);
+        text-decoration: underline;
+      }
       .good {
-        color: #146341;
+        color: var(--success);
       }
       .bad {
-        color: #a63324;
+        color: var(--danger);
       }
       pre {
-        font:
-          11px/1.65 ui-monospace,
-          monospace;
+        font: 11px/1.65 var(--mono);
         white-space: pre-wrap;
         overflow-wrap: anywhere;
-        background: #111e32;
-        color: #d8e1ef;
+        background: var(--surface-0);
+        border: 1px solid var(--stroke);
+        color: var(--text-secondary);
         padding: 16px;
-        border-radius: 8px;
+        border-radius: 7px;
         max-height: 300px;
         overflow: auto;
       }
       .notice {
         font-size: 13px;
         padding: 14px;
-        background: #fff3ed;
-        border: 1px solid #f0cfbd;
-        border-radius: 9px;
-        color: #833c20;
+        background: var(--danger-soft);
+        border: 1px solid var(--danger);
+        border-radius: 7px;
+        color: var(--danger);
         margin-bottom: 20px;
       }
       .note {
         font-size: 12px;
-        color: var(--muted);
+        color: var(--text-muted);
         margin-top: 22px;
       }
       .hidden {
@@ -376,48 +369,234 @@
       }
       footer {
         font-size: 11px;
-        color: var(--muted);
+        color: var(--text-muted);
         line-height: 1.8;
-        margin-top: 32px;
+        margin-top: 24px;
       }
       .location {
         overflow-wrap: anywhere;
       }
+      .live-panel {
+        padding: 0;
+        margin-bottom: 20px;
+        scroll-margin-top: 80px;
+        overflow: hidden;
+      }
+      .live-heading {
+        padding: 16px;
+        border-bottom: 1px solid var(--stroke);
+        margin: 0;
+      }
+      .live-body {
+        padding: 16px;
+      }
+      .cameras {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      figure {
+        margin: 0;
+      }
+      .camera {
+        aspect-ratio: 1;
+        position: relative;
+        overflow: hidden;
+        border: 1px solid var(--stroke-strong);
+        border-radius: 7px;
+        background: var(--surface-0);
+      }
+      .camera img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+      .camera-empty {
+        height: 100%;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        color: var(--text-muted);
+        gap: 10px;
+        padding: 16px;
+      }
+      .camera-empty span {
+        font: 10px var(--mono);
+      }
+      figcaption {
+        font: 10px var(--mono);
+        color: var(--text-secondary);
+        margin-top: 8px;
+      }
+      .live-detail {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 16px;
+        font: 11px var(--mono);
+        color: var(--text-secondary);
+      }
+      #scene-context {
+        color: var(--text-muted);
+        font-size: 12px;
+        margin-bottom: 0;
+      }
+      #runs {
+        scroll-margin-top: 80px;
+      }
+      @media (max-width: 900px) {
+        header {
+          gap: 16px;
+        }
+        .navigation-meta .source {
+          display: none;
+        }
+      }
       @media (max-width: 760px) {
         main {
-          padding: 28px 16px;
+          padding: 24px 16px;
         }
         .layout {
           grid-template-columns: 1fr;
         }
-        .layout > section {
-          min-width: 0;
-        }
         .panel {
-          min-width: 0;
-          padding: 20px;
+          padding: 18px;
+        }
+        .live-panel {
+          padding: 0;
         }
         header {
+          height: auto;
+          min-height: 64px;
           flex-wrap: wrap;
-          padding: 16px;
+          padding: 12px 16px;
+          gap: 10px 16px;
         }
         .brand {
-          font-size: 18px;
+          font-size: 22px;
         }
-        header small {
-          display: none;
+        header nav a {
+          padding: 8px;
+          font-size: 13px;
         }
-        .metrics .metric {
+        .navigation-meta {
+          width: 100%;
+          margin: 0;
+        }
+        .metric {
           padding: 12px 8px;
+        }
+      }
+      @media (max-width: 480px) {
+        .cameras {
+          grid-template-columns: 1fr;
+        }
+      }
+      .menu-button {
+        display: none;
+        padding: 8px;
+        color: inherit;
+      }
+      .navigation-meta #activity {
+        background: transparent;
+        color: var(--accent-text);
+        font:
+          13px "DM Sans",
+          sans-serif;
+        padding: 0;
+      }
+      @media (max-width: 1100px) {
+        header {
+          height: var(--application-nav-height);
+          flex-wrap: nowrap;
+          padding: 0 20px;
+          gap: 16px;
+        }
+        .menu-button {
+          display: flex;
+          margin-left: auto;
+        }
+        .navigation-meta {
+          width: auto;
+          margin-left: 0;
+        }
+        header nav {
+          display: none;
+          position: absolute;
+          top: 100%;
+          left: 0;
+          right: 0;
+          padding: 10px 14px;
+          background: var(--surface-2);
+          border-bottom: 1px solid var(--stroke);
+        }
+        header nav.open {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 760px) {
+        header {
+          padding: 0 16px;
+          gap: 12px;
+        }
+        .brand {
+          font-size: 21px;
+        }
+        .navigation-meta {
+          gap: 5px;
+        }
+        main {
+          padding: 28px 20px 48px;
+        }
+      }
+      @media (max-width: 480px) {
+        .brand {
+          font-size: 20px;
         }
       }
     </style>
   </head>
   <body>
     <header>
-      <a class="brand" href="/"
-        ><span class="mark" aria-hidden="true">RS</span>RoboScenario</a
-      ><span id="activity" class="status" role="status">Connecting…</span>
+      <a class="brand" href="/" aria-label="RoboScenario home"
+        >Robo<span>Scenario</span></a
+      >
+      <button
+        id="menu-button"
+        class="menu-button"
+        aria-label="Open navigation"
+        aria-expanded="false"
+        aria-controls="application-navigation"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+      <nav id="application-navigation" aria-label="Application">
+        <a href="#workspace-area" aria-current="page">Generate</a
+        ><a href="#runs">Runs</a>
+      </nav>
+      <div class="navigation-meta">
+        <span id="activity" class="status" role="status">Connecting…</span
+        ><a
+          class="source"
+          href="https://github.com/RoboGoGoGo/RoboScenario"
+          target="_blank"
+          rel="noreferrer"
+          >Source ↗</a
+        >
+      </div>
     </header>
     <main>
       <div class="eyebrow">Robot data generation</div>
@@ -428,7 +607,7 @@
         use the recordings for learning.
       </p>
       <div id="error" class="notice hidden" role="alert"></div>
-      <div class="layout">
+      <div class="layout" id="workspace-area">
         <section class="panel" aria-labelledby="scenario-title">
           <div class="eyebrow">1 · Choose your scenario</div>
           <div class="recipe">
@@ -436,6 +615,12 @@
             <p>Panda arm · MuJoCo physics · 2 cameras</p>
             <div class="stages">Approach → descend → grasp → lift → hold</div>
           </div>
+          <button class="secondary full" id="preview" type="button">
+            Preview environment
+          </button>
+          <p class="hint">
+            Load the native scene first, or generate and watch it live.
+          </p>
           <form id="generate-form">
             <div class="eyebrow">2 · Generate a batch</div>
             <div class="fields">
@@ -470,8 +655,8 @@
               <summary>Recording settings</summary>
               <label for="camera-size">Camera resolution</label
               ><select id="camera-size">
-                <option value="128">128 × 128 · quick first run</option>
-                <option value="256">256 × 256 · more image detail</option>
+                <option value="256">256 × 256 · detailed recording</option>
+                <option value="128">128 × 128 · compact recording</option>
                 <option value="64">64 × 64 · small test</option>
               </select>
               <p class="hint">
@@ -489,7 +674,59 @@
           </form>
         </section>
         <section>
-          <div class="panel">
+          <div
+            class="panel live-panel"
+            id="scene-panel"
+            aria-labelledby="scene-title"
+          >
+            <div class="section-head live-heading">
+              <h2 id="scene-title">Robot environment</h2>
+              <span id="scene-status" class="status">Not loaded</span>
+            </div>
+            <div class="live-body">
+              <div class="cameras">
+                <figure>
+                  <div class="camera">
+                    <img
+                      id="scene-camera"
+                      class="hidden"
+                      alt="Native scene camera"
+                    />
+                    <div id="scene-placeholder" class="camera-empty">
+                      <strong>Scene camera</strong
+                      ><span>Preview the environment or generate episodes</span>
+                    </div>
+                  </div>
+                  <figcaption>Panda · scene camera</figcaption>
+                </figure>
+                <figure>
+                  <div class="camera">
+                    <img
+                      id="wrist-camera"
+                      class="hidden"
+                      alt="Native wrist camera"
+                    />
+                    <div id="wrist-placeholder" class="camera-empty">
+                      <strong>Wrist camera</strong
+                      ><span>Original simulated camera observations</span>
+                    </div>
+                  </div>
+                  <figcaption>Panda · wrist camera</figcaption>
+                </figure>
+              </div>
+              <div class="live-detail">
+                <span class="status" id="scene-stage"
+                  >Waiting for environment</span
+                ><span id="scene-step">No camera frames yet</span
+                ><span id="scene-age"></span>
+              </div>
+              <p id="scene-context">
+                Watch the robot before and during generation. Live previews use
+                the native cameras; recordings retain their original frames.
+              </p>
+            </div>
+          </div>
+          <div class="panel" id="runs">
             <div class="section-head">
               <h2>Your generation runs</h2>
               <span class="status" id="run-count">0 runs</span>
@@ -515,7 +752,7 @@
               <label class="hint" for="progress" id="progress-label"
                 >Preparing</label
               ><progress id="progress" max="1" value="0"></progress>
-              <div class="metrics">
+              <div class="metrics" id="metrics">
                 <div class="metric">
                   <strong id="attempted">0 / 0</strong
                   ><span>attempts recorded</span>
@@ -628,6 +865,10 @@
       }
       function selectRun(id) {
         selected = id;
+        resetScene(id);
+        document
+          .getElementById("scene-panel")
+          .scrollIntoView({ block: "start" });
         const url = new URL(location.href);
         url.searchParams.set("run", id);
         history.replaceState(null, "", url);
@@ -643,11 +884,16 @@
           const data = await api("/api/runs");
           const runs = data.runs;
           const running = runs.filter((r) => active.has(r.status));
-          $("activity").textContent = running.length
-            ? `${running.length} generation running`
-            : "No generation running";
+          $("activity").textContent = `${running.length} active`;
+          $("activity").setAttribute(
+            "aria-label",
+            running.length
+              ? `${running.length} active simulation`
+              : "No generation running",
+          );
           $("activity").className = running.length ? "status active" : "status";
           $("generate").disabled = running.length > 0;
+          $("preview").disabled = running.length > 0;
           $("generate").textContent = running.length
             ? "Generation in progress…"
             : "Generate episodes";
@@ -661,13 +907,18 @@
             button.type = "button";
             button.className = "run-button";
             button.setAttribute("aria-current", String(run.id === selected));
-            button.innerHTML = `<span><span class="run-title">Red block · ${run.attempts} episodes</span><span class="run-date" style="display:block">Your run · ${esc(new Date(run.created_at * 1000).toLocaleString())}</span></span><span class="${badge(run.status)}">${esc(labels[run.status] || run.status)}</span>`;
+            button.innerHTML = `<span><span class="run-title">${run.kind === "preview" ? "Environment preview" : `Red block · ${run.attempts} episodes`}</span><span class="run-date" style="display:block">Your run · ${esc(new Date(run.created_at * 1000).toLocaleString())}</span></span><span class="${badge(run.status)}">${esc(run.kind === "preview" && run.status === "complete" ? "Preview ready" : labels[run.status] || run.status)}</span>`;
             button.onclick = () => selectRun(run.id);
             $("run-list").append(button);
           }
           if (selected) {
-            current = await api(`/api/runs/${encodeURIComponent(selected)}`);
-            render(current);
+            const identity = selected;
+            const run = await api(`/api/runs/${encodeURIComponent(identity)}`);
+            if (identity === selected) {
+              current = run;
+              render(current);
+            }
+            pollScene();
           } else $("selected").classList.add("hidden");
         } catch (e) {
           error(e.message);
@@ -677,8 +928,18 @@
       }
       function render(run) {
         $("selected").classList.remove("hidden");
-        $("run-title").textContent = "Red block generation";
-        $("run-status").textContent = labels[run.status] || run.status;
+        const preview = run.kind === "preview";
+        $("run-title").textContent = preview
+          ? "Environment preview"
+          : "Red block generation";
+        $("metrics").classList.toggle("hidden", preview);
+        $("progress").classList.toggle("hidden", preview);
+        $("progress-label").classList.toggle("hidden", preview);
+        $("stop").textContent = preview ? "Stop preview" : "Stop generation";
+        $("run-status").textContent =
+          preview && run.status === "complete"
+            ? "Preview ready"
+            : labels[run.status] || run.status;
         $("run-status").className = badge(run.status);
         $("run-message").textContent = run.message;
         const summary = run.summary || {},
@@ -692,7 +953,7 @@
         $("attempted").textContent = `${rows.length} / ${run.attempts}`;
         $("successful").textContent = successes;
         $("failed").textContent = failed;
-        $("progress").max = run.attempts;
+        $("progress").max = Math.max(1, run.attempts);
         if (
           run.status === "preparing" ||
           (run.status === "running" && !rows.length)
@@ -719,6 +980,138 @@
           )
           .join("");
       }
+      let sceneBusy = false,
+        sceneRun = null,
+        lastFrame = null;
+      const stageLabels = {
+        approach: "Approach",
+        descend: "Descend",
+        close: "Grasp",
+        lift: "Lift",
+        hold: "Hold",
+      };
+      function resetScene(identity) {
+        if (sceneRun === identity) return;
+        sceneRun = identity;
+        lastFrame = null;
+        for (const id of ["scene-camera", "wrist-camera"]) {
+          $(id).removeAttribute("src");
+          $(id).classList.add("hidden");
+        }
+        $("scene-placeholder").classList.remove("hidden");
+        $("wrist-placeholder").classList.remove("hidden");
+        $("scene-status").textContent = "Preparing";
+        $("scene-status").className = "status";
+        $("scene-stage").textContent = "Waiting for native cameras";
+        $("scene-step").textContent = "";
+        $("scene-age").textContent = "";
+      }
+      async function pollScene() {
+        const identity = selected;
+        if (!identity || sceneBusy) return;
+        resetScene(identity);
+        sceneBusy = true;
+        try {
+          const value = await api(
+            `/api/runs/${encodeURIComponent(identity)}/scene`,
+            { cache: "no-store" },
+          );
+          if (selected !== identity) return;
+          const frame = value.scene;
+          if (!frame) {
+            $("scene-context").textContent =
+              current?.id === identity && active.has(current.status)
+                ? "Preparing physics and cameras. The first real frame will appear here as soon as the environment is ready."
+                : "No live snapshot is available for this run. Preview the environment or inspect its saved recordings.";
+            return;
+          }
+          const age = Math.max(0, Date.now() / 1000 - frame.updated_at);
+          const running =
+            current?.id === identity && active.has(current.status);
+          const live = running && frame.phase === "running" && age < 2;
+          $("scene-status").textContent = live
+            ? "Live"
+            : frame.phase === "preview"
+              ? "Preview"
+              : running && frame.phase === "episode_complete"
+                ? "Preparing next episode"
+                : "Last frame";
+          $("scene-status").className = live ? "status success" : "status";
+          $("scene-age").textContent =
+            age < 1
+              ? "Updated just now"
+              : `${Math.floor(age)}s since last frame`;
+          const context = frame.diagnostics?.generation || {};
+          const stage = frame.diagnostics?.scenario?.behavior_stage;
+          $("scene-stage").textContent =
+            stageLabels[stage] || "Environment ready";
+          $("scene-step").textContent =
+            `Step ${frame.step}/${frame.max_steps} · ${frame.simulation_time.toFixed(2)}s simulation`;
+          $("scene-context").textContent =
+            context.kind === "preview"
+              ? `Native Panda scene · seed ${frame.seed}. Generate episodes to watch the scripted behavior.`
+              : `Episode ${context.episode}/${context.episodes} · ${context.split === "train" ? "Training" : "Validation"} · seed ${frame.seed}. Live preview; original frames stay in the recordings.`;
+          if (lastFrame !== frame.updated_at) {
+            for (const [name, id, placeholder] of [
+              ["agentview", "scene-camera", "scene-placeholder"],
+              ["robot0_eye_in_hand", "wrist-camera", "wrist-placeholder"],
+            ]) {
+              const url = frame.images[name];
+              if (
+                typeof url === "string" &&
+                url.startsWith("data:image/jpeg;base64,")
+              ) {
+                $(id).src = url;
+                $(id).classList.remove("hidden");
+                $(placeholder).classList.add("hidden");
+              }
+            }
+            lastFrame = frame.updated_at;
+            $("scene-panel").dataset.frame = String(frame.updated_at);
+          }
+        } catch (e) {
+          if (selected === identity) {
+            $("scene-status").textContent = "Waiting for update";
+            $("scene-status").className = "status";
+          }
+        } finally {
+          sceneBusy = false;
+        }
+      }
+      $("menu-button").onclick = () => {
+        const open = $("application-navigation").classList.toggle("open");
+        $("menu-button").setAttribute("aria-expanded", String(open));
+        $("menu-button").setAttribute(
+          "aria-label",
+          open ? "Close navigation" : "Open navigation",
+        );
+      };
+      for (const link of document.querySelectorAll("header nav a"))
+        link.onclick = () => {
+          $("application-navigation").classList.remove("open");
+          $("menu-button").setAttribute("aria-expanded", "false");
+          $("menu-button").setAttribute("aria-label", "Open navigation");
+          for (const item of document.querySelectorAll("header nav a"))
+            item.removeAttribute("aria-current");
+          link.setAttribute("aria-current", "page");
+        };
+      $("preview").onclick = async () => {
+        error("");
+        $("preview").disabled = true;
+        try {
+          const job = await api("/api/preview", {
+            method: "POST",
+            body: JSON.stringify({
+              camera_size: Number($("camera-size").value),
+            }),
+          });
+          selectRun(job.id);
+        } catch (e) {
+          error(e.message);
+          $("preview").disabled = false;
+        }
+      };
+      setInterval(pollScene, 150);
       $("generate-form").onsubmit = async (event) => {
         event.preventDefault();
         error("");

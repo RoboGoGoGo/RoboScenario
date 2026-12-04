@@ -34,6 +34,10 @@ def main(argv=None):
     generate.add_argument(
         "--dry-run", action="store_true", help="Validate only; no simulator or writes"
     )
+    generate.add_argument(
+        "--live-output", type=Path, help="Publish native camera/state updates here"
+    )
+    generate.add_argument("--realtime", action="store_true", help="Pace controls for live viewing")
     inspect = sub.add_parser("inspect", help="Verify a job's recordings and print its summary")
     inspect.add_argument("directory", type=Path)
     export = sub.add_parser("export-policy", help="Create the native RoboPolicy dataset index")
@@ -86,7 +90,13 @@ def main(argv=None):
             else:
                 from .generate import generate
 
-                result = generate(scenario, args.output, report=args.report)
+                result = generate(
+                    scenario,
+                    args.output,
+                    report=args.report,
+                    live_output=args.live_output,
+                    realtime=args.realtime,
+                )
                 if result["errors"]:
                     print(json.dumps(result, indent=2))
                     return 1

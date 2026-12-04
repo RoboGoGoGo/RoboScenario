@@ -12,7 +12,7 @@ def main():
         sys.exit("Use Python 3.12 or 3.11; the pinned simulator needs NumPy 1.26.")
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root / "src"))
-    from roboscenario.runtime import local_sources
+    from roboscenario.runtime import local_sources, refresh_sources, source_signature
 
     environment = root / ".venv-launcher"
     python = environment / "bin/python"
@@ -21,8 +21,7 @@ def main():
     signature = hashlib.sha256((root / "pyproject.toml").read_bytes())
     signature.update(Path(__file__).read_bytes())
     overrides, sources = local_sources(root, cache)
-    for source in sources:
-        signature.update((source / "pyproject.toml").read_bytes())
+    signature.update(source_signature(sources).encode())
     marker = environment / ".roboscenario-installed"
     env = {
         **os.environ,
@@ -58,8 +57,7 @@ def main():
                     str(root),
                     *overrides,
                 ]
-                for source in sources:
-                    command.extend(["--editable", str(source)])
+                command += refresh_sources(sources)
                 subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, env=env)
             marker.write_text(signature.hexdigest())
     except (OSError, subprocess.CalledProcessError) as error:

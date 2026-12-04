@@ -131,8 +131,8 @@ separate from policy inputs.
 Implement a no-seed Panda red-block lift through existing robosuite physics:
 approach → descend → close → lift → hold, with sampled initial scene and behavior
 parameters, native actions, RGB/proprioception and sidecar provenance. Keep failure
-episodes. Validate native episode reload and the RoboPolicy dataset loader. Make a
-RoboGoGoGo offline inspection report available from the generated run.
+episodes. Validate native episode reload and the RoboPolicy dataset loader. Publish native live camera updates and make a
+RoboGoGoGo inspection report available from the generated run.
 
 This is an execution/data-contract qualification. Next measure downstream learning
 under a declared budget, then add placement/composition and independently qualify

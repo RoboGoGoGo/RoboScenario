@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11,<3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-dependencies = ["numpy>=1.26,<3", "robogogogo @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@5901bbd676382a394e84d6cc5cc2749e9923d938"]
+dependencies = ["numpy>=1.26,<3", "robogogogo @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@25846b196d4823769b99b23c1ed199fa24a911d0"]
 
 [project.optional-dependencies]
 sim = ["robosuite==1.5.2", "mujoco==3.3.7", "numpy==1.26.4"]

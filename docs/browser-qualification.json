@@ -2,7 +2,7 @@
   "schema": "roboscenario-browser-qualification-v1",
   "date": "2026-12-04",
   "platform": "Linux x86_64, Python 3.12.16, EGL, managed launcher and separate managed simulation environment",
-  "app_setup": "Fresh isolated app environment created by ./roboscenario --check; automatic editable public sibling overrides",
+  "app_setup": "Fresh isolated app environment created by ./roboscenario --check with public sibling source overrides (dependency copies; RoboScenario itself editable)",
   "simulation_setup": "First browser generation created and installed its own simulation environment; no manual simulator preparation",
   "commands": [
     "make roboscenario/run",
@@ -51,5 +51,6 @@
     "One recipe/robot/controller; same-family layout variations",
     "Existing data-contract tests retained; no new learned-policy result",
     "Standalone public dependency branch inspected; fresh install qualification used sibling workspace source overrides"
-  ]
+  ],
+  "stage": "Historical first browser implementation; current live-view evidence is in live-qualification.json"
 }

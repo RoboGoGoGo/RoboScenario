@@ -32,11 +32,25 @@ to activate a virtual environment, install a simulator by hand, or clone
 RoboGoGoGo/RoboPolicy separately. First app setup needs network access and may
 take several minutes. Python 3.12 (or 3.11), or `uv`, must be available.
 
-1. Keep the starter scenario **Pick up the red block**.
+1. Keep the starter scenario **Pick up the red block** and select **Preview environment**
+   to see the native scene and wrist cameras. This creates no training episodes.
 2. Choose the training and validation episode counts, then **Generate episodes**.
-3. Watch setup and progress, then select **Inspect recordings** or download episodes.
+3. Watch the robot move live through approach, grasp, lift and hold. Then select
+   **Inspect recordings** or download the episodes.
 
-Only the first generation prepares the separate simulator environment. The app
+The robot viewport shows both cameras, the behavior stage, episode/seed, step and
+simulation time during generation. A stale or finished frame is labelled **Last
+frame**, and the snapshot survives refresh. Browser runs pace native controls for
+watchable real-time motion; headless generation remains unpaced unless requested.
+A slow simulator can run below real-time speed. Preview JPEGs are throttled for
+viewing; original lossless frames remain recorded at the declared control rate.
+
+RoboScenario uses RoboGoGoGo's packaged dark theme, exact DM Sans/IBM Plex Mono
+fonts, semantic colors, navigation and control styling. These are shared resources
+from the public dependency, with local font files and licenses, rather than a
+separate palette or a font CDN.
+
+The first preview or generation prepares the separate simulator environment. The app
 shows queued/setup/generating/finished/error/stopped states, active-run count,
 attempts, successes, failures and a run log. **Stop generation** preserves completed
 and available partial recordings. Your runs survive app restarts; interrupted runs
@@ -53,7 +67,10 @@ make setup                        # Prepare the app without starting a server
 ./roboscenario --workspace /path/to/my-workspace
 ```
 
-A matching server/workspace is reused on repeated launches. An occupied port
+A matching server/workspace is reused on repeated launches. After updating
+application code, stop the old terminal with Ctrl+C and launch again to load the
+new backend. The launcher refreshes changed local dependency copies, including
+shared styles, while preserving generation data. An occupied port
 belonging to another app is reported clearly. The service binds to loopback.
 App dependencies stay in `.venv-launcher/`; default browser jobs, cache and the
 separate simulator stay under ignored `runs/workspace/`. Existing robot runtimes
@@ -110,8 +127,9 @@ For explicit source-controlled scenario settings:
 ./roboscenario generate --config examples/red-block.json --output runs/experiment --report
 ```
 
-The default job attempts **two training layouts and one validation layout** at
-128×128 RGB from `agentview` and `robot0_eye_in_hand`, at 20 Hz, with at most
+The default job attempts **two training layouts and one validation layout**.
+The browser defaults to 256×256 RGB; direct commands and the example JSON default
+to 128×128. Both record `agentview` and `robot0_eye_in_hand` at 20 Hz, with at most
 220 transitions per attempt. Edit the explicit seeds and limits in the JSON;
 there is no infinite retry-until-success loop. Scene variations use the native
 seeded object placement/yaw/size and robot initialization. Behavior variations

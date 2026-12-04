@@ -17,6 +17,11 @@ def create_app(workspace, *, checkout=None):
     from fastapi.responses import FileResponse, HTMLResponse
     from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+    if not files("robogogogo").joinpath("design/base.css").is_file():
+        raise ValueError(
+            "RoboGoGoGo's shared UI assets are missing. Relaunch ./roboscenario "
+            "from the updated checkout to refresh its managed dependencies."
+        )
     jobs = Workspace(workspace, checkout=checkout)
 
     @asynccontextmanager
@@ -60,6 +65,37 @@ def create_app(workspace, *, checkout=None):
     def home():
         return files("roboscenario").joinpath("web.html").read_text()
 
+    @app.get("/assets/design/{name:path}")
+    def design_asset(name: str):
+        from fastapi.responses import Response
+
+        root = files("robogogogo").joinpath("design")
+        allowed = {"base.css", "fonts.json"}
+        allowed.update(
+            "fonts/" + item.name
+            for item in root.joinpath("fonts").iterdir()
+            if item.name.endswith((".woff2", "-OFL.txt"))
+        )
+        if name not in allowed:
+            raise HTTPException(404, "Design asset not found")
+        asset = root.joinpath(*name.split("/"))
+        media = (
+            "text/css"
+            if name.endswith(".css")
+            else "font/woff2"
+            if name.endswith(".woff2")
+            else "text/plain"
+        )
+        return Response(asset.read_bytes(), media_type=media, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/favicon.svg")
+    def favicon():
+        from fastapi.responses import Response
+
+        return Response(
+            files("robogogogo").joinpath("web/favicon.svg").read_bytes(), media_type="image/svg+xml"
+        )
+
     @app.get("/api/app")
     def identity():
         return {"product": "roboscenario", "workspace": str(Path(workspace).resolve())}
@@ -74,6 +110,25 @@ def create_app(workspace, *, checkout=None):
             return jobs.submit(value)
         except (ValueError, TypeError) as error:
             raise HTTPException(400, str(error)) from error
+
+    @app.post("/api/preview", status_code=202)
+    def preview(value: dict):
+        try:
+            return jobs.submit(value, preview=True)
+        except (ValueError, TypeError) as error:
+            raise HTTPException(400, str(error)) from error
+
+    @app.get("/api/runs/{identity}/scene")
+    def scene(identity: str):
+        from fastapi.responses import JSONResponse
+
+        try:
+            value = jobs.scene(identity)
+        except KeyError as error:
+            raise HTTPException(404, "Run not found") from error
+        except (OSError, ValueError) as error:
+            raise HTTPException(503, "Live camera update is temporarily unavailable") from error
+        return JSONResponse({"scene": value}, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/runs/{identity}")
     def run(identity: str):

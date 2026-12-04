@@ -12,7 +12,7 @@ def test_standalone_source_uses_public_dependency_pins(tmp_path):
     assert local_sources(tmp_path / "RoboScenario", cache) == ([], [])
 
 
-def test_workspace_override_is_explicit_and_editable(tmp_path):
+def test_workspace_override_uses_explicit_public_sibling_sources(tmp_path):
     checkout = tmp_path / "roboscenario"
     cache = tmp_path / "cache"
     cache.mkdir()
@@ -45,3 +45,19 @@ def test_cli_setup_does_not_start_server_or_create_workspace(tmp_path, capsys):
     assert main(["--workspace", str(tmp_path / "absent"), "--check"]) == 0
     assert "8766" in capsys.readouterr().out
     assert not (tmp_path / "absent").exists()
+
+
+def test_shared_asset_edits_invalidate_local_dependency_copies(tmp_path):
+    from roboscenario.runtime import refresh_sources, source_signature
+
+    core = tmp_path / "robogogogo"
+    design = core / "src/robogogogo/design"
+    design.mkdir(parents=True)
+    (core / "pyproject.toml").write_text("[project]\n")
+    css = design / "base.css"
+    css.write_text(":root { --accent: blue; }")
+    before = source_signature([core])
+    css.write_text(":root { --accent: green; }")
+    assert before != source_signature([core])
+    assert "--refresh-package" in refresh_sources([core])
+    assert "--reinstall-package" in refresh_sources([core])

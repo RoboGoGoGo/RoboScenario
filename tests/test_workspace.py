@@ -143,9 +143,56 @@ def test_local_http_page_and_request_origin(tmp_path):
         with pytest.raises(urllib.error.HTTPError) as error:
             urllib.request.urlopen(request)
         assert error.value.code == 400
+        with urllib.request.urlopen(base + "/assets/design/base.css") as response:
+            from importlib.resources import files
+
+            assert response.read() == files("robogogogo").joinpath("design/base.css").read_bytes()
+            assert response.headers.get_content_type() == "text/css"
+        with urllib.request.urlopen(
+            base + "/assets/design/fonts/dm-sans-latin-400-normal.woff2"
+        ) as response:
+            assert response.headers.get_content_type() == "font/woff2"
+            assert response.read(4) == b"wOF2"
         assert not app.state.jobs.list()
     finally:
         server.should_exit = True
         worker.join(10)
         listener.close()
     assert not worker.is_alive()
+
+
+def test_live_scene_snapshot_uses_shared_contract_and_preserves_completed_view(tmp_path):
+    folder = tmp_path / "jobs" / ("b" * 32)
+    folder.mkdir(parents=True)
+    (folder / "job.json").write_text(
+        json.dumps({"id": "b" * 32, "status": "complete", "created_at": 1})
+    )
+    manager = Workspace(tmp_path)
+    try:
+        assert manager.scene("b" * 32) is None
+        packet = {"schema": "robogogogo-live-scene-v1", "phase": "preview", "images": {}}
+        (folder / "scene.json").write_text(json.dumps(packet))
+        assert manager.scene("b" * 32) == packet
+        with pytest.raises(KeyError):
+            manager.scene("../unknown")
+        (folder / "scene.json").write_text(json.dumps({"schema": "unsupported"}))
+        with pytest.raises(ValueError, match="Unsupported live scene"):
+            manager.scene("b" * 32)
+    finally:
+        manager.close()
+
+
+def test_preview_is_not_counted_as_dataset_generation(tmp_path, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("Stop before native setup in this unit check")
+
+    monkeypatch.setattr("roboscenario.workspace.ensure_simulator", broken)
+    manager = Workspace(tmp_path)
+    try:
+        job = manager.submit({"camera_size": 256}, preview=True)
+        assert job["kind"] == "preview" and job["attempts"] == 0
+        result = wait_job(manager, job["id"])
+        assert result["status"] == "error"
+        assert not (manager.runs / job["id"] / "data").exists()
+    finally:
+        manager.close()

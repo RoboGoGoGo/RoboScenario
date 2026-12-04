@@ -92,9 +92,23 @@ class Workspace:
             job["log"] = ""
         return job
 
-    def submit(self, value):
+    def scene(self, identity):
+        with self.lock:
+            if identity not in self.jobs:
+                raise KeyError("Run not found")
+        path = self.runs / identity / "scene.json"
+        if not path.is_file():
+            return None
+        if path.is_symlink() or path.stat().st_size > 2_000_000:
+            raise ValueError("Invalid live scene")
+        value = json.loads(path.read_text())
+        if value.get("schema") != "robogogogo-live-scene-v1":
+            raise ValueError("Unsupported live scene")
+        return value
+
+    def submit(self, value, *, preview=False):
         # Keep the normal UI to a single recipe and sensible, reproducible split defaults.
-        allowed = {"train_count", "validation_count", "camera_size"}
+        allowed = {"camera_size"} if preview else {"train_count", "validation_count", "camera_size"}
         if set(value) - allowed:
             raise ValueError("Unsupported generation options")
         train, validation = value.get("train_count", 2), value.get("validation_count", 1)
@@ -103,7 +117,7 @@ class Workspace:
         scenario = Scenario(
             train_seeds=tuple(range(train)),
             validation_seeds=tuple(range(100000, 100000 + validation)),
-            camera_size=value.get("camera_size", 128),
+            camera_size=value.get("camera_size", 256),
         )
         with self.lock:
             if self.closed:
@@ -123,7 +137,8 @@ class Workspace:
                 "message": "Waiting to start",
                 "scenario": scenario.to_dict(),
                 "origin": "user",
-                "attempts": train + validation,
+                "attempts": 0 if preview else train + validation,
+                "kind": "preview" if preview else "generation",
                 "finished_at": None,
             }
             self.jobs[identity] = job
@@ -199,27 +214,44 @@ class Workspace:
             self._update(
                 identity,
                 status="running",
-                message="Generating native robot episodes and recording both cameras.",
+                message="Loading the native scene and cameras…"
+                if self.jobs[identity].get("kind") == "preview"
+                else "Generating episodes. Watch the native cameras below.",
             )
-            self._command(
-                identity,
-                [
-                    python,
-                    "-m",
-                    "roboscenario",
-                    "generate",
-                    "--config",
-                    str(folder / "config.json"),
-                    "--output",
-                    str(folder / "data"),
-                    "--report",
-                ],
-            )
-            self._update(
-                identity,
-                status="complete",
-                message="Generation finished. Inspect task outcomes below.",
-            )
+            if self.jobs[identity].get("kind") == "preview":
+                self._command(
+                    identity,
+                    [
+                        python,
+                        "-m",
+                        "roboscenario.preview",
+                        "--config",
+                        str(folder / "config.json"),
+                        "--output",
+                        str(folder / "scene.json"),
+                    ],
+                )
+                message = "Environment preview ready. Generate episodes to watch the robot move."
+            else:
+                self._command(
+                    identity,
+                    [
+                        python,
+                        "-m",
+                        "roboscenario",
+                        "generate",
+                        "--config",
+                        str(folder / "config.json"),
+                        "--output",
+                        str(folder / "data"),
+                        "--report",
+                        "--live-output",
+                        str(folder / "scene.json"),
+                        "--realtime",
+                    ],
+                )
+                message = "Generation finished. The last camera frame and recordings are available."
+            self._update(identity, status="complete", message=message)
         except Cancelled:
             self._update(
                 identity,

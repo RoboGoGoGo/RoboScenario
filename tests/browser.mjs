@@ -22,7 +22,7 @@ try {
   await page
     .getByRole("heading", { name: "Program a task. Generate experience." })
     .waitFor();
-  await page.getByText("No generation running", { exact: true }).waitFor();
+  await page.getByLabel("No generation running", { exact: true }).waitFor();
   await page.screenshot({ path: join(output, "desktop.png"), fullPage: true });
   let id = process.env.ROBOSCENARIO_TEST_RUN;
   if (!id) {

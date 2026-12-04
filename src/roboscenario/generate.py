@@ -30,7 +30,7 @@ def program_digest():
     }
 
 
-def generate(scenario, output, *, report=False):
+def generate(scenario, output, *, report=False, live_output=None, realtime=False):
     from robogogogo.workbench import contracts, episodes, robosuite_backend
     from robogogogo.workbench.episodes import Episode, EpisodeWriter
 
@@ -39,6 +39,11 @@ def generate(scenario, output, *, report=False):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     started = time.perf_counter()
+    publisher = None
+    if live_output is not None:
+        from robogogogo.workbench.live import ScenePublisher
+
+        publisher = ScenePublisher(live_output)
     provenance = {
         "schema": "roboscenario-provenance-v1",
         "version": __version__,
@@ -53,6 +58,8 @@ def generate(scenario, output, *, report=False):
         "teacher_uses_privileged_state": True,
         "learner_inputs": "named RGB cameras and robot EEF pose/gripper state; no object pose",
         "seed_demonstrations": 0,
+        "realtime_pacing": realtime,
+        "live_preview": live_output is not None,
         "split_rule": "Distinct episode/layout seeds; same task and object family. No cross-task claim.",
         "complete": False,
     }
@@ -71,7 +78,8 @@ def generate(scenario, output, *, report=False):
     write_json(output / "summary.json", summary)
     interrupted = None
     try:
-        for split, seed in scenario.attempts():
+        attempts = list(scenario.attempts())
+        for episode_index, (split, seed) in enumerate(attempts, start=1):
             env, writer = None, None
             trial_started = time.perf_counter()
             row = {
@@ -110,6 +118,22 @@ def generate(scenario, output, *, report=False):
                     policy={"name": "roboscenario-script", "runtime": runtime},
                 )
                 print(f"[generate] {split} seed={seed}: native Panda ready", flush=True)
+                generation = {
+                    "episode": episode_index,
+                    "episodes": len(attempts),
+                    "split": split,
+                    "kind": "generation",
+                }
+                if publisher:
+                    publisher.publish(
+                        env.spec,
+                        observation,
+                        phase="ready",
+                        seed=seed,
+                        diagnostics={"generation": generation},
+                        force=True,
+                    )
+                clock = time.monotonic()
                 for _ in range(scenario.max_steps):
                     action, stage = program.act(observation.state)
                     action = env.spec.validate_action(action)
@@ -121,6 +145,30 @@ def generate(scenario, output, *, report=False):
                     row["success"] = result.success
                     row["validator"] = result.diagnostics["scenario"]
                     observation = result.observation
+                    if realtime:
+                        time.sleep(
+                            max(
+                                0,
+                                clock
+                                + row["steps"] / env.spec.config.control_hz
+                                - time.monotonic(),
+                            )
+                        )
+                    if publisher:
+                        publisher.publish(
+                            env.spec,
+                            observation,
+                            phase="episode_complete"
+                            if result.terminated or result.truncated
+                            else "running",
+                            step=row["steps"],
+                            seed=seed,
+                            action=action,
+                            reward=result.reward,
+                            success=result.success,
+                            diagnostics={**result.diagnostics, "generation": generation},
+                            force=result.terminated or result.truncated,
+                        )
                     if result.terminated or result.truncated:
                         row["status"] = "terminated" if result.terminated else "truncated"
                         break

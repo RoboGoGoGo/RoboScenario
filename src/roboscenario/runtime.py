@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlparse
 
 
 def local_sources(checkout, cache):
-    """Use editable public sibling packages in a workspace; standalone uses public pins."""
+    """Use public sibling package sources in a workspace; standalone uses public pins."""
     core = Path(checkout).parent / "robogogogo"
     sdk = core / "packages/robogogogo-sdk"
     if not all((path / "pyproject.toml").is_file() for path in (core, sdk)):
@@ -18,6 +18,32 @@ def local_sources(checkout, cache):
     overrides = Path(cache) / "local-packages.txt"
     overrides.write_text(f"robogogogo @ {core.as_uri()}\nrobogogogo-sdk @ {sdk.as_uri()}\n")
     return ["--overrides", str(overrides)], [core, sdk]
+
+
+def source_signature(sources):
+    """Local dependency copies must be refreshed when code or shared assets change."""
+    digest = hashlib.sha256()
+    for source in sources:
+        digest.update(str(source).encode())
+        digest.update((source / "pyproject.toml").read_bytes())
+        for path in sorted((source / "src").rglob("*")):
+            if (
+                path.is_file()
+                and "__pycache__" not in path.parts
+                and "web" not in path.relative_to(source).parts
+                and path.suffix in {".py", ".css", ".json", ".woff2", ".zip"}
+            ):
+                digest.update(str(path.relative_to(source)).encode())
+                digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def refresh_sources(sources):
+    flags = []
+    for source in sources:
+        name = "robogogogo-sdk" if source.name == "robogogogo-sdk" else "robogogogo"
+        flags += ["--reinstall-package", name, "--refresh-package", name]
+    return flags
 
 
 def package_source(checkout):
@@ -66,8 +92,7 @@ def ensure_simulator(workspace, *, checkout, run):
     if checkout:
         signature.update((Path(checkout) / "pyproject.toml").read_bytes())
     flags, siblings = local_sources(checkout, cache) if checkout else ([], [])
-    for sibling in siblings:
-        signature.update((sibling / "pyproject.toml").read_bytes())
+    signature.update(source_signature(siblings).encode())
     marker = root / ".roboscenario-installed"
     if not python.is_file():
         run([sys.executable, "-m", "uv", "venv", "--python", sys.executable, str(root)])
@@ -79,8 +104,7 @@ def ensure_simulator(workspace, *, checkout, run):
         else:
             command.append(requirement)
         command += flags
-        for sibling in siblings:
-            command.extend(["--editable", str(sibling)])
+        command += refresh_sources(siblings)
         run(command)
         marker.write_text(signature.hexdigest())
     return str(python)

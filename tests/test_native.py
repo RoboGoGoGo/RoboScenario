@@ -18,7 +18,9 @@ pytestmark = pytest.mark.skipif(
 @pytest.fixture(scope="module")
 def job(tmp_path_factory):
     output = tmp_path_factory.mktemp("roboscenario") / "job"
-    summary = generate(Scenario(camera_size=64), output, report=True)
+    summary = generate(
+        Scenario(camera_size=64), output, report=True, live_output=output.parent / "scene.json"
+    )
     assert summary["errors"] == 0
     export_policy_dataset(output)
     return output, summary
@@ -101,3 +103,28 @@ def test_tampered_archive_is_rejected(job):
         with pytest.raises(ValueError, match="Episode file changed"):
             export_policy_dataset(copied)
     assert json.loads(index.read_text())["complete"]
+
+
+def test_live_frames_are_native_and_recording_alignment_is_preserved(job):
+    import base64
+    import io
+
+    from PIL import Image
+    from robogogogo.workbench.episodes import Episode
+
+    output, summary = job
+    packet = json.loads((output.parent / "scene.json").read_text())
+    episode = Episode(output / summary["episodes"][-1]["episode"])
+    assert packet["schema"] == "robogogogo-live-scene-v1"
+    assert packet["phase"] == "episode_complete"
+    assert packet["seed"] == episode.manifest["seed"]
+    assert packet["step"] == episode.steps
+    assert packet["simulation_time"] == episode.data["timestamp"][-1]
+    assert packet["diagnostics"]["generation"]["episode"] == 3
+    assert packet["diagnostics"]["scenario"]["behavior_stage"] == "hold"
+    assert set(packet["images"]) == set(episode.spec.camera_shapes)
+    np.testing.assert_array_equal(packet["state"], episode.data["state"][-1])
+    for name, data in packet["images"].items():
+        assert data.startswith("data:image/jpeg;base64,")
+        with Image.open(io.BytesIO(base64.b64decode(data.split(",")[1]))) as image:
+            assert image.size == (64, 64) and image.mode == "RGB"
