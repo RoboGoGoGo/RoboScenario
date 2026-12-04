@@ -22,7 +22,7 @@ The new [world authoring](world-authoring.md) path adds bounded native worlds,
   and state/action contract parity. The original Lift tests remain intact.
 - A **three-test native follow-up passed** after moving physical validators into
   the public environment adapter, so scripted generation and reopened Core scenes
-  use the same success requirements. Final unit-only checks: **49 passed**, with
+  use the same success requirements. Final unit-only checks: **50 passed**, with
   seven explicitly opt-in native tests skipped in that separate run.
 - Both single-arm 8D/7D and dual-arm 16D/14D state/action datasets load in
   RoboPolicy. All three/four camera streams remain archived; the convenience
@@ -34,7 +34,8 @@ The new [world authoring](world-authoring.md) path adds bounded native worlds,
   mass, second-wrist selection, report delivery, reload/URL retention,
   invalid-world rejection and phone navigation passed without JavaScript errors.
   An additional expanded phone-editor check passed, including fixed tray mass
-  controls and no horizontal overflow. Preview frame counts are not a throughput
+  controls and no horizontal overflow. Real Ctrl+C shutdown and immediate
+  same-port restart also passed, with clean exit code 0. Preview frame counts are not a throughput
   benchmark.
 - The initial dual controller failed the rotated-handle validation seed 100000.
   Aligning the gripper's actual closing axis to each handle fixed that layout;

@@ -196,3 +196,22 @@ def test_preview_is_not_counted_as_dataset_generation(tmp_path, monkeypatch):
         assert not (manager.runs / job["id"] / "data").exists()
     finally:
         manager.close()
+
+
+def test_keyboard_shutdown_is_clean_and_listener_can_be_rebound(tmp_path, monkeypatch):
+    from roboscenario.web import serve
+
+    address = []
+
+    def interrupted(server, *, sockets):
+        address.append(sockets[0].getsockname())
+        assert sockets[0].getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR) == 1
+        # The actual ASGI server finishes lifespan cleanup before propagating Ctrl+C.
+        server.config.app.state.jobs.close()
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("uvicorn.Server.run", interrupted)
+    assert serve(port=0, workspace=tmp_path, no_browser=True) == 0
+    with socket.socket() as listener:
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(address[0])

@@ -20,7 +20,7 @@
       "skipped": 0
     },
     "unit_only_final": {
-      "passed": 49,
+      "passed": 50,
       "native_skipped": 7
     }
   },
@@ -451,6 +451,7 @@
         "retreat"
       ]
     },
-    "expanded_phone_editor": "passed, including fixed tray mass control and no horizontal overflow"
+    "expanded_phone_editor": "passed, including fixed tray mass control and no horizontal overflow",
+    "shutdown_and_same_port_restart": "passed twice with clean exit code 0"
   }
 }

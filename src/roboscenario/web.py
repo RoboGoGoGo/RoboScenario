@@ -191,6 +191,7 @@ def serve(*, port, workspace, checkout=None, no_browser=False):
     workspace = Path(workspace).expanduser().resolve()
     url = f"http://127.0.0.1:{port}/"
     listener = socket.socket()
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         listener.bind(("127.0.0.1", port))
     except OSError:
@@ -221,6 +222,8 @@ def serve(*, port, workspace, checkout=None, no_browser=False):
 
             threading.Thread(target=browser, daemon=True).start()
         server.run(sockets=[listener])
+        return 0
+    except KeyboardInterrupt:
         return 0
     except (ValueError, OSError) as error:
         print(f"RoboScenario: {error}", file=sys.stderr)
