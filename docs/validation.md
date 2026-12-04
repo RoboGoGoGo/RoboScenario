@@ -167,8 +167,9 @@ the original failed runs/logs were preserved locally rather than relabelled.
 
 ## Limits
 
-These are three same-family scene/layout trials, not an estimate of general
-performance. No policy was trained in this change, and there is no downstream
+The original Lift result covers three layouts, and the new workcell batch
+covers six layouts per recipe. These are small same-family scene/layout checks,
+not estimates of general performance. No policy was trained in this change, and there is no downstream
 learning, cross-task/cross-robot or sim-to-real result. The script receives
 privileged object state, while the learner inputs exclude it. Both task
 supervision and code authoring are human knowledge. This is not unsupervised
