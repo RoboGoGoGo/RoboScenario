@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from . import __version__
-from .scenario import INSTRUCTION, LiftProgram, sample_behavior
+from .scenario import sample_behavior
 
 
 def write_json(path, value):
@@ -26,7 +26,16 @@ def program_digest():
     # Hash the actual installed recipe/validator/job code, including uncommitted source edits.
     return {
         name: sha256(Path(__file__).with_name(name))
-        for name in ("scenario.py", "native.py", "generate.py")
+        for name in (
+            "scenario.py",
+            "native.py",
+            "generate.py",
+            "world.py",
+            "workcell.py",
+            "programs.py",
+            "bindings.py",
+            "validators.py",
+        )
     }
 
 
@@ -34,7 +43,7 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
     from robogogogo.workbench import contracts, episodes, robosuite_backend
     from robogogogo.workbench.episodes import Episode, EpisodeWriter
 
-    from .native import PandaLift
+    from .bindings import make_binding, make_program
 
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
@@ -84,9 +93,9 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
             trial_started = time.perf_counter()
             row = {
                 "task_index": 0,
-                "backend": "robosuite",
-                "task": "Lift",
-                "robots": ["Panda"],
+                "backend": scenario.task_config().backend,
+                "task": scenario.task_config().task,
+                "robots": list(scenario.task_config().robots),
                 "seed": seed,
                 "split": split,
                 "steps": 0,
@@ -98,12 +107,12 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
             }
             params = sample_behavior(seed)
             try:
-                env = PandaLift(scenario)
+                env = make_binding(scenario)
                 observation = env.reset(seed)
-                program = LiftProgram(env.initial_cube, params)
+                program = make_program(env, params)
                 runtime = {
                     "uses_privileged_state": True,
-                    "effective_instruction": INSTRUCTION,
+                    "effective_instruction": scenario.instruction,
                     "uses_instruction": False,
                     "recipe": scenario.recipe,
                     "source_sha256": provenance["source_sha256"],
@@ -117,7 +126,10 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
                     seed=seed,
                     policy={"name": "roboscenario-script", "runtime": runtime},
                 )
-                print(f"[generate] {split} seed={seed}: native Panda ready", flush=True)
+                print(
+                    f"[generate] {split} seed={seed}: {scenario.task_config().task} ready",
+                    flush=True,
+                )
                 generation = {
                     "episode": episode_index,
                     "episodes": len(attempts),
@@ -268,7 +280,7 @@ def export_policy_dataset(directory):
                 "sha256": row["episode_sha256"],
                 "split": row["split"],
                 "layout_seed": row["seed"],
-                "instruction": INSTRUCTION,
+                "instruction": episode.spec.config.instruction,
                 "steps": episode.steps,
                 "success": episode.summary()["success"],
             }
@@ -288,7 +300,8 @@ def export_policy_dataset(directory):
     manifest = {
         "schema": "robopolicy-dataset-v1",
         "complete": True,
-        "benchmark": "roboscenario-panda-red-block-lift-v1",
+        "benchmark": "roboscenario-"
+        + json.loads((directory / "scenario.json").read_text())["scenario"]["recipe"],
         "camera": "agentview",
         "episodes": rows,
         "contract": contract,

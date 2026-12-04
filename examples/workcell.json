@@ -1,0 +1,30 @@
+{
+  "schema": "roboscenario-job-v1",
+  "recipe": "workcell-pick-place-v1",
+  "train_seeds": [
+    0,
+    1
+  ],
+  "validation_seeds": [
+    100000
+  ],
+  "max_steps": 400,
+  "camera_size": 128,
+  "world": {
+    "schema": "roboscenario-world-v1",
+    "room": "lab",
+    "variation": 0.015,
+    "objects": [
+      {
+        "id": "milk_carton",
+        "kind": "milk",
+        "color": "blue",
+        "position": [
+          0.29,
+          -0.29
+        ],
+        "mass": 0.12
+      }
+    ]
+  }
+}

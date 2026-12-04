@@ -17,10 +17,19 @@ class Scenario:
     camera_size: int = 128
     schema: str = SCHEMA
     recipe: str = RECIPE
+    world: dict | None = None
 
     def __post_init__(self):
-        if self.schema != SCHEMA or self.recipe != RECIPE:
+        if self.schema != SCHEMA or self.recipe not in (
+            RECIPE,
+            "workcell-pick-place-v1",
+            "dual-panda-pot-lift-v1",
+        ):
             raise ValueError("Unsupported scenario schema or recipe")
+        if self.world is not None:
+            from .world import World
+
+            World.from_dict(self.world)
         seeds = (*self.train_seeds, *self.validation_seeds)
         if not self.train_seeds or not self.validation_seeds or not 2 <= len(seeds) <= 256:
             raise ValueError("Provide nonempty train/validation seeds, at most 256 attempts total")
@@ -30,8 +39,8 @@ class Scenario:
             raise ValueError("Train/validation seeds must be distinct and disjoint")
         if type(self.max_steps) is not int or not 1 <= self.max_steps <= 400:
             raise ValueError("max_steps must be an integer in [1, 400]")
-        if type(self.camera_size) is not int or self.camera_size not in (64, 128, 256):
-            raise ValueError("camera_size must be 64, 128 or 256")
+        if type(self.camera_size) is not int or self.camera_size not in (64, 128, 256, 512):
+            raise ValueError("camera_size must be 64, 128, 256 or 512")
 
     @classmethod
     def from_dict(cls, value):
@@ -51,19 +60,45 @@ class Scenario:
             for seed in seeds:
                 yield split, seed
 
+    @property
+    def instruction(self):
+        return {
+            RECIPE: INSTRUCTION,
+            "workcell-pick-place-v1": "Pick up the red block and place it inside the blue tray.",
+            "dual-panda-pot-lift-v1": "Use both Panda arms to lift and hold the two-handled pot level.",
+        }[self.recipe]
+
     def task_config(self):
         from robogogogo.workbench.contracts import TaskConfig
 
+        if self.recipe == RECIPE:
+            return TaskConfig(
+                "robosuite",
+                "Lift",
+                self.instruction,
+                robots=("Panda",),
+                control_hz=20,
+                max_steps=self.max_steps,
+                cameras=("agentview", "robot0_eye_in_hand"),
+                camera_size=(self.camera_size, self.camera_size),
+                kwargs={"state_mode": "eef", "policy_profile": "libero-osc"},
+            )
+        from .world import World, default_world
+
+        dual = self.recipe == "dual-panda-pot-lift-v1"
+        world = World.from_dict(self.world if self.world is not None else default_world(dual))
         return TaskConfig(
-            backend="robosuite",
-            task="Lift",
-            instruction=INSTRUCTION,
-            robots=("Panda",),
+            "roboscenario",
+            "DualPandaLift" if dual else "WorkcellPickPlace",
+            self.instruction,
+            robots=("Panda", "Panda") if dual else ("Panda",),
             control_hz=20,
             max_steps=self.max_steps,
-            cameras=("agentview", "robot0_eye_in_hand"),
+            cameras=("overview", "agentview", "robot0_eye_in_hand", "robot1_eye_in_hand")
+            if dual
+            else ("overview", "agentview", "robot0_eye_in_hand"),
             camera_size=(self.camera_size, self.camera_size),
-            kwargs={"state_mode": "eef", "policy_profile": "libero-osc"},
+            kwargs={"state_mode": "proprio" if dual else "eef", "world": world.to_dict()},
         )
 
 

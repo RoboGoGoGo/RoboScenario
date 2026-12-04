@@ -4,14 +4,14 @@ import argparse
 import json
 from pathlib import Path
 
-from .native import PandaLift
+from .bindings import make_binding
 from .scenario import Scenario
 
 
 def preview(scenario, output):
     from robogogogo.workbench.live import ScenePublisher
 
-    env = PandaLift(scenario)
+    env = make_binding(scenario)
     try:
         seed = scenario.train_seeds[0]
         observation = env.reset(seed)
@@ -23,7 +23,9 @@ def preview(scenario, output):
             diagnostics={"generation": {"kind": "preview"}},
             force=True,
         )
-        print("[preview] Native environment ready. Scene and wrist cameras published.", flush=True)
+        print(
+            "[preview] Native environment ready. All declared camera streams published.", flush=True
+        )
     finally:
         env.close()
 

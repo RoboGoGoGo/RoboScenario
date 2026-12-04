@@ -39,3 +39,6 @@ select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.setuptools.package-data]
 roboscenario = ["web.html"]
+
+[project.entry-points."robogogogo.environments"]
+roboscenario = "roboscenario.workcell:make_adapter"
