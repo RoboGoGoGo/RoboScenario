@@ -1,0 +1,456 @@
+{
+  "schema": "roboscenario-workcell-qualification-v1",
+  "date": "2026-12-04",
+  "scope": "Native scripted teachers, bounded authored workcells and data interoperability; no learned-policy result",
+  "implementation_commit": "bd742e0",
+  "runtime": {
+    "python": "3.12.16",
+    "robosuite": "1.5.2",
+    "mujoco": "3.3.7",
+    "numpy": "1.26.4",
+    "render_driver": "EGL"
+  },
+  "tests": {
+    "full_native_suite": {
+      "passed": 56,
+      "skipped": 0
+    },
+    "shared_validator_followup": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "unit_only_final": {
+      "passed": 49,
+      "native_skipped": 7
+    }
+  },
+  "recipes": [
+    {
+      "recipe": "workcell-pick-place-v1",
+      "attempted": 6,
+      "successful": 6,
+      "runtime_errors": 0,
+      "camera_size": 128,
+      "room": "warehouse",
+      "props": [
+        "milk",
+        "cereal",
+        "can"
+      ],
+      "source_sha256": {
+        "scenario.py": "a8b1372470881078bdca7eb4a5db1eeb32e7efd67f5eb71498de823588e50d20",
+        "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+        "generate.py": "fb712020d01f4f95859ef15905dcc08d6e409c77e74b09b5a4a0ca5739517029",
+        "world.py": "b670e8b1137fc3483ad8bc77fb6207a24da987d415b7567e3ba8fc45fb133486",
+        "workcell.py": "e3b01b6baf6ad25dcc57896c4e38578ac89a250b1c674fefc429e4e86d6353ab",
+        "programs.py": "864f370f1a12665355382a9bdb2ed659b811ecd3ab6e773eba126238a1107c83",
+        "bindings.py": "c0776c7a78411ce2578b51f5f46053d04f45543577b0b073b0ec440bf2e66c46"
+      },
+      "episodes": [
+        {
+          "seed": 0,
+          "split": "train",
+          "steps": 190,
+          "success": true,
+          "episode_sha256": "2fe3bce8e60b485cc9ea7e080ee07f88d01914598df3d4f98fbaae6a85d374f6",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17268943721829047,
+            "released": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009784489085962442,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 1.0102923676011171e-09,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.1307891533093521,
+              0.11992966804783176,
+              0.8301358003271676
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 1,
+          "split": "train",
+          "steps": 186,
+          "success": true,
+          "episode_sha256": "2f628186c49b47edce4c79721a8849d3b96ca1ac0ac7714a00f6e0ce79fd178b",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17222498007672002,
+            "released": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009784489138948214,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 2.8237146615093253e-10,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.13117565561215314,
+              0.11974165392518449,
+              0.8306914849179096
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 2,
+          "split": "train",
+          "steps": 200,
+          "success": true,
+          "episode_sha256": "d432e99e8d172d30a497c42eda0f344544f26417fe676128e18181cda9ba1c58",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17143806817532628,
+            "released": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009784489129991778,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 4.063177724654913e-10,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12972674714881183,
+              0.11961816809591613,
+              0.83105085792854
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100000,
+          "split": "validation",
+          "steps": 202,
+          "success": true,
+          "episode_sha256": "37457de4f9e113419287311b86de68f53e411694fca89a4e3dd3fdb56e7293e4",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.172608472311968,
+            "released": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009784489139250587,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 2.785597117676542e-10,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.13184641610694578,
+              0.11996546895099998,
+              0.8311539342236586
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100001,
+          "split": "validation",
+          "steps": 200,
+          "success": true,
+          "episode_sha256": "b515c1b4f13881568e89cbefc98e9c66a36f31972ea4a4313c02032bbd7c218c",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.1739950162423325,
+            "released": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009784489141538958,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 2.481355604185458e-10,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.13052204148533603,
+              0.11954914000578014,
+              0.8301184680515205
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100002,
+          "split": "validation",
+          "steps": 197,
+          "success": true,
+          "episode_sha256": "efbe6c6336073e2b0c02ee89bf6e7b7189544cdf4075b1a784edad5a46f3df19",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17441327225881176,
+            "released": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009784489138729213,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 2.8563458440317567e-10,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.13072898600863658,
+              0.12038886028130547,
+              0.8303808060103839
+            ],
+            "behavior_stage": "retreat"
+          }
+        }
+      ]
+    },
+    {
+      "recipe": "dual-panda-pot-lift-v1",
+      "attempted": 6,
+      "successful": 6,
+      "runtime_errors": 0,
+      "camera_size": 128,
+      "room": "warehouse",
+      "props": [
+        "milk",
+        "cereal",
+        "can"
+      ],
+      "source_sha256": {
+        "scenario.py": "a8b1372470881078bdca7eb4a5db1eeb32e7efd67f5eb71498de823588e50d20",
+        "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+        "generate.py": "fb712020d01f4f95859ef15905dcc08d6e409c77e74b09b5a4a0ca5739517029",
+        "world.py": "cf7d6c1e167180c207b3e38a2d200eba7b978520d65c123b690a9984408a9a32",
+        "workcell.py": "e3b01b6baf6ad25dcc57896c4e38578ac89a250b1c674fefc429e4e86d6353ab",
+        "programs.py": "864f370f1a12665355382a9bdb2ed659b811ecd3ab6e773eba126238a1107c83",
+        "bindings.py": "c0776c7a78411ce2578b51f5f46053d04f45543577b0b073b0ec440bf2e66c46"
+      },
+      "episodes": [
+        {
+          "seed": 0,
+          "split": "train",
+          "steps": 126,
+          "success": true,
+          "episode_sha256": "91d9318f95ab86d3bd3887bff91ff4df6d6372288c64de8e0b8bb9c24fdcb1ae",
+          "validator": {
+            "grasp_contacts": [
+              true,
+              true
+            ],
+            "upright_cosine": 0.9999955779738005,
+            "height_above_rest_m": 0.21629755275946844,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.010842473661854056,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              -0.0067698380624388885,
+              -0.019993783656079178,
+              1.0862975527594685
+            ],
+            "behavior_stage": "hold"
+          }
+        },
+        {
+          "seed": 1,
+          "split": "train",
+          "steps": 120,
+          "success": true,
+          "episode_sha256": "d4e8c78a4184a60776a8109b9b36d403a7fa5aa3fe5c372d6502ca04231ee747",
+          "validator": {
+            "grasp_contacts": [
+              true,
+              true
+            ],
+            "upright_cosine": 0.9999910178523489,
+            "height_above_rest_m": 0.21403659409886872,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.013335117587870192,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.00603926451946484,
+              0.016954396965103785,
+              1.0840365940988688
+            ],
+            "behavior_stage": "hold"
+          }
+        },
+        {
+          "seed": 2,
+          "split": "train",
+          "steps": 134,
+          "success": true,
+          "episode_sha256": "ed32397f0080d016e1a5c9c173489498d21629aa27484765f3e70fc619561ffa",
+          "validator": {
+            "grasp_contacts": [
+              true,
+              true
+            ],
+            "upright_cosine": 0.9999985142107222,
+            "height_above_rest_m": 0.21148353718788565,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.014139789630208843,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.01990742543502417,
+              0.011783868575749102,
+              1.0814835371878857
+            ],
+            "behavior_stage": "lift"
+          }
+        },
+        {
+          "seed": 100000,
+          "split": "validation",
+          "steps": 138,
+          "success": true,
+          "episode_sha256": "c792ff4efeea02e36944e2bc3907589dd4153993b734a1d2d7fa483b43d67e8d",
+          "validator": {
+            "grasp_contacts": [
+              true,
+              true
+            ],
+            "upright_cosine": 0.999972814862315,
+            "height_above_rest_m": 0.21191385331669427,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.014071137993351147,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              -0.012442760838710657,
+              0.016226298358526313,
+              1.0819138533166943
+            ],
+            "behavior_stage": "lift"
+          }
+        },
+        {
+          "seed": 100001,
+          "split": "validation",
+          "steps": 120,
+          "success": true,
+          "episode_sha256": "5f64c8d04594d613001ff501d1b7b56ce3f170c8c8756bff77029432df4daa99",
+          "validator": {
+            "grasp_contacts": [
+              true,
+              true
+            ],
+            "upright_cosine": 0.999995580994668,
+            "height_above_rest_m": 0.2156492432226627,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.011003501022800448,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.02217722464614085,
+              -0.006722194530174822,
+              1.0856492432226628
+            ],
+            "behavior_stage": "hold"
+          }
+        },
+        {
+          "seed": 100002,
+          "split": "validation",
+          "steps": 121,
+          "success": true,
+          "episode_sha256": "315fd8cf6054eaccc8d66842ac93879c07f6b16f7f8ade8dd2d1ce3d5a706e00",
+          "validator": {
+            "grasp_contacts": [
+              true,
+              true
+            ],
+            "upright_cosine": 0.999993480220114,
+            "height_above_rest_m": 0.2186394682372111,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.009840921930860565,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              -0.019851059172809007,
+              0.005811516476108844,
+              1.0886394682372111
+            ],
+            "behavior_stage": "hold"
+          }
+        }
+      ]
+    }
+  ],
+  "asset_types": 11,
+  "learner": {
+    "single_state_actions": [
+      8,
+      7
+    ],
+    "dual_state_actions": [
+      16,
+      14
+    ],
+    "splits": [
+      "train",
+      "validation"
+    ],
+    "rgb_camera": "agentview",
+    "all_streams_archived": true
+  },
+  "package": {
+    "wheel_and_sdist": "built",
+    "outside_checkout_plugin_smoke": "passed both recipes, including independent one-step failure",
+    "existing_native_dependencies_used": true
+  },
+  "exploration": {
+    "rotated_handle_seed": 100000,
+    "initial_dual_failure_retained": true,
+    "fix": "Align actual gripper closing X axis to native pot handle cross-axis before descending"
+  },
+  "limits": [
+    "Privileged authored teacher, not learned or unsupervised",
+    "Same task/robot families; no cross-robot or sim-to-real result",
+    "Props are physical context; no universal object/task solver",
+    "Current learner convenience loader selects one camera",
+    "No automatic RoboGoGoGo browser catalog or Runs registration"
+  ],
+  "browser": {
+    "schema": "roboscenario-workcell-browser-v1",
+    "status": "passed",
+    "checks": [
+      "Asset palette, native mass, keyboard/pointer placement, world JSON save/load and server validation",
+      "512px native dual-arm overview and second wrist camera; preview creates no episodes",
+      "Live two-arm native generation and recording, both independent physical successes, final frame and URL retained after reload",
+      "Single-arm pick/transport/release completes; report served; invalid overlapping world creates no run",
+      "Phone navigation, no horizontal overflow and no JavaScript errors"
+    ],
+    "dual": {
+      "id": "b2de26b9da4644f49a8305a730af109a",
+      "steps": [
+        126,
+        138
+      ],
+      "observedFrames": 130,
+      "stages": [
+        "approach",
+        "descend",
+        "close",
+        "lift",
+        "hold"
+      ]
+    },
+    "single": {
+      "id": "b0b2ff42e9b84f118f636edf4153a41e",
+      "steps": [
+        190,
+        202
+      ],
+      "observedFrames": 120,
+      "stages": [
+        "approach",
+        "descend",
+        "close",
+        "lift",
+        "carry",
+        "lower",
+        "release",
+        "retreat"
+      ]
+    },
+    "expanded_phone_editor": "passed, including fixed tray mass control and no horizontal overflow"
+  }
+}

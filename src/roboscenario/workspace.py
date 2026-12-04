@@ -107,17 +107,35 @@ class Workspace:
         return value
 
     def submit(self, value, *, preview=False):
-        # Keep the normal UI to a single recipe and sensible, reproducible split defaults.
-        allowed = {"camera_size"} if preview else {"train_count", "validation_count", "camera_size"}
+        from .catalog import RECIPES
+        from .world import World, default_world
+
+        common = {"camera_size", "recipe", "world", "seed"}
+        allowed = common if preview else common | {"train_count", "validation_count"}
         if set(value) - allowed:
             raise ValueError("Unsupported generation options")
         train, validation = value.get("train_count", 2), value.get("validation_count", 1)
         if any(type(n) is not int or not 1 <= n <= 128 for n in (train, validation)):
             raise ValueError("Choose 1–128 training and validation episodes (256 total maximum)")
+        recipe = value.get("recipe", "workcell-pick-place-v1")
+        definition = next((item for item in RECIPES if item["id"] == recipe), None)
+        if definition is None:
+            raise ValueError("Choose a supported scenario")
+        seed = value.get("seed", 0)
+        if type(seed) is not int or not 0 <= seed < 90000:
+            raise ValueError("Layout seed must be an integer in [0, 90000)")
+        world = (
+            World.from_dict(value.get("world", default_world())).to_dict()
+            if definition["world_editor"]
+            else None
+        )
         scenario = Scenario(
-            train_seeds=tuple(range(train)),
-            validation_seeds=tuple(range(100000, 100000 + validation)),
+            train_seeds=tuple(range(seed, seed + train)),
+            validation_seeds=tuple(range(100000 + seed, 100000 + seed + validation)),
             camera_size=value.get("camera_size", 256),
+            recipe=recipe,
+            world=world,
+            max_steps=definition["max_steps"],
         )
         with self.lock:
             if self.closed:
@@ -139,6 +157,7 @@ class Workspace:
                 "origin": "user",
                 "attempts": 0 if preview else train + validation,
                 "kind": "preview" if preview else "generation",
+                "label": definition["name"],
                 "finished_at": None,
             }
             self.jobs[identity] = job
@@ -160,7 +179,7 @@ class Workspace:
             "UV_CACHE_DIR": os.environ.get("UV_CACHE_DIR", str(self.root / "cache/uv")),
             "UV_PYTHON_INSTALL_DIR": str(self.root / "cache/python"),
         }
-        # Source overrides are editable; no PYTHONPATH or environment mutation is needed.
+        # The managed runtime owns its dependency copies and editable scenario source.
         with (folder / "run.log").open("a") as log:
             with self.lock:
                 if identity in self.cancelled:

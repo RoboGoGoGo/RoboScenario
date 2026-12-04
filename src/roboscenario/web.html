@@ -130,7 +130,7 @@
       }
       .fields {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
       }
       label {
@@ -392,7 +392,7 @@
       }
       .cameras {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
         gap: 14px;
       }
       figure {
@@ -557,6 +557,95 @@
           font-size: 20px;
         }
       }
+      .world-toolbar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 12px 0;
+      }
+      .world-toolbar .secondary {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+      .asset-row {
+        border: 1px solid var(--stroke);
+        border-radius: 6px;
+        padding: 10px;
+        margin: 8px 0;
+        background: var(--surface-1);
+      }
+      .asset-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .asset-top strong {
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+      .asset-controls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .asset-controls input,
+      .asset-controls select {
+        padding: 7px;
+        font-size: 11px;
+      }
+      .asset-controls label {
+        font-size: 10px;
+        margin-bottom: 4px;
+      }
+      .remove-asset {
+        color: var(--danger);
+        font-size: 11px;
+        padding: 4px;
+      }
+      #world-map {
+        width: 100%;
+        aspect-ratio: 1;
+        background: var(--surface-0);
+        border: 1px solid var(--stroke);
+        border-radius: 7px;
+        touch-action: none;
+      }
+      #world-map [data-asset] {
+        cursor: grab;
+        outline-offset: 2px;
+      }
+      #world-note {
+        color: var(--accent-text);
+        font-size: 11px;
+        line-height: 1.6;
+      }
+      .recipe-description {
+        min-height: 45px;
+      }
+      .view-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .view-toolbar label {
+        margin: 0;
+      }
+      .view-toolbar select {
+        width: auto;
+        max-width: 100%;
+        font-size: 12px;
+        padding: 7px;
+      }
+      .camera-label {
+        font: 10px var(--mono);
+        color: var(--text-secondary);
+        margin-top: 8px;
+      }
     </style>
   </head>
   <body>
@@ -610,10 +699,15 @@
       <div class="layout" id="workspace-area">
         <section class="panel" aria-labelledby="scenario-title">
           <div class="eyebrow">1 · Choose your scenario</div>
+          <label for="recipe">Robot and task</label
+          ><select id="recipe" aria-label="Robot and task">
+            <option>Loading scenarios…</option>
+          </select>
           <div class="recipe">
-            <h2 id="scenario-title">Pick up the red block</h2>
-            <p>Panda arm · MuJoCo physics · 2 cameras</p>
-            <div class="stages">Approach → descend → grasp → lift → hold</div>
+            <h2 id="scenario-title">Workcell · Pick and place</h2>
+            <p id="recipe-meta">Native robots · MuJoCo physics</p>
+            <p id="recipe-description" class="recipe-description"></p>
+            <div class="stages" id="recipe-stages"></div>
           </div>
           <button class="secondary full" id="preview" type="button">
             Preview environment
@@ -621,6 +715,62 @@
           <p class="hint">
             Load the native scene first, or generate and watch it live.
           </p>
+          <details id="world-editor">
+            <summary>Build your world</summary>
+            <label for="room">Workspace</label
+            ><select id="room">
+              <option value="lab">Robotics lab</option>
+              <option value="warehouse">Warehouse workcell</option>
+            </select>
+            <label for="layout-seed">Layout seed</label
+            ><input
+              id="layout-seed"
+              type="number"
+              min="0"
+              max="89999"
+              value="0"
+            />
+            <div class="world-toolbar">
+              <button id="new-variation" class="secondary" type="button">
+                New variation</button
+              ><button id="reset-world" class="secondary" type="button">
+                Reset world
+              </button>
+            </div>
+            <label for="world-map"
+              >Table layout · drag props to place them</label
+            ><svg
+              id="world-map"
+              viewBox="0 0 400 400"
+              role="group"
+              aria-label="Table asset layout"
+            ></svg>
+            <p class="hint">
+              Metres in the table frame. The shaded centre is reserved for the
+              task.
+            </p>
+            <label for="asset-kind">Add a physical object</label
+            ><select id="asset-kind"></select
+            ><button class="secondary full" id="add-asset" type="button">
+              Add asset
+            </button>
+            <div id="asset-list"></div>
+            <div class="world-toolbar">
+              <button id="download-world" class="secondary" type="button">
+                Save world JSON</button
+              ><button id="import-world" class="secondary" type="button">
+                Load world JSON</button
+              ><input
+                id="world-file"
+                type="file"
+                accept="application/json,.json"
+                class="hidden"
+              />
+            </div>
+            <p id="world-note" role="status">
+              Preview or generate to apply your world.
+            </p>
+          </details>
           <form id="generate-form">
             <div class="eyebrow">2 · Generate a batch</div>
             <div class="fields">
@@ -655,13 +805,14 @@
               <summary>Recording settings</summary>
               <label for="camera-size">Camera resolution</label
               ><select id="camera-size">
-                <option value="256">256 × 256 · detailed recording</option>
+                <option value="256">256 × 256 · balanced recording</option>
+                <option value="512">512 × 512 · high detail</option>
                 <option value="128">128 × 128 · compact recording</option>
                 <option value="64">64 × 64 · small test</option>
               </select>
               <p class="hint">
-                Both cameras record lossless RGB at 20 Hz. Each attempt stops
-                after 220 control steps.
+                All enabled cameras record lossless RGB at 20 Hz. Each attempt
+                has the selected recipe's bounded step limit.
               </p>
             </details>
             <button class="primary full" id="generate" type="submit">
@@ -684,6 +835,15 @@
               <span id="scene-status" class="status">Not loaded</span>
             </div>
             <div class="live-body">
+              <div class="view-toolbar">
+                <label for="main-view">Main view</label
+                ><select id="main-view">
+                  <option value="overview">World overview</option></select
+                ><label for="detail-view">Detail view</label
+                ><select id="detail-view">
+                  <option value="robot0_eye_in_hand">Arm 1 wrist</option>
+                </select>
+              </div>
               <div class="cameras">
                 <figure>
                   <div class="camera">
@@ -697,7 +857,7 @@
                       ><span>Preview the environment or generate episodes</span>
                     </div>
                   </div>
-                  <figcaption>Panda · scene camera</figcaption>
+                  <figcaption id="main-camera-label">World overview</figcaption>
                 </figure>
                 <figure>
                   <div class="camera">
@@ -711,7 +871,7 @@
                       ><span>Original simulated camera observations</span>
                     </div>
                   </div>
-                  <figcaption>Panda · wrist camera</figcaption>
+                  <figcaption id="detail-camera-label">Arm 1 wrist</figcaption>
                 </figure>
               </div>
               <div class="live-detail">
@@ -797,9 +957,11 @@
                 <pre id="log">Waiting for the run to start.</pre>
               </details>
               <p class="note">
-                These are scripted demonstrations. Generation success measures
-                the program; learned-policy performance needs separate training
-                and evaluation.
+                <button type="button" class="secondary" id="reuse-scene">
+                  Use this scene</button
+                ><br />These are scripted demonstrations. Generation success
+                measures the program; learned-policy performance needs separate
+                training and evaluation.
               </p>
             </div>
           </div>
@@ -895,7 +1057,9 @@
           $("generate").disabled = running.length > 0;
           $("preview").disabled = running.length > 0;
           $("generate").textContent = running.length
-            ? "Generation in progress…"
+            ? running[0].kind === "preview"
+              ? "Preview loading…"
+              : "Generation in progress…"
             : "Generate episodes";
           $("run-count").textContent =
             `${runs.length} run${runs.length === 1 ? "" : "s"}`;
@@ -907,7 +1071,7 @@
             button.type = "button";
             button.className = "run-button";
             button.setAttribute("aria-current", String(run.id === selected));
-            button.innerHTML = `<span><span class="run-title">${run.kind === "preview" ? "Environment preview" : `Red block · ${run.attempts} episodes`}</span><span class="run-date" style="display:block">Your run · ${esc(new Date(run.created_at * 1000).toLocaleString())}</span></span><span class="${badge(run.status)}">${esc(run.kind === "preview" && run.status === "complete" ? "Preview ready" : labels[run.status] || run.status)}</span>`;
+            button.innerHTML = `<span><span class="run-title">${run.kind === "preview" ? "Environment preview" : `${esc(run.label || run.scenario?.recipe || "Robot scenario")} · ${run.attempts} episodes`}</span><span class="run-date" style="display:block">Your run · ${esc(new Date(run.created_at * 1000).toLocaleString())}</span></span><span class="${badge(run.status)}">${esc(run.kind === "preview" && run.status === "complete" ? "Preview ready" : run.kind === "preview" && run.status === "running" ? "Loading preview" : labels[run.status] || run.status)}</span>`;
             button.onclick = () => selectRun(run.id);
             $("run-list").append(button);
           }
@@ -931,7 +1095,7 @@
         const preview = run.kind === "preview";
         $("run-title").textContent = preview
           ? "Environment preview"
-          : "Red block generation";
+          : run.label || "Robot data generation";
         $("metrics").classList.toggle("hidden", preview);
         $("progress").classList.toggle("hidden", preview);
         $("progress-label").classList.toggle("hidden", preview);
@@ -939,7 +1103,9 @@
         $("run-status").textContent =
           preview && run.status === "complete"
             ? "Preview ready"
-            : labels[run.status] || run.status;
+            : preview && run.status === "running"
+              ? "Loading preview"
+              : labels[run.status] || run.status;
         $("run-status").className = badge(run.status);
         $("run-message").textContent = run.message;
         const summary = run.summary || {},
@@ -989,6 +1155,10 @@
         close: "Grasp",
         lift: "Lift",
         hold: "Hold",
+        carry: "Carry",
+        lower: "Lower",
+        release: "Release",
+        retreat: "Retreat",
       };
       function resetScene(identity) {
         if (sceneRun === identity) return;
@@ -1049,12 +1219,13 @@
             `Step ${frame.step}/${frame.max_steps} · ${frame.simulation_time.toFixed(2)}s simulation`;
           $("scene-context").textContent =
             context.kind === "preview"
-              ? `Native Panda scene · seed ${frame.seed}. Generate episodes to watch the scripted behavior.`
+              ? `${frame.robots.join(" + ")} · ${frame.task} · seed ${frame.seed}. Generate episodes to watch the scripted behavior.`
               : `Episode ${context.episode}/${context.episodes} · ${context.split === "train" ? "Training" : "Validation"} · seed ${frame.seed}. Live preview; original frames stay in the recordings.`;
           if (lastFrame !== frame.updated_at) {
+            updateCameraMenus(frame);
             for (const [name, id, placeholder] of [
-              ["agentview", "scene-camera", "scene-placeholder"],
-              ["robot0_eye_in_hand", "wrist-camera", "wrist-placeholder"],
+              [$("main-view").value, "scene-camera", "scene-placeholder"],
+              [$("detail-view").value, "wrist-camera", "wrist-placeholder"],
             ]) {
               const url = frame.images[name];
               if (
@@ -1101,10 +1272,9 @@
         try {
           const job = await api("/api/preview", {
             method: "POST",
-            body: JSON.stringify({
-              camera_size: Number($("camera-size").value),
-            }),
+            body: JSON.stringify({ ...draftRequest(), camera_size: 512 }),
           });
+          $("world-note").textContent = "World applied to this preview.";
           selectRun(job.id);
         } catch (e) {
           error(e.message);
@@ -1120,11 +1290,12 @@
           const job = await api("/api/runs", {
             method: "POST",
             body: JSON.stringify({
+              ...draftRequest(),
               train_count: Number($("train-count").value),
               validation_count: Number($("validation-count").value),
-              camera_size: Number($("camera-size").value),
             }),
           });
+          $("world-note").textContent = "World applied to this run.";
           selectRun(job.id);
         } catch (e) {
           error(e.message);
@@ -1140,6 +1311,341 @@
           error(e.message);
         }
       };
+      let catalog = null,
+        draftWorld = null;
+      const cameraNames = {
+        overview: "World overview",
+        agentview: "Task camera",
+        robot0_eye_in_hand: "Arm 1 wrist",
+        robot1_eye_in_hand: "Arm 2 wrist",
+      };
+      function updateCameraMenus(frame) {
+        const names = Object.keys(frame.images);
+        for (const [id, preferred] of [
+          ["main-view", names.includes("overview") ? "overview" : "agentview"],
+          ["detail-view", "robot0_eye_in_hand"],
+        ]) {
+          if ($(id).dataset.keys !== names.join("|")) {
+            const old = $(id).value;
+            $(id).replaceChildren(
+              ...names.map(
+                (name) => new Option(cameraNames[name] || name, name),
+              ),
+            );
+            $(id).value = names.includes(old) ? old : preferred;
+            $(id).dataset.keys = names.join("|");
+          }
+        }
+        $("main-camera-label").textContent =
+          cameraNames[$("main-view").value] || $("main-view").value;
+        $("detail-camera-label").textContent =
+          cameraNames[$("detail-view").value] || $("detail-view").value;
+      }
+      for (const id of ["main-view", "detail-view"])
+        $(id).onchange = () => {
+          lastFrame = null;
+          pollScene();
+        };
+      function dirty() {
+        $("world-note").textContent =
+          "Draft changed. Preview or generate to apply it.";
+        try {
+          localStorage.setItem(
+            "roboscenario:world:v1",
+            JSON.stringify({
+              recipe: $("recipe").value,
+              world: draftWorld,
+              seed: Number($("layout-seed").value),
+            }),
+          );
+        } catch {}
+      }
+      function draftRequest() {
+        return {
+          recipe: $("recipe").value,
+          world: draftWorld,
+          seed: Number($("layout-seed").value),
+          camera_size: Number($("camera-size").value),
+        };
+      }
+      function renderRecipe() {
+        const item = catalog.recipes.find(
+          (item) => item.id === $("recipe").value,
+        );
+        if (!item) return;
+        $("scenario-title").textContent = item.name;
+        $("recipe-meta").textContent =
+          `${item.robots} · MuJoCo physics · ${item.cameras} cameras`;
+        $("recipe-description").textContent = item.description;
+        $("recipe-stages").textContent = item.stages
+          .map((stage) => stageLabels[stage] || stage)
+          .join(" → ");
+        $("world-editor").classList.toggle("hidden", !item.world_editor);
+      }
+      function renderWorld() {
+        if (!draftWorld || !catalog) return;
+        $("room").value = draftWorld.room;
+        let grid = "";
+        for (let i = 0; i <= 400; i += 50)
+          grid += `<path d="M${i} 0V400M0 ${i}H400" stroke="var(--stroke)" stroke-width=".7"/>`;
+        let objects = "";
+        draftWorld.objects.forEach((obj, index) => {
+          const shape = catalog.assets[obj.kind],
+            x = (obj.position[0] + 0.4) * 500,
+            y = (0.4 - obj.position[1]) * 500,
+            color = catalog.colors[obj.color],
+            fill = `rgb(${color
+              .slice(0, 3)
+              .map((v) => Math.round(v * 255))
+              .join(",")})`;
+          const dims = shape.size;
+          objects += `<g data-asset="${index}" tabindex="0" role="button" aria-label="Move ${esc(obj.id)}"><${["sphere", "cylinder"].includes(obj.kind) ? `circle cx="${x}" cy="${y}" r="${dims[0] * 500}"` : `rect x="${x - dims[0] * 500}" y="${y - dims[1] * 500}" width="${dims[0] * 1000}" height="${dims[1] * 1000}"`} fill="${fill}" stroke="var(--text)" stroke-width="1"/><text x="${x}" y="${y + 4}" text-anchor="middle" fill="var(--canvas)" font-size="12" pointer-events="none">${index + 1}</text></g>`;
+        });
+        $("world-map").innerHTML =
+          grid +
+          '<rect x="95" y="80" width="210" height="240" fill="var(--accent-soft)" opacity=".7"/><text x="200" y="200" text-anchor="middle" fill="var(--accent-text)" font-size="12">Task workspace</text>' +
+          objects;
+        $("asset-list").innerHTML = draftWorld.objects
+          .map(
+            (obj, index) =>
+              `<div class="asset-row"><div class="asset-top"><strong>${index + 1}. ${esc(catalog.assets[obj.kind].name)}</strong><button class="remove-asset" type="button" data-remove="${index}" aria-label="Remove ${esc(obj.id)}">Remove</button></div><div class="asset-controls"><div><label>Color</label><select ${catalog.assets[obj.kind].textured ? 'disabled title="Native asset textures are preserved"' : ""} aria-label="${esc(obj.id)} color" data-index="${index}" data-field="color">${Object.keys(
+                catalog.colors,
+              )
+                .map(
+                  (name) =>
+                    `<option ${obj.color === name ? "selected" : ""}>${name}</option>`,
+                )
+                .join(
+                  "",
+                )}</select></div><div><label>Mass (kg)</label><input ${catalog.assets[obj.kind].dynamic ? "" : 'disabled title="Fixed fixtures have no dynamic mass"'} type="number" min=".01" max="1" step=".01" value="${obj.mass || 0.08}" data-index="${index}" data-field="mass" aria-label="${esc(obj.id)} mass"></div><div><label>X (m)</label><input type="number" step=".01" value="${obj.position[0].toFixed(3)}" data-index="${index}" data-field="x" aria-label="${esc(obj.id)} X"></div><div><label>Y (m)</label><input type="number" step=".01" value="${obj.position[1].toFixed(3)}" data-index="${index}" data-field="y" aria-label="${esc(obj.id)} Y"></div></div></div>`,
+          )
+          .join("");
+        for (const button of document.querySelectorAll("[data-remove]"))
+          button.onclick = () => {
+            draftWorld.objects.splice(Number(button.dataset.remove), 1);
+            renderWorld();
+            dirty();
+          };
+        for (const input of document.querySelectorAll("[data-field]"))
+          input.onchange = () => {
+            const obj = draftWorld.objects[Number(input.dataset.index)];
+            if (input.dataset.field === "color") obj.color = input.value;
+            else if (input.dataset.field === "mass")
+              obj.mass = Number(input.value);
+            else
+              obj.position[input.dataset.field === "x" ? 0 : 1] = Number(
+                input.value,
+              );
+            renderWorld();
+            dirty();
+          };
+      }
+      let dragging = null;
+      $("world-map").onpointerdown = (event) => {
+        const node = event.target.closest("[data-asset]");
+        if (node) {
+          dragging = Number(node.dataset.asset);
+          $("world-map").setPointerCapture(event.pointerId);
+          event.preventDefault();
+        }
+      };
+      $("world-map").onpointermove = (event) => {
+        if (dragging === null) return;
+        const rect = $("world-map").getBoundingClientRect(),
+          obj = draftWorld.objects[dragging];
+        obj.position = [
+          Math.round(
+            (((event.clientX - rect.left) / rect.width) * 0.8 - 0.4) * 100,
+          ) / 100,
+          Math.round(
+            (0.4 - ((event.clientY - rect.top) / rect.height) * 0.8) * 100,
+          ) / 100,
+        ];
+        renderWorld();
+        dirty();
+      };
+      $("world-map").onpointerup = () => {
+        dragging = null;
+      };
+      $("world-map").onpointercancel = () => {
+        dragging = null;
+      };
+      $("world-map").onkeydown = (event) => {
+        const node = event.target.closest("[data-asset]");
+        if (
+          !node ||
+          !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
+            event.key,
+          )
+        )
+          return;
+        event.preventDefault();
+        const i = Number(node.dataset.asset),
+          obj = draftWorld.objects[i],
+          axis = ["ArrowLeft", "ArrowRight"].includes(event.key) ? 0 : 1;
+        obj.position[axis] += ["ArrowRight", "ArrowUp"].includes(event.key)
+          ? 0.01
+          : -0.01;
+        renderWorld();
+        $("world-map").querySelector(`[data-asset="${i}"]`).focus();
+        dirty();
+      };
+      $("add-asset").onclick = () => {
+        if (draftWorld.objects.length >= 16) {
+          error("This workcell supports at most 16 authored props.");
+          return;
+        }
+        const slots = [
+          [0.3, -0.28],
+          [0.3, 0],
+          [0.3, 0.28],
+          [-0.3, -0.28],
+          [-0.3, 0],
+          [-0.3, 0.28],
+          [0, -0.31],
+          [0, 0.31],
+          [0.15, -0.31],
+          [-0.15, -0.31],
+          [0.15, 0.31],
+          [-0.15, 0.31],
+        ];
+        const kind = $("asset-kind").value;
+        const shape = catalog.assets[kind];
+        const margin = shape.dynamic ? draftWorld.variation : 0;
+        const pos = slots.find((point) => {
+          if (point.some((v, i) => Math.abs(v) + shape.size[i] + margin > 0.39))
+            return false;
+          if (
+            point.every(
+              (v, i) => Math.abs(v) < [0.21, 0.24][i] + shape.size[i] + margin,
+            )
+          )
+            return false;
+          return draftWorld.objects.every((obj) => {
+            const other = catalog.assets[obj.kind];
+            const otherMargin = other.dynamic ? draftWorld.variation : 0;
+            return point.some(
+              (v, i) =>
+                Math.abs(v - obj.position[i]) >=
+                shape.size[i] + other.size[i] + margin + otherMargin + 0.01,
+            );
+          });
+        });
+        if (!pos) {
+          error(
+            "No safe palette position remains. Move or remove a prop first.",
+          );
+          return;
+        }
+        let number = 1;
+        while (draftWorld.objects.some((obj) => obj.id === "asset_" + number))
+          number++;
+        draftWorld.objects.push({
+          id: "asset_" + number,
+          kind,
+          color: "purple",
+          position: pos.slice(),
+          mass: 0.08,
+        });
+        renderWorld();
+        dirty();
+      };
+      $("recipe").onchange = () => {
+        renderRecipe();
+        dirty();
+      };
+      $("room").onchange = () => {
+        draftWorld.room = $("room").value;
+        dirty();
+      };
+      $("layout-seed").onchange = dirty;
+      $("new-variation").onclick = () => {
+        const value = new Uint32Array(1);
+        crypto.getRandomValues(value);
+        $("layout-seed").value = value[0] % 89900;
+        dirty();
+      };
+      $("reset-world").onclick = () => {
+        draftWorld = structuredClone(catalog.default_world);
+        renderWorld();
+        dirty();
+      };
+      function download(name, value) {
+        const url = URL.createObjectURL(
+            new Blob([JSON.stringify(value, null, 2)], {
+              type: "application/json",
+            }),
+          ),
+          a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+      $("download-world").onclick = () =>
+        download("roboscenario-world.json", draftWorld);
+      $("import-world").onclick = () => $("world-file").click();
+      $("world-file").onchange = async () => {
+        try {
+          const file = $("world-file").files[0];
+          if (!file) return;
+          if (file.size > 100000)
+            throw Error("World JSON must be smaller than 100 KB");
+          const value = await api("/api/world/validate", {
+            method: "POST",
+            body: await file.text(),
+          });
+          draftWorld = value.world;
+          renderWorld();
+          dirty();
+          error("");
+        } catch (e) {
+          error(e.message);
+        } finally {
+          $("world-file").value = "";
+        }
+      };
+      $("reuse-scene").onclick = () => {
+        if (!current) return;
+        $("recipe").value = current.scenario.recipe;
+        if (current.scenario.world)
+          draftWorld = structuredClone(current.scenario.world);
+        $("layout-seed").value = current.scenario.train_seeds[0];
+        $("camera-size").value = current.scenario.camera_size;
+        renderRecipe();
+        renderWorld();
+        dirty();
+      };
+      api("/api/catalog")
+        .then((value) => {
+          catalog = value;
+          $("recipe").replaceChildren(
+            ...value.recipes.map((item) => new Option(item.name, item.id)),
+          );
+          $("recipe").value = value.default_recipe;
+          draftWorld = structuredClone(value.default_world);
+          try {
+            const saved = JSON.parse(
+              localStorage.getItem("roboscenario:world:v1") || "null",
+            );
+            if (
+              saved &&
+              value.recipes.some((item) => item.id === saved.recipe)
+            ) {
+              $("recipe").value = saved.recipe;
+              draftWorld = saved.world;
+              $("layout-seed").value = saved.seed;
+            }
+          } catch {}
+          $("asset-kind").replaceChildren(
+            ...Object.entries(value.assets).map(
+              ([id, item]) => new Option(item.name, id),
+            ),
+          );
+          renderRecipe();
+          renderWorld();
+        })
+        .catch((e) => error(e.message));
       api("/api/app")
         .then((info) => {
           $("workspace").textContent =

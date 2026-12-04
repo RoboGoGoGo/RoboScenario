@@ -32,18 +32,17 @@ to activate a virtual environment, install a simulator by hand, or clone
 RoboGoGoGo/RoboPolicy separately. First app setup needs network access and may
 take several minutes. Python 3.12 (or 3.11), or `uv`, must be available.
 
-1. Keep the starter scenario **Pick up the red block** and select **Preview environment**
-   to see the native scene and wrist cameras. This creates no training episodes.
-2. Choose the training and validation episode counts, then **Generate episodes**.
-3. Watch the robot move live through approach, grasp, lift and hold. Then select
-   **Inspect recordings** or download the episodes.
+1. Choose **Workcell · Pick and place** or **Dual Panda · Coordinated lift**.
+2. Open **Build your world** to add physical props, move them on the table plan,
+   change room/seed/properties, or save/load a world JSON.
+3. Select **Preview environment** for the native 512×512 3D overview and camera
+   views. It creates no dataset episodes. Both wrists are available for two arms.
+4. **Generate episodes**, watch the native robot move, then **Inspect recordings**.
 
-The robot viewport shows both cameras, the behavior stage, episode/seed, step and
-simulation time during generation. A stale or finished frame is labelled **Last
-frame**, and the snapshot survives refresh. Browser runs pace native controls for
-watchable real-time motion; headless generation remains unpaced unless requested.
-A slow simulator can run below real-time speed. Preview JPEGs are throttled for
-viewing; original lossless frames remain recorded at the declared control rate.
+Recording defaults to 256×256 lossless RGB at 20 Hz, selectable up to 512×512.
+Live JPEGs are throttled for viewing; the original synchronized frames remain in
+recordings. A finished/stale snapshot is marked **Last frame** and survives refresh.
+Browser controls are paced for watchable motion; slow hardware may lag.
 
 RoboScenario uses RoboGoGoGo's packaged dark theme, exact DM Sans/IBM Plex Mono
 fonts, semantic colors, navigation and control styling. These are shared resources
@@ -56,9 +55,9 @@ attempts, successes, failures and a run log. **Stop generation** preserves compl
 and available partial recordings. Your runs survive app restarts; interrupted runs
 are identified. Run links include `?run=…`, so refreshing keeps the selected run.
 
-The browser workspace is intentionally small. It generates this supported recipe;
-it does not replace RoboGoGoGo's general simulation workbench or RoboPolicy's
-training interface. No custom program editor is supplied yet.
+The workspace focuses on scene authoring and scripted data generation. It uses
+RoboGoGoGo's native execution/inspection and RoboPolicy's dataset contract.
+See [world authoring and robot bindings](docs/world-authoring.md) for exact scope.
 
 ```sh
 make run PORT=8767                 # Choose another port
@@ -81,33 +80,36 @@ The initial physics path is qualified on Linux with working EGL rendering.
 platforms/drivers require separate qualification. The generator downloads no model
 weights or robot datasets. Its simulator dependencies include their native assets.
 
-## First implemented path
+## Supported native programs
 
-A scripted **Panda picks up and holds a red block** in native robosuite/MuJoCo:
+| Recipe | Robot | What it does | Cameras |
+| --- | --- | --- | --- |
+| Workcell pick and place | Panda | Grasp red block, lift, transport to blue tray, release and retreat | Overview, task, wrist |
+| Coordinated pot lift | Two Pandas | Align to both handles, grasp together and hold the pot level | Overview, task, both wrists |
+| Original red-block lift | Panda | Compact original lift reference | Task, wrist |
 
-```text
-Approach → descend → close gripper → lift → hold
-                     ↓
-Native controller actions + two RGB cameras + robot state
-                     ↓
-Contact/height/settling validation + retained failures
-                     ↓
-RoboGoGoGo episode archives/report → RoboPolicy dataset index
-```
+The world palette includes **11 asset types**: six procedural shapes/fixtures and
+five textured grocery objects from the installed robosuite assets. Props have
+native collision geometry; dynamic props have mass/inertia. The editor keeps
+props within table bounds and outside the reserved task region. The overview
+shows robots, table, shelves and authored assets. Programs manipulate their
+declared target block/pot; adding a bottle does not create a bottle-picking skill.
 
-The teacher uses simulator object poses. Learner observations contain robot
-EEF pose/gripper state and named cameras; teacher-only object state is recorded
-as diagnostic/provenance data. The block moves through native contact dynamics,
-not mesh attachments or direct pose changes. Success requires native success,
-gripper contact and a lift of at least 10 cm at less than 3 cm/s for five
-consecutive control steps.
+Programs issue actual MuJoCo/robosuite controller actions. Objects move through
+contact dynamics. Independent outcomes require actual grasp/lift and settling;
+placement additionally requires release inside the goal, and bimanual lifting
+requires both grasps and an upright pot. These checks also apply when the saved
+scene is opened through the RoboGoGoGo environment plugin.
 
-**Early implementation:** one robot/task/controller pairing, not arbitrary
-scene authoring or an automatic universal task solver. Placement, bimanual
-behaviors, new assets, browser scenario editing and upstream planner providers
-are not implemented. Generated-data learning gains and sim-to-real transfer
-have not been established. See [research review](docs/review.md) for prior art
-and [local qualification](docs/validation.md) for measured evidence.
+**Local evidence:** six layouts for each new program completed successfully
+(12/12 attempts) with physical grocery props. This is a small scripted-teacher
+qualification, not a learned-policy score or a general success guarantee. See
+[qualification](docs/validation.md) for tests, seeds and limitations.
+
+The teacher uses privileged simulator poses. Learner observations contain robot
+EEF pose/gripper state and named cameras. No downstream learning improvement,
+cross-robot transfer or sim-to-real result is claimed. The original RG Mobile Duo
+and proposed ALOHA integration remain separate from this qualified two-Panda binding.
 
 ## Optional direct commands
 
@@ -124,16 +126,19 @@ For explicit source-controlled scenario settings:
 
 ```sh
 ./roboscenario generate --config examples/red-block.json --output runs/experiment --dry-run
-./roboscenario generate --config examples/red-block.json --output runs/experiment --report
+./roboscenario generate --config examples/workcell.json --output runs/workcell --report
+./roboscenario generate --config examples/dual-panda.json --output runs/dual-panda --report
 ```
 
 The default job attempts **two training layouts and one validation layout**.
 The browser defaults to 256×256 RGB; direct commands and the example JSON default
-to 128×128. Both record `agentview` and `robot0_eye_in_hand` at 20 Hz, with at most
-220 transitions per attempt. Edit the explicit seeds and limits in the JSON;
+to 128×128. The original direct default records `agentview` and `robot0_eye_in_hand` at 20 Hz,
+with at most 220 transitions. New example files declare their three/four cameras
+and 400/320-step bounds. Edit the explicit seeds and limits in the JSON;
 there is no infinite retry-until-success loop. Scene variations use the native
-seeded object placement/yaw/size and robot initialization. Behavior variations
-sample approach/lift height, feedback gain and close duration. These are variations
+seeded object placement/yaw/size and robot initialization. Behavior parameters are recorded; the original recipe varies approach/lift height,
+feedback gain and close duration, while workcell programs currently vary feedback
+gain and use fixed stage heights/durations. These are variations
 within one task/object family, not unseen-robot or unseen-task evaluation.
 
 Existing output directories are refused. Choose a fresh output for each run.
@@ -176,6 +181,12 @@ train, processor, manifest = load_frames("runs/red-block", split="train")
 validation, _, _ = load_frames("runs/red-block", split="validation", processor=processor)
 ```
 
+All named streams remain archived; the convenience loader currently uses only
+`agentview`. New robot state/action dimensions are 8/7 for single-arm and 16/14
+for dual-arm; distinct contracts are kept separate. Installing RoboScenario's
+simulator extras registers the `roboscenario` environment provider for Core's
+`make_environment`; it does not add a browser catalog card automatically.
+
 This qualifies dataset consumption, not a learned robot skill. The first goal is
 a traceable data supply; training and held-out policy evaluation need their own
 budget and native task protocol. RoboPolicy's optional GoalBC model can consume
@@ -187,7 +198,7 @@ do not silently discard cameras, timestamps or action semantics.
 
 | File | Meaning |
 | --- | --- |
-| `examples/red-block.json` | Versioned job configuration: recipe, split seeds, camera size, step budget |
+| `examples/red-block.json`, `examples/workcell.json`, `examples/dual-panda.json` | Versioned job configuration: recipe, split seeds, camera size, step budget |
 | `scenario.json` | Source-code hashes, recipe/version, allowed learner inputs, seed-demo count, completion flag |
 | `summary.json` | Attempted/successful/error counts and per-attempt status, parameters, validator outcomes, episode hashes and time |
 | `train-*.zip`, `validation-*.zip` | Existing `robogogogo-workbench-episode-v1` archives: T+1 observations, T actual actions, rewards, flags, named cameras and per-step diagnostics |

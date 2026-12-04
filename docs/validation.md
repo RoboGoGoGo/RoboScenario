@@ -6,6 +6,46 @@ recording/reporting and RoboPolicy dataset consumption. The compact
 predicates, source/episode/contract hashes and test counts. Bulk artifacts remain
 in ignored `runs/` directories.
 
+## Authored workcells and two-arm generation
+
+The new [world authoring](world-authoring.md) path adds bounded native worlds,
+11 physical asset types and two executable programs alongside the original Lift:
+
+- **12/12 successful native attempts**, six per recipe: training 0/1/2 and
+  validation 100000/100001/100002. Workcell pick-and-place took
+  190/186/200/202/200/197 steps; use the compact record for exact measured values.
+  Coordinated two-Panda lifting took 126/120/134/138/120/121 steps.
+  These runs used warehouse fixtures and milk/cereal/can props, 128×128 RGB.
+- **56 native/unit/service tests passed** with no native skips. Tests exercise
+  actual success, all 11 physical asset types and configured dynamic masses,
+  T+1/T alignment, both RoboPolicy data splits, plugin discovery, repeated reset
+  and state/action contract parity. The original Lift tests remain intact.
+- A **three-test native follow-up passed** after moving physical validators into
+  the public environment adapter, so scripted generation and reopened Core scenes
+  use the same success requirements. Final unit-only checks: **49 passed**, with
+  seven explicitly opt-in native tests skipped in that separate run.
+- Both single-arm 8D/7D and dual-arm 16D/14D state/action datasets load in
+  RoboPolicy. All three/four camera streams remain archived; the convenience
+  learner input currently selects agentview.
+- The complete workcell browser check passed with **2/2 successful dual-arm**
+  and **2/2 successful single-arm** episodes at 256×256, alongside the editable
+  512px preview. It observed 130/120 changing live packets respectively, covering
+  every declared behavior stage. Save/load, pointer/keyboard editing, native
+  mass, second-wrist selection, report delivery, reload/URL retention,
+  invalid-world rejection and phone navigation passed without JavaScript errors.
+  An additional expanded phone-editor check passed, including fixed tray mass
+  controls and no horizontal overflow. Preview frame counts are not a throughput
+  benchmark.
+- The initial dual controller failed the rotated-handle validation seed 100000.
+  Aligning the gripper's actual closing axis to each handle fixed that layout;
+  the seed was retained in qualification. Earlier failed archives remain local.
+
+Bulk artifacts are under ignored `runs/workcell-qualification/`,
+`runs/workcell-native-tests/` and `runs/workcell-native-shared-validator/`.
+The [compact workcell record](workcell-qualification.json) tracks exact seeds,
+episode/source hashes and browser/package follow-ups. This is same-family scripted-teacher qualification;
+there is no policy-training or general manipulation result.
+
 ## Live environment and shared application design
 
 Current [live qualification record](live-qualification.json), checked on
@@ -133,10 +173,34 @@ privileged object state, while the learner inputs exclude it. Both task
 supervision and code authoring are human knowledge. This is not unsupervised
 learning or RSI.
 
-Only the declared Panda/OSC/Lift pairing and Linux EGL runtime were tested. No
-arbitrary-asset or motion-planner coverage is implied. Reports provide offline
+The original Panda Lift and new single-/two-Panda authored bindings are tested
+on Linux EGL. No arbitrary robot, arbitrary mesh or motion-planner coverage is
+implied. Reports provide offline
 RoboGoGoGo inspection; live RoboGoGoGo Runs/Train registration is not implemented. RoboScenario now has its own
 small browser workspace for generation status and recording inspection. Automatic job resume
-after a hard process kill, large distributed jobs, advanced sensor calibration
-and bimanual programs remain subsequent work. No existing runtime dependencies,
+after a hard process kill, large distributed jobs, advanced sensor calibration,
+additional robot/controller bindings and general asset manipulation remain subsequent work. No existing runtime dependencies,
 user experiments or servers were changed.
+
+## Workcell browser and package reproduction
+
+The opt-in `tests/workcell.browser.mjs` checks real native preview/generation,
+asset palette/properties, keyboard/pointer placement, world JSON save/load,
+second-wrist selection, reload/URL retention, invalid-world rejection, reports
+and phone navigation. Point it at a disposable workspace:
+
+```sh
+ROBOSCENARIO_TEST_URL=http://127.0.0.1:8767 node tests/workcell.browser.mjs
+```
+
+Maintainers need Playwright/browser tools. Optional
+`ROBOSCENARIO_PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` select existing
+local tooling; `ROBOSCENARIO_TEST_OUTPUT` selects ignored evidence storage. Normal
+users need none of those tools. The earlier live theme test explicitly selects
+the original Lift recipe and now expects 512px previews, preserving its distinct
+shared-design scope.
+
+Wheel/sdist builds passed. An isolated wheel target consumed from outside the
+checkout discovered both native plugins through RoboGoGoGo, reset/stepped each
+embodiment and retained unsuccessful one-step truncation. That smoke check used
+existing native dependencies; it was not a complete clean internet installation.

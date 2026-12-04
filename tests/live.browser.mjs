@@ -96,6 +96,7 @@ try {
   evidence.checks.push(
     "Identical shared palette/fonts and 64px header to built RoboGoGoGo",
   );
+  await page.selectOption("#recipe", "panda-red-block-lift-v1");
   assert.equal(await page.locator("#camera-size").inputValue(), "256");
   await page
     .getByRole("button", { name: "Preview environment", exact: true })
@@ -109,8 +110,8 @@ try {
   await page.locator("#wrist-camera:not(.hidden)").waitFor();
   await page.waitForFunction(
     () =>
-      document.getElementById("scene-camera").naturalWidth === 256 &&
-      document.getElementById("wrist-camera").naturalWidth === 256,
+      document.getElementById("scene-camera").naturalWidth === 512 &&
+      document.getElementById("wrist-camera").naturalWidth === 512,
   );
   assert.equal(await page.locator("#scene-status").textContent(), "Preview");
   await page.screenshot({ path: output + "/preview.png", fullPage: true });

@@ -100,6 +100,21 @@ def create_app(workspace, *, checkout=None):
     def identity():
         return {"product": "roboscenario", "workspace": str(Path(workspace).resolve())}
 
+    @app.get("/api/catalog")
+    def scene_catalog():
+        from .catalog import catalog
+
+        return catalog()
+
+    @app.post("/api/world/validate")
+    def validate_world(value: dict):
+        from .world import World
+
+        try:
+            return {"world": World.from_dict(value).to_dict()}
+        except (ValueError, TypeError) as error:
+            raise HTTPException(400, str(error)) from error
+
     @app.get("/api/runs")
     def runs():
         return {"runs": jobs.list()}
