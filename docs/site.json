@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "project": "RoboScenario",
+  "repository": "https://github.com/RoboGoGoGo/RoboScenario",
+  "pages": [
+    {
+      "slug": "roboscenario/getting-started",
+      "title": "Getting started",
+      "description": "Launch the local scenario workspace, generate native episodes and inspect or export them.",
+      "group": "roboscenario",
+      "source": "README.md"
+    },
+    {
+      "slug": "roboscenario/platform-models",
+      "title": "Component platform and models",
+      "description": "Compose versioned environments, robots, sensors, assets, tasks and programs through native bindings.",
+      "group": "roboscenario",
+      "source": "docs/platform-models.md"
+    },
+    {
+      "slug": "roboscenario/task-composer",
+      "title": "Task composer",
+      "description": "Build supported reach, pick, place and push programs with native physical checks.",
+      "group": "roboscenario",
+      "source": "docs/task-composer.md"
+    },
+    {
+      "slug": "roboscenario/world-authoring",
+      "title": "Worlds and robot bindings",
+      "description": "Understand supported props, native controllers, sensors and the two-Panda teacher.",
+      "group": "roboscenario",
+      "source": "docs/world-authoring.md"
+    },
+    {
+      "slug": "roboscenario/asset-integrations",
+      "title": "Assets and external projects",
+      "description": "Review implemented asset sources, upstream projects and integration limits.",
+      "group": "roboscenario",
+      "source": "docs/asset-integrations.md"
+    },
+    {
+      "slug": "roboscenario/maniskill-teachers",
+      "title": "Native ManiSkill teachers",
+      "description": "Generate and evaluate supported Panda motion-planning teacher episodes in SAPIEN.",
+      "group": "roboscenario",
+      "source": "docs/maniskill-teachers.md"
+    }
+  ]
+}
