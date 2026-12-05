@@ -44,6 +44,8 @@ class WorkcellBinding:
 
 
 def make_binding(scenario):
+    if scenario.composition is not None:
+        return scenario._resolved.driver.make_binding(scenario._resolved, scenario)
     if scenario.recipe == "workcell-program-v1":
         from .skills import ProgramBinding
 

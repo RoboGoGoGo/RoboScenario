@@ -29,7 +29,42 @@ class Scenario:
     target: str = "block"
     program: dict | None = None
 
+    composition: dict | None = None
+    resolution_lock: dict | None = None
+
     def __post_init__(self):
+        if self.composition is not None:
+            from robogogogo_sdk.scenarios import validate_generation_job
+
+            from .platform import get_registry
+
+            resolved = get_registry().resolve(self.composition, expected_lock=self.resolution_lock)
+            definition = resolved.component(resolved.composition["binding"])["data"]
+            validate_generation_job(
+                dict(
+                    schema="roboscenario-generation-v1",
+                    composition=resolved.composition,
+                    train_seeds=list(self.train_seeds),
+                    validation_seeds=list(self.validation_seeds),
+                    max_steps=self.max_steps,
+                    camera_size=self.camera_size,
+                )
+            )
+            if (
+                self.max_steps > definition["max_steps"]
+                or self.camera_size not in definition["camera_sizes"]
+            ):
+                raise ValueError("Generation settings exceed the selected native binding")
+            object.__setattr__(self, "_resolved", resolved)
+            object.__setattr__(
+                self,
+                "recipe",
+                resolved.composition.get("template", resolved.composition["binding"])["id"],
+            )
+            object.__setattr__(self, "resolution_lock", resolved.lock())
+            return
+        if self.resolution_lock is not None:
+            raise ValueError("Resolution locks require a component composition")
         if self.schema != SCHEMA or self.recipe not in (
             RECIPE,
             "workcell-pick-place-v1",
@@ -74,6 +109,11 @@ class Scenario:
     @classmethod
     def from_dict(cls, value):
         value = dict(value)
+        if value.get("schema") == "roboscenario-generation-v1":
+            from robogogogo_sdk.scenarios import validate_generation_job
+
+            value = validate_generation_job(value)
+            value.pop("schema")
         for key in ("train_seeds", "validation_seeds"):
             if key in value:
                 if not isinstance(value[key], list):
@@ -82,7 +122,21 @@ class Scenario:
         return cls(**value)
 
     def to_dict(self):
-        return asdict(self)
+        if self.composition is not None:
+            return dict(
+                schema="roboscenario-generation-v1",
+                composition=self._resolved.composition,
+                train_seeds=list(self.train_seeds),
+                validation_seeds=list(self.validation_seeds),
+                max_steps=self.max_steps,
+                camera_size=self.camera_size,
+                resolution_lock=self._resolved.lock(),
+            )
+        return {
+            key: value
+            for key, value in asdict(self).items()
+            if key not in ("composition", "resolution_lock")
+        }
 
     def attempts(self):
         for split, seeds in (("train", self.train_seeds), ("validation", self.validation_seeds)):
@@ -90,7 +144,20 @@ class Scenario:
                 yield split, seed
 
     @property
+    def runtime(self):
+        if self.composition is not None:
+            return self._resolved.component(self.composition["binding"])["data"]["runtime"]
+        return "maniskill" if self.recipe in MANISKILL_RECIPES else "robosuite"
+
+    def behavior_parameters(self, seed):
+        if self.composition is not None:
+            return self._resolved.driver.behavior_parameters(self._resolved, seed)
+        return {} if self.recipe in MANISKILL_RECIPES else sample_behavior(seed)
+
+    @property
     def instruction(self):
+        if self.composition is not None:
+            return self.task_config().instruction
         if self.recipe == "workcell-program-v1":
             from .composition import Program, default_program
 
@@ -114,6 +181,8 @@ class Scenario:
         }[self.recipe]
 
     def task_config(self):
+        if self.composition is not None:
+            return self._resolved.driver.task_config(self._resolved, self)
         from robogogogo.workbench.contracts import TaskConfig
 
         if self.recipe == "workcell-program-v1":

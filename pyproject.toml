@@ -10,12 +10,12 @@ readme = "README.md"
 requires-python = ">=3.11,<3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-dependencies = ["numpy>=1.26,<3", "robogogogo @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@4270aaff933cc37b986ba3aa4c07f167043babb9"]
+dependencies = ["numpy>=1.26,<3", "robogogogo @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@c6759cad9e99c09978b115d8182a400d5f66de49"]
 
 [project.optional-dependencies]
 sim = ["robosuite==1.5.2", "mujoco==3.3.7", "numpy==1.26.4"]
 maniskill = ["mani-skill==3.0.1", "torch==2.7.1", "mplib==0.1.1", "numpy==1.26.4", "scipy==1.16.3"]
-policy = ["robopolicy @ git+https://github.com/RoboGoGoGo/RoboPolicy.git@c260db97e392b80208edabb634ac6f75331c5475"]
+policy = ["robopolicy @ git+https://github.com/RoboGoGoGo/RoboPolicy.git@f1f7ccb2e425e1ecc4a86bb5e7bf58f133c3b4bb"]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1", "build>=1.2,<2"]
 
 [project.scripts]
@@ -39,7 +39,7 @@ line-length = 100
 select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.setuptools.package-data]
-roboscenario = ["web.html", "ycb-assets.json", "composer.js", "composer.css"]
+roboscenario = ["web.html", "ycb-assets.json", "composer.js", "composer.css", "component-editor.js"]
 
 [project.entry-points."robogogogo.environments"]
 roboscenario = "roboscenario.workcell:make_adapter"

@@ -6,6 +6,7 @@ import os
 import re
 import signal
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -109,38 +110,13 @@ class Workspace:
         return value
 
     def submit(self, value, *, preview=False):
-        from .catalog import RECIPES
-        from .world import World, default_world
+        from .authoring import build_scenario
+        from .catalog import recipe_cards
 
-        common = {"camera_size", "recipe", "world", "seed", "target", "program"}
-        allowed = common if preview else common | {"train_count", "validation_count"}
-        if set(value) - allowed:
-            raise ValueError("Unsupported generation options")
-        train, validation = value.get("train_count", 2), value.get("validation_count", 1)
-        if any(type(n) is not int or not 1 <= n <= 128 for n in (train, validation)):
-            raise ValueError("Choose 1–128 training and validation episodes (256 total maximum)")
-        recipe = value.get("recipe", "workcell-pick-place-v1")
-        definition = next((item for item in RECIPES if item["id"] == recipe), None)
-        if definition is None:
-            raise ValueError("Choose a supported scenario")
-        seed = value.get("seed", 0)
-        if type(seed) is not int or not 0 <= seed < 90000:
-            raise ValueError("Layout seed must be an integer in [0, 90000)")
-        world = (
-            World.from_dict(value.get("world", default_world())).to_dict()
-            if definition["world_editor"]
-            else None
-        )
-        scenario = Scenario(
-            train_seeds=tuple(range(seed, seed + train)),
-            validation_seeds=tuple(range(100000 + seed, 100000 + seed + validation)),
-            camera_size=value.get("camera_size", 256),
-            recipe=recipe,
-            world=world,
-            max_steps=definition["max_steps"],
-            target=value.get("target", "block"),
-            program=value.get("program"),
-        )
+        scenario = build_scenario(value, preview=preview)
+        recipe = scenario.recipe
+        definition = next(item for item in recipe_cards() if item["id"] == recipe)
+        train, validation = len(scenario.train_seeds), len(scenario.validation_seeds)
         with self.lock:
             if self.closed:
                 raise ValueError("The workspace is shutting down")
@@ -157,7 +133,7 @@ class Workspace:
                 "status": "queued",
                 "created_at": time.time(),
                 "message": "Waiting to start",
-                "scenario": scenario.to_dict(),
+                "scenario": json.loads(json.dumps(scenario.to_dict())),
                 "origin": "user",
                 "attempts": 0 if preview else train + validation,
                 "kind": "preview" if preview else "generation",
@@ -237,17 +213,28 @@ class Workspace:
                 status="preparing",
                 message="Preparing the simulator. First setup may take several minutes; existing installs are reused.",
             )
-            provider = (
-                "maniskill"
-                if self.jobs[identity]["scenario"]["recipe"].startswith("maniskill-")
-                else "robosuite"
-            )
+            provider = Scenario.from_dict(self.jobs[identity]["scenario"]).runtime
+            if provider not in ("robosuite", "maniskill", "application"):
+                raise ValueError(
+                    "Provider runtime must be installed explicitly; no installer is guessed"
+                )
             runtime_options = {"provider": provider} if provider == "maniskill" else {}
-            python = ensure_simulator(
-                self.root,
-                checkout=self.checkout,
-                run=lambda args: self._command(identity, args),
-                **runtime_options,
+            python = (
+                sys.executable
+                if provider == "application"
+                else ensure_simulator(
+                    self.root,
+                    checkout=self.checkout,
+                    run=lambda args: self._command(identity, args),
+                    **runtime_options,
+                )
+            )
+            from .runtime import prepare_provider_runtime
+
+            prepare_provider_runtime(
+                Scenario.from_dict(self.jobs[identity]["scenario"]),
+                python,
+                lambda args: self._command(identity, args),
             )
             self._update(
                 identity,

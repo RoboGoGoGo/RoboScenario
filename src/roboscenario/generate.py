@@ -9,7 +9,6 @@ import uuid
 from pathlib import Path
 
 from . import __version__
-from .scenario import MANISKILL_RECIPES, sample_behavior
 
 
 def write_json(path, value):
@@ -29,6 +28,9 @@ def program_digest():
     return {
         name: sha256(Path(__file__).with_name(name))
         for name in (
+            "platform.py",
+            "providers.py",
+            "drivers.py",
             "composition.py",
             "composition_backend.py",
             "composition_monitor.py",
@@ -85,6 +87,7 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
             for module in (contracts, episodes, robosuite_backend, maniskill_backend)
         },
         "scenario": scenario.to_dict(),
+        **({"resolution": scenario.resolution_lock} if scenario.composition is not None else {}),
         "execution_fidelity": "native physics and controller actions",
         "teacher_uses_privileged_state": True,
         "learner_inputs": "named RGB cameras and declared robot proprioception; no object/goal pose",
@@ -127,7 +130,7 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
                 "total_reward": 0.0,
                 "episode": None,
             }
-            params = {} if scenario.recipe in MANISKILL_RECIPES else sample_behavior(seed)
+            params = scenario.behavior_parameters(seed)
             try:
                 env = make_binding(scenario)
                 observation = env.reset(seed)
@@ -137,6 +140,11 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
                     "effective_instruction": scenario.instruction,
                     "uses_instruction": False,
                     "recipe": scenario.recipe,
+                    **(
+                        {"resolution": scenario.resolution_lock}
+                        if scenario.composition is not None
+                        else {}
+                    ),
                     "source_sha256": provenance["source_sha256"],
                     "behavior_parameters": params,
                     "scene_parameters": env.parameters,
@@ -331,7 +339,10 @@ def export_policy_dataset(directory):
         "schema": "robopolicy-dataset-v1",
         "complete": True,
         "benchmark": "roboscenario-"
-        + json.loads((directory / "scenario.json").read_text())["scenario"]["recipe"],
+        + (
+            json.loads((directory / "scenario.json").read_text())["scenario"].get("recipe")
+            or "components-v1"
+        ),
         "name": "Program · " + rows[0]["instruction"][:108]
         if contract["task"] == "WorkcellProgram"
         else "RoboScenario · " + rows[0]["instruction"][:100],

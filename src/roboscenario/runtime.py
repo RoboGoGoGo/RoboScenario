@@ -130,3 +130,35 @@ def ensure_simulator(workspace, *, checkout, run, provider="robosuite"):
         run(command)
         marker.write_text(signature.hexdigest())
     return str(python)
+
+
+def prepare_provider_runtime(scenario, python, run):
+    """Copy only already installed, selected providers into an owned simulator runtime.
+
+    Manifest JSON cannot request code installation. Provider origins are read from
+    trusted installed distribution metadata; dependency profiles stay unchanged.
+    """
+    if scenario.composition is None or str(python) == sys.executable:
+        return
+    from .platform import get_registry
+
+    registry = get_registry()
+    for identity in scenario.resolution_lock["providers"]:
+        provider = registry.providers[identity["id"]]
+        if provider.distribution is None:
+            continue
+        command = [
+            sys.executable,
+            "-m",
+            "uv",
+            "pip",
+            "install",
+            "--python",
+            str(python),
+            "--no-deps",
+            "--reinstall-package",
+            provider.distribution,
+        ]
+        if provider.editable:
+            command += ["--editable"]
+        run(command + [provider.runtime_requirement])

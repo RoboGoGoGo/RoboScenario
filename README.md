@@ -4,7 +4,10 @@
 behavior in code, vary a supported scene, and record actual simulated actions and
 observations without collecting seed demonstrations.
 
-RoboScenario supplies scenario programs, seeded variation and generation jobs.
+RoboScenario is a component platform: versioned environments, robots, sensor rigs,
+assets, tasks, skills, programs and native bindings compose into reproducible
+scenarios and bounded generation jobs. Installed providers extend the catalog
+without editing a central recipe list. [Models, providers and storage](docs/platform-models.md).
 [RoboGoGoGo](https://github.com/RoboGoGoGo/RoboGoGoGo) supplies native simulator
 execution, camera capture and episode inspection.
 [RoboPolicy](https://github.com/RoboGoGoGo/RoboPolicy) supplies dataset processing,
@@ -43,6 +46,10 @@ take several minutes. Python 3.12 (or 3.11), or `uv`, must be available.
    cameras. The table plan edits the layout; the preview shows actual physics.
 5. **Generate episodes**, watch the active skill/attempt and physical outcomes,
    then **Inspect recordings** or **Export dataset ZIP** for RoboGoGoGo.
+
+Use **Scenario components** to inspect compatible environment, robot, sensor rig
+and program choices. **Save scenario JSON** and **Load scenario JSON** preserve
+the full composition, generation settings and exact provider/component lock.
 
 The existing workcell, two-Panda and ManiSkill teachers remain selectable.
 [Task composer guide and limits](docs/task-composer.md).
@@ -90,13 +97,13 @@ weights or robot datasets. Its simulator dependencies include their native asset
 
 ## Supported native programs
 
-| Recipe | Robot | What it does | Cameras |
-| --- | --- | --- | --- |
-| Task composer | Panda | Authored multi-object sequences of reach, pick, place and push; bounded physical retries | Overview, task, wrist |
-| ManiSkill pick / stack / push | Panda | Three upstream native motion-planning teachers in SAPIEN | Base camera |
-| Workcell pick and place | Panda | Grasp red block, lift, transport to blue tray, release and retreat | Overview, task, wrist |
-| Coordinated pot lift | Two Pandas | Align to both handles, grasp together and hold the pot level | Overview, task, both wrists |
-| Original red-block lift | Panda | Compact original lift reference | Task, wrist |
+| Recipe                        | Robot      | What it does                                                                             | Cameras                     |
+| ----------------------------- | ---------- | ---------------------------------------------------------------------------------------- | --------------------------- |
+| Task composer                 | Panda      | Authored multi-object sequences of reach, pick, place and push; bounded physical retries | Overview, task, wrist       |
+| ManiSkill pick / stack / push | Panda      | Three upstream native motion-planning teachers in SAPIEN                                 | Base camera                 |
+| Workcell pick and place       | Panda      | Grasp red block, lift, transport to blue tray, release and retreat                       | Overview, task, wrist       |
+| Coordinated pot lift          | Two Pandas | Align to both handles, grasp together and hold the pot level                             | Overview, task, both wrists |
+| Original red-block lift       | Panda      | Compact original lift reference                                                          | Task, wrist                 |
 
 The world palette includes **21 asset types**: six procedural shapes/fixtures,
 five robosuite objects and ten textured YCB scans. **Produce bench** and **Pantry
@@ -229,14 +236,14 @@ do not silently discard cameras, timestamps or action semantics.
 
 ## Files and storage
 
-| File | Meaning |
-| --- | --- |
-| `examples/red-block.json`, `examples/workcell.json`, `examples/dual-panda.json` | Versioned job configuration: recipe, split seeds, camera size, step budget |
-| `scenario.json` | Source-code hashes, recipe/version, allowed learner inputs, seed-demo count, completion flag |
-| `summary.json` | Attempted/successful/error counts and per-attempt status, parameters, validator outcomes, episode hashes and time |
-| `train-*.zip`, `validation-*.zip` | Existing `robogogogo-workbench-episode-v1` archives: T+1 observations, T actual actions, rewards, flags, named cameras and per-step diagnostics |
-| `dataset.json` | Optional existing `robopolicy-dataset-v1` index, not a new trajectory format |
-| `report.html` | Optional RoboGoGoGo offline inspector |
+| File                                                                            | Meaning                                                                                                                                         |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `examples/red-block.json`, `examples/workcell.json`, `examples/dual-panda.json` | Versioned job configuration: recipe, split seeds, camera size, step budget                                                                      |
+| `scenario.json`                                                                 | Source-code hashes, recipe/version, allowed learner inputs, seed-demo count, completion flag                                                    |
+| `summary.json`                                                                  | Attempted/successful/error counts and per-attempt status, parameters, validator outcomes, episode hashes and time                               |
+| `train-*.zip`, `validation-*.zip`                                               | Existing `robogogogo-workbench-episode-v1` archives: T+1 observations, T actual actions, rewards, flags, named cameras and per-step diagnostics |
+| `dataset.json`                                                                  | Optional existing `robopolicy-dataset-v1` index, not a new trajectory format                                                                    |
+| `report.html`                                                                   | Optional RoboGoGoGo offline inspector                                                                                                           |
 
 Put generated episodes, reports, exports and caches in ignored `runs/` directories
 or an explicit external data location. Commit source programs, configurations,

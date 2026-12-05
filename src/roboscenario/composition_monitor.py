@@ -154,3 +154,60 @@ class ProgramMonitor:
                 },
             },
         )
+
+
+def validate_task_outcomes(outcomes, program):
+    """A task may declare final predicates independently of a teacher's skill plan."""
+    import copy
+
+    objects = {row["id"] for row in program["objects"]}
+    goals = {row["id"] for row in program["goals"]}
+    if not isinstance(outcomes, list) or not 1 <= len(outcomes) <= 8:
+        raise ValueError("Task needs 1–8 native physical outcomes")
+    for row in outcomes:
+        if (
+            not isinstance(row, dict)
+            or row.get("skill") not in ("reach", "pick", "place", "push")
+            or row.get("object") not in objects
+        ):
+            raise ValueError("Task outcome needs a supported predicate and existing object")
+        keys = (
+            {"skill", "object", "goal"}
+            if row["skill"] in ("place", "push")
+            else {"skill", "object"}
+        )
+        if set(row) != keys or ("goal" in row and row["goal"] not in goals):
+            raise ValueError("Task outcome references an unsupported field or goal")
+    return copy.deepcopy(outcomes)
+
+
+def observe_task_outcomes(adapter, result, action, scene):
+    """Independent physical goal completion, rather than trusting teacher stage labels."""
+    outcomes = adapter.config.kwargs.get("task_outcomes")
+    if not outcomes:
+        return result
+    checks = []
+    for row in outcomes:
+        valid, detail = adapter.monitor.predicate(
+            row,
+            scene,
+            release_requested=bool(action[-1] < 0) if row["skill"] in ("place", "reach") else True,
+        )
+        if row["skill"] == "push":
+            detail["no_lift"] = adapter.monitor.peak[row["object"]] < 0.05
+            valid = valid and detail["no_lift"]
+        checks.append(dict(outcome=row, valid=valid, physical=detail))
+    adapter.task_streak = adapter.task_streak + 1 if all(row["valid"] for row in checks) else 0
+    success = adapter.task_streak >= 5
+    if success:
+        adapter.ended = True
+    return replace(
+        result,
+        success=success,
+        terminated=True if success else result.terminated,
+        truncated=False if success else result.truncated,
+        diagnostics={
+            **result.diagnostics,
+            "task": dict(success=success, consecutive_steps=adapter.task_streak, outcomes=checks),
+        },
+    )

@@ -720,6 +720,7 @@
             <h2 id="scenario-title">Workcell · Pick and place</h2>
             <p id="recipe-meta">Native robots · MuJoCo physics</p>
             <p id="recipe-description" class="recipe-description"></p>
+            <div id="component-editor" style="margin: 16px 0"></div>
             <div class="stages" id="recipe-stages"></div>
           </div>
           <button class="secondary full" id="preview" type="button">
@@ -825,6 +826,14 @@
             </p>
             <details>
               <summary>Recording settings</summary>
+              <label
+                >Maximum control steps<input
+                  id="max-steps"
+                  type="number"
+                  min="1"
+                  max="2400"
+                  value="1600"
+              /></label>
               <label for="camera-size">Camera resolution</label
               ><select id="camera-size">
                 <option value="256">256 × 256 · balanced recording</option>
@@ -1010,6 +1019,7 @@
       </div>
     </main>
     <script src="/assets/composer.js"></script>
+    <script src="/assets/component-editor.js"></script>
     <script>
       const $ = (id) => document.getElementById(id),
         active = new Set(["queued", "preparing", "running", "stopping"]);
@@ -1091,10 +1101,16 @@
           $("activity").className = running.length ? "status active" : "status";
           $("generate").disabled =
             running.length > 0 ||
-            ($("recipe").value === "workcell-program-v1" && !composer?.valid);
+            !componentEditor?.valid ||
+            (catalog?.recipes.find((row) => row.id === $("recipe").value)
+              ?.program_editor &&
+              !composer?.valid);
           $("preview").disabled =
             running.length > 0 ||
-            ($("recipe").value === "workcell-program-v1" && !composer?.valid);
+            !componentEditor?.valid ||
+            (catalog?.recipes.find((row) => row.id === $("recipe").value)
+              ?.program_editor &&
+              !composer?.valid);
           $("generate").textContent = running.length
             ? running[0].kind === "preview"
               ? "Preview loading…"
@@ -1417,6 +1433,7 @@
         }
       };
       let composer = null;
+      let componentEditor = null;
       let catalog = null,
         draftWorld = null;
       const cameraNames = {
@@ -1470,6 +1487,7 @@
       function dirty() {
         $("world-note").textContent =
           "Draft changed. Preview or generate to apply it.";
+        componentEditor?.schedule();
         try {
           localStorage.setItem(
             "roboscenario:world:v1",
@@ -1479,25 +1497,31 @@
               target: $("target").value,
               seed: Number($("layout-seed").value),
               program: composer?.value,
+              composition: componentEditor?.value,
+              max_steps: Number($("max-steps").value),
             }),
           );
         } catch {}
       }
       function draftRequest() {
         return {
+          composition: componentEditor?.value,
           recipe: $("recipe").value,
-          target:
-            $("recipe").value === "workcell-pick-place-v1"
-              ? $("target").value
-              : "block",
-          world:
-            $("recipe").value === "workcell-program-v1" ? null : draftWorld,
-          program:
-            $("recipe").value === "workcell-program-v1"
-              ? composer?.value
-              : null,
+          target: catalog?.recipes.find((row) => row.id === $("recipe").value)
+            ?.target_editor
+            ? $("target").value
+            : "block",
+          world: catalog?.recipes.find((row) => row.id === $("recipe").value)
+            ?.program_editor
+            ? null
+            : draftWorld,
+          program: catalog?.recipes.find((row) => row.id === $("recipe").value)
+            ?.program_editor
+            ? composer?.value
+            : null,
           seed: Number($("layout-seed").value),
           camera_size: Number($("camera-size").value),
+          max_steps: Number($("max-steps").value),
         };
       }
       function renderRecipe() {
@@ -1508,26 +1532,22 @@
         $("scenario-title").textContent = item.name;
         $("recipe-meta").textContent =
           `${item.robots} · ${item.physics || "MuJoCo physics"} · ${item.cameras} camera${item.cameras === 1 ? "" : "s"}`;
-        $("recipe-description").textContent =
-          item.id === "workcell-pick-place-v1"
-            ? item.description.replace(
-                "red block",
-                $("target").value === "block"
-                  ? "red block"
-                  : catalog.targets[$("target").value].name
-                      .replace("YCB · ", "")
-                      .toLowerCase(),
-              )
-            : item.description;
+        $("recipe-description").textContent = item.target_editor
+          ? item.description.replace(
+              "red block",
+              $("target").value === "block"
+                ? "red block"
+                : catalog.targets[$("target").value].name
+                    .replace("YCB · ", "")
+                    .toLowerCase(),
+            )
+          : item.description;
         $("recipe-stages").textContent = item.stages
           .map((stage) => stageLabels[stage] || stage)
           .join(" → ");
         $("world-editor").classList.toggle("hidden", !item.world_editor);
         $("program-editor").classList.toggle("hidden", !item.program_editor);
-        $("target-field").classList.toggle(
-          "hidden",
-          item.id !== "workcell-pick-place-v1",
-        );
+        $("target-field").classList.toggle("hidden", !item.target_editor);
         $("target-note").textContent =
           $("target").value === "block"
             ? "The program uses native contact dynamics."
@@ -1702,6 +1722,12 @@
         dirty();
       };
       $("recipe").onchange = () => {
+        const item = catalog.recipes.find(
+          (row) => row.id === $("recipe").value,
+        );
+        componentEditor.set(item.composition);
+        $("max-steps").value = item.max_steps;
+        if (item.default_program) composer.set(item.default_program);
         renderRecipe();
         dirty();
       };
@@ -1721,6 +1747,13 @@
         dirty();
       };
       $("layout-seed").onchange = dirty;
+      for (const id of [
+        "max-steps",
+        "camera-size",
+        "train-count",
+        "validation-count",
+      ])
+        $(id).onchange = dirty;
       $("new-variation").onclick = () => {
         const value = new Uint32Array(1);
         crypto.getRandomValues(value);
@@ -1767,17 +1800,38 @@
           $("world-file").value = "";
         }
       };
-      $("reuse-scene").onclick = () => {
+      $("reuse-scene").onclick = async () => {
         if (!current) return;
-        $("recipe").value = current.scenario.recipe;
+        $("recipe").value =
+          current.scenario.recipe || current.scenario.composition?.template?.id;
         $("target").value = current.scenario.target || "block";
+        if (current.scenario.composition)
+          componentEditor.set(current.scenario.composition);
         if (current.scenario.program && composer)
           composer.set(current.scenario.program);
+        if (
+          current.scenario.composition &&
+          current.scenario.composition.program
+        ) {
+          const template = catalog.recipes.find(
+            (row) => row.id === $("recipe").value,
+          );
+          if (template?.program_editor) {
+            const response = await api("/api/compositions/resolve", {
+              method: "POST",
+              body: JSON.stringify({
+                composition: current.scenario.composition,
+              }),
+            });
+            composer.set(response.task_config.kwargs.program);
+          }
+        }
         composer?.setSeed(current.scenario.train_seeds[0]);
         if (current.scenario.world)
           draftWorld = structuredClone(current.scenario.world);
         $("layout-seed").value = current.scenario.train_seeds[0];
         $("camera-size").value = current.scenario.camera_size;
+        $("max-steps").value = current.scenario.max_steps;
         renderRecipe();
         renderWorld();
         dirty();
@@ -1789,14 +1843,64 @@
               "RoboScenario was updated. Stop the old server with Ctrl+C and relaunch to load task authoring. Your runs and recordings are preserved.",
             );
           catalog = value;
+          componentEditor = new ComponentEditor(
+            $("component-editor"),
+            value,
+            () => ({
+              ...draftRequest(),
+              train_count: Number($("train-count").value),
+              validation_count: Number($("validation-count").value),
+            }),
+            (composition) => {
+              const env = value.components.components.find(
+                (row) =>
+                  row.reference.sha256 === composition.environment.sha256,
+              )?.component;
+              if (env?.data.room) {
+                draftWorld.room = env.data.room;
+                if (composer) composer.value.room = env.data.room;
+              }
+              dirty();
+            },
+            () => refresh(),
+            async (job, composition, config) => {
+              const identity = composition.template?.id;
+              if (!catalog.recipes.some((item) => item.id === identity))
+                throw Error(
+                  "Install the provider for this scenario template first",
+                );
+              $("recipe").value = identity;
+              componentEditor.set(composition);
+              if (config.kwargs.program) composer.set(config.kwargs.program);
+              if (config.kwargs.world)
+                draftWorld = structuredClone(config.kwargs.world);
+              $("target").value = config.kwargs.target || "block";
+              $("layout-seed").value = job.train_seeds?.[0] ?? 0;
+              composer.setSeed(Number($("layout-seed").value));
+              $("train-count").value = job.train_seeds?.length || 2;
+              $("validation-count").value = job.validation_seeds?.length || 1;
+              $("camera-size").value = job.camera_size || 256;
+              $("max-steps").value =
+                job.max_steps ||
+                catalog.recipes.find((item) => item.id === identity).max_steps;
+              renderRecipe();
+              renderWorld();
+              dirty();
+            },
+          );
           composer = new TaskComposer(
             $("program-editor"),
             value,
             (program, valid) => {
               const activeJob = current && active.has(current.status);
-              if ($("recipe").value === "workcell-program-v1") {
-                $("preview").disabled = !valid || activeJob;
-                $("generate").disabled = !valid || activeJob;
+              if (
+                catalog?.recipes.find((row) => row.id === $("recipe").value)
+                  ?.program_editor
+              ) {
+                $("preview").disabled =
+                  !valid || !componentEditor?.valid || activeJob;
+                $("generate").disabled =
+                  !valid || !componentEditor?.valid || activeJob;
               }
               dirty();
             },
@@ -1809,6 +1913,10 @@
             ...value.recipes.map((item) => new Option(item.name, item.id)),
           );
           $("recipe").value = value.default_recipe;
+          componentEditor.set(
+            value.recipes.find((row) => row.id === value.default_recipe)
+              .composition,
+          );
           draftWorld = structuredClone(value.default_world);
           $("world-preset").replaceChildren(
             ...Object.entries(value.world_presets).map(
@@ -1832,7 +1940,16 @@
               draftWorld = saved.world;
               $("layout-seed").value = saved.seed;
               composer.setSeed(saved.seed);
+              if (saved.composition) componentEditor.set(saved.composition);
+              else
+                componentEditor.set(
+                  value.recipes.find((row) => row.id === saved.recipe)
+                    ?.composition || value.recipes[0].composition,
+                );
               if (saved.program) composer.set(saved.program);
+              $("max-steps").value =
+                saved.max_steps ||
+                value.recipes.find((row) => row.id === saved.recipe).max_steps;
               if (value.targets[saved.target]) $("target").value = saved.target;
             }
           } catch {}

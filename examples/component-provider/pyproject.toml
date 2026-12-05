@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roboscenario-example-provider"
+version = "0.1.0"
+description = "Independent component provider exercising native scenario composition"
+requires-python = ">=3.11,<3.13"
+license = "Apache-2.0"
+dependencies = ["roboscenario>=0.1"]
+
+[project.entry-points."roboscenario.providers"]
+example-workcell = "roboscenario_example:provide"
+
+[tool.setuptools.packages.find]
+where = ["src"]

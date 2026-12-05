@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .workspace import Workspace
 
-API_REVISION = "roboscenario-composer-v1"
+API_REVISION = "roboscenario-platform-v1"
 
 
 def create_app(workspace, *, checkout=None):
@@ -94,7 +94,7 @@ def create_app(workspace, *, checkout=None):
     def composer_asset(name: str):
         from fastapi.responses import Response
 
-        if name not in ("composer.js", "composer.css"):
+        if name not in ("composer.js", "composer.css", "component-editor.js"):
             raise HTTPException(404, "Asset not found")
         return Response(
             files("roboscenario").joinpath(name).read_bytes(),
@@ -122,6 +122,47 @@ def create_app(workspace, *, checkout=None):
         from .catalog import catalog
 
         return catalog()
+
+    @app.get("/api/components")
+    def components():
+        from .platform import get_registry
+
+        return get_registry().catalog()
+
+    @app.post("/api/compositions/resolve")
+    def resolve_composition(value: dict):
+        from .platform import get_registry
+        from .scenario import Scenario
+
+        try:
+            resolved = get_registry().resolve(
+                value["composition"], expected_lock=value.get("resolution_lock")
+            )
+            scenario = Scenario(
+                composition=resolved.composition,
+                max_steps=value.get("max_steps", 1600),
+                camera_size=value.get("camera_size", 256),
+            )
+            return dict(
+                composition=resolved.composition,
+                resolution_lock=resolved.lock(),
+                task_config=scenario.task_config().to_dict(),
+                runtime=scenario.runtime,
+            )
+        except (ValueError, TypeError, KeyError) as error:
+            raise HTTPException(400, str(error)) from error
+
+    @app.post("/api/compositions/author")
+    def author_composition(value: dict):
+        from .authoring import build_scenario
+
+        try:
+            scenario = build_scenario(value)
+            if scenario.composition is None:
+                raise ValueError("Choose component-based authoring")
+            return dict(job=scenario.to_dict(), task_config=scenario.task_config().to_dict())
+        except (ValueError, TypeError, KeyError) as error:
+            raise HTTPException(400, str(error)) from error
 
     @app.post("/api/program/validate")
     def validate_program(value: dict):

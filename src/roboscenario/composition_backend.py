@@ -21,11 +21,15 @@ def make_adapter(config):
     ):
         raise ValueError("Program execution requires its declared single Panda binding")
     if (
-        set(config.kwargs) - {"program", "world", "state_mode", "asset_lock"}
+        set(config.kwargs) - {"program", "world", "state_mode", "asset_lock", "task_outcomes"}
         or config.kwargs.get("state_mode") != "eef"
     ):
         raise ValueError("Unsupported program controller/state options")
     program = Program(config.kwargs["program"])
+    if config.kwargs.get("task_outcomes"):
+        from .composition_monitor import validate_task_outcomes
+
+        validate_task_outcomes(config.kwargs["task_outcomes"], program.to_dict())
     world = World.from_dict(config.kwargs.get("world", {}))
     program.check_world(world)
     locks = {
@@ -195,6 +199,7 @@ def make_adapter(config):
             from .composition_monitor import ProgramMonitor
 
             self.monitor = ProgramMonitor(program, self)
+            self.task_streak = 0
             self.spec = replace(
                 self.spec,
                 task_metadata={
@@ -203,6 +208,17 @@ def make_adapter(config):
                     "privileged_state": False,
                     "execution_fidelity": "native physics and controller actions",
                     "state_representation": "eef_pos_axisangle_gripper",
+                    **(
+                        {
+                            "task_validator": dict(
+                                id="physical-task-outcomes-v1",
+                                outcomes=config.kwargs["task_outcomes"],
+                                consecutive_steps=5,
+                            )
+                        }
+                        if config.kwargs.get("task_outcomes")
+                        else {}
+                    ),
                     "program": program.to_dict(),
                     "sampled_scene": self.sampled,
                     "validator": {
@@ -251,6 +267,10 @@ def make_adapter(config):
 
         def step(self, action):
             result = super().step(action)
-            return self.monitor.observe(result, action, self.scene_state())
+            from .composition_monitor import observe_task_outcomes
+
+            scene = self.scene_state()
+            result = self.monitor.observe(result, action, scene)
+            return observe_task_outcomes(self, result, action, scene)
 
     return Adapter(config)

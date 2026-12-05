@@ -38,7 +38,7 @@ try {
   await page.goto(base);
   assert.equal(
     (await get("/api/app")).api_revision,
-    "roboscenario-composer-v1",
+    "roboscenario-platform-v1",
   );
   await page.waitForFunction(
     () =>

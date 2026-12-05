@@ -1,0 +1,137 @@
+{
+  "schema": "roboscenario-composition-v1",
+  "environment": {
+    "kind": "environment",
+    "id": "roboscenario/environments/lab",
+    "version": "1.0.0",
+    "sha256": "ed0158bb61b25c6beda35128d6540777497190abba38e16b47a3f8596b2f4180"
+  },
+  "robots": {
+    "robot0": {
+      "component": {
+        "kind": "robot",
+        "id": "roboscenario/robots/panda-osc",
+        "version": "1.0.0",
+        "sha256": "8bd049b12f04dc8c0e405a6bd66d8b90d1b0d712e7eaafbede57c4def038a013"
+      },
+      "pose": null
+    }
+  },
+  "sensor_rig": {
+    "kind": "sensor_rig",
+    "id": "roboscenario/sensor_rigs/workcell",
+    "version": "1.0.0",
+    "sha256": "b5d7457695880d65412199fa251e10932840ff52326c96dd523a1a57d42c85c3"
+  },
+  "task": {
+    "kind": "task",
+    "id": "roboscenario/tasks/workcell-program-v1",
+    "version": "1.0.0",
+    "sha256": "a6e91a14bf7ff384907a1639fb5b2886bb0078b551289bbcf5143073f152eaab"
+  },
+  "program": {
+    "kind": "program",
+    "id": "roboscenario/programs/workcell-program-v1",
+    "version": "1.0.0",
+    "sha256": "d3ba832403d69bb29c85a4986fdb4f5ec7f2a3e60947af4339830540b20dd7b2"
+  },
+  "binding": {
+    "kind": "binding",
+    "id": "roboscenario/bindings/workcell-program-v1",
+    "version": "1.0.0",
+    "sha256": "59dc65e8816efb5695a9244700e3e64af4028e9a717c1c290b5b0f807fb1fc98"
+  },
+  "instances": [
+    {
+      "id": "red_block",
+      "asset": {
+        "kind": "asset",
+        "id": "roboscenario/assets/block",
+        "version": "1.0.0",
+        "sha256": "a79bd86b0308b1719274672c3eddde6b9bf4596be7ff2e05cd157c0fbe3cb5e5"
+      },
+      "usage": "task-object",
+      "pose": {
+        "frame": "table",
+        "translation_m": [-0.1, -0.14, 0],
+        "rotation_xyzw": [0, 0, 0, 1]
+      },
+      "properties": {
+        "color": "red",
+        "mass": 0.06,
+        "friction": 1.0
+      }
+    },
+    {
+      "id": "green_block",
+      "asset": {
+        "kind": "asset",
+        "id": "roboscenario/assets/block",
+        "version": "1.0.0",
+        "sha256": "a79bd86b0308b1719274672c3eddde6b9bf4596be7ff2e05cd157c0fbe3cb5e5"
+      },
+      "usage": "task-object",
+      "pose": {
+        "frame": "table",
+        "translation_m": [-0.08, 0.14, 0],
+        "rotation_xyzw": [0, 0, 0, 1]
+      },
+      "properties": {
+        "color": "green",
+        "mass": 0.06,
+        "friction": 1.0
+      }
+    },
+    {
+      "id": "blue_tray",
+      "asset": {
+        "kind": "asset",
+        "id": "roboscenario/assets/tray",
+        "version": "1.0.0",
+        "sha256": "738f35bdfaeca01801f266095fb7113c5bf9fb3fb47aedd0ae37f23765b97c14"
+      },
+      "usage": "goal",
+      "pose": {
+        "frame": "table",
+        "translation_m": [0.14, -0.14, 0],
+        "rotation_xyzw": [0, 0, 0, 1]
+      },
+      "properties": {
+        "color": "blue"
+      }
+    },
+    {
+      "id": "green_zone",
+      "asset": {
+        "kind": "asset",
+        "id": "roboscenario/assets/region",
+        "version": "1.0.0",
+        "sha256": "b8ef5d9ef0f2d83232e064b3f868e742b4e29252daeb53f82997b89f2aeeca03"
+      },
+      "usage": "goal",
+      "pose": {
+        "frame": "table",
+        "translation_m": [0.14, 0.14, 0],
+        "rotation_xyzw": [0, 0, 0, 1]
+      },
+      "properties": {
+        "color": "green"
+      }
+    }
+  ],
+  "parameters": {
+    "variation": {
+      "position": 0.01,
+      "mass": 0.1,
+      "friction": 0.1,
+      "lighting": 0.12,
+      "camera": 0.005
+    }
+  },
+  "template": {
+    "kind": "scenario",
+    "id": "workcell-program-v1",
+    "version": "1.0.0",
+    "sha256": "762d87db8d71317352e13508392468b70db2764f60c05ceaf06bc120fe4bf826"
+  }
+}

@@ -8,7 +8,6 @@ from pathlib import Path
 
 from .__main__ import generation_scenario
 from .runtime import ensure_simulator
-from .scenario import MANISKILL_RECIPES
 
 
 def main():
@@ -20,12 +19,21 @@ def main():
         parser.add_argument("--program", type=Path)
         options, _ = parser.parse_known_args(sys.argv[2:])
         scenario = generation_scenario(options.config, options.program)
-        provider = "maniskill" if scenario.recipe in MANISKILL_RECIPES else "robosuite"
+        provider = scenario.runtime
+        if provider == "application":
+            os.execv(sys.executable, [sys.executable, "-m", "roboscenario", *sys.argv[2:]])
+        if provider not in ("maniskill", "robosuite"):
+            raise ValueError("Install the provider runtime explicitly")
         python = ensure_simulator(
             checkout / "runs/workspace",
             checkout=checkout,
             provider=provider,
             run=lambda command: subprocess.run(command, check=True),
+        )
+        from .runtime import prepare_provider_runtime
+
+        prepare_provider_runtime(
+            scenario, python, lambda command: subprocess.run(command, check=True)
         )
         env = {**os.environ, "MUJOCO_GL": os.environ.get("MUJOCO_GL", "egl")}
         os.execve(str(python), [str(python), "-m", "roboscenario", *sys.argv[2:]], env)

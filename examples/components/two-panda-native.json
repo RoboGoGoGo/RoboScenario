@@ -1,0 +1,118 @@
+{
+  "schema": "roboscenario-composition-v1",
+  "environment": {
+    "kind": "environment",
+    "id": "roboscenario/environments/lab",
+    "version": "1.0.0",
+    "sha256": "ed0158bb61b25c6beda35128d6540777497190abba38e16b47a3f8596b2f4180"
+  },
+  "robots": {
+    "robot0": {
+      "component": {
+        "kind": "robot",
+        "id": "roboscenario/robots/panda-osc",
+        "version": "1.0.0",
+        "sha256": "8bd049b12f04dc8c0e405a6bd66d8b90d1b0d712e7eaafbede57c4def038a013"
+      },
+      "pose": null
+    },
+    "robot1": {
+      "component": {
+        "kind": "robot",
+        "id": "roboscenario/robots/panda-osc",
+        "version": "1.0.0",
+        "sha256": "8bd049b12f04dc8c0e405a6bd66d8b90d1b0d712e7eaafbede57c4def038a013"
+      },
+      "pose": null
+    }
+  },
+  "sensor_rig": {
+    "kind": "sensor_rig",
+    "id": "roboscenario/sensor_rigs/dual",
+    "version": "1.0.0",
+    "sha256": "9c8fc3566c65e87c1af3857e5c4f1ad1016367ac3d1ea280b8393346d55da187"
+  },
+  "task": {
+    "kind": "task",
+    "id": "roboscenario/tasks/dual-panda-pot-lift-v1",
+    "version": "1.0.0",
+    "sha256": "ce72bfb7eb0fc1018951edaaf1b09cf7e1507cd617f7d7c49e0207d873bcf603"
+  },
+  "program": {
+    "kind": "program",
+    "id": "roboscenario/programs/dual-panda-pot-lift-v1",
+    "version": "1.0.0",
+    "sha256": "78f365ebe271357d6923c07f089ae8c9c436845bc386f36edd1127e89dd66063"
+  },
+  "binding": {
+    "kind": "binding",
+    "id": "roboscenario/bindings/dual-panda-pot-lift-v1",
+    "version": "1.0.0",
+    "sha256": "06ad858a7237d03d85dfdd63d33fdf30af2d62fc8ca0fba251e9857207e93bf2"
+  },
+  "instances": [
+    {
+      "id": "blue_cylinder",
+      "asset": {
+        "kind": "asset",
+        "id": "roboscenario/assets/cylinder",
+        "version": "1.0.0",
+        "sha256": "8d3b07eaace1d88a4a236af7a49b54a6c632b6c13d73bf080fd22c3041384bca"
+      },
+      "usage": "prop",
+      "pose": {
+        "frame": "table",
+        "translation_m": [0.28, -0.25, 0],
+        "rotation_xyzw": [0, 0, 0, 1]
+      },
+      "properties": {
+        "color": "blue"
+      }
+    },
+    {
+      "id": "green_block",
+      "asset": {
+        "kind": "asset",
+        "id": "roboscenario/assets/block",
+        "version": "1.0.0",
+        "sha256": "a79bd86b0308b1719274672c3eddde6b9bf4596be7ff2e05cd157c0fbe3cb5e5"
+      },
+      "usage": "prop",
+      "pose": {
+        "frame": "table",
+        "translation_m": [0.28, 0.25, 0],
+        "rotation_xyzw": [0, 0, 0, 1]
+      },
+      "properties": {
+        "color": "green"
+      }
+    },
+    {
+      "id": "yellow_brick",
+      "asset": {
+        "kind": "asset",
+        "id": "roboscenario/assets/brick",
+        "version": "1.0.0",
+        "sha256": "7c01180a2711791fd67d64fae0d066750c674edea86a6913befe5d0ecd70ba60"
+      },
+      "usage": "prop",
+      "pose": {
+        "frame": "table",
+        "translation_m": [-0.26, 0.28, 0],
+        "rotation_xyzw": [0, 0, 0, 1]
+      },
+      "properties": {
+        "color": "yellow"
+      }
+    }
+  ],
+  "parameters": {
+    "world_variation": 0.015
+  },
+  "template": {
+    "kind": "scenario",
+    "id": "dual-panda-pot-lift-v1",
+    "version": "1.0.0",
+    "sha256": "b783a0b6dfe98e23f3d9c3fd8bd3623e4689c30b379cb959170ff716d56aa3f2"
+  }
+}

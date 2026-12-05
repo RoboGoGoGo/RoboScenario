@@ -274,3 +274,27 @@ def test_surface_contact_is_required_even_when_pose_matches_expected_height():
     assert monitor.index == 1
     obj["supports"]["blue_tray"] = True
     assert observe(monitor, adapter, scene, ticks=5).success
+
+
+def test_task_end_conditions_do_not_trust_program_progress():
+    from robogogogo.workbench.contracts import Observation, StepResult
+
+    from roboscenario.composition_monitor import observe_task_outcomes
+
+    monitor, adapter, scene = monitor_fixture()
+    adapter.monitor = monitor
+    adapter.task_streak = 0
+    adapter.config.kwargs = {
+        "task_outcomes": [dict(skill="place", object="red_block", goal="blue_tray")]
+    }
+    body = scene["objects"]["red_block"]
+    body["position"] = np.array([0.14, -0.14, 0.835])
+    body["supports"] = {"blue_tray": True}
+    monitor.grasped["red_block"] = True
+    monitor.peak["red_block"] = 0.2
+    result = StepResult(Observation(np.zeros(8), {}, 0), 0, False, False, False)
+    for _ in range(5):
+        outcome = observe_task_outcomes(adapter, result, np.r_[np.zeros(6), -1], scene)
+    assert outcome.success and outcome.terminated and monitor.index == 0
+    body["position"][0] = -0.2
+    assert not observe_task_outcomes(adapter, result, np.r_[np.zeros(6), -1], scene).success

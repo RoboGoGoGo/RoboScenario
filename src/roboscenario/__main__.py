@@ -17,7 +17,26 @@ def generation_scenario(config=None, program=None):
 
         value = Program(json.loads(Path(program).read_text())).to_dict()
         return Scenario(recipe="workcell-program-v1", program=value, max_steps=1600)
-    return Scenario.from_dict(json.loads(Path(config).read_text())) if config else Scenario()
+    if config:
+        value = json.loads(Path(config).read_text())
+        if value.get("schema") == "roboscenario-composition-v1":
+            from .platform import get_registry
+
+            registry = get_registry()
+            resolved = registry.resolve(value)
+            defaults = (
+                registry.get(value["template"])["data"]["generation"]
+                if value.get("template")
+                else {
+                    "max_steps": min(
+                        1600, resolved.component(value["binding"])["data"]["max_steps"]
+                    ),
+                    "camera_size": 128,
+                }
+            )
+            return Scenario(composition=value, **defaults)
+        return Scenario.from_dict(value)
+    return Scenario()
 
 
 def main(argv=None):
@@ -33,6 +52,27 @@ def main(argv=None):
         "--check", action="store_true", help="Show the workspace without starting a server"
     )
     sub = parser.add_subparsers(dest="command")
+    registry = sub.add_parser(
+        "components", help="List portable definitions from installed providers"
+    )
+    registry.add_argument(
+        "--kind",
+        choices=(
+            "environment",
+            "robot",
+            "sensor_rig",
+            "asset",
+            "task",
+            "skill",
+            "program",
+            "binding",
+            "scenario",
+        ),
+    )
+    resolve = sub.add_parser(
+        "resolve", help="Resolve a component composition without starting a simulator"
+    )
+    resolve.add_argument("config", type=Path)
     sub.add_parser("describe", help="Describe the supported recipe and default bounded job")
     generate = sub.add_parser("generate", help="Run actual robot controls and retain all attempts")
     generate.add_argument(
@@ -86,6 +126,21 @@ def main(argv=None):
                     checkout=checkout,
                     no_browser=args.no_browser,
                 )
+        elif args.command == "components":
+            from .platform import get_registry
+
+            result = get_registry().catalog()
+            if args.kind:
+                result["components"] = [
+                    row for row in result["components"] if row["component"]["kind"] == args.kind
+                ]
+        elif args.command == "resolve":
+            scenario = generation_scenario(args.config)
+            if scenario.composition is None:
+                from .authoring import upgrade_scenario
+
+                scenario = upgrade_scenario(scenario)
+            result = dict(job=scenario.to_dict(), task_config=scenario.task_config().to_dict())
         elif args.command == "describe":
             result = Scenario().to_dict()
         elif args.command == "generate":
