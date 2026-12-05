@@ -108,6 +108,15 @@ recovery actions, terminal reasons and physical predicates remain in the
 recording. Dropping an object off the table or exhausting attempts ends in
 failure. The overall program also has a bounded step budget (at most 2400).
 
+The Panda pusher uses a closed-finger forward stroke and an aligned open-hand
+stroke for other directions. It restores the grasp orientation when a later
+step picks an object. Push servo gain stays at its calibrated value; grasp gain
+can vary with the seeded behavior sample. Scene mass, friction, positions and
+visual variation remain independent. These controller profiles belong to this
+robot binding; they are not portable actions for another embodiment. Recovery
+phase tolerances account for native tracking error, while the independent
+contact/containment/release/settling success predicates stay unchanged.
+
 ## Qualification
 
 The first four authored programs each completed training seed 0 and validation

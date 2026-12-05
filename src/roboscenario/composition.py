@@ -34,7 +34,7 @@ SKILLS = {
     "push": {
         "name": "Push to",
         "goal": True,
-        "timeout": 300,
+        "timeout": 500,
         "description": "Push an object along the table into a flat goal region and retreat.",
     },
 }

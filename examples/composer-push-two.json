@@ -64,14 +64,14 @@
         "object": "red_block",
         "goal": "blue_zone",
         "attempts": 2,
-        "timeout": 300
+        "timeout": 500
       },
       {
         "skill": "push",
         "object": "green_block",
         "goal": "green_zone",
         "attempts": 2,
-        "timeout": 300
+        "timeout": 500
       }
     ],
     "variation": {

@@ -32,7 +32,7 @@ to activate a virtual environment, install a simulator by hand, or clone
 RoboGoGoGo/RoboPolicy separately. First app setup needs network access and may
 take several minutes. Python 3.12 (or 3.11), or `uv`, must be available.
 
-1. Start with **Task composer · Pick, place and push**. Choose a starter or
+1. Start with **Task composer · Build a sequence**. Choose a starter or
    move objects and destinations on the table plan under **Scene**.
 2. Open **Skill sequence** to add or reorder `reach`, `pick`, `place` and `push`
    steps. Choose each object and destination; invalid sequences explain what

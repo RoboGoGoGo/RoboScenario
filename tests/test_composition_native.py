@@ -84,3 +84,46 @@ def test_bounded_program_failure_keeps_both_split_recordings(tmp_path):
         assert episode.steps == 1 and episode.summary()["success"] is False
     with pytest.raises(ValueError, match="successful episode"):
         export_policy_dataset(output)
+
+
+@pytest.mark.parametrize(
+    "source, destination",
+    [
+        ([-0.1, -0.12], [0.13, -0.12]),
+        ([0.04, 0], [-0.18, 0]),
+        ([-0.1, -0.12], [-0.1, 0.14]),
+        ([-0.1, 0.12], [-0.1, -0.14]),
+        ([-0.14, -0.14], [0.12, 0.12]),
+        ([-0.14, 0.14], [0.12, -0.12]),
+    ],
+)
+def test_pushes_in_both_axes_and_diagonals(source, destination):
+    from roboscenario.bindings import make_binding, make_program
+    from roboscenario.composition import default_program
+    from roboscenario.scenario import sample_behavior
+
+    value = default_program()
+    value["objects"] = [dict(id="block", kind="block", color="red", position=source)]
+    value["goals"] = [dict(id="zone", kind="region", color="blue", position=destination)]
+    value["steps"] = [dict(skill="push", object="block", goal="zone")]
+    binding = make_binding(
+        Scenario(recipe="workcell-program-v1", program=value, camera_size=64, max_steps=1000)
+    )
+    try:
+        observation = binding.reset(3)
+        teacher = make_program(binding, sample_behavior(3))
+        for _ in range(1000):
+            action, _ = teacher.act(observation.state)
+            if not teacher.current.closed_push:
+                assert action[-1] < 0
+            result = binding.step(action)
+            observation = result.observation
+            if result.terminated or result.truncated:
+                break
+        assert result.success is True, result.diagnostics
+        assert result.diagnostics["scenario"]["peak_height_m"] < 0.05
+        assert result.diagnostics["scenario"]["ever_contact"]
+        assert result.diagnostics["scenario"]["resting"]
+        assert result.diagnostics["scenario"]["retained_final_conditions"]
+    finally:
+        binding.close()

@@ -24,9 +24,27 @@ class FeedbackSkill:
         self.phase = "raise" if self.skill == "place" else "recover"
         self.ticks = self.near_goal = 0
         self.goal = binding.destination(step) if "goal" in step else None
+        from robosuite.utils.transform_utils import mat2quat, quat2axisangle, quat2mat
+
+        self.rotations = quat2mat, mat2quat, quat2axisangle
+        self.rotation = quat2mat(np.asarray(binding.parameters["eef_orientation_xyzw"]))
+        self.release_pose = self.start.copy()
+        self.closed_push = False
         if self.skill == "push":
             delta = self.goal - self.origin[:2]
             self.direction = delta / max(float(np.linalg.norm(delta)), 1e-6)
+            self.closed_push = (
+                self.direction[0] > 0 and abs(self.direction[1]) < 0.3 * self.direction[0]
+            )
+            # An open Panda hand pushes across the fingers, rather than pinching
+            # the body between them. Either face can push, so keep wrist yaw <=90°.
+            angle = np.arctan2(self.direction[1], self.direction[0]) - np.pi / 2
+            angle = (angle + np.pi / 2) % np.pi - np.pi / 2
+            if abs(angle + np.pi / 2) < 0.05:
+                angle += np.pi
+            angle = 0.0 if self.closed_push else np.round(angle / (np.pi / 4)) * (np.pi / 4)
+            c, d = np.cos(angle), np.sin(angle)
+            self.rotation = np.array([[c, -d, 0], [d, c, 0], [0, 0, 1]]) @ self.rotation
 
     def switch(self, phase):
         self.phase, self.ticks = phase, 0
@@ -53,17 +71,18 @@ class FeedbackSkill:
                 target = np.r_[self.goal + self.offset[:2], 1.10]
         elif self.skill == "push":
             behind = self.origin[:2] - self.direction * (float(max(self.half[:2])) + 0.065)
-            grip = -1 if phase in ("recover", "approach", "retreat", "hold") else 1
+            grip = 1 if self.closed_push and phase in ("align", "descend", "drive") else -1
             if phase == "recover":
                 target = np.r_[self.start[:2], 1.09]
-            elif phase in ("approach", "close"):
+            elif phase in ("approach", "align"):
                 target = np.r_[behind, 1.04]
             elif phase == "descend":
                 target = np.r_[behind, 0.8 + self.half[2] + 0.02]
             elif phase == "drive":
-                target = np.r_[self.goal - self.direction * 0.025, 0.8 + self.half[2] + 0.02]
+                offset = -0.025 if self.closed_push else 0.08
+                target = np.r_[self.goal + self.direction * offset, 0.8 + self.half[2] + 0.02]
             else:
-                target = np.r_[self.goal - self.direction * 0.08, 1.09]
+                target = np.r_[self.release_pose[:2], 1.09]
         else:
             if phase == "recover":
                 target = np.r_[self.start[:2], 1.09]
@@ -75,9 +94,17 @@ class FeedbackSkill:
             else:
                 target = np.r_[self.origin[:2] + self.offset[:2], 1.06]
                 grip = 1
-        limit = 0.18 if self.skill == "push" and phase == "drive" else 0.25 if self.scan else 0.5
-        gain = self.parameters.get("gain", 10.0) * (0.65 if self.scan else 1.0)
-        action = np.r_[np.clip((target - pos) * gain, -limit, limit), 0, 0, 0, grip]
+        limit = 0.18 if self.closed_push and phase == "drive" else 0.25 if self.scan else 0.5
+        gain = 10.0 if self.skill == "push" else self.parameters.get("gain", 10.0)
+        gain *= 0.65 if self.scan else 1.0
+        quat2mat, mat2quat, quat2axisangle = self.rotations
+        rotation = quat2mat(self.binding.adapter.raw["robot0_eef_quat"])
+        error = quat2axisangle(mat2quat(self.rotation @ rotation.T))
+        action = np.r_[
+            np.clip((target - pos) * gain, -limit, limit),
+            np.zeros(3) if self.closed_push else np.clip(error * 2, -0.5, 0.5),
+            grip,
+        ]
         distance = np.linalg.norm(target - pos)
         if self.skill == "place":
             if phase == "raise" and distance < 0.014:
@@ -93,11 +120,15 @@ class FeedbackSkill:
             elif phase == "release" and self.ticks >= 24:
                 self.switch("retreat")
         elif self.skill == "push":
-            if phase == "recover" and distance < 0.015:
+            if (
+                phase == "recover"
+                and distance < 0.03
+                and (self.closed_push or np.linalg.norm(error) < 0.10)
+            ):
                 self.switch("approach")
             elif phase == "approach" and distance < 0.012:
-                self.switch("close")
-            elif phase == "close" and self.ticks >= 20:
+                self.switch("align")
+            elif phase == "align" and self.ticks >= 20:
                 self.switch("descend")
             elif phase == "descend" and distance < 0.008:
                 self.switch("drive")
@@ -108,10 +139,13 @@ class FeedbackSkill:
                     and self.binding.adapter.monitor.predicate(self.step, scene)[1]["inside_goal"]
                     else 0
                 )
-                if self.near_goal >= 3 or (distance < 0.01 and self.ticks > 10):
+                if self.near_goal >= 3 or (
+                    self.closed_push and distance < 0.01 and self.ticks > 10
+                ):
+                    self.release_pose = pos.copy()
                     self.switch("retreat")
         else:
-            if phase == "recover" and distance < 0.015:
+            if phase == "recover" and distance < 0.015 and np.linalg.norm(error) < 0.05:
                 self.switch("approach")
             elif phase == "approach" and distance < 0.012 and self.skill == "pick":
                 self.switch("descend")
@@ -177,6 +211,7 @@ class ProgramBinding:
             "program": self.adapter.monitor.program.to_dict(),
             "sampled_scene": self.adapter.sampled,
             "robot_state": result.state.tolist(),
+            "eef_orientation_xyzw": self.adapter.raw["robot0_eef_quat"].tolist(),
             "teacher_inputs": "native object poses and contacts",
             "learner_inputs": "robot EEF/gripper state and RGB cameras",
         }
