@@ -147,3 +147,10 @@ Browser acceptance also passed component selection, scenario JSON save/load,
 native preview/generation, completed-run status, dataset ZIP download, scenario
 reuse and a 390-pixel phone layout. The installed provider was forwarded into a
 fresh owned simulator profile without changing unrelated runtimes.
+
+Independent wheel qualification also passed outside the checkout: SDK schema
+resources and the component editor shipped correctly; discovery resolved all 70
+components without importing native runtimes. Installed wheels then generated
+4/4 successful episodes across the external-provider Panda task (8, 100008) and
+two-Panda pot task (2, 100002), with one independent Core replay per task. These
+runs are retained in `runs/platform-wheel-native-qualification/`.

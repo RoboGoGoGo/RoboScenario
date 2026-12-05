@@ -130,6 +130,14 @@ try {
     await page.locator("#recipe").inputValue(),
     "example-reach-sort-push",
   );
+  await page.waitForFunction(
+    () =>
+      !document.querySelector("#reuse-scene").disabled &&
+      document.querySelector("#train-count").value === "1" &&
+      document.querySelector("#component-status").dataset.valid === "true",
+  );
+  assert.equal(await page.locator("#train-count").inputValue(), "1");
+  assert.equal(await page.locator("#validation-count").inputValue(), "1");
   await page.setViewportSize({ width: 390, height: 844 });
   assert(
     await page.evaluate(

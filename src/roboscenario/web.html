@@ -1802,39 +1802,46 @@
       };
       $("reuse-scene").onclick = async () => {
         if (!current) return;
-        $("recipe").value =
-          current.scenario.recipe || current.scenario.composition?.template?.id;
-        $("target").value = current.scenario.target || "block";
-        if (current.scenario.composition)
-          componentEditor.set(current.scenario.composition);
-        if (current.scenario.program && composer)
-          composer.set(current.scenario.program);
-        if (
-          current.scenario.composition &&
-          current.scenario.composition.program
-        ) {
-          const template = catalog.recipes.find(
-            (row) => row.id === $("recipe").value,
-          );
-          if (template?.program_editor) {
-            const response = await api("/api/compositions/resolve", {
+        $("reuse-scene").disabled = true;
+        try {
+          $("recipe").value =
+            current.scenario.recipe ||
+            current.scenario.composition?.template?.id;
+          let config = null;
+          if (current.scenario.composition) {
+            const result = await api("/api/compositions/resolve", {
               method: "POST",
               body: JSON.stringify({
                 composition: current.scenario.composition,
+                camera_size: current.scenario.camera_size,
+                max_steps: current.scenario.max_steps,
               }),
             });
-            composer.set(response.task_config.kwargs.program);
+            config = result.task_config;
+            componentEditor.set(current.scenario.composition);
           }
+          $("target").value =
+            config?.kwargs.target || current.scenario.target || "block";
+          const program = config?.kwargs.program || current.scenario.program;
+          if (program && composer) composer.set(program);
+          composer?.setSeed(current.scenario.train_seeds[0]);
+          const world = config?.kwargs.world || current.scenario.world;
+          if (world) draftWorld = structuredClone(world);
+          $("layout-seed").value = current.scenario.train_seeds[0];
+          $("train-count").value = current.scenario.train_seeds.length;
+          $("validation-count").value =
+            current.scenario.validation_seeds.length;
+          $("camera-size").value = current.scenario.camera_size;
+          $("max-steps").value = current.scenario.max_steps;
+          renderRecipe();
+          renderWorld();
+          dirty();
+          error("");
+        } catch (failure) {
+          error("Could not reuse scenario: " + failure.message);
+        } finally {
+          $("reuse-scene").disabled = false;
         }
-        composer?.setSeed(current.scenario.train_seeds[0]);
-        if (current.scenario.world)
-          draftWorld = structuredClone(current.scenario.world);
-        $("layout-seed").value = current.scenario.train_seeds[0];
-        $("camera-size").value = current.scenario.camera_size;
-        $("max-steps").value = current.scenario.max_steps;
-        renderRecipe();
-        renderWorld();
-        dirty();
       };
       api("/api/catalog")
         .then((value) => {
