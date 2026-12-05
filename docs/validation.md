@@ -6,6 +6,27 @@ recording/reporting and RoboPolicy dataset consumption. The compact
 predicates, source/episode/contract hashes and test counts. Bulk artifacts remain
 in ignored `runs/` directories.
 
+## Task composer
+
+The [composer guide](task-composer.md#qualification) and
+[compact evidence](composer-qualification.json) cover the new authored program
+binding: objects, destinations, ordered skills, seeded variation and independent
+native outcomes. Four task patterns plus a scanned lemon passed **10/10 native
+trials** after correcting a false-negative support-height check to use actual
+floor contact. One action replay per program passed independently through
+RoboGoGoGo (**5/5**), and six earlier scan recordings also passed that predicate.
+The original 9/10 object batch and its failed lemon archive are retained.
+
+Local unit/service regression: **80 passed**, with 19 native tests explicitly
+skipped in that run. The opt-in composer test run passed five tests; the final
+surface-contact follow-up above separately qualifies the corrected predicate.
+Core dataset-import checks passed nine tests. RoboPolicy data, learning and
+native-evaluation regression passed 13 tests, including long instruction budgets;
+all five composer datasets loaded both actual splits. Browser checks exercised
+layout/sequence/variation editing, invalid-task blocking, JSON roundtrip, native
+preview, generation, live skill progress, dataset ZIP export and phone layout.
+No learned manipulation competence is claimed.
+
 ## External assets and scanned-target manipulation
 
 The [asset/project review](asset-integrations.md) records public upstream

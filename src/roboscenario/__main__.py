@@ -9,6 +9,17 @@ from . import __version__
 from .scenario import Scenario
 
 
+def generation_scenario(config=None, program=None):
+    if config is not None and program is not None:
+        raise ValueError("Choose either a scenario --config or a composer --program")
+    if program is not None:
+        from .composition import Program
+
+        value = Program(json.loads(Path(program).read_text())).to_dict()
+        return Scenario(recipe="workcell-program-v1", program=value, max_steps=1600)
+    return Scenario.from_dict(json.loads(Path(config).read_text())) if config else Scenario()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -27,6 +38,7 @@ def main(argv=None):
     generate.add_argument(
         "--config", type=Path, help="Scenario job JSON; defaults to three attempts"
     )
+    generate.add_argument("--program", type=Path, help="Program JSON saved by the task composer")
     generate.add_argument("--output", required=True, type=Path)
     generate.add_argument(
         "--report", action="store_true", help="Build RoboGoGoGo's offline inspector"
@@ -77,11 +89,7 @@ def main(argv=None):
         elif args.command == "describe":
             result = Scenario().to_dict()
         elif args.command == "generate":
-            scenario = (
-                Scenario.from_dict(json.loads(args.config.read_text()))
-                if args.config
-                else Scenario()
-            )
+            scenario = generation_scenario(args.config, args.program)
             if args.dry_run:
                 result = {
                     "scenario": scenario.to_dict(),

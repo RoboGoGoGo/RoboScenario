@@ -5,6 +5,17 @@ from .world import ASSETS, COLORS, TARGETS, default_world, world_presets
 
 RECIPES = [
     {
+        "id": "workcell-program-v1",
+        "name": "Task composer · Build a sequence",
+        "robots": "Panda · single arm",
+        "description": "Arrange task objects and destinations, then compose reaching, picking, placing and pushing. Each step is checked through native contact physics.",
+        "stages": ["reach", "pick", "place", "push"],
+        "max_steps": 1600,
+        "cameras": 3,
+        "world_editor": False,
+        "program_editor": True,
+    },
+    {
         "id": "workcell-pick-place-v1",
         "name": "Workcell · Pick and place",
         "robots": "Panda · single arm",
@@ -58,12 +69,18 @@ RECIPES += [
 
 
 def catalog():
+    from .composition import OBJECTS, SKILLS, default_program, program_presets
+
     return {
         "recipes": RECIPES,
+        "program_assets": {key: ASSETS[key] for key in OBJECTS},
+        "program_skills": SKILLS,
+        "default_program": default_program(),
+        "program_presets": program_presets(),
         "assets": ASSETS,
         "targets": TARGETS,
         "world_presets": world_presets(),
         "colors": COLORS,
         "default_world": default_world(),
-        "default_recipe": "workcell-pick-place-v1",
+        "default_recipe": "workcell-program-v1",
     }

@@ -112,7 +112,7 @@ class Workspace:
         from .catalog import RECIPES
         from .world import World, default_world
 
-        common = {"camera_size", "recipe", "world", "seed", "target"}
+        common = {"camera_size", "recipe", "world", "seed", "target", "program"}
         allowed = common if preview else common | {"train_count", "validation_count"}
         if set(value) - allowed:
             raise ValueError("Unsupported generation options")
@@ -139,6 +139,7 @@ class Workspace:
             world=world,
             max_steps=definition["max_steps"],
             target=value.get("target", "block"),
+            program=value.get("program"),
         )
         with self.lock:
             if self.closed:
@@ -160,7 +161,9 @@ class Workspace:
                 "origin": "user",
                 "attempts": 0 if preview else train + validation,
                 "kind": "preview" if preview else "generation",
-                "label": definition["name"],
+                "label": scenario.instruction[:120]
+                if recipe == "workcell-program-v1"
+                else definition["name"],
                 "finished_at": None,
             }
             self.jobs[identity] = job

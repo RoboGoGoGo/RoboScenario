@@ -2,8 +2,10 @@
 
 import hashlib
 import json
+import os
 import platform
 import time
+import uuid
 from pathlib import Path
 
 from . import __version__
@@ -44,6 +46,19 @@ def program_digest():
             "ycb-assets.json",
         )
     }
+
+
+def create_generation_report(output):
+    """Publish a complete report; cancellation must never expose a partial HTML file."""
+    from robogogogo.workbench.report import create_report
+
+    output = Path(output)
+    temporary = output / (".report-" + uuid.uuid4().hex + ".html")
+    try:
+        create_report(output, temporary, camera_samples=40)
+        os.link(temporary, output / "report.html")  # Atomic and exclusive on the same filesystem.
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def generate(scenario, output, *, report=False, live_output=None, realtime=False):
@@ -257,9 +272,7 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
     if interrupted:
         raise interrupted
     if report:
-        from robogogogo.workbench.report import create_report
-
-        create_report(output, output / "report.html", camera_samples=40)
+        create_generation_report(output)
     return summary
 
 
@@ -319,6 +332,9 @@ def export_policy_dataset(directory):
         "complete": True,
         "benchmark": "roboscenario-"
         + json.loads((directory / "scenario.json").read_text())["scenario"]["recipe"],
+        "name": "Program · " + rows[0]["instruction"][:108]
+        if contract["task"] == "WorkcellProgram"
+        else "RoboScenario · " + rows[0]["instruction"][:100],
         "camera": "agentview"
         if "agentview" in contract["camera_shapes"]
         else next(iter(contract["camera_shapes"])),

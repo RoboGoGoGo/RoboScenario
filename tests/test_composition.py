@@ -161,7 +161,12 @@ def test_ordered_predicates_require_contact_lift_commanded_release_and_retained_
     obj.update(position=np.array([-0.1, -0.14, 1.02]), grasp=True, contact=True)
     observe(monitor, adapter, scene, ticks=5, grip=1)
     assert monitor.index == 1
-    obj.update(position=np.array([0.14, -0.14, 0.835]), grasp=False, contact=False)
+    obj.update(
+        position=np.array([0.14, -0.14, 0.835]),
+        grasp=False,
+        contact=False,
+        supports={"blue_tray": True},
+    )
     scene["eef"] = np.array([0.14, -0.14, 1.10])
     observe(monitor, adapter, scene, ticks=8, grip=1)
     assert monitor.index == 1  # Closing while dropping is not commanded placement.
@@ -183,3 +188,89 @@ def test_retries_are_bounded_and_failed_attempts_are_retained():
     assert monitor.failed == "skill_attempts_exhausted"
     assert [row["attempt"] for row in monitor.events] == [1, 2]
     assert all(row["status"] == "failed" for row in monitor.events)
+
+
+def test_saved_program_cli_and_scenario_config_are_equivalent(tmp_path, capsys):
+    import json
+
+    from roboscenario.__main__ import generation_scenario, main
+
+    path = tmp_path / "program.json"
+    path.write_text(json.dumps(default_program()))
+    scenario = generation_scenario(program=path)
+    assert scenario.recipe == "workcell-program-v1" and scenario.max_steps == 1600
+    config = tmp_path / "job.json"
+    config.write_text(json.dumps(scenario.to_dict()))
+    assert generation_scenario(config=config).task_config() == scenario.task_config()
+    with pytest.raises(ValueError, match="either"):
+        generation_scenario(config=config, program=path)
+    assert (
+        main(
+            [
+                "generate",
+                "--program",
+                str(path),
+                "--output",
+                str(tmp_path / "not-created"),
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)
+    assert result["max_transitions"] == 4800 and not (tmp_path / "not-created").exists()
+
+
+def test_interrupted_report_never_appears_as_a_ready_artifact(tmp_path, monkeypatch):
+    from roboscenario.generate import create_generation_report
+
+    def interrupted(directory, output, **kwargs):
+        output.write_text("<html>partial")
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr("robogogogo.workbench.report.create_report", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        create_generation_report(tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_outdated_server_is_not_silently_reused(tmp_path, monkeypatch, capsys):
+    import socket
+
+    from roboscenario.web import serve
+
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    port = listener.getsockname()[1]
+    try:
+        monkeypatch.setattr(
+            "roboscenario.web.running_app",
+            lambda _: dict(workspace=str(tmp_path), product="roboscenario"),
+        )
+        assert serve(port=port, workspace=tmp_path, no_browser=True) == 2
+        assert "Ctrl+C" in capsys.readouterr().err
+    finally:
+        listener.close()
+
+
+def test_surface_contact_is_required_even_when_pose_matches_expected_height():
+    steps = [
+        dict(skill="pick", object="red_block"),
+        dict(skill="place", object="red_block", goal="blue_tray"),
+    ]
+    monitor, adapter, scene = monitor_fixture(steps=steps)
+    obj = scene["objects"]["red_block"]
+    obj.update(position=np.array([-0.1, -0.14, 1.02]), grasp=True, contact=True)
+    observe(monitor, adapter, scene, ticks=5, grip=1)
+    obj.update(
+        position=np.array([0.14, -0.14, 0.835]),
+        grasp=False,
+        contact=False,
+        supports={"blue_tray": False},
+    )
+    scene["eef"] = np.array([0.14, -0.14, 1.10])
+    assert not observe(monitor, adapter, scene, ticks=8).success
+    assert monitor.index == 1
+    obj["supports"]["blue_tray"] = True
+    assert observe(monitor, adapter, scene, ticks=5).success

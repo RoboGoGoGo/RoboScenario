@@ -32,14 +32,20 @@ to activate a virtual environment, install a simulator by hand, or clone
 RoboGoGoGo/RoboPolicy separately. First app setup needs network access and may
 take several minutes. Python 3.12 (or 3.11), or `uv`, must be available.
 
-1. Choose **Workcell · Pick and place** or **Dual Panda · Coordinated lift**.
-2. Open **Build your world** to add physical props, move them on the table plan,
-   change room/seed/properties, or save/load a world JSON.
-3. For pick-and-place, choose **Object to pick**. In **Build your world**, try a
-   scanned-object preset or add individual YCB props.
-4. Select **Preview environment** for the native 512×512 3D overview and camera
-   views. It creates no dataset episodes. Both wrists are available for two arms.
-5. **Generate episodes**, watch the native robot move, then **Inspect recordings**.
+1. Start with **Task composer · Pick, place and push**. Choose a starter or
+   move objects and destinations on the table plan under **Scene**.
+2. Open **Skill sequence** to add or reorder `reach`, `pick`, `place` and `push`
+   steps. Choose each object and destination; invalid sequences explain what
+   needs fixing before execution.
+3. Set **Variation** for layout, mass, friction, camera and lighting changes.
+   **Save program JSON** keeps the authored task for reuse or direct commands.
+4. Select **Preview environment** for a native 512×512 3D overview and task/wrist
+   cameras. The table plan edits the layout; the preview shows actual physics.
+5. **Generate episodes**, watch the active skill/attempt and physical outcomes,
+   then **Inspect recordings** or **Export dataset ZIP** for RoboGoGoGo.
+
+The existing workcell, two-Panda and ManiSkill teachers remain selectable.
+[Task composer guide and limits](docs/task-composer.md).
 
 Recording defaults to 256×256 lossless RGB at 20 Hz, selectable up to 512×512.
 Live JPEGs are throttled for viewing; the original synchronized frames remain in
@@ -86,6 +92,8 @@ weights or robot datasets. Its simulator dependencies include their native asset
 
 | Recipe | Robot | What it does | Cameras |
 | --- | --- | --- | --- |
+| Task composer | Panda | Authored multi-object sequences of reach, pick, place and push; bounded physical retries | Overview, task, wrist |
+| ManiSkill pick / stack / push | Panda | Three upstream native motion-planning teachers in SAPIEN | Base camera |
 | Workcell pick and place | Panda | Grasp red block, lift, transport to blue tray, release and retreat | Overview, task, wrist |
 | Coordinated pot lift | Two Pandas | Align to both handles, grasp together and hold the pot level | Overview, task, both wrists |
 | Original red-block lift | Panda | Compact original lift reference | Task, wrist |
@@ -98,9 +106,9 @@ Only selected YCB objects download on first use; sources and hashes are pinned.
 The scans retain [YCB's CC BY 4.0 attribution](https://ycb-benchmarks.s3.amazonaws.com/index.html). Props have
 native collision geometry; dynamic props have mass/inertia. The editor keeps
 props within table bounds and outside the reserved task region. The overview
-shows robots, table, shelves and authored assets. Programs manipulate their
-selected target or native pot; adding another prop does not qualify a new
-manipulation skill. [External assets and project review](docs/asset-integrations.md)
+shows robots, table, shelves and authored assets. The composer declares up to eight active objects, six destinations and eight
+ordered skills, with six supported active kinds. Other recipes manipulate their
+selected target or native pot; decorative props do not become task targets automatically. [External assets and project review](docs/asset-integrations.md)
 records what is implemented and which upstream integrations remain candidates.
 
 Programs issue actual MuJoCo/robosuite controller actions. Objects move through
@@ -108,6 +116,13 @@ contact dynamics. Independent outcomes require actual grasp/lift and settling;
 placement additionally requires release inside the goal, and bimanual lifting
 requires both grasps and an upright pot. These checks also apply when the saved
 scene is opened through the RoboGoGoGo environment plugin.
+
+**Composer evidence:** four task patterns cover mixed pick/place/push, different
+shapes, a shared tray and multiple push goals. The corrected surface-contact
+monitor passed ten native trials and five independent RoboGoGoGo action replays.
+Browser checks cover authoring, invalid-step blocking, native preview, execution,
+ZIP export and phone layout. These are small teacher qualifications; see
+[exact checks and retained failures](docs/task-composer.md#qualification).
 
 **Scanned-target evidence:** 18/18 placements succeeded across strawberry,
 lemon and orange (six layouts each). Both policy-data splits load and saved
@@ -137,6 +152,8 @@ setup. No JSON file is required for a small default batch:
 For explicit source-controlled scenario settings:
 
 ```sh
+./roboscenario generate --program my-program.json --output runs/my-program --report
+./roboscenario generate --config examples/composer-sort-and-push.json --output runs/composed --report
 ./roboscenario generate --config examples/red-block.json --output runs/experiment --dry-run
 ./roboscenario generate --config examples/workcell.json --output runs/workcell --report
 ./roboscenario generate --config examples/dual-panda.json --output runs/dual-panda --report
@@ -145,8 +162,9 @@ For explicit source-controlled scenario settings:
 The default job attempts **two training layouts and one validation layout**.
 The browser defaults to 256×256 RGB; direct commands and the example JSON default
 to 128×128. The original direct default records `agentview` and `robot0_eye_in_hand` at 20 Hz,
-with at most 220 transitions. New example files declare their three/four cameras
-and 400/320-step bounds. Edit the explicit seeds and limits in the JSON;
+with at most 220 transitions. Workcell examples declare their three/four cameras and 400/320-step bounds.
+Composer examples allow 1600 transitions for the full sequence, with independent
+per-skill deadlines and at most 2400 transitions overall. Edit the explicit seeds and limits in the JSON;
 there is no infinite retry-until-success loop. Scene variations use the native
 seeded object placement/yaw/size and robot initialization. Behavior parameters are recorded; the original recipe varies approach/lift height,
 feedback gain and close duration, while workcell programs currently vary feedback

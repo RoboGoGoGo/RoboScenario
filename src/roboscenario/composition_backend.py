@@ -211,6 +211,7 @@ def make_adapter(config):
                         "minimum_pick_lift_m": 0.10,
                         "minimum_push_distance_m": 0.06,
                         "requires_contact": True,
+                        "requires_surface_contact": True,
                         "requires_release_clearance_m": 0.075,
                     },
                     "world": world.to_dict(),
@@ -234,6 +235,17 @@ def make_adapter(config):
                     grasp=bool(native._check_grasp(gripper, obj.contact_geoms)),
                     contact=bool(native.check_contact(gripper, obj.contact_geoms)),
                     rotation=native.sim.data.body_xmat[body_id].reshape(3, 3).copy(),
+                    supports={
+                        goal["id"]: bool(
+                            native.check_contact(
+                                obj.contact_geoms,
+                                ["goal_" + goal["id"] + "_floor"]
+                                if goal["kind"] == "tray"
+                                else ["table_collision"],
+                            )
+                        )
+                        for goal in self.sampled["goals"]
+                    },
                 )
             return dict(eef=np.asarray(self.raw["robot0_eef_pos"]).copy(), objects=states)
 

@@ -37,8 +37,9 @@ class ProgramMonitor:
         goal = self.goals[step["goal"]]
         extent = np.abs(obj["rotation"]) @ half
         inside = np.max(np.abs(pos[:2] - goal["position"]) + extent[:2]) < 0.071
-        rest = 0.81 if goal["kind"] == "tray" else 0.8
-        height_ok = abs(pos[2] - rest - extent[2]) < 0.018
+        # Rotated bounding boxes overestimate the support height of tapered scans.
+        # Require actual MuJoCo contact with the destination surface instead.
+        height_ok = bool(obj.get("supports", {}).get(step["goal"], False))
         clearance = float(np.linalg.norm(scene["eef"] - pos))
         released = not obj["grasp"] and clearance > 0.075
         travelled = float(np.linalg.norm(pos[:2] - self.initial[name]))

@@ -1,0 +1,936 @@
+{
+  "schema": "roboscenario-composer-qualification-v1",
+  "date": "2026-12-05",
+  "scope": "Small native Panda teacher qualification; no learned-policy or transfer score",
+  "native": {
+    "episodes": 10,
+    "successful": 10,
+    "runtime_errors": 0,
+    "programs": [
+      {
+        "program": "sort-and-push",
+        "source_sha256": {
+          "composition.py": "b348b9ff8e3c8fe68f1555f97178f3509b64acb90fbd4148c51b6af7c557b290",
+          "composition_backend.py": "9e7e0e216365d94aa8f1e8c55a1abe5911aa7aed2bb049c75400bcfd1b85482f",
+          "composition_monitor.py": "28dfdd53fe4fe0d7412433aa2e4d6c41e4c8838310db0073f5b3baa994916ea6",
+          "skills.py": "4c14e349d05018f51e68d5a05ce78f2375daaaf56e04d9e1d43d088b7017a147",
+          "maniskill.py": "d272b92b50f26839df0497c847a2a117a1f693fef3b5f3049d0fe89e560d6a1f",
+          "scenario.py": "7539a4faa7c601ec1f23d3a445be863e099a381fd3882e3a060a2e458e0f9b23",
+          "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+          "generate.py": "c88312ed181cb86f48a12a4eaa13c68478d4279c7f59d06ac75ec6fea2c120ca",
+          "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+          "workcell.py": "8ff5025b7a91ac26ba0aa225f8931c6f434d8866e170ca09b13c2f24820aeb6b",
+          "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+          "bindings.py": "7fd087d3b0f78db21d27204b3a81c2f0291126c1d0dceefa5bfd70ed953c6f30",
+          "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+          "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+          "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+        },
+        "execution_source_sha256": {
+          "robogogogo.workbench.contracts": "8d97d1ad5d63f0bb360db7188558629a36ff1c0d6f22357edc5b44e43dc64114",
+          "robogogogo.workbench.episodes": "be11352af7140fdd98432e409e57ee6586ca6da438f06c1a05dbfe05c3485991",
+          "robogogogo.workbench.robosuite_backend": "d8fbdc81a14a3af5450ba8b3eee212b1023d56ec026f56cf589fb16f895ebacb",
+          "robogogogo.workbench.maniskill_backend": "aacc83d6a40bc6319526fa43af074e11bb06362bf599d70065f277d2f399f3e7"
+        },
+        "contract_sha256": "d7503154ed1a11fd6f1ced0314332a0cf30e7d8f736de6eb9e75c61f77289ae8",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 1,
+            "split": "train",
+            "steps": 558,
+            "success": true,
+            "error": null,
+            "episode_sha256": "ed0328a0e0b802975a4126e6aef74b49e2e15dd921652f8196f5c281fa214879",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.0004136871018115759,
+              "displacement_m": 0.18972099150714003,
+              "clearance_m": 0.12269593726978092,
+              "linear_speed_m_s": 3.264880544205848e-07,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 3,
+              "program_steps": 3,
+              "active_skill": "push",
+              "active_object": "green_block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 138,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 253,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 553,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 2,
+                  "attempt": 2,
+                  "transition": 558,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.13955738598971035,
+                  -0.14113461236903563,
+                  0.8347844891595659
+                ],
+                "green_block": [
+                  0.10739437200768967,
+                  0.1327159128756537,
+                  0.8247844769438883
+                ]
+              },
+              "behavior_stage": "push:recover"
+            }
+          },
+          {
+            "seed": 100001,
+            "split": "validation",
+            "steps": 592,
+            "success": true,
+            "error": null,
+            "episode_sha256": "55790a8ab52388107cada246a4f6d43bebc38fa0fb47a5ae3970c8dd64856f75",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.0003504618205457874,
+              "displacement_m": 0.18901451416983855,
+              "clearance_m": 0.10153945515808543,
+              "linear_speed_m_s": 6.17398425985495e-06,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 3,
+              "program_steps": 3,
+              "active_skill": "push",
+              "active_object": "green_block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 145,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 309,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 592,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.14161097744662932,
+                  -0.15172807433387225,
+                  0.8347844891595695
+                ],
+                "green_block": [
+                  0.11138690317258701,
+                  0.1575062741517833,
+                  0.8247840677660798
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "two-object-sort",
+        "source_sha256": {
+          "composition.py": "b348b9ff8e3c8fe68f1555f97178f3509b64acb90fbd4148c51b6af7c557b290",
+          "composition_backend.py": "9e7e0e216365d94aa8f1e8c55a1abe5911aa7aed2bb049c75400bcfd1b85482f",
+          "composition_monitor.py": "28dfdd53fe4fe0d7412433aa2e4d6c41e4c8838310db0073f5b3baa994916ea6",
+          "skills.py": "4c14e349d05018f51e68d5a05ce78f2375daaaf56e04d9e1d43d088b7017a147",
+          "maniskill.py": "d272b92b50f26839df0497c847a2a117a1f693fef3b5f3049d0fe89e560d6a1f",
+          "scenario.py": "7539a4faa7c601ec1f23d3a445be863e099a381fd3882e3a060a2e458e0f9b23",
+          "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+          "generate.py": "c88312ed181cb86f48a12a4eaa13c68478d4279c7f59d06ac75ec6fea2c120ca",
+          "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+          "workcell.py": "8ff5025b7a91ac26ba0aa225f8931c6f434d8866e170ca09b13c2f24820aeb6b",
+          "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+          "bindings.py": "7fd087d3b0f78db21d27204b3a81c2f0291126c1d0dceefa5bfd70ed953c6f30",
+          "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+          "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+          "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+        },
+        "execution_source_sha256": {
+          "robogogogo.workbench.contracts": "8d97d1ad5d63f0bb360db7188558629a36ff1c0d6f22357edc5b44e43dc64114",
+          "robogogogo.workbench.episodes": "be11352af7140fdd98432e409e57ee6586ca6da438f06c1a05dbfe05c3485991",
+          "robogogogo.workbench.robosuite_backend": "d8fbdc81a14a3af5450ba8b3eee212b1023d56ec026f56cf589fb16f895ebacb",
+          "robogogogo.workbench.maniskill_backend": "aacc83d6a40bc6319526fa43af074e11bb06362bf599d70065f277d2f399f3e7"
+        },
+        "contract_sha256": "53634acfd8696438adb18def1cd9b82eac2cf5a1a092854d77e788eb2e54d453",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 1,
+            "split": "train",
+            "steps": 547,
+            "success": true,
+            "error": null,
+            "episode_sha256": "7c4332dc41aa10a8442644d7d3889568df2d70a2ff809cc8132870e8200e8fec",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.21372638676348357,
+              "displacement_m": 0.2280579267345158,
+              "clearance_m": 0.10079820519577297,
+              "linear_speed_m_s": 0.027803475708884456,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 4,
+              "program_steps": 4,
+              "active_skill": "place",
+              "active_object": "green_cylinder",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 138,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 253,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 423,
+                  "status": "passed"
+                },
+                {
+                  "step": 3,
+                  "attempt": 1,
+                  "transition": 547,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.1395573859896268,
+                  -0.14113461236901859,
+                  0.8347844891595659
+                ],
+                "green_cylinder": [
+                  0.1454126926266209,
+                  0.1430586840659163,
+                  0.8507354048005844
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          },
+          {
+            "seed": 100001,
+            "split": "validation",
+            "steps": 594,
+            "success": true,
+            "error": null,
+            "episode_sha256": "b3a9b51cba5fbf74d57a26ee12ac3cd211bb7d9636f3e2df43c79adb24f2af96",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.21416349623912503,
+              "displacement_m": 0.2144644162393847,
+              "clearance_m": 0.10513000613593003,
+              "linear_speed_m_s": 0.02378147741336637,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 4,
+              "program_steps": 4,
+              "active_skill": "place",
+              "active_object": "green_cylinder",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 145,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 309,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 483,
+                  "status": "passed"
+                },
+                {
+                  "step": 3,
+                  "attempt": 1,
+                  "transition": 594,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.14161097744573736,
+                  -0.1517280743337607,
+                  0.8347844891595695
+                ],
+                "green_cylinder": [
+                  0.13743801117542728,
+                  0.13886187282139997,
+                  0.8507041199616924
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "shared-tray",
+        "source_sha256": {
+          "composition.py": "b348b9ff8e3c8fe68f1555f97178f3509b64acb90fbd4148c51b6af7c557b290",
+          "composition_backend.py": "9e7e0e216365d94aa8f1e8c55a1abe5911aa7aed2bb049c75400bcfd1b85482f",
+          "composition_monitor.py": "28dfdd53fe4fe0d7412433aa2e4d6c41e4c8838310db0073f5b3baa994916ea6",
+          "skills.py": "4c14e349d05018f51e68d5a05ce78f2375daaaf56e04d9e1d43d088b7017a147",
+          "maniskill.py": "d272b92b50f26839df0497c847a2a117a1f693fef3b5f3049d0fe89e560d6a1f",
+          "scenario.py": "7539a4faa7c601ec1f23d3a445be863e099a381fd3882e3a060a2e458e0f9b23",
+          "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+          "generate.py": "c88312ed181cb86f48a12a4eaa13c68478d4279c7f59d06ac75ec6fea2c120ca",
+          "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+          "workcell.py": "8ff5025b7a91ac26ba0aa225f8931c6f434d8866e170ca09b13c2f24820aeb6b",
+          "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+          "bindings.py": "7fd087d3b0f78db21d27204b3a81c2f0291126c1d0dceefa5bfd70ed953c6f30",
+          "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+          "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+          "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+        },
+        "execution_source_sha256": {
+          "robogogogo.workbench.contracts": "8d97d1ad5d63f0bb360db7188558629a36ff1c0d6f22357edc5b44e43dc64114",
+          "robogogogo.workbench.episodes": "be11352af7140fdd98432e409e57ee6586ca6da438f06c1a05dbfe05c3485991",
+          "robogogogo.workbench.robosuite_backend": "d8fbdc81a14a3af5450ba8b3eee212b1023d56ec026f56cf589fb16f895ebacb",
+          "robogogogo.workbench.maniskill_backend": "aacc83d6a40bc6319526fa43af074e11bb06362bf599d70065f277d2f399f3e7"
+        },
+        "contract_sha256": "c5fff32dfbf393651af6edbe285f898d280bfd671f65f2eb0d611982a7cc5b41",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 1,
+            "split": "train",
+            "steps": 535,
+            "success": true,
+            "error": null,
+            "episode_sha256": "5572f611af27153e7443863df7b6098bfdc2e2cb12fb01831c279b11bb8eb2be",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.23421637321268043,
+              "displacement_m": 0.29371212413633896,
+              "clearance_m": 0.103675877723844,
+              "linear_speed_m_s": 1.982764738671709e-11,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 4,
+              "program_steps": 4,
+              "active_skill": "place",
+              "active_object": "green_block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 138,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 248,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 406,
+                  "status": "passed"
+                },
+                {
+                  "step": 3,
+                  "attempt": 1,
+                  "transition": 535,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.10170555026712093,
+                  -0.00046672555510940313,
+                  0.8347844891595659
+                ],
+                "green_block": [
+                  0.18063344191537825,
+                  -2.5299842757236985e-05,
+                  0.8347844891582263
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          },
+          {
+            "seed": 100001,
+            "split": "validation",
+            "steps": 556,
+            "success": true,
+            "error": null,
+            "episode_sha256": "7a72a4ac16b093ac4553c878206ca19e2d769f90a7a5ae8b1ef7844426521807",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.23382263080735557,
+              "displacement_m": 0.2911595149204341,
+              "clearance_m": 0.10584292514691329,
+              "linear_speed_m_s": 2.006566275867219e-11,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 4,
+              "program_steps": 4,
+              "active_skill": "place",
+              "active_object": "green_block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 145,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 292,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 446,
+                  "status": "passed"
+                },
+                {
+                  "step": 3,
+                  "attempt": 1,
+                  "transition": 556,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.11645515154624107,
+                  -0.009609080263233758,
+                  0.8347844891595659
+                ],
+                "green_block": [
+                  0.1768322611496255,
+                  -0.0004927843058496003,
+                  0.8347844891581042
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "push-two",
+        "source_sha256": {
+          "composition.py": "b348b9ff8e3c8fe68f1555f97178f3509b64acb90fbd4148c51b6af7c557b290",
+          "composition_backend.py": "9e7e0e216365d94aa8f1e8c55a1abe5911aa7aed2bb049c75400bcfd1b85482f",
+          "composition_monitor.py": "28dfdd53fe4fe0d7412433aa2e4d6c41e4c8838310db0073f5b3baa994916ea6",
+          "skills.py": "4c14e349d05018f51e68d5a05ce78f2375daaaf56e04d9e1d43d088b7017a147",
+          "maniskill.py": "d272b92b50f26839df0497c847a2a117a1f693fef3b5f3049d0fe89e560d6a1f",
+          "scenario.py": "7539a4faa7c601ec1f23d3a445be863e099a381fd3882e3a060a2e458e0f9b23",
+          "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+          "generate.py": "c88312ed181cb86f48a12a4eaa13c68478d4279c7f59d06ac75ec6fea2c120ca",
+          "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+          "workcell.py": "8ff5025b7a91ac26ba0aa225f8931c6f434d8866e170ca09b13c2f24820aeb6b",
+          "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+          "bindings.py": "7fd087d3b0f78db21d27204b3a81c2f0291126c1d0dceefa5bfd70ed953c6f30",
+          "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+          "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+          "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+        },
+        "execution_source_sha256": {
+          "robogogogo.workbench.contracts": "8d97d1ad5d63f0bb360db7188558629a36ff1c0d6f22357edc5b44e43dc64114",
+          "robogogogo.workbench.episodes": "be11352af7140fdd98432e409e57ee6586ca6da438f06c1a05dbfe05c3485991",
+          "robogogogo.workbench.robosuite_backend": "d8fbdc81a14a3af5450ba8b3eee212b1023d56ec026f56cf589fb16f895ebacb",
+          "robogogogo.workbench.maniskill_backend": "aacc83d6a40bc6319526fa43af074e11bb06362bf599d70065f277d2f399f3e7"
+        },
+        "contract_sha256": "50fb23e1794a240729cbe4b12e99bea2198f5d46a47ace82df56d0b37a993b21",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 1,
+            "split": "train",
+            "steps": 751,
+            "success": true,
+            "error": null,
+            "episode_sha256": "88d0a29dd65820df6045f32d48577e699dfff5e58d254cca4d519006d3897f7b",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.007162410956551589,
+              "displacement_m": 0.18974045208880197,
+              "clearance_m": 0.10478926460080099,
+              "linear_speed_m_s": 7.2881476360843985e-06,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 2,
+              "program_steps": 2,
+              "active_skill": "push",
+              "active_object": "green_block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 266,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 566,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 1,
+                  "attempt": 2,
+                  "transition": 751,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.1075080638170197,
+                  -0.13071960852366057,
+                  0.8247844891595659
+                ],
+                "green_block": [
+                  0.10736368988684525,
+                  0.13558347119638903,
+                  0.8247840092890637
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          },
+          {
+            "seed": 100001,
+            "split": "validation",
+            "steps": 547,
+            "success": true,
+            "error": null,
+            "episode_sha256": "5906853dec58eb6a48bf3d5f7f20f9c92d7fc43d0ddb3781db3ab55c5c306be2",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.0002621599691164031,
+              "displacement_m": 0.18618672832517788,
+              "clearance_m": 0.10009318263722183,
+              "linear_speed_m_s": 6.774322206734402e-06,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 2,
+              "program_steps": 2,
+              "active_skill": "push",
+              "active_object": "green_block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 260,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 547,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.10773984535590368,
+                  -0.1440828833658201,
+                  0.8247844891595659
+                ],
+                "green_block": [
+                  0.10897671180714283,
+                  0.15094405150166607,
+                  0.824784008085976
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "lemon",
+        "source_sha256": {
+          "composition.py": "b348b9ff8e3c8fe68f1555f97178f3509b64acb90fbd4148c51b6af7c557b290",
+          "composition_backend.py": "9e7e0e216365d94aa8f1e8c55a1abe5911aa7aed2bb049c75400bcfd1b85482f",
+          "composition_monitor.py": "28dfdd53fe4fe0d7412433aa2e4d6c41e4c8838310db0073f5b3baa994916ea6",
+          "skills.py": "4c14e349d05018f51e68d5a05ce78f2375daaaf56e04d9e1d43d088b7017a147",
+          "maniskill.py": "d272b92b50f26839df0497c847a2a117a1f693fef3b5f3049d0fe89e560d6a1f",
+          "scenario.py": "7539a4faa7c601ec1f23d3a445be863e099a381fd3882e3a060a2e458e0f9b23",
+          "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+          "generate.py": "c88312ed181cb86f48a12a4eaa13c68478d4279c7f59d06ac75ec6fea2c120ca",
+          "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+          "workcell.py": "8ff5025b7a91ac26ba0aa225f8931c6f434d8866e170ca09b13c2f24820aeb6b",
+          "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+          "bindings.py": "7fd087d3b0f78db21d27204b3a81c2f0291126c1d0dceefa5bfd70ed953c6f30",
+          "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+          "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+          "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+        },
+        "execution_source_sha256": {
+          "robogogogo.workbench.contracts": "8d97d1ad5d63f0bb360db7188558629a36ff1c0d6f22357edc5b44e43dc64114",
+          "robogogogo.workbench.episodes": "be11352af7140fdd98432e409e57ee6586ca6da438f06c1a05dbfe05c3485991",
+          "robogogogo.workbench.robosuite_backend": "d8fbdc81a14a3af5450ba8b3eee212b1023d56ec026f56cf589fb16f895ebacb",
+          "robogogogo.workbench.maniskill_backend": "aacc83d6a40bc6319526fa43af074e11bb06362bf599d70065f277d2f399f3e7"
+        },
+        "contract_sha256": "429562f5443928d32d319a6784c0ae5e9366c84790e6ef3c3b189ee5c77345f8",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 2,
+            "split": "train",
+            "steps": 436,
+            "success": true,
+            "error": null,
+            "episode_sha256": "6584a29e4e1fe211ee82db96895aeb1bb63b1e7e29943b903ea047807be4e250",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.2207824743452283,
+              "displacement_m": 0.34530272972114306,
+              "clearance_m": 0.08833357610582192,
+              "linear_speed_m_s": 0.019129404357632697,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 3,
+              "program_steps": 3,
+              "active_skill": "place",
+              "active_object": "target",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 67,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 294,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 436,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "target": [
+                  0.13028376692987803,
+                  0.13084302753070093,
+                  0.8362441543826121
+                ]
+              },
+              "behavior_stage": "place:release"
+            }
+          },
+          {
+            "seed": 100002,
+            "split": "validation",
+            "steps": 441,
+            "success": true,
+            "error": null,
+            "episode_sha256": "9dc27d82821732e23bf8a47357f0e1a24b2a2d6f498f66f771b515335927377a",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.2217173784632021,
+              "displacement_m": 0.36454855545713255,
+              "clearance_m": 0.08537135311322418,
+              "linear_speed_m_s": 0.008955404866089286,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 3,
+              "program_steps": 3,
+              "active_skill": "place",
+              "active_object": "target",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 62,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 287,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 441,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "target": [
+                  0.14013079645842502,
+                  0.12448653745351818,
+                  0.8357850815886386
+                ]
+              },
+              "behavior_stage": "place:release"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "scan_action_replay": [
+    {
+      "object": "brick",
+      "seed": 2,
+      "success": true,
+      "surface_contact": true,
+      "steps": 338
+    },
+    {
+      "object": "brick",
+      "seed": 100002,
+      "success": true,
+      "surface_contact": true,
+      "steps": 320
+    },
+    {
+      "object": "ycb_strawberry",
+      "seed": 2,
+      "success": true,
+      "surface_contact": true,
+      "steps": 509
+    },
+    {
+      "object": "ycb_strawberry",
+      "seed": 100002,
+      "success": true,
+      "surface_contact": true,
+      "steps": 515
+    },
+    {
+      "object": "ycb_orange",
+      "seed": 2,
+      "success": true,
+      "surface_contact": true,
+      "steps": 479
+    },
+    {
+      "object": "ycb_orange",
+      "seed": 100002,
+      "success": true,
+      "surface_contact": true,
+      "steps": 481
+    }
+  ],
+  "initial_object_batch": {
+    "episodes": 10,
+    "successful": 9,
+    "runtime_errors": 0,
+    "failed_trials": [
+      {
+        "program": "ycb_lemon",
+        "seed": 100002,
+        "split": "validation",
+        "steps": 887,
+        "success": false,
+        "error": null,
+        "episode_sha256": "11051ba70fa39bbfa29e64ebda01a2b5a419bb4066441c9584d76350f4843a1d",
+        "validator": {
+          "inside_goal": true,
+          "resting": false,
+          "released": true,
+          "ever_grasped": true,
+          "ever_contact": true,
+          "peak_height_m": 0.2217173784632021,
+          "displacement_m": 0.3731572545441945,
+          "clearance_m": 0.09686447816483189,
+          "linear_speed_m_s": 0.0019620095526836907,
+          "validator": "ordered-physical-program-v1",
+          "success": false,
+          "program_step": 2,
+          "program_steps": 3,
+          "active_skill": "place",
+          "active_object": "target",
+          "attempt": 2,
+          "failure_reason": "skill_attempts_exhausted",
+          "retained_final_conditions": false,
+          "events": [
+            {
+              "step": 0,
+              "attempt": 1,
+              "transition": 62,
+              "status": "passed"
+            },
+            {
+              "step": 1,
+              "attempt": 1,
+              "transition": 287,
+              "status": "passed"
+            },
+            {
+              "step": 2,
+              "attempt": 1,
+              "transition": 587,
+              "status": "failed",
+              "reason": "physical_predicate_timeout"
+            },
+            {
+              "step": 2,
+              "attempt": 2,
+              "transition": 887,
+              "status": "failed",
+              "reason": "physical_predicate_timeout"
+            }
+          ],
+          "object_positions_m": {
+            "target": [
+              0.13058734102275382,
+              0.14426443827128171,
+              0.8357101485416086
+            ]
+          },
+          "behavior_stage": "place:retreat"
+        }
+      }
+    ],
+    "correction": "Replaced inferred resting height with actual native floor contact; preserved original failed lemon recording and reran its seed"
+  },
+  "browser": {
+    "passed": true,
+    "preview": "8279029099e34a61918712b850112b3f",
+    "run": "128b44c8b1884e759f1f77fc91854d68",
+    "errors": [],
+    "checks": [
+      "keyboard editing",
+      "ordered-skill validation",
+      "blocked invalid execution",
+      "variation persistence",
+      "JSON roundtrip",
+      "native 512 preview",
+      "2 native composed episodes",
+      "live skill progress",
+      "dataset export",
+      "phone layout"
+    ]
+  },
+  "local_tests": {
+    "unit_passed": 80,
+    "opt_in_native_skipped_in_unit_run": 19,
+    "native_composer_passed": 5,
+    "core_dataset_import_passed": 9,
+    "policy_data_learning_evaluation_passed": 13
+  },
+  "policy_dataset_splits": "All five native datasets loaded both splits with 8D state, 7D actions and RGB; no training performance claimed"
+}

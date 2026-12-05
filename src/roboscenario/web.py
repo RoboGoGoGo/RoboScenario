@@ -11,6 +11,8 @@ from pathlib import Path
 
 from .workspace import Workspace
 
+API_REVISION = "roboscenario-composer-v1"
+
 
 def create_app(workspace, *, checkout=None):
     from fastapi import FastAPI, HTTPException, Request
@@ -88,6 +90,17 @@ def create_app(workspace, *, checkout=None):
         )
         return Response(asset.read_bytes(), media_type=media, headers={"Cache-Control": "no-cache"})
 
+    @app.get("/assets/{name}")
+    def composer_asset(name: str):
+        from fastapi.responses import Response
+
+        if name not in ("composer.js", "composer.css"):
+            raise HTTPException(404, "Asset not found")
+        return Response(
+            files("roboscenario").joinpath(name).read_bytes(),
+            media_type="text/javascript" if name.endswith(".js") else "text/css",
+        )
+
     @app.get("/favicon.svg")
     def favicon():
         from fastapi.responses import Response
@@ -98,13 +111,32 @@ def create_app(workspace, *, checkout=None):
 
     @app.get("/api/app")
     def identity():
-        return {"product": "roboscenario", "workspace": str(Path(workspace).resolve())}
+        return {
+            "product": "roboscenario",
+            "workspace": str(Path(workspace).resolve()),
+            "api_revision": API_REVISION,
+        }
 
     @app.get("/api/catalog")
     def scene_catalog():
         from .catalog import catalog
 
         return catalog()
+
+    @app.post("/api/program/validate")
+    def validate_program(value: dict):
+        from .composition import Program
+
+        try:
+            program = Program(value)
+            return {
+                "program": program.to_dict(),
+                "instruction": program.instruction,
+                "placement_slots": program.destinations,
+                "steps": len(program.value["steps"]),
+            }
+        except (ValueError, TypeError, KeyError) as error:
+            raise HTTPException(400, str(error)) from error
 
     @app.post("/api/world/validate")
     def validate_world(value: dict):
@@ -179,18 +211,22 @@ def create_app(workspace, *, checkout=None):
     return app
 
 
-def running_workspace(port):
+def running_app(port):
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
     try:
         connection.request("GET", "/api/app")
         response = connection.getresponse()
         raw = response.read(100000)
         value = json.loads(raw) if response.status == 200 else {}
-        return value.get("workspace") if value.get("product") == "roboscenario" else None
+        return value if value.get("product") == "roboscenario" else None
     except (OSError, ValueError, http.client.HTTPException):
         return None
     finally:
         connection.close()
+
+
+def running_workspace(port):
+    return (running_app(port) or {}).get("workspace")
 
 
 def serve(*, port, workspace, checkout=None, no_browser=False):
@@ -205,7 +241,14 @@ def serve(*, port, workspace, checkout=None, no_browser=False):
         listener.bind(("127.0.0.1", port))
     except OSError:
         listener.close()
-        if running_workspace(port) == str(workspace):
+        existing = running_app(port) or {}
+        if existing.get("workspace") == str(workspace):
+            if existing.get("api_revision") != API_REVISION:
+                print(
+                    "RoboScenario was updated. Stop the existing server with Ctrl+C, then run this command again to load task authoring. Your runs and recordings are preserved.",
+                    file=sys.stderr,
+                )
+                return 2
             print(f"RoboScenario is already running.\n{url}\nWorkspace: {workspace}", flush=True)
             if not no_browser:
                 open_browser_url(url)
