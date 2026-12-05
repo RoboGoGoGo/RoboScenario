@@ -1,0 +1,636 @@
+{
+  "schema": "roboscenario-ycb-qualification-v1",
+  "date": "2026-12-05",
+  "scope": "Pinned native scan props and scripted fruit placement; no learned policy result",
+  "asset_types": 21,
+  "ycb_scans": 10,
+  "physics": "MuJoCo 3.3.7 / robosuite 1.5.2 / NumPy 1.26.4 / Linux EGL",
+  "tests": {
+    "initial_full_native": {
+      "passed": 63,
+      "skipped": 0
+    },
+    "asset_target_followup": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "unit_final": {
+      "passed": 58,
+      "native_skipped": 10
+    },
+    "final_full_native": {
+      "passed": 68,
+      "skipped": 0
+    }
+  },
+  "browser": {
+    "status": "passed",
+    "checks": [
+      "Fresh selected-object downloads, produce preset, textured 512px native preview and no generated dataset",
+      "Scanned target pick-and-place, two independent physical successes, cache reuse, release stage, report and target/URL persistence",
+      "Phone scene editor without horizontal overflow or JavaScript errors"
+    ],
+    "generation": {
+      "id": "515522c888ee45d194b8ac08b67ed717",
+      "steps": [
+        314,
+        308
+      ],
+      "frames": 237,
+      "stages": [
+        "approach",
+        "descend",
+        "close",
+        "lift",
+        "carry",
+        "lower",
+        "release",
+        "retreat"
+      ]
+    }
+  },
+  "targets": [
+    {
+      "target": "ycb_strawberry",
+      "attempted": 6,
+      "successful": 6,
+      "errors": 0,
+      "camera_size": 64,
+      "world": "produce preset",
+      "source_sha256": {
+        "scenario.py": "a6b449d8bb02781c4ce685cee5d4e35c4c56af370a0df7c86ce2f5ff42ab570a",
+        "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+        "generate.py": "c6a7191d7a3ad5670c19cc5148a7168d6419e6c74f971627319d09ffbbff04c2",
+        "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+        "workcell.py": "c65c0ecbb9b3a8d1dd19c2ef83dad0576fa9f28d0350e5574bb714850fdaf35e",
+        "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+        "bindings.py": "ec73144a8cb342af0ba94a896a7ba38483653ac1ea95183c427d5786764ef06e",
+        "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+        "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+        "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+      },
+      "dataset_contract_sha256": "1316f8a16f7c06f5c11cc922fad392776a0524cd0e3d40e87d5e3d78cc37933f",
+      "policy_splits": {
+        "train_transitions": 979,
+        "validation_transitions": 981
+      },
+      "core_reopen": "passed",
+      "episodes": [
+        {
+          "seed": 0,
+          "split": "train",
+          "steps": 326,
+          "success": true,
+          "episode_sha256": "8635d75610a3db49d3c7b8b150b0febdca17a8767767b79e6012df5f9a6d9858",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.1844259599231433,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009540541992352502,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.002299788746423047,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12801209888884726,
+              0.11772725285413115,
+              0.8323780419923525
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 1,
+          "split": "train",
+          "steps": 308,
+          "success": true,
+          "episode_sha256": "e64e78f0ff5842ed698a98b68d3ecd094b4773bd009f513094379e6eeb73ab8e",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17964214816362928,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009541545520258498,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.007940693817156882,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.13420369146073205,
+              0.12158523388172515,
+              0.8323790455202585
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 2,
+          "split": "train",
+          "steps": 345,
+          "success": true,
+          "episode_sha256": "986645cc5877cd95d46c4cc2180d49976f73366668ae18e2603d6f127e891cd6",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.18389404740833754,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009546439826962193,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.0029256857578644382,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12601148618150831,
+              0.12217632203496535,
+              0.8323839398269622
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100000,
+          "split": "validation",
+          "steps": 306,
+          "success": true,
+          "episode_sha256": "040e560928317adfb14688e4e576a161bc02c3e228246aceec0ca2384ab38ff6",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17696868532013071,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.00954596273413184,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.0030493967588018007,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12896001416524525,
+              0.11376934407595894,
+              0.8323834627341319
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100001,
+          "split": "validation",
+          "steps": 339,
+          "success": true,
+          "episode_sha256": "2839881d92d966a1da47ecacf404f2095881723578aa7dcdfd714c1d6c9e6585",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.18224667577660353,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.00958160792532976,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.008853156076803245,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12937589309378056,
+              0.10825665900144564,
+              0.8324191079253298
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100002,
+          "split": "validation",
+          "steps": 336,
+          "success": true,
+          "episode_sha256": "215f9596f0608efda492d49e8eae0745241d15967a41be06787ba1b23867ba25",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.1820025336761329,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.00954049340353853,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.005001509213607659,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.1286049952826301,
+              0.12236982953987381,
+              0.8323779934035386
+            ],
+            "behavior_stage": "retreat"
+          }
+        }
+      ]
+    },
+    {
+      "target": "ycb_lemon",
+      "attempted": 6,
+      "successful": 6,
+      "errors": 0,
+      "camera_size": 64,
+      "world": "produce preset",
+      "source_sha256": {
+        "scenario.py": "a6b449d8bb02781c4ce685cee5d4e35c4c56af370a0df7c86ce2f5ff42ab570a",
+        "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+        "generate.py": "c6a7191d7a3ad5670c19cc5148a7168d6419e6c74f971627319d09ffbbff04c2",
+        "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+        "workcell.py": "c65c0ecbb9b3a8d1dd19c2ef83dad0576fa9f28d0350e5574bb714850fdaf35e",
+        "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+        "bindings.py": "ec73144a8cb342af0ba94a896a7ba38483653ac1ea95183c427d5786764ef06e",
+        "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+        "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+        "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+      },
+      "dataset_contract_sha256": "f80c0b9110cb404170df3c1d727542d1e6ee63b05e256954227031dbd2497e5a",
+      "policy_splits": {
+        "train_transitions": 945,
+        "validation_transitions": 968
+      },
+      "core_reopen": "passed",
+      "episodes": [
+        {
+          "seed": 0,
+          "split": "train",
+          "steps": 314,
+          "success": true,
+          "episode_sha256": "08630738cfa7fec4ed50eb2bb401b68f065ba14bf12052d88596f0361a94f7f6",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17262782719371467,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009566066674461849,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.001761156432949158,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.11959249967776892,
+              0.120670259920634,
+              0.8360745666744619
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 1,
+          "split": "train",
+          "steps": 300,
+          "success": true,
+          "episode_sha256": "40ba8004dacd9bec2cc745a3f677cd28a11f8d6a16ae3d8c0bae84e75d7c49c6",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17073329410040444,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009643143745638395,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.021819911166110352,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12712520733818578,
+              0.15440851476091005,
+              0.8361516437456384
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 2,
+          "split": "train",
+          "steps": 331,
+          "success": true,
+          "episode_sha256": "6fe2246920206907a2fc9c962d4e2691a5aa9244e51be849329bfff51857042c",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.1712674698231385,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009538596902565578,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.0037365298513956065,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.11708281075732598,
+              0.12144524977242768,
+              0.8360470969025656
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100000,
+          "split": "validation",
+          "steps": 308,
+          "success": true,
+          "episode_sha256": "fb602b2e56eca9259a10af4f21b3778c043c261fbd808d98bfc33d81c39a12f2",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.1708410766962995,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009540293673640444,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.002582837821702897,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.13361327363973197,
+              0.09421015107151919,
+              0.8360487936736405
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100001,
+          "split": "validation",
+          "steps": 331,
+          "success": true,
+          "episode_sha256": "a886441633fd44cc272e3f0caf51d076e80f5e8d7eb9ed7a8dc0283f80c378c2",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17281765921380304,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009544137578665835,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.00957427678725638,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.1262911356619687,
+              0.13287771664101236,
+              0.8360526375786659
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100002,
+          "split": "validation",
+          "steps": 329,
+          "success": true,
+          "episode_sha256": "a58a8201603e76b68c6ec362ea622c030b3a50d335c82f5f469ac83d39e27609",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.1728683610186777,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009568200640793268,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.003543457582837967,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12830687220287748,
+              0.13886992713987098,
+              0.8360767006407933
+            ],
+            "behavior_stage": "retreat"
+          }
+        }
+      ]
+    },
+    {
+      "target": "ycb_orange",
+      "attempted": 6,
+      "successful": 6,
+      "errors": 0,
+      "camera_size": 64,
+      "world": "produce preset",
+      "source_sha256": {
+        "scenario.py": "1889c88b67fa944b83e13483efab8504e42507ce61962011f42eb7137c186a05",
+        "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+        "generate.py": "c6a7191d7a3ad5670c19cc5148a7168d6419e6c74f971627319d09ffbbff04c2",
+        "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+        "workcell.py": "a082bfaab87908c3cbbe35a9bb4ae08167c9958322a0963c0b569aa591b4bacd",
+        "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+        "bindings.py": "ec73144a8cb342af0ba94a896a7ba38483653ac1ea95183c427d5786764ef06e",
+        "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+        "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+        "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+      },
+      "dataset_contract_sha256": "121ec7b65c451d1ce2bc75b0f1a8187ff34f36069cd816e72bb46068d87d4765",
+      "policy_splits": {
+        "train_transitions": 953,
+        "validation_transitions": 997
+      },
+      "core_reopen": "passed",
+      "episodes": [
+        {
+          "seed": 0,
+          "split": "train",
+          "steps": 312,
+          "success": true,
+          "episode_sha256": "f72fec6a89940239e006f25933eb3c03991fa54826195f008786eb4bbaff8c78",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17271021751973997,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009649456666140074,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.01119689895382808,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12231113067260733,
+              0.11911324732413267,
+              0.8453254566661401
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 1,
+          "split": "train",
+          "steps": 308,
+          "success": true,
+          "episode_sha256": "3a78db6904e7727070f50e1d72c0d24019100232fccc41a97cc63c922e34b690",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17236156109208906,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.00965125991925557,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.008491136189131228,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.1228317858503675,
+              0.12000447130331376,
+              0.8453272599192556
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 2,
+          "split": "train",
+          "steps": 333,
+          "success": true,
+          "episode_sha256": "80b46d70d8f1fe17377ef08330f651464a3959e2a6e8b758def43ca26eb820fb",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17143862562938944,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009657016720479958,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.008666110000740955,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12048543758316498,
+              0.12026383076006437,
+              0.84533301672048
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100000,
+          "split": "validation",
+          "steps": 329,
+          "success": true,
+          "episode_sha256": "35bc011625e43e21b5aae09f9638c2f443b202f27c7a47a4d1514d62dc64c2c1",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17177701175000265,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009666420518326932,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.007228679424411423,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12314496523945416,
+              0.1183512690260225,
+              0.845342420518327
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100001,
+          "split": "validation",
+          "steps": 336,
+          "success": true,
+          "episode_sha256": "25d32d71a2073dc6640a416891e3258966bcd2a3b7a6bdce09a01aad0abc0d9b",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.17398277703156945,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009666227701738125,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.006427584710824063,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12167111662642617,
+              0.11902115791533029,
+              0.8453422277017382
+            ],
+            "behavior_stage": "retreat"
+          }
+        },
+        {
+          "seed": 100002,
+          "split": "validation",
+          "steps": 332,
+          "success": true,
+          "episode_sha256": "e544921039f139e23c8e14a31cace9652b607fc04b4856982ac0f53400ccdfa2",
+          "validator": {
+            "grasp_contact": false,
+            "ever_grasped": true,
+            "peak_height_m": 0.1740918250640156,
+            "released": true,
+            "release_requested": true,
+            "inside_goal": true,
+            "height_above_rest_m": 0.009592660673818407,
+            "success": true,
+            "native_success": true,
+            "linear_speed_m_s": 0.012637065455157713,
+            "valid_hold_steps": 5,
+            "object_position_m": [
+              0.12165145484111606,
+              0.11957895258966197,
+              0.8452686606738185
+            ],
+            "behavior_stage": "retreat"
+          }
+        }
+      ]
+    }
+  ],
+  "earlier_failures": {
+    "initial_strawberry_slips_retained": true,
+    "lowering_deadlock_retained": true,
+    "fix": "Geometry-aware pinch; remeasure actual grasp offset; use physical seating before commanded opening",
+    "exploration_root": "runs/ycb-assets-qualification/"
+  },
+  "asset_lock_followup": {
+    "scope": "Later outside-checkout wheel consumer; broad 18-trial batch predates asset_lock addition",
+    "successful": 2,
+    "attempted": 2,
+    "target": "ycb_lemon",
+    "both_policy_splits": "passed",
+    "core_plugin_reopen": "passed",
+    "registry_entries_in_wheel": 10,
+    "input_state_actions": [
+      8,
+      7
+    ]
+  },
+  "limits": [
+    "Human-authored privileged teacher",
+    "Six layouts per object, not generalization across robot/task families",
+    "Assigned mass/friction and approximate inertia",
+    "Convex collision hull; no concave/container/deformable claim",
+    "Current learner selects one camera; all streams retained",
+    "Existing dependencies used for outside-checkout wheel check"
+  ],
+  "attempted": 18,
+  "successful": 18,
+  "registry_sha256": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+}

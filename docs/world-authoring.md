@@ -121,3 +121,35 @@ input. All three/four camera streams remain in the original archives; this work
 does not claim a multi-camera-trained policy. Learner state excludes target
 poses; the scripted teacher uses privileged simulator state. No policy training,
 general object manipulation or sim-to-real performance is established here.
+
+
+## Scanned objects and selectable targets
+
+The palette now also contains ten pinned YCB scans (21 types in total); see
+[asset integration and source review](asset-integrations.md). Use **Produce
+bench** or **Pantry packing** for a ready-made draft of physical scan props.
+Changing the preset replaces draft props, while completed runs remain intact.
+
+`Scenario.target` is an optional palette identifier, default `block`. It is
+separate from world props. Single-arm pick-and-place currently accepts
+`ycb_strawberry`, `ycb_lemon` and `ycb_orange`; the original recipe and dual-arm
+pot task retain their fixed targets. The saved native TaskConfig includes a
+non-default target in `kwargs.target`, making object identity part of its
+portable observation/action contract. Selected scan source hashes are also locked
+in `kwargs.asset_lock`; a conflicting installed provider is rejected before
+native execution. World-only JSON stores the prop layout;
+the job configuration stores task/target as well.
+
+The scan teacher uses a separate declared motion profile: slower translation,
+a geometry-dependent pinch height, remeasured grasp offsets and physical
+seating feedback. It still uses actual native controller actions and contacts.
+The command-aware placement validator is `grasp-lift-place-release-v2`:
+in addition to physical grasp/lift/goal/clearance/settling checks, its final
+success requires an opening command. Accidental drops with a still-closed
+command are not accepted. Historical v1 episodes retain their original evidence.
+
+Mass/friction and scan inertia are assigned simulator approximations, not
+calibrated object dynamics. A convex-hull scan is not a qualified hollow cup,
+articulated object or deformable item. Teachers can fail on new geometry/layouts;
+failed episodes remain available. These object variants do not establish
+learned-policy transfer, unseen-task competence or sim-to-real performance.

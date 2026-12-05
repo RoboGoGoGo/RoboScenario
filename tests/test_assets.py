@@ -124,3 +124,18 @@ def test_scanned_world_presets_are_valid_portable_drafts():
         assert len(world.objects) == 3
         assert all(obj["kind"].startswith("ycb_") for obj in world.objects)
         assert world.sample(17) == world.sample(17)
+
+
+def test_scan_source_hash_is_bound_into_native_contract():
+    from dataclasses import replace
+
+    from roboscenario.workcell import make_adapter
+
+    config = Scenario(recipe="workcell-pick-place-v1", target="ycb_lemon").task_config()
+    assert config.kwargs["asset_lock"] == {
+        "ycb_lemon": assets.registry()["ycb_lemon"]["archive_sha256"]
+    }
+    with pytest.raises(ValueError, match="pins differ"):
+        make_adapter(
+            replace(config, kwargs={**config.kwargs, "asset_lock": {"ycb_lemon": "0" * 64}})
+        )

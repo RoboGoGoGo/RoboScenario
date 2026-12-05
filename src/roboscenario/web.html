@@ -703,6 +703,15 @@
           ><select id="recipe" aria-label="Robot and task">
             <option>Loading scenarios…</option>
           </select>
+          <div id="target-field">
+            <label for="target">Object to pick</label
+            ><select id="target">
+              <option value="block">Red block</option>
+            </select>
+            <p id="target-note" class="hint">
+              The program uses native contact dynamics.
+            </p>
+          </div>
           <div class="recipe">
             <h2 id="scenario-title">Workcell · Pick and place</h2>
             <p id="recipe-meta">Native robots · MuJoCo physics</p>
@@ -717,6 +726,15 @@
           </p>
           <details id="world-editor">
             <summary>Build your world</summary>
+            <label for="world-preset">Scanned-object scene</label
+            ><select id="world-preset"></select
+            ><button id="apply-preset" class="secondary full" type="button">
+              Apply scene preset
+            </button>
+            <p class="hint">
+              Replaces draft props. Saved runs stay intact; selected scans
+              download on first use.
+            </p>
             <label for="room">Workspace</label
             ><select id="room">
               <option value="lab">Robotics lab</option>
@@ -1355,6 +1373,7 @@
             JSON.stringify({
               recipe: $("recipe").value,
               world: draftWorld,
+              target: $("target").value,
               seed: Number($("layout-seed").value),
             }),
           );
@@ -1363,6 +1382,10 @@
       function draftRequest() {
         return {
           recipe: $("recipe").value,
+          target:
+            $("recipe").value === "workcell-pick-place-v1"
+              ? $("target").value
+              : "block",
           world: draftWorld,
           seed: Number($("layout-seed").value),
           camera_size: Number($("camera-size").value),
@@ -1376,11 +1399,29 @@
         $("scenario-title").textContent = item.name;
         $("recipe-meta").textContent =
           `${item.robots} · MuJoCo physics · ${item.cameras} cameras`;
-        $("recipe-description").textContent = item.description;
+        $("recipe-description").textContent =
+          item.id === "workcell-pick-place-v1"
+            ? item.description.replace(
+                "red block",
+                $("target").value === "block"
+                  ? "red block"
+                  : catalog.targets[$("target").value].name
+                      .replace("YCB · ", "")
+                      .toLowerCase(),
+              )
+            : item.description;
         $("recipe-stages").textContent = item.stages
           .map((stage) => stageLabels[stage] || stage)
           .join(" → ");
         $("world-editor").classList.toggle("hidden", !item.world_editor);
+        $("target-field").classList.toggle(
+          "hidden",
+          item.id !== "workcell-pick-place-v1",
+        );
+        $("target-note").textContent =
+          $("target").value === "block"
+            ? "The program uses native contact dynamics."
+            : "Textured YCB scan · CC BY 4.0. Downloads only this object on first use. Collision uses its convex hull.";
       }
       function renderWorld() {
         if (!draftWorld || !catalog) return;
@@ -1545,13 +1586,24 @@
           kind,
           color: "purple",
           position: pos.slice(),
-          mass: 0.08,
+          mass: shape.default_mass || 0.08,
         });
         renderWorld();
         dirty();
       };
       $("recipe").onchange = () => {
         renderRecipe();
+        dirty();
+      };
+      $("target").onchange = () => {
+        renderRecipe();
+        dirty();
+      };
+      $("apply-preset").onclick = () => {
+        draftWorld = structuredClone(
+          catalog.world_presets[$("world-preset").value].world,
+        );
+        renderWorld();
         dirty();
       };
       $("room").onchange = () => {
@@ -1608,6 +1660,7 @@
       $("reuse-scene").onclick = () => {
         if (!current) return;
         $("recipe").value = current.scenario.recipe;
+        $("target").value = current.scenario.target || "block";
         if (current.scenario.world)
           draftWorld = structuredClone(current.scenario.world);
         $("layout-seed").value = current.scenario.train_seeds[0];
@@ -1624,6 +1677,16 @@
           );
           $("recipe").value = value.default_recipe;
           draftWorld = structuredClone(value.default_world);
+          $("world-preset").replaceChildren(
+            ...Object.entries(value.world_presets).map(
+              ([id, item]) => new Option(item.name, id),
+            ),
+          );
+          $("target").replaceChildren(
+            ...Object.entries(value.targets).map(
+              ([id, item]) => new Option(item.name, id),
+            ),
+          );
           try {
             const saved = JSON.parse(
               localStorage.getItem("roboscenario:world:v1") || "null",
@@ -1635,13 +1698,27 @@
               $("recipe").value = saved.recipe;
               draftWorld = saved.world;
               $("layout-seed").value = saved.seed;
+              if (value.targets[saved.target]) $("target").value = saved.target;
             }
           } catch {}
-          $("asset-kind").replaceChildren(
-            ...Object.entries(value.assets).map(
-              ([id, item]) => new Option(item.name, id),
-            ),
-          );
+          $("asset-kind").replaceChildren();
+          for (const [group, predicate] of [
+            [
+              "Procedural shapes",
+              (item) => !item.native && item.provider !== "ycb",
+            ],
+            ["Robosuite native assets", (item) => !!item.native],
+            [
+              "YCB scans · downloaded on first use",
+              (item) => item.provider === "ycb",
+            ],
+          ]) {
+            const node = document.createElement("optgroup");
+            node.label = group;
+            for (const [id, item] of Object.entries(value.assets))
+              if (predicate(item)) node.append(new Option(item.name, id));
+            $("asset-kind").append(node);
+          }
           renderRecipe();
           renderWorld();
         })

@@ -35,9 +35,11 @@ take several minutes. Python 3.12 (or 3.11), or `uv`, must be available.
 1. Choose **Workcell · Pick and place** or **Dual Panda · Coordinated lift**.
 2. Open **Build your world** to add physical props, move them on the table plan,
    change room/seed/properties, or save/load a world JSON.
-3. Select **Preview environment** for the native 512×512 3D overview and camera
+3. For pick-and-place, choose **Object to pick**. In **Build your world**, try a
+   scanned-object preset or add individual YCB props.
+4. Select **Preview environment** for the native 512×512 3D overview and camera
    views. It creates no dataset episodes. Both wrists are available for two arms.
-4. **Generate episodes**, watch the native robot move, then **Inspect recordings**.
+5. **Generate episodes**, watch the native robot move, then **Inspect recordings**.
 
 Recording defaults to 256×256 lossless RGB at 20 Hz, selectable up to 512×512.
 Live JPEGs are throttled for viewing; the original synchronized frames remain in
@@ -88,12 +90,18 @@ weights or robot datasets. Its simulator dependencies include their native asset
 | Coordinated pot lift | Two Pandas | Align to both handles, grasp together and hold the pot level | Overview, task, both wrists |
 | Original red-block lift | Panda | Compact original lift reference | Task, wrist |
 
-The world palette includes **11 asset types**: six procedural shapes/fixtures and
-five textured grocery objects from the installed robosuite assets. Props have
+The world palette includes **21 asset types**: six procedural shapes/fixtures,
+five robosuite objects and ten textured YCB scans. **Produce bench** and **Pantry
+packing** presets assemble physical scan props. In Workcell pick-and-place,
+choose the red block or a supported scanned fruit as the actual task target.
+Only selected YCB objects download on first use; sources and hashes are pinned.
+The scans retain [YCB's CC BY 4.0 attribution](https://ycb-benchmarks.s3.amazonaws.com/index.html). Props have
 native collision geometry; dynamic props have mass/inertia. The editor keeps
 props within table bounds and outside the reserved task region. The overview
 shows robots, table, shelves and authored assets. Programs manipulate their
-declared target block/pot; adding a bottle does not create a bottle-picking skill.
+selected target or native pot; adding another prop does not qualify a new
+manipulation skill. [External assets and project review](docs/asset-integrations.md)
+records what is implemented and which upstream integrations remain candidates.
 
 Programs issue actual MuJoCo/robosuite controller actions. Objects move through
 contact dynamics. Independent outcomes require actual grasp/lift and settling;
@@ -101,7 +109,11 @@ placement additionally requires release inside the goal, and bimanual lifting
 requires both grasps and an upright pot. These checks also apply when the saved
 scene is opened through the RoboGoGoGo environment plugin.
 
-**Local evidence:** six layouts for each new program completed successfully
+**Scanned-target evidence:** 18/18 placements succeeded across strawberry,
+lemon and orange (six layouts each). Both policy-data splits load and saved
+scenes reopen in RoboGoGoGo. The fresh browser/download path also passed.
+
+**Earlier workcell evidence:** six layouts for each initial program completed successfully
 (12/12 attempts) with physical grocery props. This is a small scripted-teacher
 qualification, not a learned-policy score or a general success guarantee. See
 [qualification](docs/validation.md) for tests, seeds and limitations.

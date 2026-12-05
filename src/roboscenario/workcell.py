@@ -229,7 +229,7 @@ def make_adapter(config):
         raise ValueError("This recipe requires its declared Panda embodiment")
     expected_state = "proprio" if dual else "eef"
     if (
-        set(config.kwargs) - {"world", "state_mode", "target"}
+        set(config.kwargs) - {"world", "state_mode", "target", "asset_lock"}
         or config.kwargs.get("state_mode", expected_state) != expected_state
     ):
         raise ValueError("Unsupported controller or state options for this recipe")
@@ -237,6 +237,15 @@ def make_adapter(config):
     if target_asset not in TARGETS or (dual and target_asset != "block"):
         raise ValueError("Choose a supported target for this robot/task")
     world = World.from_dict(config.kwargs.get("world", {}))
+    expected_locks = {
+        key: ASSETS[key]["archive_sha256"]
+        for key in sorted({obj["kind"] for obj in world.objects} | {target_asset})
+        if key in ASSETS and ASSETS[key].get("provider") == "ycb"
+    }
+    if config.kwargs.get("asset_lock", expected_locks) != expected_locks:
+        raise ValueError(
+            "Saved asset pins differ from this installed provider; use its recorded provider revision"
+        )
 
     class Adapter(RobosuiteEnvironment):
         def _make_native(self, seed):

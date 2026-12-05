@@ -1,10 +1,61 @@
 # Local qualification
 
-Checked on 4 December 2026. Scope: scripted physics-backed generation, native
+Updated on 5 December 2026. Scope: scripted physics-backed generation, native
 recording/reporting and RoboPolicy dataset consumption. The compact
 [qualification record](qualification.json) retains seeds, final physical
 predicates, source/episode/contract hashes and test counts. Bulk artifacts remain
 in ignored `runs/` directories.
+
+## External assets and scanned-target manipulation
+
+The [asset/project review](asset-integrations.md) records public upstream
+sources, code/asset terms and actual implementation status. Ten pinned YCB
+scans extend the physical palette from 11 to **21 types**. The small registry
+is shipped in the wheel; meshes/textures download per selected object into
+ignored external caches.
+
+- **18/18 successful native placements:** strawberry, lemon and orange, each
+  with train seeds 0/1/2 and validation seeds 100000/100001/100002. These runs
+  include physical produce props and three 64px native camera streams. The
+  [compact record](ycb-qualification.json) retains exact outcomes, step counts,
+  source/episode hashes and physical predicates.
+- All three datasets export through the existing RoboPolicy index, load both
+  train/validation splits with 8D state, 7D actions and RGB, and reopen through
+  RoboGoGoGo's environment plugin. No policy was trained.
+- The first full native regression run passed **63 tests** with no skips,
+  including compilation/rendering and configured dynamic mass for all 21 asset
+  types. A further ten-test asset/target check passed, including deliberately
+  unsuccessful one-step scanned episodes and rejection of all-failure exports.
+  The final complete suite passed **68 tests with no skips**, including the new
+  hash-locked contracts and all scanned target archive checks. A separately
+  installed wheel generated/exported two successful locked-contract lemon
+  episodes, loaded both policy splits and reopened the native scene from
+  outside the checkout.
+- A fresh browser workspace installed its simulator automatically and fetched
+  only the four scans selected by the produce preset plus target. The 512px
+  preview rendered native textures, then generated **2/2 successful lemon
+  placements at 256px** without additional asset downloads. Browser polling
+  observed 237 changing packets across all eight program stages. Target/URL
+  persistence, reports and expanded phone editor passed without JavaScript
+  errors or horizontal overflow. Preview packets are not a throughput benchmark.
+- Initial strawberry grasps slipped during transport. Lowering the pinch,
+  remeasuring the actual grasp offset and using physical seating feedback fixed
+  both original seeds; all failed exploratory episodes remain local. The new
+  v2 validator requires a commanded opening alongside native release/goal/
+  clearance/settling checks, rejecting an accidental drop while still closing.
+
+The eighteenth-trial batch predates adding `kwargs.asset_lock` to contracts;
+its source hashes and asset identities remain in provenance. The subsequent
+outside-checkout wheel consumer exercises the locked contract explicitly.
+This separates physical teacher qualification from the additional serialization
+check instead of treating older evidence as if it used the newer field.
+
+Use `tests/assets.browser.mjs` with an explicitly disposable workspace and fresh
+asset cache for the first-download assertion; ordinary unit checks never fetch
+scans. Bulk evidence remains under ignored `runs/ycb-qualification/`,
+`runs/ycb-assets-qualification/` and `runs/ycb-browser-qualification/`.
+These are small same-family scripted-teacher checks, not estimates of general
+manipulation, learned transfer or calibrated real-world dynamics.
 
 ## Authored workcells and two-arm generation
 

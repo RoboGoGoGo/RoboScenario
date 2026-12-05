@@ -98,10 +98,15 @@ class Scenario:
                 camera_size=(self.camera_size, self.camera_size),
                 kwargs={"state_mode": "eef", "policy_profile": "libero-osc"},
             )
-        from .world import World, default_world
+        from .world import ASSETS, World, default_world
 
         dual = self.recipe == "dual-panda-pot-lift-v1"
         world = World.from_dict(self.world if self.world is not None else default_world(dual))
+        locks = {
+            key: ASSETS[key]["archive_sha256"]
+            for key in sorted({obj["kind"] for obj in world.objects} | {self.target})
+            if key in ASSETS and ASSETS[key].get("provider") == "ycb"
+        }
         return TaskConfig(
             "roboscenario",
             "DualPandaLift" if dual else "WorkcellPickPlace",
@@ -117,6 +122,7 @@ class Scenario:
                 "state_mode": "proprio" if dual else "eef",
                 "world": world.to_dict(),
                 **({"target": self.target} if self.target != "block" else {}),
+                **({"asset_lock": locks} if locks else {}),
             },
         )
 

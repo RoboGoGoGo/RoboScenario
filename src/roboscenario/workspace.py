@@ -110,7 +110,7 @@ class Workspace:
         from .catalog import RECIPES
         from .world import World, default_world
 
-        common = {"camera_size", "recipe", "world", "seed"}
+        common = {"camera_size", "recipe", "world", "seed", "target"}
         allowed = common if preview else common | {"train_count", "validation_count"}
         if set(value) - allowed:
             raise ValueError("Unsupported generation options")
@@ -136,6 +136,7 @@ class Workspace:
             recipe=recipe,
             world=world,
             max_steps=definition["max_steps"],
+            target=value.get("target", "block"),
         )
         with self.lock:
             if self.closed:
@@ -178,6 +179,9 @@ class Workspace:
             "MUJOCO_GL": os.environ.get("MUJOCO_GL", "egl"),
             "UV_CACHE_DIR": os.environ.get("UV_CACHE_DIR", str(self.root / "cache/uv")),
             "UV_PYTHON_INSTALL_DIR": str(self.root / "cache/python"),
+            "ROBOSCENARIO_ASSET_CACHE": os.environ.get(
+                "ROBOSCENARIO_ASSET_CACHE", str(self.root / "assets")
+            ),
         }
         # The managed runtime owns its dependency copies and editable scenario source.
         with (folder / "run.log").open("a") as log:
