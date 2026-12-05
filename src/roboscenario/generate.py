@@ -27,6 +27,10 @@ def program_digest():
     return {
         name: sha256(Path(__file__).with_name(name))
         for name in (
+            "composition.py",
+            "composition_backend.py",
+            "composition_monitor.py",
+            "skills.py",
             "maniskill.py",
             "scenario.py",
             "native.py",

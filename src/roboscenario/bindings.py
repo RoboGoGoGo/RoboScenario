@@ -44,6 +44,10 @@ class WorkcellBinding:
 
 
 def make_binding(scenario):
+    if scenario.recipe == "workcell-program-v1":
+        from .skills import ProgramBinding
+
+        return ProgramBinding(scenario)
     if scenario.recipe in MANISKILL_RECIPES:
         from .maniskill import ManiSkillBinding
 

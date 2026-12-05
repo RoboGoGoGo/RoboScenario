@@ -216,6 +216,10 @@ def native_task(dual, world, scene_seed, target_asset="block", **kwargs):
 
 def make_adapter(config):
     """Public RoboGoGoGo environment entry point for saved scenario configurations."""
+    if config.backend == "roboscenario" and config.task == "WorkcellProgram":
+        from .composition_backend import make_adapter as make_program_adapter
+
+        return make_program_adapter(config)
     from robogogogo.workbench.contracts import EEF_STATE_NAMES, Observation, eef_state
     from robogogogo.workbench.robosuite_backend import RobosuiteEnvironment
 

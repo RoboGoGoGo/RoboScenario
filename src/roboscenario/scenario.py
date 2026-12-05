@@ -27,6 +27,7 @@ class Scenario:
     recipe: str = RECIPE
     world: dict | None = None
     target: str = "block"
+    program: dict | None = None
 
     def __post_init__(self):
         if self.schema != SCHEMA or self.recipe not in (
@@ -34,6 +35,7 @@ class Scenario:
             "workcell-pick-place-v1",
             "dual-panda-pot-lift-v1",
             *MANISKILL_RECIPES,
+            "workcell-program-v1",
         ):
             raise ValueError("Unsupported scenario schema or recipe")
         from .world import TARGETS
@@ -46,6 +48,12 @@ class Scenario:
             raise ValueError(
                 "ManiSkill recipes use their native scenes; world editing is not supported"
             )
+        if self.program is not None and self.recipe != "workcell-program-v1":
+            raise ValueError("Program authoring requires the task composer recipe")
+        if self.recipe == "workcell-program-v1":
+            from .composition import Program, default_program
+
+            Program(self.program if self.program is not None else default_program())
         if self.world is not None:
             from .world import World
 
@@ -57,8 +65,9 @@ class Scenario:
             raise ValueError("Seeds must be integers in [0, 1000000)")
         if len(set(seeds)) != len(seeds):
             raise ValueError("Train/validation seeds must be distinct and disjoint")
-        if type(self.max_steps) is not int or not 1 <= self.max_steps <= 400:
-            raise ValueError("max_steps must be an integer in [1, 400]")
+        limit = 2400 if self.recipe == "workcell-program-v1" else 400
+        if type(self.max_steps) is not int or not 1 <= self.max_steps <= limit:
+            raise ValueError(f"max_steps must be an integer in [1, {limit}]")
         if type(self.camera_size) is not int or self.camera_size not in (64, 128, 256, 512):
             raise ValueError("camera_size must be 64, 128, 256 or 512")
 
@@ -82,6 +91,12 @@ class Scenario:
 
     @property
     def instruction(self):
+        if self.recipe == "workcell-program-v1":
+            from .composition import Program, default_program
+
+            return Program(
+                self.program if self.program is not None else default_program()
+            ).instruction
         if self.recipe in MANISKILL_RECIPES:
             return MANISKILL_RECIPES[self.recipe][1]
         from .world import TARGETS
@@ -101,6 +116,44 @@ class Scenario:
     def task_config(self):
         from robogogogo.workbench.contracts import TaskConfig
 
+        if self.recipe == "workcell-program-v1":
+            from .composition import Program, default_program
+            from .world import ASSETS, World
+
+            program = Program(self.program if self.program is not None else default_program())
+            world = World.from_dict(
+                self.world
+                if self.world is not None
+                else {
+                    "schema": "roboscenario-world-v1",
+                    "objects": [],
+                    "room": program.value["room"],
+                }
+            )
+            locks = {
+                **program.asset_locks,
+                **{
+                    obj["kind"]: ASSETS[obj["kind"]]["archive_sha256"]
+                    for obj in world.objects
+                    if ASSETS[obj["kind"]].get("provider") == "ycb"
+                },
+            }
+            return TaskConfig(
+                "roboscenario",
+                "WorkcellProgram",
+                self.instruction,
+                robots=("Panda",),
+                control_hz=20,
+                max_steps=self.max_steps,
+                cameras=("overview", "agentview", "robot0_eye_in_hand"),
+                camera_size=(self.camera_size, self.camera_size),
+                kwargs={
+                    "state_mode": "eef",
+                    "program": program.to_dict(),
+                    "world": world.to_dict(),
+                    **({"asset_lock": locks} if locks else {}),
+                },
+            )
         if self.recipe in MANISKILL_RECIPES:
             return TaskConfig(
                 "maniskill",

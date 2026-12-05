@@ -1,0 +1,155 @@
+"""Independent ordered physical predicates; an authored teacher cannot label success."""
+
+from dataclasses import replace
+
+import numpy as np
+
+from .world import ASSETS
+
+
+class ProgramMonitor:
+    def __init__(self, program, adapter):
+        self.program, self.adapter = program, adapter
+        self.steps = program.value["steps"]
+        self.index = self.ticks = self.streak = 0
+        self.attempt = 1
+        self.failed = None
+        self.events = []
+        self.initial = {row["id"]: np.array(row["position"]) for row in adapter.sampled["objects"]}
+        self.kinds = {row["id"]: row["kind"] for row in adapter.sampled["objects"]}
+        self.goals = {row["id"]: row for row in adapter.sampled["goals"]}
+        self.grasped = dict.fromkeys(self.kinds, False)
+        self.contact = dict.fromkeys(self.kinds, False)
+        self.peak = dict.fromkeys(self.kinds, 0.0)
+        self.completed = []
+
+    def predicate(self, step, scene, *, release_requested=True):
+        obj = scene["objects"][step["object"]]
+        pos, name, skill = obj["position"], step["object"], step["skill"]
+        half = np.asarray(ASSETS[self.kinds[name]]["size"])
+        if skill == "reach":
+            valid = np.linalg.norm(scene["eef"] - pos - [0, 0, 0.14]) < 0.015 and not obj["grasp"]
+            return bool(valid), {"reached": bool(valid)}
+        if skill == "pick":
+            height = float(pos[2] - 0.8 - half[2])
+            valid = obj["grasp"] and height > 0.10 and obj["speed"] < 0.05
+            return bool(valid), {"grasp_contact": obj["grasp"], "height_above_rest_m": height}
+        goal = self.goals[step["goal"]]
+        extent = np.abs(obj["rotation"]) @ half
+        inside = np.max(np.abs(pos[:2] - goal["position"]) + extent[:2]) < 0.071
+        rest = 0.81 if goal["kind"] == "tray" else 0.8
+        height_ok = abs(pos[2] - rest - extent[2]) < 0.018
+        clearance = float(np.linalg.norm(scene["eef"] - pos))
+        released = not obj["grasp"] and clearance > 0.075
+        travelled = float(np.linalg.norm(pos[:2] - self.initial[name]))
+        physical = (
+            self.grasped[name] and self.peak[name] > 0.10
+            if skill == "place"
+            else self.contact[name] and travelled > 0.06
+        )
+        valid = bool(
+            inside
+            and height_ok
+            and released
+            and release_requested
+            and obj["speed"] < 0.035
+            and physical
+        )
+        return valid, dict(
+            inside_goal=bool(inside),
+            resting=bool(height_ok),
+            released=bool(released),
+            ever_grasped=self.grasped[name],
+            ever_contact=self.contact[name],
+            peak_height_m=self.peak[name],
+            displacement_m=travelled,
+            clearance_m=clearance,
+            linear_speed_m_s=obj["speed"],
+        )
+
+    def observe(self, result, action, scene):
+        executed_attempt = self.attempt
+        for name, obj in scene["objects"].items():
+            self.grasped[name] |= obj["grasp"]
+            self.contact[name] |= obj["contact"]
+            self.peak[name] = max(
+                self.peak[name],
+                float(obj["position"][2] - 0.8 - ASSETS[self.kinds[name]]["size"][2]),
+            )
+            if obj["position"][2] < 0.72:
+                self.failed = "object_fell_off_table"
+        active = self.steps[min(self.index, len(self.steps) - 1)]
+        check, advanced = {}, False
+        if self.index < len(self.steps) and not self.failed:
+            self.ticks += 1
+            valid, check = self.predicate(
+                active,
+                scene,
+                release_requested=bool(action[-1] < 0)
+                if active["skill"] in ("place", "reach")
+                else True,
+            )
+            self.streak = self.streak + 1 if valid else 0
+            if self.streak >= 5:
+                self.completed.append(dict(active))
+                self.events.append(
+                    dict(
+                        step=self.index,
+                        attempt=self.attempt,
+                        transition=self.adapter.steps,
+                        status="passed",
+                    )
+                )
+                self.index += 1
+                self.ticks = self.streak = 0
+                self.attempt = 1
+                advanced = True
+            elif self.ticks >= active["timeout"]:
+                self.events.append(
+                    dict(
+                        step=self.index,
+                        attempt=self.attempt,
+                        transition=self.adapter.steps,
+                        status="failed",
+                        reason="physical_predicate_timeout",
+                    )
+                )
+                if self.attempt >= active["attempts"]:
+                    self.failed = "skill_attempts_exhausted"
+                else:
+                    self.attempt += 1
+                    self.ticks = self.streak = 0
+        # Later steps may move an object again. Recheck the last fulfilled intent
+        # for each object so earlier completed objects cannot silently leave goals.
+        latest = {step["object"]: step for step in self.completed}
+        retained = all(self.predicate(step, scene)[0] for step in latest.values())
+        success = self.index == len(self.steps) and retained and not self.failed
+        terminal = bool(success or self.failed)
+        truncated = self.adapter.steps >= self.adapter.config.max_steps and not terminal
+        self.adapter.ended = terminal or truncated
+        return replace(
+            result,
+            reward=float(advanced),
+            terminated=terminal,
+            truncated=truncated,
+            success=bool(success),
+            diagnostics={
+                **result.diagnostics,
+                "scenario": {
+                    **check,
+                    "validator": "ordered-physical-program-v1",
+                    "success": bool(success),
+                    "program_step": min(self.index, len(self.steps)),
+                    "program_steps": len(self.steps),
+                    "active_skill": active["skill"],
+                    "active_object": active["object"],
+                    "attempt": executed_attempt,
+                    "failure_reason": self.failed,
+                    "retained_final_conditions": bool(retained),
+                    "events": list(self.events),
+                    "object_positions_m": {
+                        name: obj["position"].tolist() for name, obj in scene["objects"].items()
+                    },
+                },
+            },
+        )
