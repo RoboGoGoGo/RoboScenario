@@ -111,15 +111,18 @@ ordered skills, with six supported active kinds. Other recipes manipulate their
 selected target or native pot; decorative props do not become task targets automatically. [External assets and project review](docs/asset-integrations.md)
 records what is implemented and which upstream integrations remain candidates.
 
-Programs issue actual MuJoCo/robosuite controller actions. Objects move through
+Workcell programs issue actual MuJoCo/robosuite controller actions; ManiSkill
+recipes use native SAPIEN execution. Objects move through
 contact dynamics. Independent outcomes require actual grasp/lift and settling;
 placement additionally requires release inside the goal, and bimanual lifting
 requires both grasps and an upright pot. These checks also apply when the saved
 scene is opened through the RoboGoGoGo environment plugin.
 
 **Composer evidence:** four task patterns cover mixed pick/place/push, different
-shapes, a shared tray and multiple push goals. The corrected surface-contact
-monitor passed ten native trials and five independent RoboGoGoGo action replays.
+shapes, a shared tray and multiple push goals. The final controller passed
+24/24 episodes across twelve programs and
+12/12 independent RoboGoGoGo action replays, including six push directions and
+restoring a pick after a push.
 Browser checks cover authoring, invalid-step blocking, native preview, execution,
 ZIP export and phone layout. These are small teacher qualifications; see
 [exact checks and retained failures](docs/task-composer.md#qualification).

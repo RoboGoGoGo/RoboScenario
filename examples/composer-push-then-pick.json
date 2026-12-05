@@ -1,0 +1,91 @@
+{
+  "train_seeds": [
+    5
+  ],
+  "validation_seeds": [
+    100005
+  ],
+  "max_steps": 1600,
+  "camera_size": 128,
+  "schema": "roboscenario-job-v1",
+  "recipe": "workcell-program-v1",
+  "world": null,
+  "target": "block",
+  "program": {
+    "schema": "roboscenario-program-v1",
+    "objects": [
+      {
+        "id": "red_block",
+        "kind": "block",
+        "color": "red",
+        "position": [
+          -0.1,
+          -0.14
+        ],
+        "mass": 0.06,
+        "friction": 1.0
+      },
+      {
+        "id": "green_block",
+        "kind": "block",
+        "color": "green",
+        "position": [
+          -0.08,
+          0.14
+        ],
+        "mass": 0.06,
+        "friction": 1.0
+      }
+    ],
+    "goals": [
+      {
+        "id": "blue_tray",
+        "kind": "tray",
+        "color": "blue",
+        "position": [
+          0.14,
+          -0.14
+        ]
+      },
+      {
+        "id": "green_zone",
+        "kind": "region",
+        "color": "green",
+        "position": [
+          0.14,
+          0.14
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "skill": "push",
+        "object": "green_block",
+        "goal": "green_zone",
+        "attempts": 2,
+        "timeout": 500
+      },
+      {
+        "skill": "pick",
+        "object": "red_block",
+        "attempts": 2,
+        "timeout": 260
+      },
+      {
+        "skill": "place",
+        "object": "red_block",
+        "goal": "blue_tray",
+        "attempts": 2,
+        "timeout": 300
+      }
+    ],
+    "variation": {
+      "position": 0.01,
+      "mass": 0.1,
+      "friction": 0.1,
+      "lighting": 0.12,
+      "camera": 0.005
+    },
+    "room": "lab"
+  }
+}

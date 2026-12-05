@@ -9,17 +9,26 @@ in ignored `runs/` directories.
 ## Task composer
 
 The [composer guide](task-composer.md#qualification) and
-[compact evidence](composer-qualification.json) cover the new authored program
-binding: objects, destinations, ordered skills, seeded variation and independent
-native outcomes. Four task patterns plus a scanned lemon passed **10/10 native
-trials** after correcting a false-negative support-height check to use actual
-floor contact. One action replay per program passed independently through
-RoboGoGoGo (**5/5**), and six earlier scan recordings also passed that predicate.
-The original 9/10 object batch and its failed lemon archive are retained.
+[compact evidence](composer-qualification.json) cover authored objects,
+destinations, ordered skills, seeded variation and independent physical outcomes.
+The final controller passed **24/24 episodes across twelve programs**, including
+six push directions and pushing before picking, with **12/12 independent Core
+replays** and zero runtime errors. A further four-skill sequence passed 2/2 fresh
+layouts and loaded both actual RoboPolicy splits with its complete 17-token
+instruction. The independent installed-wheel consumer passed another 2/2 layouts,
+verified dataset import and Core replay outside the checkout.
 
-Local unit/service regression: **80 passed**, with 19 native tests explicitly
-skipped in that run. The opt-in composer test run passed five tests; the final
-surface-contact follow-up above separately qualifies the corrected predicate.
+The earlier 9/10 object batch and failed lemon archive remain preserved. A
+false-negative support-height check was corrected to use actual native floor
+contact; ten follow-up episodes and five independent replays passed before the
+subsequent controller refinement. Exact source hashes distinguish these stages.
+
+Local unit/service regression: **80 passed**, with 25 native tests explicitly
+skipped in that run. The final opt-in composer suite passed **11 tests**, including native
+execution in six push directions, independent Core replay, contract parity and
+bounded failures. The separate wheel consumer generated 2/2 fresh successes
+outside every checkout, imported the readable task name and replayed an episode
+without importing RoboPolicy.
 Core dataset-import checks passed nine tests. RoboPolicy data, learning and
 native-evaluation regression passed 13 tests, including long instruction budgets;
 all five composer datasets loaded both actual splits. Browser checks exercised

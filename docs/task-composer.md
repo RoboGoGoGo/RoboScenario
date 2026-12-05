@@ -64,7 +64,10 @@ an IK feasibility proof.
 Destination slots are assigned deterministically. A shared goal can hold up to
 four appropriately sized objects; placements that cannot fit are rejected.
 Sampler output records the actual object poses, masses, friction, camera offsets
-and lighting scale. Train/validation seeds remain disjoint.
+and lighting scale. Train/validation seeds remain disjoint. Program JSON saves
+the task and variation ranges; episode seeds/counts, recording size and the
+execution budget belong to the generation job and are retained in `scenario.json`.
+Full `--config` job examples preserve these settings as well as the program.
 
 ## Direct generation
 
@@ -119,6 +122,31 @@ contact/containment/release/settling success predicates stay unchanged.
 
 ## Qualification
 
+The final controller snapshot passed **24/24 episodes across twelve programs**,
+with **12/12 independent RoboGoGoGo action replays** and zero runtime errors.
+It covers four task patterns, scanned lemon placement, all four cardinal push
+directions, two diagonals and restoring a pick after pushing. Preset layouts use
+seeds 1/100001, lemon 2/100002, directions 3/100003 and push-before-pick 5/100005.
+Recordings use three 64px cameras. The compact record retains exact programs,
+seeds, episode/contract/source hashes, retries and predicates.
+
+The explicit **reach → pick → place → push** sequence also passed seeds 8/100008;
+RoboPolicy loaded both actual data splits with the complete 17-token instruction.
+A separate installed-wheel consumer passed seeds 6/100006 outside every checkout,
+exported/imported the named dataset and replayed it through Core without importing
+RoboPolicy. The lightweight wheel consumer also checked browser resources,
+bare-program JSON and export/import without a simulator or learner installed.
+
+Local tests passed **80 unit/service tests** (25 explicitly opt-in native skips)
+and **11 native acceptance tests**. Both browser checks passed, covering asset
+and destination editing, preset/sequence authoring, native preview, generation,
+progress, complete-run status, JSON roundtrip, dataset ZIP export and phone layout.
+These finite teacher checks establish the implemented binding and handoff; they
+do not establish general planning or learned-policy performance.
+
+Earlier qualification and retained failure history:
+
+
 The first four authored programs each completed training seed 0 and validation
 seed 100000 at 64px: mixed pick/place/push, sorting different shapes, packing a
 shared tray and pushing to two regions (**8/8 successes**). All four datasets
@@ -155,6 +183,7 @@ ruff check src tests
 MUJOCO_GL=egl ROBOSCENARIO_COMPOSER_TESTS=1 pytest tests/test_composition_native.py -q
 # With local Playwright/Chromium and an explicitly disposable app workspace:
 ROBOSCENARIO_TEST_URL=http://127.0.0.1:8766 node tests/composer.browser.mjs
+ROBOSCENARIO_TEST_URL=http://127.0.0.1:8766 node tests/composer-authoring.browser.mjs
 ```
 
 `PLAYWRIGHT_MODULE`, `PLAYWRIGHT_CHROMIUM_EXECUTABLE` and

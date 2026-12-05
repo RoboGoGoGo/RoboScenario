@@ -909,8 +909,8 @@
   },
   "browser": {
     "passed": true,
-    "preview": "8279029099e34a61918712b850112b3f",
-    "run": "128b44c8b1884e759f1f77fc91854d68",
+    "preview": "f1d849affc6f444caa658f4aecef738f",
+    "run": "eda0c35338aa4d08aeae85906a6c50a5",
     "errors": [],
     "checks": [
       "keyboard editing",
@@ -923,14 +923,2397 @@
       "live skill progress",
       "dataset export",
       "phone layout"
+    ],
+    "controller_source_sha256": {
+      "composition.py": "b348b9ff8e3c8fe68f1555f97178f3509b64acb90fbd4148c51b6af7c557b290",
+      "composition_backend.py": "9e7e0e216365d94aa8f1e8c55a1abe5911aa7aed2bb049c75400bcfd1b85482f",
+      "composition_monitor.py": "28dfdd53fe4fe0d7412433aa2e4d6c41e4c8838310db0073f5b3baa994916ea6",
+      "skills.py": "4c14e349d05018f51e68d5a05ce78f2375daaaf56e04d9e1d43d088b7017a147",
+      "maniskill.py": "d272b92b50f26839df0497c847a2a117a1f693fef3b5f3049d0fe89e560d6a1f",
+      "scenario.py": "7539a4faa7c601ec1f23d3a445be863e099a381fd3882e3a060a2e458e0f9b23",
+      "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+      "generate.py": "649ecd30d76291c4c19261a96bd26fd7739e042056691d7dd20d8c74a80036c4",
+      "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+      "workcell.py": "8ff5025b7a91ac26ba0aa225f8931c6f434d8866e170ca09b13c2f24820aeb6b",
+      "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+      "bindings.py": "7fd087d3b0f78db21d27204b3a81c2f0291126c1d0dceefa5bfd70ed953c6f30",
+      "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+      "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+      "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+    },
+    "additional_authoring_checks": [
+      "add/remove task objects",
+      "add/remove destinations",
+      "preset application",
+      "pointer dragging",
+      "phone layout",
+      "no JavaScript errors"
     ]
   },
   "local_tests": {
     "unit_passed": 80,
-    "opt_in_native_skipped_in_unit_run": 19,
-    "native_composer_passed": 5,
+    "opt_in_native_skipped_in_unit_run": 25,
+    "native_composer_passed": 11,
     "core_dataset_import_passed": 9,
     "policy_data_learning_evaluation_passed": 13
   },
-  "policy_dataset_splits": "All five native datasets loaded both splits with 8D state, 7D actions and RGB; no training performance claimed"
+  "policy_dataset_splits": "All five native datasets loaded both splits with 8D state, 7D actions and RGB; no training performance claimed",
+  "release_followup": {
+    "source_sha256": {
+      "composition.py": "f6a703f30999fbe2ffd03e8cc391fca3a78a983697c18cd218171d893555ea99",
+      "composition_backend.py": "9e7e0e216365d94aa8f1e8c55a1abe5911aa7aed2bb049c75400bcfd1b85482f",
+      "composition_monitor.py": "28dfdd53fe4fe0d7412433aa2e4d6c41e4c8838310db0073f5b3baa994916ea6",
+      "skills.py": "58378c2fe9a37eef016a44d476f44f0615f5235c48d65cab61c2ca04bb93c915",
+      "maniskill.py": "d272b92b50f26839df0497c847a2a117a1f693fef3b5f3049d0fe89e560d6a1f",
+      "scenario.py": "7539a4faa7c601ec1f23d3a445be863e099a381fd3882e3a060a2e458e0f9b23",
+      "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+      "generate.py": "649ecd30d76291c4c19261a96bd26fd7739e042056691d7dd20d8c74a80036c4",
+      "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+      "workcell.py": "8ff5025b7a91ac26ba0aa225f8931c6f434d8866e170ca09b13c2f24820aeb6b",
+      "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+      "bindings.py": "7fd087d3b0f78db21d27204b3a81c2f0291126c1d0dceefa5bfd70ed953c6f30",
+      "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+      "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+      "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+    },
+    "execution_source_sha256": {
+      "robogogogo.workbench.contracts": "8d97d1ad5d63f0bb360db7188558629a36ff1c0d6f22357edc5b44e43dc64114",
+      "robogogogo.workbench.episodes": "be11352af7140fdd98432e409e57ee6586ca6da438f06c1a05dbfe05c3485991",
+      "robogogogo.workbench.robosuite_backend": "d8fbdc81a14a3af5450ba8b3eee212b1023d56ec026f56cf589fb16f895ebacb",
+      "robogogogo.workbench.maniskill_backend": "aacc83d6a40bc6319526fa43af074e11bb06362bf599d70065f277d2f399f3e7"
+    },
+    "runtime_versions": {
+      "mujoco": "3.3.7",
+      "numpy": "1.26.4",
+      "robosuite": "1.5.2"
+    },
+    "platform": "Linux x86_64, EGL",
+    "episodes": 24,
+    "successful": 24,
+    "runtime_errors": 0,
+    "core_replay_successful": 12,
+    "programs": [
+      {
+        "program": "sort-and-push",
+        "scenario": {
+          "train_seeds": [
+            1
+          ],
+          "validation_seeds": [
+            100001
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "red_block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  -0.1,
+                  -0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              },
+              {
+                "id": "green_block",
+                "kind": "block",
+                "color": "green",
+                "position": [
+                  -0.08,
+                  0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "blue_tray",
+                "kind": "tray",
+                "color": "blue",
+                "position": [
+                  0.14,
+                  -0.14
+                ]
+              },
+              {
+                "id": "green_zone",
+                "kind": "region",
+                "color": "green",
+                "position": [
+                  0.14,
+                  0.14
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "pick",
+                "object": "red_block"
+              },
+              {
+                "skill": "place",
+                "object": "red_block",
+                "goal": "blue_tray"
+              },
+              {
+                "skill": "push",
+                "object": "green_block",
+                "goal": "green_zone"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "e295a4c483763e2088553b3f52825535dec41ed5b93ad3dcc29345f57c71019b",
+        "contract_sha256": "f0f3247b6a830141a74385e2630408643194613361d06809a484f3d4224b4074",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 1,
+            "split": "train",
+            "steps": 932,
+            "success": true,
+            "error": null,
+            "episode_sha256": "818c52d05a8463d3d2c925d808b6004fb0b20fcd18314488261308027828645f",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.0068957278531100105,
+              "displacement_m": 0.18793188619153908,
+              "clearance_m": 0.10065870529203116,
+              "linear_speed_m_s": 3.835956001701383e-05,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 3,
+              "program_steps": 3,
+              "active_skill": "push",
+              "active_object": "green_block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 143,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 253,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 753,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 2,
+                  "attempt": 2,
+                  "transition": 932,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.13944548413229224,
+                  -0.14038849005809206,
+                  0.8347844891595659
+                ],
+                "green_block": [
+                  0.10560559357940466,
+                  0.1326739500374721,
+                  0.8247825696741331
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          },
+          {
+            "seed": 100001,
+            "split": "validation",
+            "steps": 538,
+            "success": true,
+            "error": null,
+            "episode_sha256": "6f65dd950fe7a50faa53c69cc6ee6ea94e366fbbbf18a372c092f20e8d79e085",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.0008254706567395673,
+              "displacement_m": 0.18519476021350917,
+              "clearance_m": 0.10099253605796553,
+              "linear_speed_m_s": 2.805932208929494e-05,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 3,
+              "program_steps": 3,
+              "active_skill": "push",
+              "active_object": "green_block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 144,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 253,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 538,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.13968443174044612,
+                  -0.14004361865423082,
+                  0.8347844891595659
+                ],
+                "green_block": [
+                  0.10814468808266281,
+                  0.14637728128011293,
+                  0.8247829857992612
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "two-object-sort",
+        "scenario": {
+          "train_seeds": [
+            1
+          ],
+          "validation_seeds": [
+            100001
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "red_block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  -0.1,
+                  -0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              },
+              {
+                "id": "green_cylinder",
+                "kind": "cylinder",
+                "color": "green",
+                "position": [
+                  -0.08,
+                  0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "blue_tray",
+                "kind": "tray",
+                "color": "blue",
+                "position": [
+                  0.14,
+                  -0.14
+                ]
+              },
+              {
+                "id": "yellow_tray",
+                "kind": "tray",
+                "color": "yellow",
+                "position": [
+                  0.14,
+                  0.14
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "pick",
+                "object": "red_block"
+              },
+              {
+                "skill": "place",
+                "object": "red_block",
+                "goal": "blue_tray"
+              },
+              {
+                "skill": "pick",
+                "object": "green_cylinder"
+              },
+              {
+                "skill": "place",
+                "object": "green_cylinder",
+                "goal": "yellow_tray"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "a412c5858feedc7a29c9efe5b092d5c67a82f08298b265bf479e4fd329ed282f",
+        "contract_sha256": "53634acfd8696438adb18def1cd9b82eac2cf5a1a092854d77e788eb2e54d453",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 1,
+            "split": "train",
+            "steps": 520,
+            "success": true,
+            "error": null,
+            "episode_sha256": "35e671cea02c6ccaaa60c12be322539707269a5a46fc4bb46a68b6f8dd424270",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.21696722403489258,
+              "displacement_m": 0.22598045859614327,
+              "clearance_m": 0.10617045353312295,
+              "linear_speed_m_s": 0.0172169942098497,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 4,
+              "program_steps": 4,
+              "active_skill": "place",
+              "active_object": "green_cylinder",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 143,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 253,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 413,
+                  "status": "passed"
+                },
+                {
+                  "step": 3,
+                  "attempt": 1,
+                  "transition": 520,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.13944548413229224,
+                  -0.14038849005809206,
+                  0.8347844891595659
+                ],
+                "green_cylinder": [
+                  0.14341110453387337,
+                  0.14150332210020414,
+                  0.8506649379607931
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          },
+          {
+            "seed": 100001,
+            "split": "validation",
+            "steps": 518,
+            "success": true,
+            "error": null,
+            "episode_sha256": "b575f31e7794db89252ed83f6a187a4c3ad16a113245fc8716ac6570160abad4",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.2167258245545616,
+              "displacement_m": 0.21391260965839878,
+              "clearance_m": 0.10396955364483952,
+              "linear_speed_m_s": 0.020912688262260764,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 4,
+              "program_steps": 4,
+              "active_skill": "place",
+              "active_object": "green_cylinder",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 144,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 253,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 414,
+                  "status": "passed"
+                },
+                {
+                  "step": 3,
+                  "attempt": 1,
+                  "transition": 518,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.13968443174044612,
+                  -0.14004361865423082,
+                  0.8347844891595659
+                ],
+                "green_cylinder": [
+                  0.1369110175548702,
+                  0.14188414521694312,
+                  0.8506853059492064
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "shared-tray",
+        "scenario": {
+          "train_seeds": [
+            1
+          ],
+          "validation_seeds": [
+            100001
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "red_block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  -0.1,
+                  -0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              },
+              {
+                "id": "green_block",
+                "kind": "block",
+                "color": "green",
+                "position": [
+                  -0.08,
+                  0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "blue_tray",
+                "kind": "tray",
+                "color": "blue",
+                "position": [
+                  0.14,
+                  0
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "pick",
+                "object": "red_block"
+              },
+              {
+                "skill": "place",
+                "object": "red_block",
+                "goal": "blue_tray"
+              },
+              {
+                "skill": "pick",
+                "object": "green_block"
+              },
+              {
+                "skill": "place",
+                "object": "green_block",
+                "goal": "blue_tray"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "a4b5a05169bc33d00cd5e4925417a17da892078395e0f2c1e26ae566a73398c2",
+        "contract_sha256": "c5fff32dfbf393651af6edbe285f898d280bfd671f65f2eb0d611982a7cc5b41",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 1,
+            "split": "train",
+            "steps": 518,
+            "success": true,
+            "error": null,
+            "episode_sha256": "8c5cdc48edb24257be2419037797ee5bb23fe1c9140b2640d2e9208b2fce8083",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.2314317226385735,
+              "displacement_m": 0.29085956787499423,
+              "clearance_m": 0.10320868821225954,
+              "linear_speed_m_s": 5.485551437719889e-11,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 4,
+              "program_steps": 4,
+              "active_skill": "place",
+              "active_object": "green_block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 143,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 248,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 404,
+                  "status": "passed"
+                },
+                {
+                  "step": 3,
+                  "attempt": 1,
+                  "transition": 518,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.10127253889154143,
+                  -0.0004651549271998229,
+                  0.8347844891595659
+                ],
+                "green_block": [
+                  0.17736487280148394,
+                  -0.00018086488190439785,
+                  0.8347844891555668
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          },
+          {
+            "seed": 100001,
+            "split": "validation",
+            "steps": 516,
+            "success": true,
+            "error": null,
+            "episode_sha256": "c155034b91c0009182874a401120796bfc1454239198fce08c6e19c6e38717e9",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.2308076254408399,
+              "displacement_m": 0.2923551927865245,
+              "clearance_m": 0.10199975370637716,
+              "linear_speed_m_s": 4.7476104746095904e-11,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 4,
+              "program_steps": 4,
+              "active_skill": "place",
+              "active_object": "green_block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 144,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 248,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 404,
+                  "status": "passed"
+                },
+                {
+                  "step": 3,
+                  "attempt": 1,
+                  "transition": 516,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.10139528880051683,
+                  0.0007911425526270667,
+                  0.8347844891595659
+                ],
+                "green_block": [
+                  0.17797279276585018,
+                  -0.0009037010592201798,
+                  0.8347844891561079
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "push-two",
+        "scenario": {
+          "train_seeds": [
+            1
+          ],
+          "validation_seeds": [
+            100001
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "red_block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  -0.1,
+                  -0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              },
+              {
+                "id": "green_block",
+                "kind": "block",
+                "color": "green",
+                "position": [
+                  -0.08,
+                  0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "blue_zone",
+                "kind": "region",
+                "color": "blue",
+                "position": [
+                  0.14,
+                  -0.14
+                ]
+              },
+              {
+                "id": "green_zone",
+                "kind": "region",
+                "color": "green",
+                "position": [
+                  0.14,
+                  0.14
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "push",
+                "object": "red_block",
+                "goal": "blue_zone"
+              },
+              {
+                "skill": "push",
+                "object": "green_block",
+                "goal": "green_zone"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "623aaf61ee248f3a544b702d7e3d7cd1ffe5cc36d2e8bdf8668c951c5bd925be",
+        "contract_sha256": "369850f0fdded5c8815cc709ab682f3e0cb7b7c8f0981f38dc9b95384d96dc5b",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 1,
+            "split": "train",
+            "steps": 947,
+            "success": true,
+            "error": null,
+            "episode_sha256": "dfff34386111265baaef1fc0a6d8a5712715e08f42317b30799d5b35f3fae9f3",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.007306646249926295,
+              "displacement_m": 0.1893593188571129,
+              "clearance_m": 0.10080836656666607,
+              "linear_speed_m_s": 1.9275086940567807e-05,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 2,
+              "program_steps": 2,
+              "active_skill": "push",
+              "active_object": "green_block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 263,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 763,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 1,
+                  "attempt": 2,
+                  "transition": 947,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.10697866076897748,
+                  -0.13136819959725662,
+                  0.8247844891595659
+                ],
+                "green_block": [
+                  0.10700602232357802,
+                  0.13452600303794401,
+                  0.8247834751846381
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          },
+          {
+            "seed": 100001,
+            "split": "validation",
+            "steps": 551,
+            "success": true,
+            "error": null,
+            "episode_sha256": "c0def43885e3b0811c7faf44fc36e30d6084fcfef0890f30e64ab1bf387ab9dd",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.0010675618433207065,
+              "displacement_m": 0.18438731158538232,
+              "clearance_m": 0.1006766606547311,
+              "linear_speed_m_s": 1.696781832544768e-05,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 2,
+              "program_steps": 2,
+              "active_skill": "push",
+              "active_object": "green_block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 264,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 551,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.10660727001797717,
+                  -0.1443752394482025,
+                  0.8247844891595658
+                ],
+                "green_block": [
+                  0.1072338176409612,
+                  0.14962022097567157,
+                  0.824783644775992
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "lemon",
+        "scenario": {
+          "train_seeds": [
+            2
+          ],
+          "validation_seeds": [
+            100002
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "target",
+                "kind": "ycb_lemon",
+                "color": "yellow",
+                "position": [
+                  -0.1,
+                  -0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "blue_tray",
+                "kind": "tray",
+                "color": "blue",
+                "position": [
+                  0.14,
+                  0.14
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "reach",
+                "object": "target",
+                "attempts": 2,
+                "timeout": 140
+              },
+              {
+                "skill": "pick",
+                "object": "target",
+                "attempts": 2,
+                "timeout": 260
+              },
+              {
+                "skill": "place",
+                "object": "target",
+                "goal": "blue_tray",
+                "attempts": 2,
+                "timeout": 300
+              }
+            ],
+            "variation": {
+              "position": 0.02,
+              "mass": 0.2,
+              "friction": 0.2,
+              "lighting": 0.12,
+              "camera": 0.005
+            },
+            "room": "warehouse"
+          }
+        },
+        "source_provenance_sha256": "45fbdd1d84ccca9d38f15e19ab551b92573e054f52dfc9be38622791b380cd5d",
+        "contract_sha256": "429562f5443928d32d319a6784c0ae5e9366c84790e6ef3c3b189ee5c77345f8",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 2,
+            "split": "train",
+            "steps": 478,
+            "success": true,
+            "error": null,
+            "episode_sha256": "e19998bd22afe8b18abda528571eaea6daf5d12d7fb2566dae3ec9c9a55faa43",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.22197881966562477,
+              "displacement_m": 0.33496116123877856,
+              "clearance_m": 0.08973152838688082,
+              "linear_speed_m_s": 0.0027209510010957495,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 3,
+              "program_steps": 3,
+              "active_skill": "place",
+              "active_object": "target",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 67,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 297,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 478,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "target": [
+                  0.12815388247006337,
+                  0.11883771147004837,
+                  0.8360496048917331
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          },
+          {
+            "seed": 100002,
+            "split": "validation",
+            "steps": 476,
+            "success": true,
+            "error": null,
+            "episode_sha256": "173b460078b07e06dd4aa3fb43afaf38c8865b74e6b6cc53e98953f9a390f3d0",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.2242291638773593,
+              "displacement_m": 0.3527654498206916,
+              "clearance_m": 0.0896953458589894,
+              "linear_speed_m_s": 0.006131548142165159,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 3,
+              "program_steps": 3,
+              "active_skill": "place",
+              "active_object": "target",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 63,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 292,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 476,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "target": [
+                  0.13217837127369136,
+                  0.1157914647155446,
+                  0.8360843822227108
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "push-right",
+        "scenario": {
+          "train_seeds": [
+            3
+          ],
+          "validation_seeds": [
+            100003
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  -0.1,
+                  -0.12
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "zone",
+                "kind": "region",
+                "color": "blue",
+                "position": [
+                  0.13,
+                  -0.12
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "push",
+                "object": "block",
+                "goal": "zone"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "6b2b09340b38d1129330a4c45135c399d9d393254c82ecd235deb62d64c5afad",
+        "contract_sha256": "584652533d79b32dc4292f57c0f1d9a747fddef0b044f3d53463b8ea734200a3",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 3,
+            "split": "train",
+            "steps": 252,
+            "success": true,
+            "error": null,
+            "episode_sha256": "792334ae8b2037eb6a22d7e2123cf5b03f35b5f1ed4604e5c640464cd5e0ed62",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.0008689218280245811,
+              "displacement_m": 0.19109777910747644,
+              "clearance_m": 0.10123252357939998,
+              "linear_speed_m_s": 2.9013533990372135e-05,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 252,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  0.09732158422654465,
+                  -0.1307711190083223,
+                  0.824783061314373
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          },
+          {
+            "seed": 100003,
+            "split": "validation",
+            "steps": 273,
+            "success": true,
+            "error": null,
+            "episode_sha256": "d77d1e943a9985774e643cabdf44582163f82fdaf850873243f92962a77c071d",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.0010665062491522978,
+              "displacement_m": 0.20383698746270087,
+              "clearance_m": 0.10115893734563304,
+              "linear_speed_m_s": 2.270788862075482e-05,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 273,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  0.09674343209476416,
+                  -0.11453746085114345,
+                  0.8247834606942767
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "push-left",
+        "scenario": {
+          "train_seeds": [
+            3
+          ],
+          "validation_seeds": [
+            100003
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  0.04,
+                  0
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "zone",
+                "kind": "region",
+                "color": "blue",
+                "position": [
+                  -0.18,
+                  0
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "push",
+                "object": "block",
+                "goal": "zone"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "e8bcfb5ac577a32565b83ba1c93a71a51ce52509b2e843d0c1b2ac5dadb7acfe",
+        "contract_sha256": "d04f0b32b89f7cf054003c55445be2e94d25c383188f709b409fdf74a26485ca",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 3,
+            "split": "train",
+            "steps": 215,
+            "success": true,
+            "error": null,
+            "episode_sha256": "066ff7d066a0dd058dd6ad1cbe68470b1ecffce651a21bef997bace64fe41a43",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": false,
+              "ever_contact": true,
+              "peak_height_m": 0.008601290337070598,
+              "displacement_m": 0.19642667452257387,
+              "clearance_m": 0.10355146723307725,
+              "linear_speed_m_s": 0.00013653984348205975,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 215,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  -0.15016236655539605,
+                  -0.005183484720504635,
+                  0.8247766106626429
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          },
+          {
+            "seed": 100003,
+            "split": "validation",
+            "steps": 217,
+            "success": true,
+            "error": null,
+            "episode_sha256": "4c5e7927c8ae85a888c3b25de8a18c809a9ad3fd43d0c2daa24962b8c20d8f39",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": false,
+              "ever_contact": true,
+              "peak_height_m": 0.0088228207676442,
+              "displacement_m": 0.2051020594830088,
+              "clearance_m": 0.10902388085809364,
+              "linear_speed_m_s": 0.0009326378062962259,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 217,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  -0.17212450080161232,
+                  -0.0017404727790021252,
+                  0.8247325181276314
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "push-forward",
+        "scenario": {
+          "train_seeds": [
+            3
+          ],
+          "validation_seeds": [
+            100003
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  -0.1,
+                  -0.12
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "zone",
+                "kind": "region",
+                "color": "blue",
+                "position": [
+                  -0.1,
+                  0.14
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "push",
+                "object": "block",
+                "goal": "zone"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "041dd9e8d3d6ace4b5d1ef777c8594d4ba9be0e8d529309b52257998f89fcf9f",
+        "contract_sha256": "2f5be50bc4b7b5e0265fc6aec571e7ee7165e0c75f4afb2ca966d88cfb1f4a57",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 3,
+            "split": "train",
+            "steps": 670,
+            "success": true,
+            "error": null,
+            "episode_sha256": "638e85fec8f08f3a00282b9a76dc4f46b294b636f9721648027b1633830ff343",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": false,
+              "ever_contact": true,
+              "peak_height_m": 0.007959512045193538,
+              "displacement_m": 0.23491953993642614,
+              "clearance_m": 0.10075071971803966,
+              "linear_speed_m_s": 4.2164218300578445e-05,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 500,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 0,
+                  "attempt": 2,
+                  "transition": 670,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  -0.09284996870858392,
+                  0.10710721976136624,
+                  0.8247821789992379
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          },
+          {
+            "seed": 100003,
+            "split": "validation",
+            "steps": 665,
+            "success": true,
+            "error": null,
+            "episode_sha256": "d9944fe612bd7b41483569479521b6cb3f9b10024e71a5e8122ca8dca6bee0cd",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": false,
+              "ever_contact": true,
+              "peak_height_m": 0.008926339361152412,
+              "displacement_m": 0.241427444863403,
+              "clearance_m": 0.10328049339369998,
+              "linear_speed_m_s": 1.9971761616504685e-05,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 500,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 0,
+                  "attempt": 2,
+                  "transition": 665,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  -0.09452312277425262,
+                  0.12422505936251323,
+                  0.8247830594747999
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "push-back",
+        "scenario": {
+          "train_seeds": [
+            3
+          ],
+          "validation_seeds": [
+            100003
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  -0.1,
+                  0.12
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "zone",
+                "kind": "region",
+                "color": "blue",
+                "position": [
+                  -0.1,
+                  -0.14
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "push",
+                "object": "block",
+                "goal": "zone"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "6198f014cd204251899e72a985ea624eecaf64e07fa1af71491e4ed8626ba001",
+        "contract_sha256": "5be43a174a7ec067c0ec79c0b498ef46de7e608e10d2d6d27a09c79ef323c797",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 3,
+            "split": "train",
+            "steps": 666,
+            "success": true,
+            "error": null,
+            "episode_sha256": "adc156748c79a56cb9a8917a926d2cd597bec02d0d961b63f976729a400589f8",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": false,
+              "ever_contact": true,
+              "peak_height_m": 0.007530419594627656,
+              "displacement_m": 0.23393894793804518,
+              "clearance_m": 0.10420885898115209,
+              "linear_speed_m_s": 2.951309715393205e-05,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 500,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 0,
+                  "attempt": 2,
+                  "transition": 666,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  -0.09205303749444038,
+                  -0.12174335294687408,
+                  0.8247824648519695
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          },
+          {
+            "seed": 100003,
+            "split": "validation",
+            "steps": 665,
+            "success": true,
+            "error": null,
+            "episode_sha256": "a2eb1bcc43c1db7392e1d990be14f9d69b1c76bfcfd0973af15cfe0feb34265b",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": false,
+              "ever_contact": true,
+              "peak_height_m": 0.009595315055538588,
+              "displacement_m": 0.23879832328988024,
+              "clearance_m": 0.10301370022320099,
+              "linear_speed_m_s": 4.6187105837126515e-06,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 500,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 0,
+                  "attempt": 2,
+                  "transition": 665,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  -0.09418206242533322,
+                  -0.11532534944875328,
+                  0.8247841894345908
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "push-diagonal-up",
+        "scenario": {
+          "train_seeds": [
+            3
+          ],
+          "validation_seeds": [
+            100003
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  -0.14,
+                  -0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "zone",
+                "kind": "region",
+                "color": "blue",
+                "position": [
+                  0.12,
+                  0.12
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "push",
+                "object": "block",
+                "goal": "zone"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "1c4b1cd8e278833c5c4f19e7252beaac75f083f33902f9685b187145ac1f82b7",
+        "contract_sha256": "ad74dd199297227fd9cba9d25d11898963692cb07150d9d75122d2a17d81041b",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 3,
+            "split": "train",
+            "steps": 697,
+            "success": true,
+            "error": null,
+            "episode_sha256": "7c024c594266d88a3ebdd176476597a0c3193bdd064ecac930745a73d1c3bf4d",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": false,
+              "ever_contact": true,
+              "peak_height_m": 0.013781437687465224,
+              "displacement_m": 0.3574699883997847,
+              "clearance_m": 0.10527153251850385,
+              "linear_speed_m_s": 8.139082813472012e-06,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 500,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 0,
+                  "attempt": 2,
+                  "transition": 697,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  0.12257364327723817,
+                  0.10135063102431865,
+                  0.824783921136809
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          },
+          {
+            "seed": 100003,
+            "split": "validation",
+            "steps": 674,
+            "success": true,
+            "error": null,
+            "episode_sha256": "33f66b03bfde10bf5aa90b984c6b586692c3dac67b6dd3809c8147d9b1301cfc",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": false,
+              "ever_contact": true,
+              "peak_height_m": 0.01264508384609022,
+              "displacement_m": 0.35863866214390555,
+              "clearance_m": 0.11766146902603736,
+              "linear_speed_m_s": 0.00043022653035349075,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 500,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 0,
+                  "attempt": 2,
+                  "transition": 674,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  0.1345213032935984,
+                  0.08521066780147883,
+                  0.8247624767227728
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "push-diagonal-down",
+        "scenario": {
+          "train_seeds": [
+            3
+          ],
+          "validation_seeds": [
+            100003
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  -0.14,
+                  0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "zone",
+                "kind": "region",
+                "color": "blue",
+                "position": [
+                  0.12,
+                  -0.12
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "push",
+                "object": "block",
+                "goal": "zone"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "0acd7f7cf7ce7be35df4182752daf44637951cb6d6a9f0c3aa7185147c8c3eb1",
+        "contract_sha256": "05d623137a52a3ae5175838ec4239b152a86aa508968b6e44df2efda9381f1db",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 3,
+            "split": "train",
+            "steps": 696,
+            "success": true,
+            "error": null,
+            "episode_sha256": "759b7f0162e8a8881c523b7b03e69fdb5e2ecd207980253f8e283e25b8b5d8d9",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": false,
+              "ever_contact": true,
+              "peak_height_m": 0.011288354744453798,
+              "displacement_m": 0.3816289175281071,
+              "clearance_m": 0.14649027367781087,
+              "linear_speed_m_s": 0.0008627447565480316,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 500,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 0,
+                  "attempt": 2,
+                  "transition": 696,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  0.14616312748872765,
+                  -0.12720882225645186,
+                  0.8247254228966131
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          },
+          {
+            "seed": 100003,
+            "split": "validation",
+            "steps": 688,
+            "success": true,
+            "error": null,
+            "episode_sha256": "2eb21fbf7d62f778a738a0b3698d6e88a251e33862ddf8ba25f7ef6d3348cb50",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": false,
+              "ever_contact": true,
+              "peak_height_m": 0.010640033048629392,
+              "displacement_m": 0.3772665398052381,
+              "clearance_m": 0.10518341521407731,
+              "linear_speed_m_s": 2.287139040609399e-05,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 1,
+              "program_steps": 1,
+              "active_skill": "push",
+              "active_object": "block",
+              "attempt": 2,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 500,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 0,
+                  "attempt": 2,
+                  "transition": 688,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "block": [
+                  0.14320250242847146,
+                  -0.09784454224134259,
+                  0.8247830723155976
+                ]
+              },
+              "behavior_stage": "push:retreat"
+            }
+          }
+        ]
+      },
+      {
+        "program": "push-then-pick",
+        "scenario": {
+          "train_seeds": [
+            5
+          ],
+          "validation_seeds": [
+            100005
+          ],
+          "max_steps": 1600,
+          "camera_size": 64,
+          "schema": "roboscenario-job-v1",
+          "recipe": "workcell-program-v1",
+          "world": null,
+          "target": "block",
+          "program": {
+            "schema": "roboscenario-program-v1",
+            "objects": [
+              {
+                "id": "red_block",
+                "kind": "block",
+                "color": "red",
+                "position": [
+                  -0.1,
+                  -0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              },
+              {
+                "id": "green_block",
+                "kind": "block",
+                "color": "green",
+                "position": [
+                  -0.08,
+                  0.14
+                ],
+                "mass": 0.06,
+                "friction": 1.0
+              }
+            ],
+            "goals": [
+              {
+                "id": "blue_tray",
+                "kind": "tray",
+                "color": "blue",
+                "position": [
+                  0.14,
+                  -0.14
+                ]
+              },
+              {
+                "id": "green_zone",
+                "kind": "region",
+                "color": "green",
+                "position": [
+                  0.14,
+                  0.14
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "skill": "push",
+                "object": "green_block",
+                "goal": "green_zone"
+              },
+              {
+                "skill": "pick",
+                "object": "red_block"
+              },
+              {
+                "skill": "place",
+                "object": "red_block",
+                "goal": "blue_tray"
+              }
+            ],
+            "variation": {
+              "position": 0.01,
+              "mass": 0.1,
+              "friction": 0.1,
+              "lighting": 0.12,
+              "camera": 0.005
+            }
+          }
+        },
+        "source_provenance_sha256": "9c3c6559520ed5959fff5df9aea9d8044d27d6b29c6d85ebe53fb2c7ff9b5bee",
+        "contract_sha256": "11a4bd5ab79055749b75a009bf6f37352d2341868f399014a3a17d269c8e6a5b",
+        "dataset_verified": true,
+        "core_replay_success": true,
+        "trials": [
+          {
+            "seed": 5,
+            "split": "train",
+            "steps": 542,
+            "success": true,
+            "error": null,
+            "episode_sha256": "f3cd018edee765ae98135cd6f2962a135a3327a1a68cb4b985900f86f0182057",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.23091754836814218,
+              "displacement_m": 0.24595304688907,
+              "clearance_m": 0.10126480347814888,
+              "linear_speed_m_s": 4.258566408549143e-11,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 3,
+              "program_steps": 3,
+              "active_skill": "place",
+              "active_object": "red_block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 255,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 432,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 542,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.13922226776516688,
+                  -0.14090877457300596,
+                  0.8347844891564964
+                ],
+                "green_block": [
+                  0.10581607859573884,
+                  0.14705771816770644,
+                  0.8247844891595658
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          },
+          {
+            "seed": 100005,
+            "split": "validation",
+            "steps": 979,
+            "success": true,
+            "error": null,
+            "episode_sha256": "f63bb6b5b018f0234676b1aaa0dfa44157d2eae776a1f3ce56ad596da0ab376c",
+            "validator": {
+              "inside_goal": true,
+              "resting": true,
+              "released": true,
+              "ever_grasped": true,
+              "ever_contact": true,
+              "peak_height_m": 0.23101895325528124,
+              "displacement_m": 0.24876516615067618,
+              "clearance_m": 0.10099173463626675,
+              "linear_speed_m_s": 4.6229689018175575e-11,
+              "validator": "ordered-physical-program-v1",
+              "success": true,
+              "program_step": 3,
+              "program_steps": 3,
+              "active_skill": "place",
+              "active_object": "red_block",
+              "attempt": 1,
+              "failure_reason": null,
+              "retained_final_conditions": true,
+              "events": [
+                {
+                  "step": 0,
+                  "attempt": 1,
+                  "transition": 500,
+                  "status": "failed",
+                  "reason": "physical_predicate_timeout"
+                },
+                {
+                  "step": 0,
+                  "attempt": 2,
+                  "transition": 687,
+                  "status": "passed"
+                },
+                {
+                  "step": 1,
+                  "attempt": 1,
+                  "transition": 867,
+                  "status": "passed"
+                },
+                {
+                  "step": 2,
+                  "attempt": 1,
+                  "transition": 979,
+                  "status": "passed"
+                }
+              ],
+              "object_positions_m": {
+                "red_block": [
+                  0.13915931623245312,
+                  -0.14034215785893975,
+                  0.8347844891561983
+                ],
+                "green_block": [
+                  0.10945989443653369,
+                  0.13165321846534367,
+                  0.8247844891595659
+                ]
+              },
+              "behavior_stage": "place:retreat"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "independent_wheel": {
+    "passed": true,
+    "native_successful": 2,
+    "core_replay_success": true,
+    "core_imported_name": "Program \u00b7 Pick red block; place in blue tray; push green block to green zone.",
+    "source_sha256": {
+      "composition.py": "f6a703f30999fbe2ffd03e8cc391fca3a78a983697c18cd218171d893555ea99",
+      "composition_backend.py": "9e7e0e216365d94aa8f1e8c55a1abe5911aa7aed2bb049c75400bcfd1b85482f",
+      "composition_monitor.py": "28dfdd53fe4fe0d7412433aa2e4d6c41e4c8838310db0073f5b3baa994916ea6",
+      "skills.py": "58378c2fe9a37eef016a44d476f44f0615f5235c48d65cab61c2ca04bb93c915",
+      "maniskill.py": "d272b92b50f26839df0497c847a2a117a1f693fef3b5f3049d0fe89e560d6a1f",
+      "scenario.py": "7539a4faa7c601ec1f23d3a445be863e099a381fd3882e3a060a2e458e0f9b23",
+      "native.py": "d1b6b47326cac7804d5b4babdd79dfd9eae3a62dd73b4e092f8fad57e7a07ba2",
+      "generate.py": "649ecd30d76291c4c19261a96bd26fd7739e042056691d7dd20d8c74a80036c4",
+      "world.py": "ff796e8af2d34e75102e2e221a6e3c9195b6cb911af208c52ae03287ba9aa1cd",
+      "workcell.py": "8ff5025b7a91ac26ba0aa225f8931c6f434d8866e170ca09b13c2f24820aeb6b",
+      "programs.py": "5ae3042684eaca0995d4dc4732cdd1ca71511068f9411ccd32cb8be47b74279d",
+      "bindings.py": "7fd087d3b0f78db21d27204b3a81c2f0291126c1d0dceefa5bfd70ed953c6f30",
+      "validators.py": "a38e9444810e262d91650bfcad7b58445d1ef4a5503a2d967ed99a12478c3633",
+      "assets.py": "44b29eae77834de0dea142395f43c0f73229b0dac7a2b4a6f27ddbdb4b0a1e4c",
+      "ycb-assets.json": "646ab6e179cc39c677c0fb6fc71f8ad261ab95c2a6745f66f2bc99bd0ba9440f"
+    },
+    "resources_json_export_without_simulator_or_learner": true
+  },
+  "four_skill_handoff": {
+    "successful": 2,
+    "errors": 0,
+    "instruction": "Reach above red block; pick red block; place in blue tray; push green block to green zone.",
+    "max_tokens": 17,
+    "train_frames": 611,
+    "validation_frames": 593,
+    "state_dimensions": 8,
+    "action_dimensions": 7,
+    "seeds": [
+      8,
+      100008
+    ],
+    "contract_sha256": "61e59d8ff08acdf185eee802766ed869b8e336f21d3c183b9926ac3f627a2054",
+    "episodes": [
+      {
+        "path": "train-000008.zip",
+        "sha256": "01c65a441074fb39da9a5f0eee976c50b305a99b11b74e8d49de5e055b79a0c3",
+        "split": "train",
+        "layout_seed": 8,
+        "instruction": "Reach above red block; pick red block; place in blue tray; push green block to green zone.",
+        "steps": 611,
+        "success": true
+      },
+      {
+        "path": "validation-100008.zip",
+        "sha256": "b084e70b5a12cf6e3c0aba7b9ea951d57afeb42693eb206dc9a92d26551780fc",
+        "split": "validation",
+        "layout_seed": 100008,
+        "instruction": "Reach above red block; pick red block; place in blue tray; push green block to green zone.",
+        "steps": 593,
+        "success": true
+      }
+    ]
+  }
 }
