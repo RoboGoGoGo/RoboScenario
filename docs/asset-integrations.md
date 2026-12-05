@@ -69,3 +69,26 @@ pass reset/step/render and contact tests. A task provider additionally needs a
 qualified teacher, independent outcomes, retained failures and policy-loader
 parity. Generative assets need the same checks; visual plausibility is not
 physical validation. New robot models need controller and sensor bindings.
+
+## Research interpretation: useful data generation is not solved generalization
+
+RoboTwin 2.0 was submitted in June 2025; its official repository now lists ICML
+2026 publication and January 2026 IsaacLab-Arena/RLinf support. Publication gaps
+alone do not establish that a direction was abandoned or solved. RoboTwin reports
+benefits from synthetic data in its tested real-world transfer settings.
+[Paper](https://arxiv.org/abs/2506.18088),
+[official repository](https://github.com/RoboTwin-Platform/RoboTwin).
+
+Generating successful scripted episodes already has substantial prior work.
+RoboScenario's generator and integrations are infrastructure contributions; a
+stronger research question is whether selecting/generating experiences improves
+held-out policy competence under a declared budget. A November 2026 preprint,
+[ManipScope](https://arxiv.org/abs/2611.27305), uses RoboTwin resources and reports
+instruction-following failures despite available manipulation skills. A June
+2026 [benchmark audit](https://arxiv.org/abs/2606.04233) likewise argues for
+separating fixed benchmark success from general capability. These are
+publisher-reported findings, not independent reproductions by this project.
+
+Our generator success, training losses and fresh native policy outcomes must
+therefore remain separate. The [ManiSkill pilot](maniskill-teachers.md) records
+all three, including its failed learned-policy trials.

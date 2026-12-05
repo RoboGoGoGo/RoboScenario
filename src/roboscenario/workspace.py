@@ -40,6 +40,7 @@ class Workspace:
                 "Another RoboScenario is using this workspace; open its URL."
             ) from None
         self.lock = threading.RLock()
+        self.export_lock = threading.Lock()
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="roboscenario")
         self.jobs, self.processes, self.cancelled = {}, {}, set()
         self.closed = False
@@ -82,6 +83,7 @@ class Workspace:
                 job["summary"] = json.loads(summary.read_text())
             except (ValueError, OSError):
                 pass  # The next poll will retry a transient partial read.
+        job["dataset_ready"] = (folder / "data/dataset.zip").is_file()
         job["report_ready"] = (folder / "data/report.html").is_file()
         log = folder / "run.log"
         if log.is_file():
@@ -176,6 +178,7 @@ class Workspace:
         env = {
             **os.environ,
             "PYTHONUNBUFFERED": "1",
+            "MS_ASSET_DIR": os.environ.get("MS_ASSET_DIR", str(self.root / "assets/maniskill")),
             "MUJOCO_GL": os.environ.get("MUJOCO_GL", "egl"),
             "UV_CACHE_DIR": os.environ.get("UV_CACHE_DIR", str(self.root / "cache/uv")),
             "UV_PYTHON_INSTALL_DIR": str(self.root / "cache/python"),
@@ -231,8 +234,17 @@ class Workspace:
                 status="preparing",
                 message="Preparing the simulator. First setup may take several minutes; existing installs are reused.",
             )
+            provider = (
+                "maniskill"
+                if self.jobs[identity]["scenario"]["recipe"].startswith("maniskill-")
+                else "robosuite"
+            )
+            runtime_options = {"provider": provider} if provider == "maniskill" else {}
             python = ensure_simulator(
-                self.root, checkout=self.checkout, run=lambda args: self._command(identity, args)
+                self.root,
+                checkout=self.checkout,
+                run=lambda args: self._command(identity, args),
+                **runtime_options,
             )
             self._update(
                 identity,
@@ -302,7 +314,13 @@ class Workspace:
         folder = self.runs / identity
         if name == "run.log":
             path = folder / name
-        elif name in {"report.html", "summary.json", "scenario.json"}:
+        elif name in {
+            "report.html",
+            "summary.json",
+            "scenario.json",
+            "dataset.json",
+            "dataset.zip",
+        }:
             path = folder / "data" / name
         elif re.fullmatch(r"(?:train|validation)-[0-9]{6}\.zip", name):
             path = folder / "data" / name
@@ -311,6 +329,29 @@ class Workspace:
         if not path.is_file() or path.is_symlink():
             raise KeyError("Artifact not found")
         return path
+
+    def export_dataset(self, identity):
+        from robogogogo.workbench.datasets import export_dataset_bundle, inspect_dataset
+
+        from .generate import export_policy_dataset
+
+        job = self.get(identity)
+        if job["status"] != "complete" or job.get("kind") == "preview":
+            raise ValueError("Finish a generation run before exporting its dataset")
+        folder = self.runs / identity / "data"
+        with self.export_lock:
+            if not (folder / "dataset.json").exists():
+                export_policy_dataset(folder)
+            inspect_dataset(folder)
+            target = folder / "dataset.zip"
+            if not target.exists():
+                temporary = folder / (".dataset-" + uuid.uuid4().hex + ".zip")
+                try:
+                    export_dataset_bundle(folder, temporary)
+                    temporary.replace(target)
+                finally:
+                    temporary.unlink(missing_ok=True)
+        return {"download": f"/api/runs/{identity}/files/dataset.zip"}
 
     def close(self):
         with self.lock:

@@ -260,3 +260,9 @@ Original code and documentation: Apache-2.0. Native simulator assets, optional
 frameworks and generated outputs retain their own applicable terms; this license
 does not relicense third-party content. No upstream generator implementation was
 copied into this package.
+
+The [native ManiSkill teachers](docs/maniskill-teachers.md) add pick, stack and
+push generation alongside the authored single/dual-arm workcells. **Export
+dataset ZIP** transfers verified experience into RoboGoGoGo's Datasets page;
+export no longer requires installing RoboPolicy. Teacher qualification and the
+initial unsuccessful learned baseline are documented separately.

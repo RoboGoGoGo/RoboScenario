@@ -257,3 +257,40 @@ Wheel/sdist builds passed. An isolated wheel target consumed from outside the
 checkout discovered both native plugins through RoboGoGoGo, reset/stepped each
 embodiment and retained unsuccessful one-step truncation. That smoke check used
 existing native dependencies; it was not a complete clean internet installation.
+
+## Native ManiSkill teachers and the shared data handoff
+
+The [provider guide](maniskill-teachers.md) and compact
+[qualification record](maniskill-qualification.json) distinguish teacher success,
+training loss and independently executed policy outcomes.
+
+- PickCube, StackCube and PushCube each completed train seeds 0/1 and validation
+  seed 100000: **9/9 native teacher successes** at 64px. Exports retained native
+  18D agent state, 8D joint-controller actions, hashes and held-out layout splits.
+- The planning suite passed **5 tests** in its isolated compatibility profile,
+  including native collection for all three tasks and unsuccessful one-step
+  attempts that remain recorded and fail successful-data export acceptance.
+  The full ordinary suite passed **60 tests**, with 14 explicitly opt-in native
+  tests skipped there. The separate existing native suite passed **10 tests**
+  for the original lift, single/dual-arm workcells and scanned-target failures.
+- A fresh managed runtime produced a 512px native preview and **2/2 successful
+  256px PickCube episodes**. Browser export → RoboGoGoGo import → offline
+  inspection, training-command visibility, reload persistence and phone layout
+  passed without JavaScript errors or horizontal overflow. The reusable check is
+  `tests/handoff.browser.mjs`; provide explicitly disposable
+  `ROBOSCENARIO_TEST_URL` and `ROBOGOGOGO_REFERENCE_URL` values and an installed
+  Playwright module (`PLAYWRIGHT_MODULE` can select its entry point).
+- Standalone SDK/Core/Scenario wheels installed in a fresh environment exported
+  the dataset and imported all three recordings **without RoboPolicy, Torch or
+  a simulator installed**. The updated learner wheel separately loaded and
+  evaluated the checkpoint from outside the checkout with no `PYTHONPATH`
+  overrides. Its three-step check verifies installation/execution only.
+- The 300-step, two-training-trajectory GoalBC pilot reached **0/2 fresh task
+  successes**. RoboGoGoGo's exact model-process execution also failed its
+  separate fresh trial while completing without runtime errors. Loss reduction
+  and successful teachers do not establish learned skill. All checkpoint and
+  failed trial artifacts remain available under ignored `runs/` directories.
+
+The browser's live playback paces each native transition without a catch-up
+burst after a motion-planning pause. Recordings retain their native simulator
+control-time timestamps and original RGB frames; this is not a throughput claim.

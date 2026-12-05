@@ -1,0 +1,261 @@
+{
+  "schema": "roboscenario-maniskill-qualification-v1",
+  "date": "2026-12-05",
+  "scope": "Native teacher and data/learning/execution interoperability qualification; learned task competence remains unestablished.",
+  "teacher_qualification": [
+    {
+      "recipe": "maniskill-pick-cube-v1",
+      "dataset_sha256": "3eb60c569b930bbb300f1d277507e0ef32db3bc98272a06d823d96f2b8023ccf",
+      "contract_sha256": "7716d1f638d75c9023568c33aa8c84bb7695024e95f5011266dc79cb31d38eb3",
+      "source_provenance_sha256": "58c929f3130dd708dcd14f023ac836a5a7cd17a14c4c8c294b2eb7c61c2ca6e0",
+      "upstream": {
+        "repository": "https://github.com/mani-skill/ManiSkill",
+        "code_license": "Apache-2.0",
+        "runtime_versions": {
+          "mani-skill": "3.0.1",
+          "mplib": "0.1.1",
+          "numpy": "1.26.4",
+          "scipy": "1.16.3"
+        },
+        "source_sha256": {
+          "mani_skill.examples.motionplanning.panda.solutions.pick_cube": "75f6e26118a66b055927e368a7cd73b28d9974c6cf0181069ca55f8fcb1505ed",
+          "mani_skill.examples.motionplanning.panda.motionplanner": "9e9fa6b968e3cf555a9c87c4b6d518a000ff3bd8f2203ccae2d86a0d1873d531",
+          "mani_skill.examples.motionplanning.two_finger_gripper.motionplanner": "a4797dfe3f52103c5700b3a006672aa789cb96dfb6f414fd8b7b799c84f47667",
+          "mani_skill.examples.motionplanning.base_motionplanner.motionplanner": "e0ca3ebdde9901e9a7699873941f4c72e9293fcb54f106fdde147201a6d03bfb"
+        }
+      },
+      "camera_size": 64,
+      "state_dimensions": 18,
+      "action_dimensions": 8,
+      "trials": [
+        {
+          "split": "train",
+          "seed": 0,
+          "steps": 70,
+          "success": true,
+          "status": "terminated",
+          "episode_sha256": "b289cdb50a1e14a0e6b7a9174d18424d5ebd86fc2dcbdae22d400e161eae0df5",
+          "error": null
+        },
+        {
+          "split": "train",
+          "seed": 1,
+          "steps": 71,
+          "success": true,
+          "status": "terminated",
+          "episode_sha256": "2b00505bbae90abe406c0ff9e88bd21cabb6c5c30301c96171c227b2f3db929b",
+          "error": null
+        },
+        {
+          "split": "validation",
+          "seed": 100000,
+          "steps": 75,
+          "success": true,
+          "status": "terminated",
+          "episode_sha256": "0562e4b6201266e1761742201e2118c0f8f97b26752a5489c2269dbf7a954f27",
+          "error": null
+        }
+      ]
+    },
+    {
+      "recipe": "maniskill-stack-cube-v1",
+      "dataset_sha256": "3ba4243f2e6275d0ecc17e4ca7348a3cba1a612ae80a5d963301eaa7849d61dd",
+      "contract_sha256": "f3e19fb49fa76c25df6827c3b9deeab96d9c4b8a71f3784692038688bb324d48",
+      "source_provenance_sha256": "aca54dca6ba638044f937960d2ca27d0c7a14b21e51884972dc839c38316d12d",
+      "upstream": {
+        "repository": "https://github.com/mani-skill/ManiSkill",
+        "code_license": "Apache-2.0",
+        "runtime_versions": {
+          "mani-skill": "3.0.1",
+          "mplib": "0.1.1",
+          "numpy": "1.26.4",
+          "scipy": "1.16.3"
+        },
+        "source_sha256": {
+          "mani_skill.examples.motionplanning.panda.solutions.stack_cube": "07a818658955f0bf30efc5754ed6cf90eda059ebe7b15ef514717941d0323643",
+          "mani_skill.examples.motionplanning.panda.motionplanner": "9e9fa6b968e3cf555a9c87c4b6d518a000ff3bd8f2203ccae2d86a0d1873d531",
+          "mani_skill.examples.motionplanning.two_finger_gripper.motionplanner": "a4797dfe3f52103c5700b3a006672aa789cb96dfb6f414fd8b7b799c84f47667",
+          "mani_skill.examples.motionplanning.base_motionplanner.motionplanner": "e0ca3ebdde9901e9a7699873941f4c72e9293fcb54f106fdde147201a6d03bfb"
+        }
+      },
+      "camera_size": 64,
+      "state_dimensions": 18,
+      "action_dimensions": 8,
+      "trials": [
+        {
+          "split": "train",
+          "seed": 0,
+          "steps": 103,
+          "success": true,
+          "status": "terminated",
+          "episode_sha256": "ffc4ed4a5315aa0bfd3c74c19f59e19dde9e9339bb7f5426c23cbdff15f5b0fc",
+          "error": null
+        },
+        {
+          "split": "train",
+          "seed": 1,
+          "steps": 89,
+          "success": true,
+          "status": "terminated",
+          "episode_sha256": "9661ca2d2221e0c44bb8b3a618dc999c69bbbe1e7d70edcc2866647ee50e496a",
+          "error": null
+        },
+        {
+          "split": "validation",
+          "seed": 100000,
+          "steps": 106,
+          "success": true,
+          "status": "terminated",
+          "episode_sha256": "6a2216fcb5957f4254118dc8f872b5426999fed0310763c23c68ac7d42fd49f6",
+          "error": null
+        }
+      ]
+    },
+    {
+      "recipe": "maniskill-push-cube-v1",
+      "dataset_sha256": "ccee9a428d7eb0563828a5242b821c256d75e4011a1dbb340cddabc8478439db",
+      "contract_sha256": "b2b8641d13e430d56fc7071ea33564545fd82ed1c21b0940b1ac5ee223305619",
+      "source_provenance_sha256": "730ba35264e8f13a8738678ebc909556cc106d9147a859b5a78277c3f0eec940",
+      "upstream": {
+        "repository": "https://github.com/mani-skill/ManiSkill",
+        "code_license": "Apache-2.0",
+        "runtime_versions": {
+          "mani-skill": "3.0.1",
+          "mplib": "0.1.1",
+          "numpy": "1.26.4",
+          "scipy": "1.16.3"
+        },
+        "source_sha256": {
+          "mani_skill.examples.motionplanning.panda.solutions.push_cube": "1329f2b1e049fe78cc3fbe28f60571a9638eaa80b98f5ac17385d0cc5ba0f444",
+          "mani_skill.examples.motionplanning.panda.motionplanner": "9e9fa6b968e3cf555a9c87c4b6d518a000ff3bd8f2203ccae2d86a0d1873d531",
+          "mani_skill.examples.motionplanning.two_finger_gripper.motionplanner": "a4797dfe3f52103c5700b3a006672aa789cb96dfb6f414fd8b7b799c84f47667",
+          "mani_skill.examples.motionplanning.base_motionplanner.motionplanner": "e0ca3ebdde9901e9a7699873941f4c72e9293fcb54f106fdde147201a6d03bfb"
+        }
+      },
+      "camera_size": 64,
+      "state_dimensions": 18,
+      "action_dimensions": 8,
+      "trials": [
+        {
+          "split": "train",
+          "seed": 0,
+          "steps": 63,
+          "success": true,
+          "status": "terminated",
+          "episode_sha256": "12942aecbcbb08767d4fd76d30d2b0a9bfc9cd50e5e8fb0a51ace0fcc18b9d9b",
+          "error": null
+        },
+        {
+          "split": "train",
+          "seed": 1,
+          "steps": 62,
+          "success": true,
+          "status": "terminated",
+          "episode_sha256": "ead7b004b2a4a260769dc982e0ed6688857778b275f1d1144059db829cb0d1fc",
+          "error": null
+        },
+        {
+          "split": "validation",
+          "seed": 100000,
+          "steps": 59,
+          "success": true,
+          "status": "terminated",
+          "episode_sha256": "25fe88fff4085ef696cf0a2e0614a5b1703b503be3f2120f61a8f99cbcc350e4",
+          "error": null
+        }
+      ]
+    }
+  ],
+  "learning_pilot": {
+    "optimizer_steps": 300,
+    "device": "cpu",
+    "train_trajectories": 2,
+    "validation_trajectories": 1,
+    "model_sha256": "abadd38b8db1db506b2e66e840a81f6ea6b116bb46073082a911bf86ddef6421",
+    "dataset_sha256": "3eb60c569b930bbb300f1d277507e0ef32db3bc98272a06d823d96f2b8023ccf",
+    "first_metrics": {
+      "step": 1,
+      "train_mse": 0.32219013571739197,
+      "validation_mse": 0.3206194051106771,
+      "wall_seconds": 0.77
+    },
+    "last_metrics": {
+      "step": 300,
+      "train_mse": 0.0018053243402391672,
+      "validation_mse": 0.02417843500773112,
+      "wall_seconds": 15.57
+    },
+    "native_policy_trials": [
+      {
+        "seed": 200000,
+        "steps": 200,
+        "success": false,
+        "total_reward": 0.5394524244606149,
+        "episode": "seed-200000.zip",
+        "status": "truncated",
+        "error": null,
+        "episode_sha256": "c0de05fd14f5eb0522c62c3d188b9c36b52e890de810533b042e5cb9886a5ca7"
+      },
+      {
+        "seed": 200001,
+        "steps": 200,
+        "success": false,
+        "total_reward": 0.5168808496171096,
+        "episode": "seed-200001.zip",
+        "status": "truncated",
+        "error": null,
+        "episode_sha256": "1c3f67125d6986566a010040491e47288778e411d2e5562cd4f8574df2c2a101"
+      }
+    ],
+    "native_successes": 0,
+    "robogogogo_process_trials": [
+      {
+        "seed": 200002,
+        "steps": 200,
+        "success": false,
+        "status": "truncated",
+        "error": null
+      }
+    ],
+    "scope": "Small pipeline pilot, not a sufficient training/data budget study."
+  },
+  "browser": {
+    "passed": true,
+    "preview": "7fb3203085da4433a3b2c150f4a367e8",
+    "run": "801e6eacd3344c5faf46667f6cbf55de",
+    "episodes": 2,
+    "camera_size": 256,
+    "errors": [],
+    "checks": [
+      "fresh managed runtime",
+      "512 native preview",
+      "single-camera fallback",
+      "2 native teacher successes",
+      "dataset browser export",
+      "Core ZIP import",
+      "native inspection",
+      "training command",
+      "reload persistence",
+      "mobile overflow"
+    ]
+  },
+  "validation": {
+    "ordinary_tests": {
+      "passed": 60,
+      "native_opt_in_skipped": 14
+    },
+    "planning_suite": {
+      "passed": 5
+    },
+    "existing_native_regression_suite": {
+      "passed": 10
+    },
+    "standalone_wheel_export_without_learner": true,
+    "installed_learner_native_smoke": {
+      "seed": 200010,
+      "step_cap": 3,
+      "errors": 0,
+      "scope": "Installation and execution only; no task competence claim."
+    }
+  }
+}

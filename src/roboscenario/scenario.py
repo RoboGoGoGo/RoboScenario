@@ -7,6 +7,14 @@ import numpy as np
 SCHEMA = "roboscenario-job-v1"
 RECIPE = "panda-red-block-lift-v1"
 INSTRUCTION = "Pick up and hold the red block above the table."
+MANISKILL_RECIPES = {
+    "maniskill-pick-cube-v1": ("PickCube-v1", "Pick up the cube and move it to the green goal."),
+    "maniskill-stack-cube-v1": (
+        "StackCube-v1",
+        "Stack the red cube on the green cube and release it.",
+    ),
+    "maniskill-push-cube-v1": ("PushCube-v1", "Push the cube into the goal region."),
+}
 
 
 @dataclass(frozen=True)
@@ -25,6 +33,7 @@ class Scenario:
             RECIPE,
             "workcell-pick-place-v1",
             "dual-panda-pot-lift-v1",
+            *MANISKILL_RECIPES,
         ):
             raise ValueError("Unsupported scenario schema or recipe")
         from .world import TARGETS
@@ -33,6 +42,10 @@ class Scenario:
             self.recipe != "workcell-pick-place-v1" and self.target != "block"
         ):
             raise ValueError("Target selection is supported only for workcell pick and place")
+        if self.recipe in MANISKILL_RECIPES and self.world is not None:
+            raise ValueError(
+                "ManiSkill recipes use their native scenes; world editing is not supported"
+            )
         if self.world is not None:
             from .world import World
 
@@ -69,6 +82,8 @@ class Scenario:
 
     @property
     def instruction(self):
+        if self.recipe in MANISKILL_RECIPES:
+            return MANISKILL_RECIPES[self.recipe][1]
         from .world import TARGETS
 
         return {
@@ -86,6 +101,18 @@ class Scenario:
     def task_config(self):
         from robogogogo.workbench.contracts import TaskConfig
 
+        if self.recipe in MANISKILL_RECIPES:
+            return TaskConfig(
+                "maniskill",
+                MANISKILL_RECIPES[self.recipe][0],
+                self.instruction,
+                robots=("panda",),
+                control_hz=20,
+                max_steps=self.max_steps,
+                cameras=("base_camera",),
+                camera_size=(self.camera_size, self.camera_size),
+                kwargs={"control_mode": "pd_joint_pos", "sim_backend": "physx_cpu"},
+            )
         if self.recipe == RECIPE:
             return TaskConfig(
                 "robosuite",

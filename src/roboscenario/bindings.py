@@ -2,7 +2,7 @@
 
 from .native import PandaLift
 from .programs import DualLiftProgram, WorkcellProgram
-from .scenario import RECIPE, LiftProgram
+from .scenario import MANISKILL_RECIPES, RECIPE, LiftProgram
 from .workcell import make_adapter
 
 
@@ -44,6 +44,10 @@ class WorkcellBinding:
 
 
 def make_binding(scenario):
+    if scenario.recipe in MANISKILL_RECIPES:
+        from .maniskill import ManiSkillBinding
+
+        return ManiSkillBinding(scenario)
     if scenario.recipe == RECIPE:
         return PandaLift(scenario)
     return WorkcellBinding(scenario)

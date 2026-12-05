@@ -3,6 +3,7 @@
 import hashlib
 import importlib.metadata
 import json
+import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -46,7 +47,7 @@ def refresh_sources(sources):
     return flags
 
 
-def package_source(checkout):
+def package_source(checkout, extra="sim"):
     if checkout:
         return str(checkout)
     direct = importlib.metadata.distribution("roboscenario").read_text("direct_url.json")
@@ -59,20 +60,36 @@ def package_source(checkout):
                 return str(path)
         vcs = value.get("vcs_info", {})
         if parsed.scheme == "https" and vcs.get("vcs") == "git":
-            return f"roboscenario[sim] @ git+{value['url']}@{vcs['commit_id']}"
+            return f"roboscenario[{extra}] @ git+{value['url']}@{vcs['commit_id']}"
     raise ValueError(
         "Automatic simulator setup needs the source checkout or original wheel. "
         "Run ./roboscenario from the checkout, or install roboscenario[sim]."
     )
 
 
-def ensure_simulator(workspace, *, checkout, run):
+def ensure_simulator(workspace, *, checkout, run, provider="robosuite"):
     """run executes commands with the job's cancellable subprocess/log handling."""
+    if provider == "maniskill" and (sys.platform != "linux" or platform.machine() != "x86_64"):
+        raise ValueError(
+            "The managed ManiSkill planning profile is qualified on Linux x86_64. "
+            "Use a Linux workstation for these recipes, or choose a MuJoCo workcell."
+        )
     # Explicitly installed extras can be used directly; inspect in a fresh process.
     probe = (
         "import robosuite,mujoco,numpy; assert robosuite.__version__=='1.5.2'; "
         "assert mujoco.__version__=='3.3.7'; assert numpy.__version__=='1.26.4'"
     )
+    if provider == "maniskill":
+        probe = "from importlib.metadata import version; " + "; ".join(
+            f"assert version({name!r}) == {expected!r}"
+            for name, expected in {
+                "mani-skill": "3.0.1",
+                "mplib": "0.1.1",
+                "numpy": "1.26.4",
+                "scipy": "1.16.3",
+                "torch": "2.7.1",
+            }.items()
+        )
     if (
         subprocess.run(
             [sys.executable, "-c", probe],
@@ -83,12 +100,17 @@ def ensure_simulator(workspace, *, checkout, run):
         == 0
     ):
         return sys.executable
-    root = Path(workspace) / "environments/panda-lift"
+    root = (
+        Path(workspace)
+        / "environments"
+        / ("maniskill-planning" if provider == "maniskill" else "panda-lift")
+    )
     python = root / "bin/python"
     cache = Path(workspace) / "cache"
     cache.mkdir(parents=True, exist_ok=True)
-    source = package_source(checkout)
-    signature = hashlib.sha256(source.encode())
+    extra = "maniskill" if provider == "maniskill" else "sim"
+    source = package_source(checkout, extra)
+    signature = hashlib.sha256((source + extra).encode())
     if checkout:
         signature.update((Path(checkout) / "pyproject.toml").read_bytes())
     flags, siblings = local_sources(checkout, cache) if checkout else ([], [])
@@ -97,7 +119,7 @@ def ensure_simulator(workspace, *, checkout, run):
     if not python.is_file():
         run([sys.executable, "-m", "uv", "venv", "--python", sys.executable, str(root)])
     if not marker.is_file() or marker.read_text() != signature.hexdigest():
-        requirement = source if " @ " in source else source + "[sim]"
+        requirement = source if " @ " in source else source + f"[{extra}]"
         command = [sys.executable, "-m", "uv", "pip", "install", "--python", str(python)]
         if checkout:
             command += ["--editable", requirement]

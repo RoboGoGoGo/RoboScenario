@@ -1,6 +1,6 @@
 """Supported, executable recipes and procedural assets, rather than unqualified demos."""
 
-from .scenario import RECIPE
+from .scenario import MANISKILL_RECIPES, RECIPE
 from .world import ASSETS, COLORS, TARGETS, default_world, world_presets
 
 RECIPES = [
@@ -34,6 +34,26 @@ RECIPES = [
         "cameras": 2,
         "world_editor": False,
     },
+]
+
+
+RECIPES += [
+    {
+        "id": key,
+        "name": "ManiSkill · "
+        + {"PickCube-v1": "Pick cube", "StackCube-v1": "Stack cubes", "PushCube-v1": "Push cube"}[
+            task
+        ],
+        "robots": "Panda · single arm",
+        "description": instruction + " Uses the installed upstream motion-planning teacher.",
+        "stages": ["move", "grasp", "release"],
+        "max_steps": 400,
+        "cameras": 1,
+        "world_editor": False,
+        "physics": "SAPIEN / PhysX",
+        "runtime": "maniskill",
+    }
+    for key, (task, instruction) in MANISKILL_RECIPES.items()
 ]
 
 

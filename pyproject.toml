@@ -10,11 +10,12 @@ readme = "README.md"
 requires-python = ">=3.11,<3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-dependencies = ["numpy>=1.26,<3", "robogogogo @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@25846b196d4823769b99b23c1ed199fa24a911d0"]
+dependencies = ["numpy>=1.26,<3", "robogogogo @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@74ff0f5c804015eb69900d2507adcf801f1c4db3"]
 
 [project.optional-dependencies]
 sim = ["robosuite==1.5.2", "mujoco==3.3.7", "numpy==1.26.4"]
-policy = ["robopolicy @ git+https://github.com/RoboGoGoGo/RoboPolicy.git@cb3b5b20bf5894f68fd95707fa6d6dfe379dc268"]
+maniskill = ["mani-skill==3.0.1", "torch==2.7.1", "mplib==0.1.1", "numpy==1.26.4", "scipy==1.16.3"]
+policy = ["robopolicy @ git+https://github.com/RoboGoGoGo/RoboPolicy.git@cf70b2e190277499e28fbafa668048e88a3fa1ab"]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1", "build>=1.2,<2"]
 
 [project.scripts]

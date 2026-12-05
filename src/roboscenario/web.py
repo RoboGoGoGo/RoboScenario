@@ -159,6 +159,15 @@ def create_app(workspace, *, checkout=None):
         except KeyError as error:
             raise HTTPException(404, "Run not found") from error
 
+    @app.post("/api/runs/{identity}/export")
+    def export_dataset(identity: str):
+        try:
+            return jobs.export_dataset(identity)
+        except KeyError as error:
+            raise HTTPException(404, "Run not found") from error
+        except (ValueError, OSError) as error:
+            raise HTTPException(400, str(error)) from error
+
     @app.get("/api/runs/{identity}/files/{name}")
     def artifact(identity: str, name: str):
         try:

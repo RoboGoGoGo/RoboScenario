@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from . import __version__
-from .scenario import sample_behavior
+from .scenario import MANISKILL_RECIPES, sample_behavior
 
 
 def write_json(path, value):
@@ -27,6 +27,7 @@ def program_digest():
     return {
         name: sha256(Path(__file__).with_name(name))
         for name in (
+            "maniskill.py",
             "scenario.py",
             "native.py",
             "generate.py",
@@ -42,7 +43,7 @@ def program_digest():
 
 
 def generate(scenario, output, *, report=False, live_output=None, realtime=False):
-    from robogogogo.workbench import contracts, episodes, robosuite_backend
+    from robogogogo.workbench import contracts, episodes, maniskill_backend, robosuite_backend
     from robogogogo.workbench.episodes import Episode, EpisodeWriter
 
     from .bindings import make_binding, make_program
@@ -62,12 +63,12 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
         "source_sha256": program_digest(),
         "execution_source_sha256": {
             module.__name__: sha256(module.__file__)
-            for module in (contracts, episodes, robosuite_backend)
+            for module in (contracts, episodes, robosuite_backend, maniskill_backend)
         },
         "scenario": scenario.to_dict(),
         "execution_fidelity": "native physics and controller actions",
         "teacher_uses_privileged_state": True,
-        "learner_inputs": "named RGB cameras and robot EEF pose/gripper state; no object pose",
+        "learner_inputs": "named RGB cameras and declared robot proprioception; no object/goal pose",
         "seed_demonstrations": 0,
         "realtime_pacing": realtime,
         "live_preview": live_output is not None,
@@ -107,7 +108,7 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
                 "total_reward": 0.0,
                 "episode": None,
             }
-            params = sample_behavior(seed)
+            params = {} if scenario.recipe in MANISKILL_RECIPES else sample_behavior(seed)
             try:
                 env = make_binding(scenario)
                 observation = env.reset(seed)
@@ -148,11 +149,10 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
                         force=True,
                     )
                 clock = time.monotonic()
-                for _ in range(scenario.max_steps):
-                    action, stage = program.act(observation.state)
-                    action = env.spec.validate_action(action)
-                    result = env.step(action)
-                    result.diagnostics["scenario"]["behavior_stage"] = stage
+
+                def record(action, result, stage):
+                    nonlocal observation, clock
+                    result.diagnostics.setdefault("scenario", {})["behavior_stage"] = stage
                     writer.append(action, result)
                     row["steps"] += 1
                     row["total_reward"] += result.reward
@@ -163,11 +163,10 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
                         time.sleep(
                             max(
                                 0,
-                                clock
-                                + row["steps"] / env.spec.config.control_hz
-                                - time.monotonic(),
+                                clock + 1 / env.spec.config.control_hz - time.monotonic(),
                             )
                         )
+                        clock = time.monotonic()
                     if publisher:
                         publisher.publish(
                             env.spec,
@@ -185,7 +184,19 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
                         )
                     if result.terminated or result.truncated:
                         row["status"] = "terminated" if result.terminated else "truncated"
-                        break
+
+                if hasattr(program, "run"):
+                    program.run(record)
+                    if row["status"] == "error":
+                        row["status"] = "teacher_finished"
+                else:
+                    for _ in range(scenario.max_steps):
+                        action, stage = program.act(observation.state)
+                        action = env.spec.validate_action(action)
+                        result = env.step(action)
+                        record(action, result, stage)
+                        if result.terminated or result.truncated:
+                            break
             except Exception as error:
                 row["error"] = f"{type(error).__name__}: {error}"
             except (KeyboardInterrupt, SystemExit) as error:
@@ -251,7 +262,7 @@ def generate(scenario, output, *, report=False, live_output=None, realtime=False
 def export_policy_dataset(directory):
     """Index existing validated archives using RoboPolicy's own contract functions."""
     from robogogogo.workbench.episodes import Episode
-    from robopolicy.artifacts import canonical_contract, contract_hash
+    from robogogogo_sdk.datasets import canonical_contract, contract_hash
 
     directory = Path(directory)
     summary = json.loads((directory / "summary.json").read_text())
@@ -304,7 +315,9 @@ def export_policy_dataset(directory):
         "complete": True,
         "benchmark": "roboscenario-"
         + json.loads((directory / "scenario.json").read_text())["scenario"]["recipe"],
-        "camera": "agentview",
+        "camera": "agentview"
+        if "agentview" in contract["camera_shapes"]
+        else next(iter(contract["camera_shapes"])),
         "episodes": rows,
         "contract": contract,
         "contract_sha256": contract_hash(contract),

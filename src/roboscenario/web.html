@@ -395,6 +395,9 @@
         grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
         gap: 14px;
       }
+      .cameras.single {
+        grid-template-columns: minmax(0, 1fr);
+      }
       figure {
         margin: 0;
       }
@@ -953,6 +956,12 @@
                   >Inspect recordings</a
                 ><button id="stop" type="button" class="secondary hidden">
                   Stop generation</button
+                ><button
+                  id="export-dataset"
+                  class="secondary hidden"
+                  type="button"
+                >
+                  Export dataset ZIP</button
                 ><a id="download-summary" class="secondary hidden" download
                   >Download summary</a
                 >
@@ -1152,6 +1161,20 @@
         $("stop").disabled = run.status === "stopping";
         $("inspect").classList.toggle("hidden", !run.report_ready);
         $("inspect").href = files(run.id, "report.html");
+        $("export-dataset").classList.toggle(
+          "hidden",
+          run.status !== "complete" || run.kind === "preview",
+        );
+        $("export-dataset").disabled =
+          Boolean(run.summary?.errors) ||
+          !["train", "validation"].every((split) =>
+            rows.some(
+              (row) => row.split === split && row.success && !row.error,
+            ),
+          );
+        $("export-dataset").title = $("export-dataset").disabled
+          ? "Export needs a runtime-error-free run and at least one success in each split. Failed episodes are retained."
+          : "Download verified episodes and splits for RoboGoGoGo or RoboPolicy";
         $("download-summary").classList.toggle("hidden", !run.summary);
         $("download-summary").href = files(run.id, "summary.json");
         $("log").textContent = run.log || "Waiting for the run to start.";
@@ -1168,6 +1191,8 @@
         sceneRun = null,
         lastFrame = null;
       const stageLabels = {
+        move: "Move",
+        grasp: "Grasp",
         approach: "Approach",
         descend: "Descend",
         close: "Grasp",
@@ -1320,6 +1345,28 @@
           $("generate").disabled = false;
         }
       };
+      $("export-dataset").onclick = async () => {
+        if (!current) return;
+        const button = $("export-dataset");
+        button.disabled = true;
+        button.textContent = "Verifying and packaging…";
+        try {
+          const value = await api(`/api/runs/${current.id}/export`, {
+            method: "POST",
+          });
+          const link = document.createElement("a");
+          link.href = value.download;
+          link.download = "roboscenario-dataset.zip";
+          document.body.append(link);
+          link.click();
+          link.remove();
+        } catch (e) {
+          error(e.message);
+        } finally {
+          button.textContent = "Export dataset ZIP";
+          button.disabled = false;
+        }
+      };
       $("stop").onclick = async () => {
         if (!current) return;
         try {
@@ -1332,6 +1379,7 @@
       let catalog = null,
         draftWorld = null;
       const cameraNames = {
+        base_camera: "Native task camera",
         overview: "World overview",
         agentview: "Task camera",
         robot0_eye_in_hand: "Arm 1 wrist",
@@ -1339,6 +1387,16 @@
       };
       function updateCameraMenus(frame) {
         const names = Object.keys(frame.images);
+        $("scene-camera")
+          .closest(".cameras")
+          .classList.toggle("single", names.length < 2);
+        $("detail-view").classList.toggle("hidden", names.length < 2);
+        document
+          .querySelector('label[for="detail-view"]')
+          .classList.toggle("hidden", names.length < 2);
+        $("wrist-camera")
+          .closest("figure")
+          .classList.toggle("hidden", names.length < 2);
         for (const [id, preferred] of [
           ["main-view", names.includes("overview") ? "overview" : "agentview"],
           ["detail-view", "robot0_eye_in_hand"],
@@ -1350,7 +1408,11 @@
                 (name) => new Option(cameraNames[name] || name, name),
               ),
             );
-            $(id).value = names.includes(old) ? old : preferred;
+            $(id).value = names.includes(old)
+              ? old
+              : names.includes(preferred)
+                ? preferred
+                : names[0];
             $(id).dataset.keys = names.join("|");
           }
         }
@@ -1398,7 +1460,7 @@
         if (!item) return;
         $("scenario-title").textContent = item.name;
         $("recipe-meta").textContent =
-          `${item.robots} · MuJoCo physics · ${item.cameras} cameras`;
+          `${item.robots} · ${item.physics || "MuJoCo physics"} · ${item.cameras} camera${item.cameras === 1 ? "" : "s"}`;
         $("recipe-description").textContent =
           item.id === "workcell-pick-place-v1"
             ? item.description.replace(

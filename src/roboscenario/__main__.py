@@ -42,6 +42,9 @@ def main(argv=None):
     inspect.add_argument("directory", type=Path)
     export = sub.add_parser("export-policy", help="Create the native RoboPolicy dataset index")
     export.add_argument("directory", type=Path)
+    bundle = sub.add_parser("export-bundle", help="Export a verified dataset ZIP for RoboGoGoGo")
+    bundle.add_argument("directory", type=Path)
+    bundle.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command is None:
@@ -100,6 +103,17 @@ def main(argv=None):
                 if result["errors"]:
                     print(json.dumps(result, indent=2))
                     return 1
+        elif args.command == "export-bundle":
+            from robogogogo.workbench.datasets import export_dataset_bundle
+
+            from .generate import export_policy_dataset
+
+            if not (args.directory / "dataset.json").exists():
+                export_policy_dataset(args.directory)
+            result = {
+                "bundle": str(export_dataset_bundle(args.directory, args.output)),
+                "uploaded": False,
+            }
         elif args.command == "export-policy":
             from .generate import export_policy_dataset
 
