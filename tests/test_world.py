@@ -78,7 +78,7 @@ def test_collisions_include_shape_and_variation_margins():
 def test_each_palette_asset_fits_a_valid_corner():
     for kind in ASSETS:
         World.from_dict(
-            {"objects": [{"id": "prop", "kind": kind, "color": "blue", "position": [0.29, -0.29]}]}
+            {"objects": [{"id": "prop", "kind": kind, "color": "blue", "position": [0.3, -0.3]}]}
         )
 
 
@@ -97,4 +97,4 @@ def test_recipe_contracts_are_explicit_and_original_is_preserved():
             make_adapter(replace(config, robots=("Sawyer",)))
         with pytest.raises(ValueError, match="options"):
             make_adapter(replace(config, kwargs={**config.kwargs, "policy_profile": "libero-osc"}))
-    assert len(catalog()["assets"]) == 11
+    assert len(catalog()["assets"]) == 21

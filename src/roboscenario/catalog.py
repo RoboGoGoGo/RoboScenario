@@ -1,7 +1,7 @@
 """Supported, executable recipes and procedural assets, rather than unqualified demos."""
 
 from .scenario import RECIPE
-from .world import ASSETS, COLORS, default_world
+from .world import ASSETS, COLORS, TARGETS, default_world, world_presets
 
 RECIPES = [
     {
@@ -41,6 +41,8 @@ def catalog():
     return {
         "recipes": RECIPES,
         "assets": ASSETS,
+        "targets": TARGETS,
+        "world_presets": world_presets(),
         "colors": COLORS,
         "default_world": default_world(),
         "default_recipe": "workcell-pick-place-v1",

@@ -16,14 +16,14 @@ class WorkcellValidator:
     @property
     def descriptor(self):
         return {
-            "id": "dual-contact-level-lift-v1" if self.dual else "grasp-lift-place-release-v1",
+            "id": "dual-contact-level-lift-v1" if self.dual else "grasp-lift-place-release-v2",
             "consecutive_steps": 5,
             "max_speed_m_s": 0.03,
             "minimum_lift_m": 0.1 if self.dual else 0.08,
             **({"minimum_upright_cosine": 0.94} if self.dual else {"release_clearance_m": 0.07}),
         }
 
-    def observe(self, result):
+    def observe(self, result, action):
         n = self.adapter.env
         pos = n.sim.data.body_xpos[n.pot_body_id if self.dual else n.cube_body_id].copy()
         body = n.pot.root_body if self.dual else n.cube.root_body
@@ -57,6 +57,7 @@ class WorkcellValidator:
                 and self.ever_grasped
                 and self.peak_height > 0.08
                 and released
+                and action[-1] < 0
                 and speed < 0.03
             )
             check = {
@@ -64,6 +65,7 @@ class WorkcellValidator:
                 "ever_grasped": self.ever_grasped,
                 "peak_height_m": self.peak_height,
                 "released": bool(released),
+                "release_requested": bool(action[-1] < 0),
                 "inside_goal": bool(result.success),
                 "height_above_rest_m": height,
             }

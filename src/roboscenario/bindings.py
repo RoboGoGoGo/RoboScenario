@@ -24,6 +24,8 @@ class WorkcellBinding:
             "robot_state": observation.state.tolist(),
             "goal_xy": None if self.dual else n.goal.tolist(),
             "world": self.spec.task_metadata["world"],
+            "target_asset": self.spec.task_metadata["target_asset"],
+            "external_assets": self.spec.task_metadata["external_assets"],
         }
         return observation
 

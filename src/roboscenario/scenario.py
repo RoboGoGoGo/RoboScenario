@@ -18,6 +18,7 @@ class Scenario:
     schema: str = SCHEMA
     recipe: str = RECIPE
     world: dict | None = None
+    target: str = "block"
 
     def __post_init__(self):
         if self.schema != SCHEMA or self.recipe not in (
@@ -26,6 +27,12 @@ class Scenario:
             "dual-panda-pot-lift-v1",
         ):
             raise ValueError("Unsupported scenario schema or recipe")
+        from .world import TARGETS
+
+        if self.target not in TARGETS or (
+            self.recipe != "workcell-pick-place-v1" and self.target != "block"
+        ):
+            raise ValueError("Target selection is supported only for workcell pick and place")
         if self.world is not None:
             from .world import World
 
@@ -62,9 +69,17 @@ class Scenario:
 
     @property
     def instruction(self):
+        from .world import TARGETS
+
         return {
             RECIPE: INSTRUCTION,
-            "workcell-pick-place-v1": "Pick up the red block and place it inside the blue tray.",
+            "workcell-pick-place-v1": "Pick up the "
+            + (
+                "red block"
+                if self.target == "block"
+                else TARGETS[self.target]["name"].replace("YCB · ", "").lower()
+            )
+            + " and place it inside the blue tray.",
             "dual-panda-pot-lift-v1": "Use both Panda arms to lift and hold the two-handled pot level.",
         }[self.recipe]
 
@@ -98,7 +113,11 @@ class Scenario:
             if dual
             else ("overview", "agentview", "robot0_eye_in_hand"),
             camera_size=(self.camera_size, self.camera_size),
-            kwargs={"state_mode": "proprio" if dual else "eef", "world": world.to_dict()},
+            kwargs={
+                "state_mode": "proprio" if dual else "eef",
+                "world": world.to_dict(),
+                **({"target": self.target} if self.target != "block" else {}),
+            },
         )
 
 

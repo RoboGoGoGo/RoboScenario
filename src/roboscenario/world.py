@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .assets import registry
+
 COLORS = {
     "red": [0.85, 0.08, 0.12, 1],
     "blue": [0.12, 0.36, 0.85, 1],
@@ -33,6 +35,11 @@ for key, label, size, native in [
     ("bottle", "Bottle", [0.0254, 0.0254, 0.082], "BottleObject"),
 ]:
     ASSETS[key] = {"name": label, "size": size, "dynamic": True, "native": native, "textured": True}
+
+ASSETS.update(registry())
+TARGETS = {"block": {"name": "Red block", "provider": "procedural"}}
+for key in ("ycb_strawberry", "ycb_lemon", "ycb_orange"):
+    TARGETS[key] = ASSETS[key]
 
 
 def default_world(dual=False):
@@ -141,3 +148,46 @@ class World:
             ).tolist()
             obj.setdefault("mass", 0.08)
         return values
+
+
+def world_presets():
+    """Inspectable native prop layouts; applying one changes only the user's draft."""
+    choices = {
+        "produce": (
+            "Produce bench",
+            "lab",
+            [
+                ("ycb_apple", [0.3, -0.28]),
+                ("ycb_orange", [0.3, 0.26]),
+                ("ycb_strawberry", [-0.3, 0.28]),
+            ],
+        ),
+        "pantry": (
+            "Pantry packing",
+            "warehouse",
+            [
+                ("ycb_sugar_box", [0.3, 0.27]),
+                ("ycb_tomato_soup_can", [0.3, -0.28]),
+                ("ycb_pudding_box", [-0.3, 0]),
+            ],
+        ),
+    }
+    result = {}
+    for key, (name, room, props) in choices.items():
+        world = {
+            "schema": "roboscenario-world-v1",
+            "room": room,
+            "variation": 0.015,
+            "objects": [
+                {
+                    "id": f"prop_{i}",
+                    "kind": kind,
+                    "color": ("blue", "green", "yellow")[i],
+                    "mass": ASSETS[kind]["default_mass"],
+                    "position": xy,
+                }
+                for i, (kind, xy) in enumerate(props)
+            ],
+        }
+        result[key] = {"name": name, "world": World.from_dict(world).to_dict()}
+    return result

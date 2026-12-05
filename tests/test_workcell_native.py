@@ -80,7 +80,7 @@ def test_every_palette_asset_compiles_with_physical_mass_and_upright_rgb():
                         "id": "prop",
                         "kind": kind,
                         "color": "blue",
-                        "position": [0.29, -0.29],
+                        "position": [0.3, -0.3],
                         "mass": 0.12,
                     }
                 ]
@@ -95,7 +95,9 @@ def test_every_palette_asset_compiles_with_physical_mass_and_upright_rgb():
             obs = env.reset(9)
             n = env.env
             body = n.sim.model.body_name2id(
-                "rs_prop_main" if definition.get("native") else "rs_prop"
+                "rs_prop_main"
+                if definition.get("native") or definition.get("provider") == "ycb"
+                else "rs_prop"
             )
             if definition["dynamic"]:
                 assert np.isclose(n.sim.model.body_mass[body], 0.12)

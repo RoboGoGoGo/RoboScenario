@@ -1,0 +1,192 @@
+{
+  "ycb_sugar_box": {
+    "name": "YCB \u00b7 Sugar box",
+    "size": [
+      0.024748,
+      0.047081,
+      0.0880075
+    ],
+    "dynamic": true,
+    "provider": "ycb",
+    "textured": true,
+    "object_id": "004_sugar_box",
+    "archive_url": "https://ycb-benchmarks.s3.amazonaws.com/data/google/004_sugar_box_google_16k.tgz",
+    "archive_sha256": "38e5820b942e7db501ba105cfb42ba8b470f27540dbab95324105a52de8617c6",
+    "archive_bytes": 12636314,
+    "default_mass": 0.25,
+    "license": "CC-BY-4.0",
+    "source": "https://ycb-benchmarks.s3.amazonaws.com/index.html",
+    "credit": "YCB Object and Model Set \u2014 Calli et al.; Google 16k scans"
+  },
+  "ycb_tomato_soup_can": {
+    "name": "YCB \u00b7 Soup can",
+    "size": [
+      0.0339555,
+      0.0338715,
+      0.0509275
+    ],
+    "dynamic": true,
+    "provider": "ycb",
+    "textured": true,
+    "object_id": "005_tomato_soup_can",
+    "archive_url": "https://ycb-benchmarks.s3.amazonaws.com/data/google/005_tomato_soup_can_google_16k.tgz",
+    "archive_sha256": "264f28559475e8e548b20420a7b6db944b4b27471039a73733d2c08a4ba2cc3d",
+    "archive_bytes": 10606298,
+    "default_mass": 0.35,
+    "license": "CC-BY-4.0",
+    "source": "https://ycb-benchmarks.s3.amazonaws.com/index.html",
+    "credit": "YCB Object and Model Set \u2014 Calli et al.; Google 16k scans"
+  },
+  "ycb_pudding_box": {
+    "name": "YCB \u00b7 Pudding box",
+    "size": [
+      0.068969,
+      0.064378,
+      0.0194445
+    ],
+    "dynamic": true,
+    "provider": "ycb",
+    "textured": true,
+    "object_id": "008_pudding_box",
+    "archive_url": "https://ycb-benchmarks.s3.amazonaws.com/data/google/008_pudding_box_google_16k.tgz",
+    "archive_sha256": "3c7ea25076552304a570abef26146ee5621e0a7b432ec435b42d0aabe8273440",
+    "archive_bytes": 10164954,
+    "default_mass": 0.19,
+    "license": "CC-BY-4.0",
+    "source": "https://ycb-benchmarks.s3.amazonaws.com/index.html",
+    "credit": "YCB Object and Model Set \u2014 Calli et al.; Google 16k scans"
+  },
+  "ycb_gelatin_box": {
+    "name": "YCB \u00b7 Gelatin box",
+    "size": [
+      0.044702,
+      0.050554,
+      0.015037
+    ],
+    "dynamic": true,
+    "provider": "ycb",
+    "textured": true,
+    "object_id": "009_gelatin_box",
+    "archive_url": "https://ycb-benchmarks.s3.amazonaws.com/data/google/009_gelatin_box_google_16k.tgz",
+    "archive_sha256": "426b76c4a63c7ec719d0c78a9570871c2cdad7671a47b3a831b303740083c5b5",
+    "archive_bytes": 9815773,
+    "default_mass": 0.09,
+    "license": "CC-BY-4.0",
+    "source": "https://ycb-benchmarks.s3.amazonaws.com/index.html",
+    "credit": "YCB Object and Model Set \u2014 Calli et al.; Google 16k scans"
+  },
+  "ycb_potted_meat_can": {
+    "name": "YCB \u00b7 Meat can",
+    "size": [
+      0.0510425,
+      0.030051500000000002,
+      0.041771499999999996
+    ],
+    "dynamic": true,
+    "provider": "ycb",
+    "textured": true,
+    "object_id": "010_potted_meat_can",
+    "archive_url": "https://ycb-benchmarks.s3.amazonaws.com/data/google/010_potted_meat_can_google_16k.tgz",
+    "archive_sha256": "197f0741d40c740e94bccb11dec6be7a4d6473dd3d140f500a0b4357efcab604",
+    "archive_bytes": 9656325,
+    "default_mass": 0.17,
+    "license": "CC-BY-4.0",
+    "source": "https://ycb-benchmarks.s3.amazonaws.com/index.html",
+    "credit": "YCB Object and Model Set \u2014 Calli et al.; Google 16k scans"
+  },
+  "ycb_strawberry": {
+    "name": "YCB \u00b7 Strawberry",
+    "size": [
+      0.022612,
+      0.022643,
+      0.0228375
+    ],
+    "dynamic": true,
+    "provider": "ycb",
+    "textured": true,
+    "object_id": "012_strawberry",
+    "archive_url": "https://ycb-benchmarks.s3.amazonaws.com/data/google/012_strawberry_google_16k.tgz",
+    "archive_sha256": "377955b6d931541fd5dc082eefbdd686ea835cbea7f5e3ab6c1bfb8c60499012",
+    "archive_bytes": 6888074,
+    "default_mass": 0.02,
+    "license": "CC-BY-4.0",
+    "source": "https://ycb-benchmarks.s3.amazonaws.com/index.html",
+    "credit": "YCB Object and Model Set \u2014 Calli et al.; Google 16k scans"
+  },
+  "ycb_apple": {
+    "name": "YCB \u00b7 Apple",
+    "size": [
+      0.037724,
+      0.0374355,
+      0.035944500000000004
+    ],
+    "dynamic": true,
+    "provider": "ycb",
+    "textured": true,
+    "object_id": "013_apple",
+    "archive_url": "https://ycb-benchmarks.s3.amazonaws.com/data/google/013_apple_google_16k.tgz",
+    "archive_sha256": "46249b76379bae26a6f78861b5568ceed25cf1e397530a313430b1d94d57320c",
+    "archive_bytes": 5950199,
+    "default_mass": 0.1,
+    "license": "CC-BY-4.0",
+    "source": "https://ycb-benchmarks.s3.amazonaws.com/index.html",
+    "credit": "YCB Object and Model Set \u2014 Calli et al.; Google 16k scans"
+  },
+  "ycb_lemon": {
+    "name": "YCB \u00b7 Lemon",
+    "size": [
+      0.030294,
+      0.029649500000000002,
+      0.0265085
+    ],
+    "dynamic": true,
+    "provider": "ycb",
+    "textured": true,
+    "object_id": "014_lemon",
+    "archive_url": "https://ycb-benchmarks.s3.amazonaws.com/data/google/014_lemon_google_16k.tgz",
+    "archive_sha256": "5b18a5c7b097893cbd1a5c12ef8ee03aa0b62d300a9610377f1b131575da5a45",
+    "archive_bytes": 5501313,
+    "default_mass": 0.06,
+    "license": "CC-BY-4.0",
+    "source": "https://ycb-benchmarks.s3.amazonaws.com/index.html",
+    "credit": "YCB Object and Model Set \u2014 Calli et al.; Google 16k scans"
+  },
+  "ycb_orange": {
+    "name": "YCB \u00b7 Orange",
+    "size": [
+      0.036079,
+      0.036993,
+      0.035676
+    ],
+    "dynamic": true,
+    "provider": "ycb",
+    "textured": true,
+    "object_id": "017_orange",
+    "archive_url": "https://ycb-benchmarks.s3.amazonaws.com/data/google/017_orange_google_16k.tgz",
+    "archive_sha256": "74d70a3d338d03f9c6afd4a8e1d3f8ec7a6f0e52fd0771c33c497e05920b4631",
+    "archive_bytes": 5221002,
+    "default_mass": 0.14,
+    "license": "CC-BY-4.0",
+    "source": "https://ycb-benchmarks.s3.amazonaws.com/index.html",
+    "credit": "YCB Object and Model Set \u2014 Calli et al.; Google 16k scans"
+  },
+  "ycb_rubiks_cube": {
+    "name": "YCB \u00b7 Rubik\u2019s cube",
+    "size": [
+      0.0378725,
+      0.038058499999999995,
+      0.028969500000000002
+    ],
+    "dynamic": true,
+    "provider": "ycb",
+    "textured": true,
+    "object_id": "077_rubiks_cube",
+    "archive_url": "https://ycb-benchmarks.s3.amazonaws.com/data/google/077_rubiks_cube_google_16k.tgz",
+    "archive_sha256": "f5a44bde4605f402247e7f4b5e2ef93469dabfd07062cb2b67efdcdbe088587c",
+    "archive_bytes": 5816951,
+    "default_mass": 0.09,
+    "license": "CC-BY-4.0",
+    "source": "https://ycb-benchmarks.s3.amazonaws.com/index.html",
+    "credit": "YCB Object and Model Set \u2014 Calli et al.; Google 16k scans"
+  }
+}

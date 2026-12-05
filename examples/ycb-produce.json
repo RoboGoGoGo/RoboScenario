@@ -1,0 +1,51 @@
+{
+  "schema": "roboscenario-job-v1",
+  "recipe": "workcell-pick-place-v1",
+  "target": "ycb_lemon",
+  "world": {
+    "schema": "roboscenario-world-v1",
+    "room": "lab",
+    "variation": 0.015,
+    "objects": [
+      {
+        "id": "apple",
+        "kind": "ycb_apple",
+        "color": "green",
+        "position": [
+          0.3,
+          -0.28
+        ],
+        "mass": 0.1
+      },
+      {
+        "id": "orange",
+        "kind": "ycb_orange",
+        "color": "yellow",
+        "position": [
+          0.3,
+          0.26
+        ],
+        "mass": 0.14
+      },
+      {
+        "id": "strawberry",
+        "kind": "ycb_strawberry",
+        "color": "red",
+        "position": [
+          -0.3,
+          0.28
+        ],
+        "mass": 0.02
+      }
+    ]
+  },
+  "train_seeds": [
+    0,
+    1
+  ],
+  "validation_seeds": [
+    100000
+  ],
+  "max_steps": 400,
+  "camera_size": 128
+}

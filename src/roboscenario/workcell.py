@@ -5,7 +5,8 @@ from dataclasses import replace
 
 import numpy as np
 
-from .world import ASSETS, COLORS, World
+from .assets import asset_provenance, make_object
+from .world import ASSETS, COLORS, TARGETS, World
 
 
 def numbers(values):
@@ -96,7 +97,14 @@ def author_world(native, world, seed, dual):
         if kind == "tray":
             tray(root, name, xy, color)
             continue
-        if ASSETS[kind].get("native"):
+        if ASSETS[kind].get("provider") == "ycb":
+            obj = make_object(kind, name)
+            native.model.merge_assets(obj)
+            body = obj.get_obj()
+            body.set("pos", numbers([*xy, 0.8 + size[2] + 0.002]))
+            root.append(body)
+            asset["provenance"] = asset_provenance(kind)
+        elif ASSETS[kind].get("native"):
             from robosuite.models import objects
 
             obj = getattr(objects, ASSETS[kind]["native"])(name=name)
@@ -107,7 +115,7 @@ def author_world(native, world, seed, dual):
         else:
             body = ET.SubElement(root, "body", name=name, pos=numbers([*xy, 0.8 + size[2] + 0.002]))
         if ASSETS[kind]["dynamic"]:
-            if not ASSETS[kind].get("native"):
+            if not (ASSETS[kind].get("native") or ASSETS[kind].get("provider") == "ycb"):
                 ET.SubElement(body, "freejoint", name=name + "_joint")
             mass = asset["mass"]
             sx, sy, sz = size
@@ -125,7 +133,7 @@ def author_world(native, world, seed, dual):
             ET.SubElement(
                 body, "inertial", pos="0 0 0", mass=str(mass), diaginertia=numbers(inertia)
             )
-        if ASSETS[kind].get("native"):
+        if ASSETS[kind].get("native") or ASSETS[kind].get("provider") == "ycb":
             continue
         shape = "box" if kind in ("block", "brick", "barrier") else kind
         dimensions = (
@@ -145,18 +153,45 @@ def author_world(native, world, seed, dual):
         tray(root, "rs_goal", native.goal, COLORS["blue"])
         # Use a clean target color, preserving the native collision shape and free joint.
         for node in root.iter("geom"):
-            if (node.get("name") or "").startswith("cube_"):
+            if native.target_asset == "block" and (node.get("name") or "").startswith("cube_"):
                 node.attrib.pop("material", None)
                 node.set("rgba", numbers(COLORS["red"]))
 
 
-def native_task(dual, world, scene_seed, **kwargs):
+def native_task(dual, world, scene_seed, target_asset="block", **kwargs):
     from robosuite.environments.manipulation.lift import Lift
     from robosuite.environments.manipulation.two_arm_lift import TwoArmLift
 
     class AuthoredLift(Lift):
         def _load_model(self):
             super()._load_model()
+            self.target_asset = target_asset
+            if target_asset != "block":
+                previous = self.cube
+                self.cube = make_object(target_asset, "cube")
+                self.model.worldbody.remove(
+                    self.model.worldbody.find(f"./body[@name='{previous.root_body}']")
+                )
+                self.model.merge_assets(self.cube)
+                self.model.worldbody.append(self.cube.get_obj())
+                self.model.mujoco_objects = [self.cube]
+                mass = ASSETS[target_asset]["default_mass"]
+                sx, sy, sz = self.cube.size
+                ET.SubElement(
+                    self.cube.get_obj(),
+                    "inertial",
+                    pos="0 0 0",
+                    mass=str(mass),
+                    diaginertia=numbers(
+                        [
+                            mass * (sy * sy + sz * sz) / 3,
+                            mass * (sx * sx + sz * sz) / 3,
+                            mass * (sx * sx + sy * sy) / 3,
+                        ]
+                    ),
+                )
+                self.placement_initializer.reset()
+                self.placement_initializer.add_objects(self.cube)
             self.goal = np.array([0.13, 0.12])
             self.placement_initializer.x_range = [-0.09, -0.03]
             self.placement_initializer.y_range = [-0.12, -0.05]
@@ -165,9 +200,11 @@ def native_task(dual, world, scene_seed, **kwargs):
         def _check_success(self):
             pos = self.sim.data.body_xpos[self.cube_body_id]
             grip = self._check_grasp(self.robots[0].gripper["right"], self.cube.contact_geoms)
-            return bool(
-                np.max(np.abs(pos[:2] - self.goal)) < 0.04 and 0.815 < pos[2] < 0.855 and not grip
+            resting = 0.81 + float(self.cube.size[2])
+            height_ok = (
+                0.815 < pos[2] < 0.855 if target_asset == "block" else abs(pos[2] - resting) < 0.013
             )
+            return bool(np.max(np.abs(pos[:2] - self.goal)) < 0.04 and height_ok and not grip)
 
     class AuthoredDualLift(TwoArmLift):
         def _load_model(self):
@@ -192,10 +229,13 @@ def make_adapter(config):
         raise ValueError("This recipe requires its declared Panda embodiment")
     expected_state = "proprio" if dual else "eef"
     if (
-        set(config.kwargs) - {"world", "state_mode"}
+        set(config.kwargs) - {"world", "state_mode", "target"}
         or config.kwargs.get("state_mode", expected_state) != expected_state
     ):
         raise ValueError("Unsupported controller or state options for this recipe")
+    target_asset = config.kwargs.get("target", "block")
+    if target_asset not in TARGETS or (dual and target_asset != "block"):
+        raise ValueError("Choose a supported target for this robot/task")
     world = World.from_dict(config.kwargs.get("world", {}))
 
     class Adapter(RobosuiteEnvironment):
@@ -213,6 +253,7 @@ def make_adapter(config):
                 dual,
                 world,
                 seed,
+                target_asset=target_asset,
                 robots=list(config.robots),
                 seed=seed,
                 controller_configs=controllers,
@@ -260,7 +301,7 @@ def make_adapter(config):
             return super()._observation(raw)
 
         def step(self, action):
-            return self.validator.observe(super().step(action))
+            return self.validator.observe(super().step(action), action)
 
         def reset(self, seed):
             result = super().reset(seed)
@@ -289,6 +330,12 @@ def make_adapter(config):
                     else "eef_pos_axisangle_gripper",
                     "world": world.to_dict(),
                     "authored_assets": self.env.authored_assets,
+                    "target_asset": "native-pot" if dual else target_asset,
+                    "external_assets": {
+                        key: asset_provenance(key)
+                        for key in sorted({obj["kind"] for obj in world.objects} | {target_asset})
+                        if key in ASSETS and ASSETS[key].get("provider") == "ycb"
+                    },
                     "robot_bindings": [
                         {
                             "index": index,

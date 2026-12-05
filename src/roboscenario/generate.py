@@ -35,6 +35,8 @@ def program_digest():
             "programs.py",
             "bindings.py",
             "validators.py",
+            "assets.py",
+            "ycb-assets.json",
         )
     }
 
