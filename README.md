@@ -43,6 +43,9 @@ Linux with EGL is tested. Use `MUJOCO_GL=osmesa` if your system has OSMesa.
 Select an object in **Assets** to find it in the scene. Start live view to move
 objects or use doors, drawers and switches.
 
+In the living room, bedroom and laundry, drag to orbit, scroll or pinch to zoom,
+and right-drag or use two fingers to pan. **Reset view** restores the starting angle.
+
 | Room | What to try | Guide |
 | --- | --- | --- |
 | Kitchen · Cedar & Sage | Open the fridge and cupboards; check object placement and door clearance | [Kitchen](docs/kitchen-suites.md) |

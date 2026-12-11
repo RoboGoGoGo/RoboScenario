@@ -15,7 +15,7 @@ from .kitchen_live import LiveKitchen, LiveKitchenBusy
 from .kitchen_parts import DEFAULT_PART
 from .workspace import Workspace
 
-API_REVISION = "roboscenario-platform-v68"
+API_REVISION = "roboscenario-platform-v69"
 
 
 def create_app(workspace, *, checkout=None, server_instance=None):
@@ -93,6 +93,16 @@ def create_app(workspace, *, checkout=None, server_instance=None):
                     status_code=403,
                 )
         response = await call_next(request)
+        if request.url.path in ("/living-room", "/bedroom", "/laundry") and response.status_code == 200:
+            from fastapi.responses import HTMLResponse
+
+            payload = b"".join([block async for block in response.body_iterator]).decode()
+            if 'type="importmap"' in payload:
+                payload = payload.replace(
+                    "</head>", '<script type="module" src="/assets/room-camera.js"></script></head>'
+                )
+            headers = {k: v for k, v in response.headers.items() if k not in ("content-length", "content-type")}
+            response = HTMLResponse(payload, headers=headers)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
@@ -159,6 +169,7 @@ def create_app(workspace, *, checkout=None, server_instance=None):
             "laundry-web.js",
             "laundry-rover-web.js",
             "materials-web.js",
+            "room-camera.js",
         ):
             raise HTTPException(404, "Asset not found")
         return Response(
