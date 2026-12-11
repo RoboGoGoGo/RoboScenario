@@ -61,6 +61,43 @@ def test_camera_move_keeps_complete_native_state_and_solver_caches():
     assert room.data is data
 
 
+def test_orbit_pose_and_lens_match_the_native_picking_camera():
+    mj = pytest.importorskip("mujoco")
+    model = mj.MjModel.from_xml_string("""<mujoco><worldbody>
+      <geom name="interior_ceiling" type="box" pos="0 0 2.93" size="3 3 .03"/>
+    </worldbody></mujoco>""")
+    data = mj.MjData(model)
+    mj.mj_forward(model, data)
+    room = SimpleNamespace(model=model, data=data)
+    scene = mj.MjvScene(model, maxgeom=100)
+
+    def render_frame():
+        mj.mjv_updateScene(
+            model, room.data, mj.MjvOption(), None, room.orbit, mj.mjtCatBit.mjCAT_ALL, scene
+        )
+        return {}
+
+    room.frame = render_frame
+    requested = dict(CAMERA, distance=4, elevation=-35, fovy=78)
+    result = move_camera(room, requested)["room_camera"]
+    azimuth = np.deg2rad(result["azimuth"] - 180)
+    elevation = np.deg2rad(-result["elevation"])
+    expected = np.array(result["target"]) + result["distance"] * np.array(
+        [
+            np.cos(elevation) * np.cos(azimuth),
+            np.cos(elevation) * np.sin(azimuth),
+            np.sin(elevation),
+        ]
+    )
+    actual = mj.mjv_averageCamera(scene.camera[0], scene.camera[1])
+    np.testing.assert_allclose(actual.pos, expected, atol=1e-6)
+    assert actual.pos[2] <= 2.780001
+    fovy = np.rad2deg(
+        2 * np.arctan((actual.frustum_top - actual.frustum_bottom) / (2 * actual.frustum_near))
+    )
+    assert fovy == pytest.approx(78, abs=1e-5)
+
+
 def test_camera_endpoint_validates_before_sending_to_the_manual_worker():
     from fastapi import FastAPI, HTTPException
 

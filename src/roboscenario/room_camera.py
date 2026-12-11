@@ -54,7 +54,9 @@ def move_camera(room, value):
             ceiling = room.model.geom(name).id
         except KeyError:
             continue
-        height = float(room.data.geom_xpos[ceiling, 2] - room.model.geom_size[ceiling, 2] - 0.06)
+        height = min(
+            height, float(room.data.geom_xpos[ceiling, 2] - room.model.geom_size[ceiling, 2] - 0.06)
+        )
         break
     keep_camera_below_ceiling(camera, height=height)
     room.orbit = camera
