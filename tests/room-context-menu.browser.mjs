@@ -15,16 +15,39 @@ try {
       return route.fulfill({contentType: 'text/javascript',
         body: await readFile('src/roboscenario/room-context-menu.js', 'utf8')});
     }
+    if (new URL(route.request().url()).pathname === '/three.js') {
+      return route.fulfill({contentType: 'text/javascript', body: await readFile('runs/room-renderer/node_modules/three/build/three.module.js', 'utf8')});
+    }
+    if (new URL(route.request().url()).pathname === '/three.core.js') {
+      return route.fulfill({contentType: 'text/javascript', body: await readFile('runs/room-renderer/node_modules/three/build/three.core.js', 'utf8')});
+    }
     return route.fulfill({contentType: 'text/html', body: `
       <div id="frame-wrap" style="width:100%;height:95vh"><div id="surface" tabindex="0" style="width:100%;height:100%"></div></div>
       <button id="outside">Outside</button>
-      <script>var robotView=null,busy=false;</script>
+      <div id="asset-detail"></div><ul id="asset-list"></ul><ul id="fixture-list"></ul>
+      <div hidden><button id="asset-pick">Pick up</button><button id="asset-open">Open</button>
+      <button id="asset-close">Close</button><button id="asset-place">Place</button><button id="asset-drop">Drop</button></div>
+      <script type="importmap">{"imports":{"three":"/three.js"}}</script>
+      <script>
+        var robotView=null,busy=false,frame=null,selected=null,catalogEntries=[];
+        function entries(){return catalogEntries;}
+        function saveSelection(){}
+        function tab(id){counts.tab=id;}
+        function robotActive(){return false;}
+        function render(){
+          for(const id of ['asset-pick','asset-open','asset-close','asset-place','asset-drop']){
+            const b=document.getElementById(id);
+            b.hidden=id==='asset-pick'?(!selected||selected.fixed||Boolean(frame?.held)):
+              ['asset-place','asset-drop'].includes(id)?!frame?.held:!selected?.joint;
+          }
+        }
+      </script>
       <script type="module">
         import {attachRoomContextMenu} from '/menu.js';
         window.counts={reset:0,saved:0};
         window.camera={surface:document.querySelector('#surface'),enabled:true,
           viewer:{ready:true,download:()=>counts.saved++},controls:{enabled:true},
-          stopMotion:()=>{},reset:()=>counts.reset++};
+          stopMotion:()=>{},reset:()=>counts.reset++,constrain:()=>{},queueSync:()=>{}};
         window.menu=attachRoomContextMenu(camera);
       </script>`});
   });
@@ -46,6 +69,12 @@ try {
   await page.mouse.move(280, 180, {steps: 5}); await page.mouse.up({button: 'right'});
   assert(await menu.isHidden(), 'Right-drag should remain available for panning');
 
+  await page.evaluate(()=>document.querySelector('#surface').onclick=()=>counts.sourceClicks=(counts.sourceClicks||0)+1);
+  await page.locator('#surface').click({position:{x:200,y:150},modifiers:['Control']});
+  await menu.waitFor();
+  assert.equal(await page.evaluate(()=>counts.sourceClicks||0),0,'Control-click must not trigger the normal scene action');
+  await page.keyboard.press('Escape');
+
   await page.locator('#surface').focus();
   await page.keyboard.press('Shift+F10'); await menu.waitFor();
   await page.keyboard.press('Escape');
@@ -64,7 +93,68 @@ try {
   await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
   assert(await menu.isVisible(), 'Releasing a long-press must not activate a menu item');
   assert.deepEqual(await page.evaluate(() => counts), {reset: 0, saved: 1});
+
+  await page.keyboard.press('Escape');
+  await page.evaluate(async () => {
+    const THREE=await import('three');
+    camera.viewer.root=new THREE.Group();
+    camera.viewer.schedule=()=>{};
+    for(const [id,x] of [['mug',0],['cabinet',1.2]]){
+      const node=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,.4),new THREE.MeshBasicMaterial());
+      node.name=id;node.position.x=x;camera.viewer.root.add(node);
+    }
+    camera.view=new THREE.PerspectiveCamera(60,784/570,.01,100);
+    camera.view.position.set(0,0,4);camera.view.lookAt(0,0,0);camera.view.updateProjectionMatrix();
+    camera.controls.target=new THREE.Vector3();
+    camera.controls.update=()=>{camera.view.lookAt(camera.controls.target);camera.view.updateMatrixWorld();};
+    catalogEntries=[{id:'mug',name:'Tea mug',fixed:false},{id:'cabinet',name:'Cabinet',fixed:true,joint:'door'}];
+    document.querySelector('#asset-pick').onclick=()=>{counts.picked=(counts.picked||0)+1;};
+    document.querySelector('#asset-open').onclick=()=>{counts.opened=(counts.opened||0)+1;};
+    document.querySelector('#fixture-list').innerHTML='<li><button data-asset="cabinet">Cabinet</button></li>';
+  });
+  const surface=await page.locator('#surface').boundingBox();
+  await page.mouse.click(surface.x+surface.width/2,surface.y+surface.height/2,{button:'right'});
+  await menu.waitFor();
+  assert.equal(await page.evaluate(()=>selected.id),'mug');
+  assert.equal(await page.evaluate(()=>counts.picked||0),0,'Opening the menu must not pick up an object');
+  assert.equal(await page.getByRole('menuitem',{name:'Open',exact:true}).count(),0);
+  await page.getByRole('menuitem',{name:'Pick up',exact:true}).click();
+  assert.equal(await page.evaluate(()=>counts.picked),1);
+
+  await page.mouse.click(surface.x+surface.width/2,surface.y+surface.height/2,{button:'right'});
+  await menu.waitFor();
+  await page.evaluate(()=>document.querySelector('#asset-pick').disabled=true);
+  await page.getByRole('menuitem',{name:'Pick up',exact:true}).click();
+  assert.equal(await page.evaluate(()=>counts.picked),1,'Stale menu actions must recheck the underlying control');
+
+  await page.locator('[data-asset="cabinet"]').click({button:'right'});
+  await menu.waitFor();
+  assert.equal(await page.getByRole('menuitem',{name:'Pick up',exact:true}).count(),0);
+  await page.getByRole('menuitem',{name:'Open',exact:true}).click();
+  assert.equal(await page.evaluate(()=>counts.opened),1);
+
+  await page.locator('[data-asset="cabinet"]').focus();
+  await page.keyboard.press('Shift+F10');await menu.waitFor();
+  await page.getByRole('menuitem',{name:'Focus',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>camera.controls.target.toArray()),[1.2,0,0]);
+  await page.keyboard.press('Shift+F10');await menu.waitFor();
+  await page.getByRole('menuitem',{name:'Inspect',exact:true}).click();
+  assert.equal(await page.evaluate(()=>counts.tab),'assets-tab');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'asset-detail');
+
+  await page.locator('[data-asset="cabinet"]').click({button:'right'});await menu.waitFor();
+  await page.evaluate(()=>scrollTo(0,0));
+  await menu.waitFor({state:'hidden'});
+
+  await page.evaluate(()=>{frame={held:'mug'};selected=catalogEntries[0];render();});
+  await page.locator('[data-asset="cabinet"]').click({button:'right'});await menu.waitFor();
+  assert(await page.getByRole('menuitem',{name:'Inspect',exact:true}).isDisabled());
+  assert.equal(await page.getByRole('menuitem',{name:'Open',exact:true}).count(),0);
+  assert(await page.getByRole('menuitem',{name:'Place held item',exact:true}).isVisible());
+  assert.equal(await page.evaluate(()=>selected.id),'mug');
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({passed: true, right_click: true, right_drag_preserved: true,
-    keyboard: true, long_press: true, viewport_clamping: true, outside_dismiss: true}));
+    keyboard: true, control_click: true, long_press: true, viewport_clamping: true, outside_dismiss: true,
+    raycast_selection:true,object_actions:true,focus:true,inspect:true,scroll_dismiss:true,
+    stale_action_guard:true,held_item_guard:true}));
 } finally {await browser.close();}

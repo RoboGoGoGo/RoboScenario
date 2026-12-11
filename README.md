@@ -45,6 +45,8 @@ objects or use doors, drawers and switches.
 
 In the living room, bedroom and laundry, drag to orbit, scroll or pinch to zoom,
 and right-drag or use two fingers to pan. **Reset view** restores the starting angle.
+Right-click an object or asset row for actions, focus and inspection. On touch,
+hold an object; with a keyboard, press **Shift+F10**.
 
 | Room | What to try | Guide |
 | --- | --- | --- |
