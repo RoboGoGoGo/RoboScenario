@@ -1,0 +1,16 @@
+{
+  "schema": "roboscenario-kitchen-suite-v1",
+  "tasks": ["RoboScenarioClosePrepStationDrawer"],
+  "training_rooms": [
+    {"name": "galley-prep-station", "layout": 18, "style": 41,
+     "prep_stations": [{"name": "prep_station", "position_m": [1.53, -4.55], "yaw_deg": 90,
+                        "size_m": [1.65, 0.59, 0.92], "worktop_m": 0.045, "drawer_width_m": 0.52}]}
+  ],
+  "evaluation_rooms": [
+    {"name": "island-prep-station", "layout": 23, "style": 38,
+     "prep_stations": [{"name": "prep_station", "position_m": [1.24, -3.54], "yaw_deg": 90,
+                        "size_m": [1.85, 0.66, 0.96], "worktop_m": 0.052, "drawer_width_m": 0.62}]}
+  ],
+  "seeds": [29],
+  "camera_size": 96
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "roboscenario-kitchen-suite-v1",
+  "tasks": [
+    "RoboScenarioStoreToolAndShutDrawer", "RoboScenarioStoreObjectAndShutCabinet",
+    "RoboScenarioOpenStoreAndShutDrawer", "RoboScenarioOpenStoreAndShutCabinet",
+    "RoboScenarioFetchToolAndShutDrawer", "RoboScenarioFetchObjectAndShutCabinet"
+  ],
+  "training_rooms": [{"name": "counter-run", "layout": 11, "style": 23}],
+  "evaluation_rooms": [{"name": "galley-shift", "layout": 18, "style": 41}],
+  "seeds": [23],
+  "camera_size": 64
+}

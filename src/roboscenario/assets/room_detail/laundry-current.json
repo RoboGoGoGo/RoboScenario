@@ -1,0 +1,150 @@
+{
+  "schema": "roboscenario-laundry-release-v1",
+  "native_backend": "mujoco-4.1.0",
+  "qualification": "runs/laundry-furniture-cloth-native-v1",
+  "appliances": [
+    {
+      "id": "washer",
+      "folder": "runs/asset-candidates/cad-washer-v3",
+      "position_m": [
+        -0.66,
+        1,
+        0
+      ],
+      "joint_aliases": {
+        "washer-door_joint": "washer_hinge",
+        "washer-drum_joint": "washer_drum"
+      },
+      "body_aliases": {
+        "washer-door": "washer_door",
+        "washer-drum": "washer_drum"
+      }
+    },
+    {
+      "id": "dryer",
+      "folder": "runs/asset-candidates/cad-dryer-v3",
+      "position_m": [
+        0.24,
+        1,
+        0
+      ],
+      "joint_aliases": {
+        "dryer-door_joint": "dryer_hinge",
+        "dryer-drum_joint": "dryer_drum"
+      },
+      "body_aliases": {
+        "dryer-door": "dryer_door",
+        "dryer-drum": "dryer_drum"
+      }
+    }
+  ],
+  "cloth": [
+    {
+      "id": "towel_cream",
+      "grid": 25,
+      "size_m": [
+        0.4,
+        0.4
+      ],
+      "position_m": [
+        1.35,
+        1.2,
+        0.92
+      ],
+      "mass_kg": 0.064
+    }
+  ],
+  "object_placements": [
+    {
+      "id": "towel_sage",
+      "position_m": [
+        0.43,
+        1.12,
+        1.208
+      ],
+      "station": "counter"
+    },
+    {
+      "id": "basket",
+      "position_m": [
+        0.3,
+        -1.1,
+        0
+      ],
+      "station": "basket"
+    },
+    {
+      "id": "loose_basket",
+      "position_m": [
+        0.3,
+        -1.1,
+        0
+      ],
+      "station": "basket"
+    }
+  ],
+  "furniture": [
+    {
+      "id": "folding_unit",
+      "folder": "runs/asset-candidates/cad-utility-folding-v1",
+      "position_m": [
+        1.28,
+        1.285,
+        0
+      ],
+      "view": "folding",
+      "remove_bodies": [
+        "drawer_bottom",
+        "drawer_middle",
+        "drawer_top"
+      ],
+      "remove_geoms": [
+        "folding_worktop"
+      ],
+      "joint_aliases": {
+        "folding_unit-top_joint": "drawer_top_hinge",
+        "folding_unit-middle_joint": "drawer_middle_hinge",
+        "folding_unit-bottom_joint": "drawer_bottom_hinge"
+      },
+      "body_aliases": {
+        "folding_unit-top": "drawer_top",
+        "folding_unit-middle": "drawer_middle",
+        "folding_unit-bottom": "drawer_bottom"
+      }
+    },
+    {
+      "id": "wall_storage",
+      "folder": "runs/asset-candidates/cad-utility-cupboard-v1",
+      "position_m": [
+        -1.54,
+        1.5,
+        1.98
+      ],
+      "view": "cupboard",
+      "joint_aliases": {
+        "wall_storage-door_joint": "storage_hinge"
+      },
+      "body_aliases": {
+        "wall_storage-door": "storage_door"
+      }
+    },
+    {
+      "id": "utility_sink",
+      "folder": "runs/asset-candidates/cad-utility-sink-v2",
+      "position_m": [
+        -1.63,
+        1.13,
+        0
+      ],
+      "view": "storage",
+      "joint_aliases": {
+        "utility_sink-door_joint": "sink_hinge",
+        "utility_sink-tap_joint": "tap_hinge"
+      },
+      "body_aliases": {
+        "utility_sink-door": "sink_cabinet_door",
+        "utility_sink-tap": "tap_lever"
+      }
+    }
+  ]
+}

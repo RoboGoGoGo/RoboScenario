@@ -1,0 +1,37 @@
+{
+  "schema": "roboscenario-laundry-optics-release-v1",
+  "native_backend": "mujoco-4.1.0",
+  "scene_sha256": "e96fd5413d18c3e1d366c73b47ead791376fe2da4a967f6c6b3b2068fb1954df",
+  "parent_native_model_sha256": "82719ae5a269706a3c426627f729c56aa9bae9c59e3aae375c0c37fa88530d35",
+  "native_model_sha256": "58ed5d702f7fd625df73113c5c81af4814b2a98e5434e43ca894b0ecaafa3c5a",
+  "parent_release_sha256": "9fbf5309fd830376b1c389e669f2b97aa9014047f71bab6683ee3dd8a8dbfcaa",
+  "implementation_sha256": {
+    "src/roboscenario/rover_optics.py": "ec3b79d3728d3307a2c177d981074de1304b797cd3b0764e92d28afb21d14696",
+    "src/roboscenario/rover_optical_view.py": "91c028470ed71782046cf315ee0c247400fd9ab086dc58973a97d515a10c569d",
+    "src/roboscenario/rover_optics_web.py": "22823e32f91fa83993112e3c4c32c3443238d0c938d016bc6f492ea58ae6f185",
+    "src/roboscenario/rover_optics_release.py": "b6a053827e856b09804f57e21e9e7f3c422fdf074120d7979bfafbb042f4ae82",
+    "src/roboscenario/laundry-web.js": "525d222ac0c8436def51522d58bb9fb94ceb5cc00a21a1a601d4a2dd777f1ff3",
+    "src/roboscenario/laundry-web.html": "4e654ca9723e2001033770e8737766491a2782490ad7bc78c03daf325114c3cd",
+    "src/roboscenario/laundry-rover-web.js": "a0c6893f551389cf53aff305bd796cbf9d8aa260f5ad590e3f8aa41982612d8f",
+    "scripts/open-laundry-optics.sh": "f542d9a0cfbb4dde4ff97e42b1242f8376695c0c77b6bebf4ce2be1277ab09c6"
+  },
+  "evidence": {
+    "native": {
+      "path": "runs/laundry-rover-optics-native-v3/qualification.json",
+      "sha256": "c2ca9efc73e0b406b24ae336a1f40b92d4aafae38b4e03794cfabc29a6269eb2"
+    },
+    "views": {
+      "path": "runs/laundry-optics-views-v3/qualification.json",
+      "sha256": "255c8a7856b45b2c97869ae2c2925997d141d3e710a999d7fdbaa485f26e435f"
+    },
+    "browser": {
+      "path": "runs/laundry-optics-browser-v3/evidence.json",
+      "sha256": "d08dd32961a4bca23ef02a0c1b8b42232e2d1e3af43e3a64d5fa052b49e74995"
+    }
+  },
+  "robot_grasp_qualified": false,
+  "hardware_camera_calibrated": false,
+  "scope": "Authored native wrist camera with visible finger workspace and 5mm near clipping. Exact room and robot dynamics retained. No hardware calibration or robot material grasp qualification.",
+  "recording": false,
+  "generated_episodes": 0
+}

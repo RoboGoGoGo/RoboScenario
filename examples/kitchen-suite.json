@@ -1,0 +1,16 @@
+{
+  "schema": "roboscenario-kitchen-suite-v1",
+  "tasks": ["OpenDrawer", "TurnOnMicrowave", "PickPlaceCounterToCabinet", "ArrangeTea",
+            "RoboScenarioStoreToolAndShutDrawer", "RoboScenarioStoreObjectAndShutCabinet"],
+  "training_rooms": [
+    {"name": "counter-run", "layout": 11, "style": 23,
+     "fixture_edits": [{"fixture": "dining", "position_m": [1.30, -0.325, 0.46]}]},
+    {"name": "island-prep", "layout": 23, "style": 38}
+  ],
+  "evaluation_rooms": [
+    {"name": "galley-shift", "layout": 18, "style": 41},
+    {"name": "appliance-pass", "layout": 40, "style": 56}
+  ],
+  "seeds": [31],
+  "camera_size": 128
+}

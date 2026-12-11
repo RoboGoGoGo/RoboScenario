@@ -1,0 +1,40 @@
+{
+  "asset": "cotton_jersey",
+  "source": "Poly Haven",
+  "source_url": "https://polyhaven.com/a/cotton_jersey",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "colormass": "Photography",
+    "Rico Cilliers": "Processing"
+  },
+  "dimensions_mm": [
+    263.6027473872483,
+    263.7999951839447
+  ],
+  "resolution": "4k",
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "roughness.png"
+  },
+  "source_maps": {
+    "color.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/cotton_jersey/cotton_jersey_diff_4k.png",
+      "md5": "2fd65fd8ad798af71182532a65c450e4",
+      "sha256": "399ed7632cb6a980704afce467464100cc7fdce4cf35c24fe91cda107b943c7e"
+    },
+    "normal.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/cotton_jersey/cotton_jersey_nor_gl_4k.png",
+      "md5": "6cea269db2d3adda5f537c45fc01cedb",
+      "sha256": "6fcb5d6ce8b099f9edd82c0f83896278633778c8522870ea83d3deeeb5920b67"
+    },
+    "roughness.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/cotton_jersey/cotton_jersey_rough_4k.png",
+      "md5": "1dfdaa05b3306f977bca5d918c1d6213",
+      "sha256": "032ff6c3fb2a31eaa1b9f836ff74fdada8bea1e5c8c3b40feda7820440a0bdb4"
+    }
+  },
+  "maps_resampled": false,
+  "physical_material_calibrated": false
+}

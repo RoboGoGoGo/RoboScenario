@@ -1,0 +1,45 @@
+{
+  "schema": "roboscenario-laundry-rover-release-v1",
+  "native_backend": "mujoco-4.1.0",
+  "scene_sha256": "e96fd5413d18c3e1d366c73b47ead791376fe2da4a967f6c6b3b2068fb1954df",
+  "native_model_sha256": "82719ae5a269706a3c426627f729c56aa9bae9c59e3aae375c0c37fa88530d35",
+  "implementation_sha256": {
+    "src/roboscenario/laundry_rover_control.py": "f094e7635e36e18da8a39f61e2bc21735f24fe5d0ccf68971a34049a4add7e2c",
+    "src/roboscenario/laundry_rover_view.py": "7149cd8f84bd377e66294451cafd48a3395dafcb2bdca93e9badeb4a7e575eec",
+    "src/roboscenario/laundry_rover_web.py": "1b817ba0683a4bf225ea8077c8327792fb6cc9714708e60cf265c13214619e52",
+    "src/roboscenario/laundry_rover_release.py": "0335666d08d1f446266a6f6dba0eec0cac65c41affad7e30ca3337575532625b",
+    "src/roboscenario/material_rover_scene.py": "f73f684bc25df420039ee521359a5d4b5452eb10559487b6ab52db371aab68ae",
+    "src/roboscenario/material_rover_control.py": "78c4b086b13bb5af8e30b57f0962c5581e94fb6e187e204d9ebfb1f6c94d3a5d",
+    "src/roboscenario/material_robot_ik.py": "c5f5e99e30fda904884c87fc851c8b921dd0b5fc8d2d54358da461790480a99b",
+    "src/roboscenario/material_collision_geometry.py": "d69d260ca4f391651753865f5b5ef553dd717dfc9a716636dbfff758f1d0398f",
+    "src/roboscenario/material_rover_view.py": "82cd8b186f1034f855da4883d17dd2cb09bfd2062e79a25b5972031e846a5408",
+    "src/roboscenario/laundry_latched_scene.py": "80e67246f7d93226914bc90a66f17e233a0408eae786d30580dbee9929959792",
+    "src/roboscenario/laundry-web.js": "525d222ac0c8436def51522d58bb9fb94ceb5cc00a21a1a601d4a2dd777f1ff3",
+    "src/roboscenario/laundry-web.html": "4e654ca9723e2001033770e8737766491a2782490ad7bc78c03daf325114c3cd",
+    "src/roboscenario/laundry-rover-web.js": "a0c6893f551389cf53aff305bd796cbf9d8aa260f5ad590e3f8aa41982612d8f",
+    "scripts/open-laundry-robot.sh": "bd5b88316491e463c46a7613b5ac38af34c9578296381a6a5f8830ecbe068d76"
+  },
+  "parent_release_sha256": "68c2e35bb46d375e11c13f99b6093d18c54d50323d4ae332f69100765f587efe",
+  "robot_source_manifest_sha256": "819892ffc88d3d81d8011c07e2727a8cb7faceb085e33e526c908760b32c7215",
+  "evidence": {
+    "native": {
+      "path": "runs/laundry-rover-native-v3/qualification.json",
+      "sha256": "dd7812b28539b3c9b28752d7c4acae539e014ba48584c19732775b6a541c9c36"
+    },
+    "views": {
+      "path": "runs/laundry-rover-views-v5/qualification.json",
+      "sha256": "3d4570ad6bf398003e259c7760b1420ef4cc8f4b754015b01b6aa36fb8a88bde"
+    },
+    "browser": {
+      "path": "runs/laundry-rover-browser-v4/evidence.json",
+      "sha256": "586eff0c104a7e4eb29a0e3f18f6d3ac4ccda940d6376f04e8724f864d1f54ed"
+    }
+  },
+  "robot_grasp_qualified": false,
+  "full_navigation_qualified": false,
+  "wheel_dynamics_qualified": false,
+  "physical_camera_calibration_qualified": false,
+  "scope": "Native rover base/Cartesian arm/finger teleoperation in the current CAD laundry, chassis-aware local floor guard, native rover and hand camera mounts, external Scene/orbit and solver-preserving rendering. No automatic task, robot textile grasp, full navigation, wheels, tipping, water or wet operation qualification.",
+  "recording": false,
+  "generated_episodes": 0
+}

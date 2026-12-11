@@ -1,0 +1,73 @@
+{
+  "schema": "roboscenario-kitchen-suite-v1",
+  "tasks": ["RoboScenarioClosePrepStationDrawer", "TurnOnMicrowave"],
+  "camera_size": 96,
+  "seeds": [1091],
+  "training_rooms": [
+    {
+      "name": "original-triangular-service-island", "layout": 28, "style": 37,
+      "appearance_preset": "limewash-2",
+      "authored_envelope": {"size_m": [7.8, 6.8, 3.0], "entry_width_m": 1.7,
+        "windows": [{"side": "rear", "center_from_corner_m": 3.65, "width_m": 1.12, "height_m": 1.15, "sill_m": 1.12}]},
+      "mug_source_station": "source_bench", "mug_target_station": "prep_station",
+      "prep_stations": [
+        {"name": "prep_station", "position_m": [4.25, -3.60], "yaw_deg": 25, "size_m": [2.15, 0.92, 0.91], "worktop_m": 0.045, "drawer_width_m": 0.63},
+        {"name": "source_bench", "position_m": [0.60, -4.70], "yaw_deg": 90, "size_m": [1.8, 0.86, 0.91], "worktop_m": 0.045},
+        {"name": "heat_bench", "position_m": [1.42, -0.36], "yaw_deg": 0, "size_m": [1.65, 0.72, 0.91], "worktop_m": 0.045, "appliance": "microwave", "wall_cabinets": 2},
+        {"name": "drink_bench", "position_m": [5.77, -0.36], "yaw_deg": 0, "size_m": [1.55, 0.72, 0.94], "worktop_m": 0.044, "appliance": "coffee_machine", "wall_cabinets": 2},
+        {"name": "wash_bench", "position_m": [7.42, -4.33], "yaw_deg": -90, "size_m": [1.76, 0.76, 0.91], "worktop_m": 0.045, "appliance": "sink", "wall_cabinets": 2},
+        {"name": "cook_bench", "position_m": [0.38, -1.72], "yaw_deg": 90, "size_m": [1.63, 0.76, 0.91], "worktop_m": 0.047, "appliance": "stovetop", "wall_cabinets": 2}
+      ]
+    },
+    {
+      "name": "original-through-service-pair", "layout": 33, "style": 51,
+      "appearance_preset": "terracotta-3",
+      "authored_envelope": {"size_m": [8.1, 7.15, 3.06], "entry_width_m": 1.75,
+        "windows": [{"side": "rear", "center_from_corner_m": 6.72, "width_m": 1.62, "height_m": 1.08, "sill_m": 1.16}]},
+      "mug_source_station": "source_bench", "mug_target_station": "prep_station",
+      "prep_stations": [
+        {"name": "prep_station", "position_m": [6.25, -2.70], "yaw_deg": -40, "size_m": [2.01, 0.91, 0.92], "worktop_m": 0.049, "drawer_width_m": 0.58},
+        {"name": "source_bench", "position_m": [2.00, -4.90], "yaw_deg": 90, "size_m": [1.73, 0.89, 0.89], "worktop_m": 0.048},
+        {"name": "divide_bench", "position_m": [4.54, -4.78], "yaw_deg": 90, "size_m": [1.68, 0.72, 0.83], "worktop_m": 0.041},
+        {"name": "heat_bench", "position_m": [7.74, -4.75], "yaw_deg": -90, "size_m": [1.63, 0.72, 0.92], "worktop_m": 0.045, "appliance": "microwave", "wall_cabinets": 2},
+        {"name": "drink_bench", "position_m": [1.45, -6.79], "yaw_deg": 180, "size_m": [1.56, 0.72, 0.90], "worktop_m": 0.046, "appliance": "coffee_machine", "wall_cabinets": 2},
+        {"name": "wash_bench", "position_m": [4.05, -0.38], "yaw_deg": 0, "size_m": [1.82, 0.76, 0.92], "worktop_m": 0.045, "appliance": "sink", "wall_cabinets": 2},
+        {"name": "cook_bench", "position_m": [0.38, -2.15], "yaw_deg": 90, "size_m": [1.73, 0.76, 0.92], "worktop_m": 0.045, "appliance": "stovetop", "wall_cabinets": 2}
+      ]
+    }
+  ],
+  "evaluation_rooms": [
+    {
+      "name": "original-corner-workcells", "layout": 37, "style": 40,
+      "appearance_preset": "limewash-4",
+      "authored_envelope": {"size_m": [7.10, 6.50, 3.05], "entry_width_m": 1.57,
+        "windows": [{"side": "right", "center_from_corner_m": 4.81, "width_m": 1.15, "height_m": 1.04, "sill_m": 1.19}]},
+      "mug_source_station": "source_bench", "mug_target_station": "prep_station",
+      "prep_stations": [
+        {"name": "prep_station", "position_m": [1.37, -5.97], "yaw_deg": 180, "size_m": [2.11, 0.94, 0.91], "worktop_m": 0.042, "drawer_width_m": 0.61},
+        {"name": "source_bench", "position_m": [3.41, -2.55], "yaw_deg": 0, "size_m": [1.76, 0.91, 0.91], "worktop_m": 0.047},
+        {"name": "heat_bench", "position_m": [1.34, -0.36], "yaw_deg": 0, "size_m": [1.59, 0.72, 0.92], "worktop_m": 0.044, "appliance": "microwave", "wall_cabinets": 2},
+        {"name": "drink_bench", "position_m": [0.36, -2.56], "yaw_deg": 90, "size_m": [1.51, 0.72, 0.91], "worktop_m": 0.043, "appliance": "coffee_machine", "wall_cabinets": 2},
+        {"name": "wash_bench", "position_m": [6.72, -2.65], "yaw_deg": -90, "size_m": [1.70, 0.76, 0.91], "worktop_m": 0.047, "appliance": "sink", "wall_cabinets": 2},
+        {"name": "cook_bench", "position_m": [3.72, -0.38], "yaw_deg": 0, "size_m": [1.65, 0.76, 0.91], "worktop_m": 0.046, "appliance": "stovetop", "wall_cabinets": 2}
+      ],
+      "cold_storage": [{"name": "cold_tower", "kind": "bottom_freezer", "position_m": [5.83, -0.47], "yaw_deg": 0, "size_m": [0.85, 0.82, 1.88]}]
+    },
+    {
+      "name": "original-angled-peninsula", "layout": 57, "style": 48,
+      "appearance_preset": "terracotta-1",
+      "authored_envelope": {"size_m": [7.65, 6.85, 3.05], "entry_width_m": 1.80,
+        "windows": [{"side": "rear", "center_from_corner_m": 5.65, "width_m": 1.84, "height_m": 1.12, "sill_m": 1.13}]},
+      "mug_source_station": "source_bench", "mug_target_station": "prep_station",
+      "prep_stations": [
+        {"name": "prep_station", "position_m": [3.49, -1.24], "yaw_deg": 55, "size_m": [2.17, 0.86, 0.90], "worktop_m": 0.045, "drawer_width_m": 0.62},
+        {"name": "source_bench", "position_m": [2.55, -4.10], "yaw_deg": -10, "size_m": [1.76, 0.88, 0.91], "worktop_m": 0.044},
+        {"name": "utility_bench", "position_m": [4.98, -3.58], "yaw_deg": 65, "size_m": [1.58, 0.69, 0.83], "worktop_m": 0.041},
+        {"name": "heat_bench", "position_m": [1.23, -0.37], "yaw_deg": 0, "size_m": [1.55, 0.74, 0.92], "worktop_m": 0.045, "appliance": "microwave", "wall_cabinets": 2},
+        {"name": "drink_bench", "position_m": [6.15, -6.49], "yaw_deg": 180, "size_m": [1.57, 0.72, 0.91], "worktop_m": 0.045, "appliance": "coffee_machine", "wall_cabinets": 2},
+        {"name": "wash_bench", "position_m": [0.38, -2.70], "yaw_deg": 90, "size_m": [1.62, 0.76, 0.90], "worktop_m": 0.044, "appliance": "sink", "wall_cabinets": 2},
+        {"name": "cook_bench", "position_m": [7.27, -3.20], "yaw_deg": -90, "size_m": [1.7, 0.76, 0.92], "worktop_m": 0.045, "appliance": "stovetop", "wall_cabinets": 2}
+      ]
+    }
+  ]
+}

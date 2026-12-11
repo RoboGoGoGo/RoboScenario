@@ -1,0 +1,328 @@
+{
+  "schema": "roboscenario-scene-system-source-review-v1",
+  "review_date_utc": "2026-12-10",
+  "status": "design-proposal",
+  "recording": false,
+  "datasets_generated": false,
+  "upstream_runtime_executed": false,
+  "project_name_resolution": {
+    "robocase365": "RoboCasa365",
+    "robosim2": {
+      "candidate": "RoboTwin 2.0",
+      "confirmed": false,
+      "note": "Clarification requested; this project is reviewed provisionally as a separate reference."
+    }
+  },
+  "references": [
+    {
+      "repository": "robocasa/robocasa",
+      "revision": "8471065f52d088a0070d310c0d6ed599d099089e",
+      "date": "2026-12-03T19:44:04Z",
+      "files": [
+        {
+          "path": "docs/assets/scenes.md",
+          "sha256": "2947ffb2ff142ac701b903f84b71ee91dcdf3662202d84075e3ccf510544a57b",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/docs/assets/scenes.md",
+          "bytes": 21504
+        },
+        {
+          "path": "docs/assets/fixtures.md",
+          "sha256": "03e0b3eeefb3e40c045efb4a9645efb8f485549d2afb41f71ac8c3de300c5037",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/docs/assets/fixtures.md",
+          "bytes": 53157
+        },
+        {
+          "path": "docs/assets/objects.md",
+          "sha256": "e257af76bf72d295fc9eef094c718fb880333bc3f7206b20dd7ad5f22ea93d64",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/docs/assets/objects.md",
+          "bytes": 32018
+        },
+        {
+          "path": "robocasa/models/scenes/scene_builder.py",
+          "sha256": "34d4e139ea3b2c7a3dfae6532899808b96167fd06990fe00fd6a4152688fb7b8",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/models/scenes/scene_builder.py",
+          "bytes": 15575
+        },
+        {
+          "path": "robocasa/models/scenes/kitchen_arena.py",
+          "sha256": "40e6c3cb2e9d6031dddf6199bdcf65e4de524c45288d7fb1dda44cc26f37ce13",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/models/scenes/kitchen_arena.py",
+          "bytes": 5297
+        },
+        {
+          "path": "robocasa/models/scenes/scene_registry.py",
+          "sha256": "284f4b019d50f3960045666c461e54e8663dbcaf2f68ac19ff4cbc60c30e4901",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/models/scenes/scene_registry.py",
+          "bytes": 6123
+        },
+        {
+          "path": "robocasa/models/fixtures/fixture.py",
+          "sha256": "6945428028acdcf39b0e139f2cbc95709460ad962d23b9964fbf32563f967c57",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/models/fixtures/fixture.py",
+          "bytes": 24911
+        },
+        {
+          "path": "robocasa/models/objects/kitchen_objects.py",
+          "sha256": "17ca0549417be86abff519ce51024255bfed44f7787a16eadd55fea872fa4585",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/models/objects/kitchen_objects.py",
+          "bytes": 70612
+        },
+        {
+          "path": "robocasa/environments/kitchen/kitchen.py",
+          "sha256": "35b1395ce65d51b993296aff1881fd5371542aec4c4e8ffc38c3f775327b5c56",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/environments/kitchen/kitchen.py",
+          "bytes": 67844
+        },
+        {
+          "path": "robocasa/environments/kitchen/atomic/kitchen_sink.py",
+          "sha256": "dcf8748a2d395139a4dcc16b2ae142dd181a7c587dc3a4c9ebc5875f3e6ca51a",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/environments/kitchen/atomic/kitchen_sink.py",
+          "bytes": 9391
+        },
+        {
+          "path": "robocasa/scripts/asset_scripts/README.md",
+          "sha256": "173548ffee48fec7d4983b648a99662a4e88b24b8762897ad823411dba0666d5",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/scripts/asset_scripts/README.md",
+          "bytes": 4076
+        },
+        {
+          "path": "README.md",
+          "sha256": "0c9f7b27e8993f17b40ed750f49c144f860ba47551ba7994e0b98f4baf5538eb",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/README.md",
+          "bytes": 7410
+        },
+        {
+          "path": "robocasa/models/fixtures/sink.py",
+          "sha256": "714d0e2962d3cb7cfcecbe2268e5c0db969c38168c959e6d066a0acae8de86d4",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/models/fixtures/sink.py",
+          "bytes": 13530
+        },
+        {
+          "path": "robocasa/models/fixtures/cabinet.py",
+          "error": "HTTP Error 404: Not Found"
+        },
+        {
+          "path": "robocasa/models/scenes/scene_utils.py",
+          "sha256": "a4889b75d06e63041175834f43463856dfffc6f0befe612f577eddcfeb56df59",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/models/scenes/scene_utils.py",
+          "bytes": 6409
+        },
+        {
+          "path": "LICENSE",
+          "sha256": "5da18670b3f00c59847b1ded9c28dee59940d963b1e03b528b0108d9c5a09885",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/LICENSE",
+          "bytes": 1418
+        },
+        {
+          "path": "robocasa/utils/model_zoo/object_template.xml",
+          "sha256": "0653406dcf9d0576c0852777b2b6d75a9f5ee4ce917003ca05b05ce3c065843b",
+          "url": "https://raw.githubusercontent.com/robocasa/robocasa/8471065f52d088a0070d310c0d6ed599d099089e/robocasa/utils/model_zoo/object_template.xml",
+          "bytes": 561
+        }
+      ],
+      "inspection": "Public source inspection only; no fresh upstream native execution."
+    },
+    {
+      "repository": "RoboTwin-Platform/RoboTwin",
+      "revision": "11702113eb0ef07d57222e2de88770d020b925c5",
+      "date": "2026-12-01T08:13:51Z",
+      "files": [
+        {
+          "path": "envs/_base_task.py",
+          "sha256": "ef2784670e207aec2c20a148ec6e9b826dec5701aa6c099af6df50bed95c83a1",
+          "url": "https://raw.githubusercontent.com/RoboTwin-Platform/RoboTwin/11702113eb0ef07d57222e2de88770d020b925c5/envs/_base_task.py",
+          "bytes": 73489
+        },
+        {
+          "path": "envs/utils/create_actor.py",
+          "sha256": "6bababee8e70da2460b2bbf47d3b5fbb20ccf73368782a7be596a63c962dce6d",
+          "url": "https://raw.githubusercontent.com/RoboTwin-Platform/RoboTwin/11702113eb0ef07d57222e2de88770d020b925c5/envs/utils/create_actor.py",
+          "bytes": 21406
+        },
+        {
+          "path": "envs/open_microwave.py",
+          "sha256": "125abf6b7f04a0e00aa7f78577b551665b6f1a7f52f567012c81cf3689d72d84",
+          "url": "https://raw.githubusercontent.com/RoboTwin-Platform/RoboTwin/11702113eb0ef07d57222e2de88770d020b925c5/envs/open_microwave.py",
+          "bytes": 2963
+        },
+        {
+          "path": "README.md",
+          "sha256": "08bd114a0de29a5b797a80cd993b6689211df86531612e4121fc057a9a8f3114",
+          "url": "https://raw.githubusercontent.com/RoboTwin-Platform/RoboTwin/11702113eb0ef07d57222e2de88770d020b925c5/README.md",
+          "bytes": 18509
+        },
+        {
+          "path": "envs/utils/actor_utils.py",
+          "sha256": "252d43c526b23adcf4ba549fec64a49f037fc4a24e9edd1998e5f60d3e13d5d9",
+          "url": "https://raw.githubusercontent.com/RoboTwin-Platform/RoboTwin/11702113eb0ef07d57222e2de88770d020b925c5/envs/utils/actor_utils.py",
+          "bytes": 6282
+        },
+        {
+          "path": "envs/robot/robot.py",
+          "sha256": "f8e5047363f456e07995f3dcd74419edd26f632947b961213123ef1c200b53ae",
+          "url": "https://raw.githubusercontent.com/RoboTwin-Platform/RoboTwin/11702113eb0ef07d57222e2de88770d020b925c5/envs/robot/robot.py",
+          "bytes": 32693
+        },
+        {
+          "path": "LICENSE",
+          "sha256": "c695d421718e54e6f3a60858f0c601125c3ecc60c199332c15947360561e2a9f",
+          "url": "https://raw.githubusercontent.com/RoboTwin-Platform/RoboTwin/11702113eb0ef07d57222e2de88770d020b925c5/LICENSE",
+          "bytes": 1081
+        },
+        {
+          "path": "env_cfg/task_config/demo_randomized.yml",
+          "sha256": "2c4637952d5c80b521e4d24a3f9f5257262abcd2f15933616b1e58d2430473c0",
+          "url": "https://raw.githubusercontent.com/RoboTwin-Platform/RoboTwin/11702113eb0ef07d57222e2de88770d020b925c5/env_cfg/task_config/demo_randomized.yml",
+          "bytes": 904
+        },
+        {
+          "path": "env_cfg/_camera_config.yml",
+          "error": "HTTP Error 404: Not Found"
+        }
+      ],
+      "inspection": "Public source inspection only; no fresh upstream native execution."
+    }
+  ],
+  "local_source_note": "Working-tree file hashes, including uncommitted work. This is an inspection inventory, not a release or runtime qualification.",
+  "local_sources": [
+    {
+      "path": "pyproject.toml",
+      "sha256": "8dabf845718c1b844e1e99cd9f2a424ef0a86fa0e8e90b0d702e92353527b503",
+      "bytes": 2147
+    },
+    {
+      "path": "MANIFEST.in",
+      "sha256": "92bf27356c44e1700169f42e0c04a6a7e8bb83b0b08826037aa53c0b9db9a28b",
+      "bytes": 723
+    },
+    {
+      "path": "src/roboscenario/platform.py",
+      "sha256": "2bb2b43c557f5658724f2289776831d9d5bb8e1a19949c355ee20c94c6b00fe9",
+      "bytes": 13881
+    },
+    {
+      "path": "src/roboscenario/providers.py",
+      "sha256": "791464fa17188aec23ffe840883c8de5137f6867ac42b901bfd221d3e2f91693",
+      "bytes": 14641
+    },
+    {
+      "path": "src/roboscenario/domestic_model.py",
+      "sha256": "7401675587f0101cec72cb4bf75daed45a40dc4236dbfffde5d5c1ef377943b9",
+      "bytes": 31545
+    },
+    {
+      "path": "src/roboscenario/domestic_geometry.py",
+      "sha256": "74dbdea2617f9dc1d1827017e10bbe0b31e3329c3b7d4b94aa922c65324d0b3e",
+      "bytes": 12577
+    },
+    {
+      "path": "src/roboscenario/domestic.py",
+      "sha256": "b652aa25557ee283d9df63e26cab3a6c2e4a91a84c3530d612709c21c9d4a363",
+      "bytes": 37261
+    },
+    {
+      "path": "src/roboscenario/room_detail.py",
+      "sha256": "5cab17a5662ec9e4eff7bbf45ba4f059c43367487d031aab3bfab57064a48db8",
+      "bytes": 9314
+    },
+    {
+      "path": "src/roboscenario/room_pbr.py",
+      "sha256": "ba1846e6b80ac6ae4b170da25a24dc15bd9ab8a76cdeedd5d7441a1adb532f85",
+      "bytes": 25956
+    },
+    {
+      "path": "src/roboscenario/scanned_room_detail.py",
+      "sha256": "abc6f5fc6a111020ff739df10adbf93938e290f9efdebf3f39ba0e3ee77b53d0",
+      "bytes": 6501
+    },
+    {
+      "path": "src/roboscenario/source_pillow_detail.py",
+      "sha256": "1ae200770459ace435e60a2d7c6091fc498d614cad3c38f1e9cfade78b02a12d",
+      "bytes": 6137
+    },
+    {
+      "path": "src/roboscenario/laundry_model.py",
+      "sha256": "85c758372fdde92fda9311a3897f5d9d281a92baf826ae6c6adeb997d34e7e9e",
+      "bytes": 12366
+    },
+    {
+      "path": "src/roboscenario/kitchen.py",
+      "sha256": "74166334354e6d4ea480d20bdfec0354bce7e1f97f1ccdbb19783cbd28e6ac9a",
+      "bytes": 59690
+    },
+    {
+      "path": "src/roboscenario/soft_scan_scene.py",
+      "sha256": "375baa9eea48a93db74930e521e895f13507b448b23adb1329b136bc43da92a9",
+      "bytes": 16078
+    },
+    {
+      "path": "src/roboscenario/material_robot_assets.py",
+      "sha256": "79e583200d203c206d54d0ab0ea1a10a21073001aefe75d8f4913413e8d2e69b",
+      "bytes": 2233
+    },
+    {
+      "path": "docs/platform-models.md",
+      "sha256": "014450d5155ca4129990a7526264d9f5e6f2798c2225d194f8884904b00cadf6",
+      "bytes": 9992
+    },
+    {
+      "path": "docs/household-rooms.md",
+      "sha256": "d7d4d3910fe85f326d610fe346f6f2166e0fc4a7788255b9c961787df1d0e0da",
+      "bytes": 22794
+    },
+    {
+      "path": "docs/material-physics.md",
+      "sha256": "1c99dc525e86a76f21b2eb09ec265af4b7dd01e65b79327257b71327d64c9368",
+      "bytes": 30401
+    }
+  ],
+  "retained_evidence": [
+    {
+      "path": "runs/scanned-soft-local-fine-cg-contact-v1/qualification.json",
+      "sha256": "97139d9005cef3155946be31b28519bedf012b99f7fcdbfdc0ac2ace2cb4851c",
+      "bytes": 1922
+    },
+    {
+      "path": "runs/source-pillows-scanned-rover-contact-v1/qualification.json",
+      "sha256": "e7816bf7b626629c144af5b64c03cea27588621c976ccf202d197e2252398f10",
+      "bytes": 2311
+    },
+    {
+      "path": "runs/soft-panda-robotiq140-hold-managed-v1/status.json",
+      "sha256": "6dae52fe1f6545d364f3d46ea67f72b903c030160920bb57763efaaff0905526",
+      "bytes": 257
+    },
+    {
+      "path": "runs/soft-panda-robotiq140-hold-young20000-managed-v1/status.json",
+      "sha256": "0ded9f956b395af39310e3e4cc0e5fecd5fbda33a438a582ab7cee712928b688",
+      "bytes": 257
+    },
+    {
+      "path": "runs/soft-panda-robotiq140-hold-young40000-managed-v1/status.json",
+      "sha256": "d23f4a5fcae1ec6ea4417868d1e83e4f636b7dd10a4cf67414d955e799da0644",
+      "bytes": 257
+    },
+    {
+      "path": "runs/desk-lamp-full-native-linkage-v6/qualification.json",
+      "sha256": "7c2c50608ee32eb37e3e8199589733d49478629624310d3da185fd86972fd539",
+      "bytes": 1573
+    },
+    {
+      "path": "runs/source-pillows-browser-managed-v49/household/living-room-overview.png",
+      "sha256": "46caff89007b49d1e8a5c21e19bac5b937e6947b9fff15543ebdb5b168a3e555",
+      "bytes": 461852
+    },
+    {
+      "path": "runs/source-pillows-rover-browser-managed-v51-v2/scanned-held.png",
+      "sha256": "c6fc3e152e497e9090df721b921a8783d6bedd32dbe7a11ec8d4bd3249da6f33",
+      "bytes": 529756
+    }
+  ],
+  "existing_robocasa_vendor_revision": "e1e5355827e76b937255d252d053017e9a225bbd",
+  "limitations": [
+    "No new live-room audit was run; screenshots and native results are retained earlier evidence.",
+    "No upstream performance or physics fidelity was independently reproduced.",
+    "RoboTwin 2.0 has not been confirmed as the intended robosim2 reference.",
+    "No scene/compiler/asset-pack migration is implemented by this proposal."
+  ]
+}

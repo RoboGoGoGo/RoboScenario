@@ -1,0 +1,66 @@
+{
+  "source": "Poly Haven",
+  "asset": "wicker_basket_01",
+  "source_url": "https://polyhaven.com/a/wicker_basket_01",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "Kuutti Siitonen": "All"
+  },
+  "bounds_m": [
+    0.3832242637872696,
+    0.29501520097255707,
+    0.11742293369024995
+  ],
+  "origin_shift_m": [
+    -0.00027013570070266724,
+    0.00043544918298721313,
+    -0.0009166551753878668
+  ],
+  "parts": [
+    {
+      "mesh": "part-00.obj",
+      "texture": "part-00-color.png",
+      "normal_texture": "part-00-normal.png",
+      "metallic_roughness_texture": "part-00-metallic-roughness.png",
+      "source_material": "wicker_basket_01",
+      "source_alpha_mode": null,
+      "source_node": "wicker_basket_01",
+      "source_node_origin_m": [
+        0.00027013570070266724,
+        -0.00043544918298721313,
+        0.0009166551753878668
+      ],
+      "vertices": 15352,
+      "faces": 22276
+    }
+  ],
+  "geometry_decimated": false,
+  "collision_meshes": [],
+  "collision_volume_m3": [],
+  "collision_method": "not prepared",
+  "collision_threshold": 0.025,
+  "collision_hull_limit": 32,
+  "sources": {
+    "wicker_basket_01.gltf": "43e3fc06fe32f27323f80216eedc3fbe8c20390510114e14b30e47ee14c2b079",
+    "textures/wicker_basket_01_arm_4k.jpg": "d744b335ee19240c500a16d390e2cd69bae42f2bbf3c9edfb6c24a8b3ce14747",
+    "textures/wicker_basket_01_diff_4k.jpg": "1cce738ab33791908c2282a5cde3d97a8f33c525fb67ccf715b547e5879600d3",
+    "textures/wicker_basket_01_nor_gl_4k.jpg": "b8573dac4aecd51cc1da29ad525e09b674e8d5f0a480615581e2b4c6ad8c4de4",
+    "wicker_basket_01.bin": "8e96025ffcdc64a7e75d1aa980f2491b1219912a4554272cd1e192a966c399f8"
+  },
+  "files": {
+    "source-layout.json": "43e3fc06fe32f27323f80216eedc3fbe8c20390510114e14b30e47ee14c2b079",
+    "part-00-normal.png": "a02349696e3847b0d7b2a996838e3ec166e0aae4145b88c06fe17af7923fab95",
+    "part-00.obj": "4a2c9d12187fb5ab211bc80bc960d3ce8250a8c27b40ec1b8aa5dbc36f15b9df",
+    "part-00-metallic-roughness.png": "c36e3251ea21c472463b9ae8ded293ef89cf3aa068eb420b525d40d32f7853c4",
+    "part-00-color.png": "26649d40e36b4056ace639fde365fa3cacd33dafacda73881bc4f7e88971dcda"
+  },
+  "native_collision_profile": {
+    "type": "tapered rounded open shell",
+    "visual_scale": 0.85,
+    "mass_kg": 0.35,
+    "wall_thickness_m": 0.004,
+    "segments": 64,
+    "calibrated": false
+  }
+}

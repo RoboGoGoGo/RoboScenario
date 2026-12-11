@@ -7,6 +7,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pytest
 
@@ -103,6 +104,103 @@ def test_invalid_browser_jobs_do_not_create_attempts(tmp_path, value):
         manager.close()
 
 
+@pytest.mark.parametrize(
+    "exit_code,receipt,expected_status,message",
+    [
+        (0, {"physics_passed": True, "rendering": {"status": "complete"}}, "complete", "passed"),
+        (
+            2,
+            {"physics_passed": True, "rendering": {"status": "failed"}},
+            "complete",
+            "camera rendering failed",
+        ),
+        (1, {"physics_passed": False, "rendering": {"status": "failed"}}, "error", "exit 1"),
+        (2, None, "error", "did not return"),
+    ],
+)
+def test_kitchen_job_separates_physics_and_render_status(
+    tmp_path, monkeypatch, exit_code, receipt, expected_status, message
+):
+    launcher = tmp_path / "stock.sh"
+    write_receipt = ""
+    if receipt is not None:
+        write_receipt = f"""mkdir "$5"
+printf '%s\\n' '{json.dumps(receipt)}' > "$5/summary.json"
+"""
+    launcher.write_text(f"{write_receipt}exit {exit_code}\n")
+    monkeypatch.setattr("roboscenario.kitchen_web.kitchen_manifest", lambda *_: {"seeds": [1181]})
+    monkeypatch.setattr("roboscenario.kitchen_web.kitchen_runner", lambda *_: launcher)
+    manager = Workspace(tmp_path / "workspace")
+    try:
+        job = manager.submit_kitchen(1181)
+        result = wait_job(manager, job["id"])
+        assert result["status"] == expected_status
+        assert message in result["message"]
+        assert result.get("summary") == receipt
+    finally:
+        manager.close()
+
+
+def test_failed_live_render_preserves_saved_view_and_exposes_scene_report(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from roboscenario.kitchen import digest
+    from roboscenario.web import create_app
+
+    source = Path(__file__).resolve().parents[1] / "examples/kitchen-cedar-and-sage.json"
+    manifest = json.loads(source.read_text())
+    checkout = tmp_path / "checkout"
+    (checkout / "examples").mkdir(parents=True)
+    (checkout / "examples" / source.name).write_text(source.read_text())
+    saved = checkout / "runs/kitchen-showcase"
+    saved.mkdir(parents=True)
+    (saved / "summary.json").write_text(json.dumps({"manifest_sha256": digest(manifest)}))
+    (saved / "room-overview.png").write_bytes(b"saved preview")
+    launcher = tmp_path / "stock.sh"
+    launcher.write_text(
+        """mkdir "$5"
+echo partial > "$5/room-overview.png"
+echo '{"physics_passed":true,"rendering":{"status":"failed"}}' > "$5/summary.json"
+exit 2
+"""
+    )
+    monkeypatch.setattr("roboscenario.kitchen_web.kitchen_runner", lambda *_: launcher)
+    app = create_app(tmp_path / "workspace", checkout=checkout)
+    with TestClient(app) as client:
+        response = client.post("/api/kitchen/checks", json={"seed": 1181})
+        assert response.status_code == 202, response.text
+        job = wait_job(app.state.jobs, response.json()["id"])
+        scene = client.get("/api/kitchen").json()
+        assert scene["latest"]["id"] == job["id"]
+        href = next(view["image"] for view in scene["views"] if view["id"] == "room-overview")
+        assert client.get(href).content == b"saved preview"
+        assert client.get(f"/api/kitchen/checks/{job['id']}/views/room-overview").status_code == 404
+        report = client.get(f"/api/runs/{job['id']}/files/summary.json")
+        assert report.status_code == 200
+        assert report.json() == job["summary"]
+
+
+def test_live_kitchen_reports_a_renderer_failure_and_releases_the_session(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from roboscenario.web import create_app
+
+    launcher = tmp_path / "stock.sh"
+    launcher.write_text(
+        """printf '%s\n' '{"unavailable":"No working kitchen renderer."}'
+exit 2
+"""
+    )
+    monkeypatch.setattr("roboscenario.kitchen_live.kitchen_manifest", lambda *_: {"seeds": [1181]})
+    monkeypatch.setattr("roboscenario.kitchen_live.kitchen_runner", lambda *_: launcher)
+    app = create_app(tmp_path / "workspace")
+    with TestClient(app) as client:
+        for _ in range(2):
+            response = client.post("/api/kitchen/interaction", json={"seed": 1181})
+            assert response.status_code == 503
+            assert response.json()["detail"] == "No working kitchen renderer."
+
+
 def test_local_http_page_and_request_origin(tmp_path):
     import uvicorn
 
@@ -124,7 +222,32 @@ def test_local_http_page_and_request_origin(tmp_path):
         assert server.started
         assert running_workspace(port) == str(tmp_path)
         with urllib.request.urlopen(base) as response:
+            home = response.read().decode()
+            assert "Explore scenes" in home
+            assert 'href="/kitchen"' in home
+            assert "Generate episodes" not in home
+        with urllib.request.urlopen(base + "/lab") as response:
             assert "Generate episodes" in response.read().decode()
+        with urllib.request.urlopen(base + "/?run=saved%2Brun") as response:
+            assert response.url == base + "/lab?run=saved%2Brun"
+            assert "Generate episodes" in response.read().decode()
+        for endpoint, data, status in [
+            ("/api/kitchen/interaction", b'{"seed":1181}', 400),  # No native checkout.
+            ("/api/kitchen/interaction", b'{"seed":1181,"object":"lemon"}', 400),
+            ("/api/kitchen/interaction/expired", b'{"fraction":0.4}', 404),
+            ("/api/kitchen/interaction/expired", b'{"fraction":1.4}', 400),
+            ("/api/kitchen/interaction/expired", b'{"action":"pick"}', 404),
+            ("/api/kitchen/interaction/expired", b'{"point":[0.5,1.2]}', 400),
+        ]:
+            interaction = urllib.request.Request(
+                base + endpoint,
+                method="POST",
+                data=data,
+                headers={"Content-Type": "application/json"},
+            )
+            with pytest.raises(urllib.error.HTTPError) as failure:
+                urllib.request.urlopen(interaction)
+            assert failure.value.code == status
         request = urllib.request.Request(
             base + "/api/runs",
             method="POST",

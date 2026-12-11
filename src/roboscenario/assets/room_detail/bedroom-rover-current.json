@@ -1,0 +1,47 @@
+{
+  "schema": "roboscenario-bedroom-rover-release-v1",
+  "native_backend": "mujoco-4.1.0",
+  "scene_sha256": "46d67bbf5e86b495b72e3c7360bad437ee8a6ceebef7827a72efc52f4b5f5897",
+  "native_model_sha256": "fb09442752ae0468f1ac02a4d89b358aa3e95e336c97ff5ea073902cc6c78e42",
+  "implementation_sha256": {
+    "src/roboscenario/material_rover_scene.py": "f73f684bc25df420039ee521359a5d4b5452eb10559487b6ab52db371aab68ae",
+    "src/roboscenario/material_rover_control.py": "78c4b086b13bb5af8e30b57f0962c5581e94fb6e187e204d9ebfb1f6c94d3a5d",
+    "src/roboscenario/material_robot_ik.py": "c5f5e99e30fda904884c87fc851c8b921dd0b5fc8d2d54358da461790480a99b",
+    "src/roboscenario/material_collision_geometry.py": "d69d260ca4f391651753865f5b5ef553dd717dfc9a716636dbfff758f1d0398f",
+    "src/roboscenario/material_rover_view.py": "82cd8b186f1034f855da4883d17dd2cb09bfd2062e79a25b5972031e846a5408",
+    "src/roboscenario/material_rover_web.py": "5fcc02bd9491656c82d4a8a05f05225f90d1e689c8fa672592f2dc854a2de61a",
+    "src/roboscenario/material_rover_release.py": "566f1055683915ec9d30692f846e80b5dee9f0eb9f0384108afa5cd84e45b39c",
+    "src/roboscenario/laundry-web.js": "525d222ac0c8436def51522d58bb9fb94ceb5cc00a21a1a601d4a2dd777f1ff3",
+    "src/roboscenario/laundry-web.html": "4e654ca9723e2001033770e8737766491a2782490ad7bc78c03daf325114c3cd",
+    "scripts/open-bedroom-robot.sh": "bbe01a36d31bc39bb2c38d13c55a1da9d7a0b353438191a0d46c9a89b202cc4d",
+    "scripts/open-stocked-kitchen.sh": "2cbd859314df1e6ebf4467d1993ec27b7382a4b6121b27d819158a76e8704420"
+  },
+  "parent_release_sha256": "7703ec5b2f03b196f91520e7b8f591d1eea08f81468992e1da11e03a585a6d12",
+  "robot_source_manifest_sha256": "bd2fcf908ee12084e2f2eea87d707bf259a4be1820053f818ab98aa65a12f71e",
+  "evidence": {
+    "model": {
+      "path": "runs/bedroom-native-rover-v3/qualification.json",
+      "sha256": "94d92c44d86c8bde05052777d67771ebc3f788e022010fadeeec327d3555074c"
+    },
+    "controls": {
+      "path": "runs/bedroom-rover-cartesian-v2/qualification.json",
+      "sha256": "84f72824aa9c129956bfc9acb017ce439e17fc1b066a45e2add11a865d7b3da3"
+    },
+    "drive": {
+      "path": "runs/bedroom-rover-drive-v1/qualification.json",
+      "sha256": "9b3eb8aa5aa39c0ae74939f5731b05dfbda6791add8c69b2f4dec712497da255"
+    },
+    "geometry": {
+      "path": "runs/bedroom-rover-geometry-v1/qualification.json",
+      "sha256": "d4a18faeb4e44fb99a0bcffa843196338f267e82a43c9634d363db09322063dc"
+    },
+    "browser": {
+      "path": "runs/bedroom-material-rover-browser-v5/evidence.json",
+      "sha256": "2730ea08f8ea86fb5f2b621307dda565640767fa6ddb2f4dc24842defa097885"
+    }
+  },
+  "robot_grasp_qualified": false,
+  "recording": false,
+  "generated_episodes": 0,
+  "scope": "Current bedroom native rover teleoperation: base-relative drive, bounded Cartesian arm/finger controls, mounted front/wrist cameras and external Scene orbit. Full room asset physics preserved. No qualified robot material grasp, automatic cleanup, wheel/tip dynamics, full-room navigation or real-time throughput claim."
+}

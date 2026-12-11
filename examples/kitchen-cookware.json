@@ -1,0 +1,16 @@
+{
+  "schema": "roboscenario-kitchen-suite-v1",
+  "tasks": ["RoboScenarioPlaceMugOnPrepStation"],
+  "training_rooms": [
+    {"name": "station-11", "layout": 11, "style": 23, "mug_preset": "sage_mug",
+     "prep_stations": [{"name": "prep_station", "position_m": [2.493, -2.198], "yaw_deg": 0,
+                        "size_m": [1.25, 0.56, 0.88], "worktop_m": 0.045, "drawer_width_m": 0.43}]}
+  ],
+  "evaluation_rooms": [
+    {"name": "station-23", "layout": 23, "style": 38, "mug_preset": "cream_mug",
+     "prep_stations": [{"name": "prep_station", "position_m": [1.52, -4.11], "yaw_deg": 0,
+                        "size_m": [1.25, 0.585, 0.88], "worktop_m": 0.045, "drawer_width_m": 0.465}]}
+  ],
+  "seeds": [213],
+  "camera_size": 96
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Material physics · RoboScenario</title>
+  <link rel="stylesheet" href="/assets/design/base.css"><link rel="stylesheet" href="/assets/kitchen-web.css">
+  <link rel="icon" href="/favicon.svg"><script src="/assets/materials-web.js?v=18" defer></script>
+  <style>
+    html{background:var(--rs-paper)}body{height:auto;min-height:100dvh;display:block;overflow:auto}
+    main{max-width:1500px;margin:auto;padding:24px}h1{font-size:26px;margin:0 0 10px}.intro{max-width:850px;color:var(--rs-muted)}
+    .workspace{height:auto;display:grid;grid-template-rows:none;grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:20px;margin-top:22px}.viewport{background:#20272a;min-height:350px;display:grid;place-items:center;position:relative;border-radius:8px;overflow:hidden}.viewport img{width:100%;display:block}.viewport p{padding:30px;color:#c9d1cf}
+    .controls{background:var(--rs-sagelt);padding:20px;border-radius:8px}.controls label{display:block;margin-bottom:7px}.controls select,.controls input{width:100%}.controls button{margin:6px 4px 6px 0}.actions{margin:14px 0}.metrics{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:13px}.metrics dt{color:var(--rs-muted)}.metrics dd{margin:0;font-variant-numeric:tabular-nums}.note{font-size:12px;line-height:1.6}.status{margin-top:15px;min-height:2em}.status[data-error=true]{color:#932e1b}
+    .camera-stack{display:grid;align-content:start;gap:16px}.camera-stack.with-wrist{grid-template-columns:1fr 1fr}.with-wrist .viewport{min-height:0}.camera-label{position:absolute;top:10px;left:10px;padding:5px 9px;border-radius:4px;background:#20272acc;color:white;font-size:12px;z-index:1}[hidden]{display:none!important}
+    .metrics dt,.metrics dd{min-width:0;overflow-wrap:anywhere}.metrics{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}.metrics dd{text-align:right}
+    @media(max-width:750px){main{padding:14px}.workspace{grid-template-columns:1fr}.viewport{min-height:220px}}
+    @media(max-width:1050px){.camera-stack.with-wrist{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/">Robo<span>Scenario</span></a><nav aria-label="Application"><a href="/kitchen">Kitchen</a><a href="/laundry">Laundry</a><a href="/living-room">Living room</a></nav><span class="local">Local workspace</span></header>
+  <main>
+    <h1>Material physics</h1>
+    <p class="intro" id="intro">Explore cloth, elastic cords and liquid flow with native physics. These experimental fixtures help qualify materials for the household rooms. They use driven supports, clamps and vessels; robot manipulation is still to be qualified.</p>
+    <div class="workspace">
+      <div class="camera-stack" id="camera-stack"><section class="viewport" aria-label="Live material camera"><span class="camera-label" id="scene-label" hidden>Scene camera</span><p id="empty">Choose a material and open the live view.</p><img id="frame" alt="Live native material simulation" hidden></section><section class="viewport" id="wrist-view" aria-label="Robot wrist camera" hidden><span class="camera-label">Wrist camera</span><img id="wrist-frame" alt="Native camera physically mounted on the robot wrist"></section></div>
+      <aside class="controls">
+        <label for="mode">Material</label><select id="mode"><option value="cloth">Cloth · drape and support</option><option value="cloth-grip">Cloth · jaw grip fixture</option><option value="liquid">Liquid · tilt and pour</option><option value="fiber">Fiber / cord · bend and lift</option></select>
+        <div class="actions"><button class="quiet-button" id="open">Open material view</button><button class="quiet-button" id="close" hidden>Close view</button></div>
+        <div id="live-controls" hidden>
+          <div id="lift-setting"><label id="target-label" for="target">Support lift</label><input id="target" type="range" min="0" max="0.24" step="0.01" value="0"><output id="target-value">0 cm</output></div>
+          <div id="grip-actions" class="actions" hidden><button class="quiet-button" id="grip">Pinch and lift</button><button class="quiet-button" id="release">Open jaws and release</button><p class="note" id="grip-state" role="status"></p></div>
+          <div class="actions"><button class="quiet-button" id="play">Run physics</button><button class="quiet-button" id="step">Step physics</button><button class="quiet-button" id="reset">Reset scene</button><button class="quiet-button" id="detail" hidden>Detailed snapshot</button></div>
+          <p class="note" id="detail-note" hidden></p>
+          <div class="actions" id="camera-actions" hidden><button class="quiet-button" id="camera-material">Material close-up</button><button class="quiet-button" id="camera-scene">Scene camera</button></div>
+          <dl id="metrics" class="metrics"></dl>
+        </div>
+        <p class="note">No episode or dataset recording. Simulation time and measured speed are shown separately. CPU execution may run slower than real time.</p>
+        <p class="note" id="material-note">Cloth uses a deformable surface with stretch, bending and contact. It has no fixed particles or scripted folds.</p>
+      </aside>
+    </div>
+    <p class="status" id="status" role="status">Ready.</p>
+  </main>
+</body>
+</html>

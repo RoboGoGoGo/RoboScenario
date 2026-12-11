@@ -1,0 +1,48 @@
+{
+  "schema": "roboscenario-furniture-release-v1",
+  "room": "bedroom",
+  "qualification": "runs/bedroom-furniture-native-v2",
+  "instances": [
+    {
+      "id": "dresser",
+      "folder": "runs/asset-candidates/cad-dresser-v4",
+      "view": "dresser",
+      "name": "Oak dresser"
+    },
+    {
+      "id": "wardrobe",
+      "folder": "runs/asset-candidates/cad-wardrobe-v3",
+      "view": "wardrobe",
+      "name": "Oak and sage wardrobe"
+    },
+    {
+      "id": "nightstand-left",
+      "folder": "runs/asset-candidates/cad-nightstand-v2",
+      "view": "bedside",
+      "name": "Left bedside table"
+    },
+    {
+      "id": "nightstand-right",
+      "folder": "runs/asset-candidates/cad-nightstand-v2",
+      "view": "bedside",
+      "name": "Right bedside table"
+    },
+    {
+      "id": "desk",
+      "folder": "runs/asset-candidates/cad-desk-v2",
+      "view": "desk",
+      "name": "Writing desk"
+    },
+    {
+      "id": "bed",
+      "folder": "runs/asset-candidates/cad-bed-v3",
+      "view": "bed",
+      "name": "Oak storage bed",
+      "retain_geom_prefixes": [
+        "bed_mattress",
+        "bed_duvet",
+        "duvet_quilting_"
+      ]
+    }
+  ]
+}

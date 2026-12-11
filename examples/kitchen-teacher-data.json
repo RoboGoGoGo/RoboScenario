@@ -1,0 +1,21 @@
+{
+  "schema": "roboscenario-kitchen-suite-v1",
+  "tasks": ["TurnOnMicrowave", "CloseDrawer"],
+  "training_rooms": [
+    {"name": "train-11", "layout": 11, "style": 34},
+    {"name": "train-13", "layout": 13, "style": 22},
+    {"name": "train-16", "layout": 16, "style": 41},
+    {"name": "train-21", "layout": 21, "style": 17},
+    {"name": "train-23", "layout": 23, "style": 38},
+    {"name": "train-28", "layout": 28, "style": 52},
+    {"name": "train-34", "layout": 34, "style": 15},
+    {"name": "train-49", "layout": 49, "style": 57}
+  ],
+  "evaluation_rooms": [
+    {"name": "target-03", "layout": 3, "style": 3},
+    {"name": "target-07", "layout": 7, "style": 7},
+    {"name": "target-09", "layout": 9, "style": 9}
+  ],
+  "seeds": [127, 131],
+  "camera_size": 64
+}

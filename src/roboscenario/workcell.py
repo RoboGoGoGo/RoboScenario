@@ -216,6 +216,14 @@ def native_task(dual, world, scene_seed, target_asset="block", **kwargs):
 
 def make_adapter(config):
     """Public RoboGoGoGo environment entry point for saved scenario configurations."""
+    if config.backend == "roboscenario" and config.task == "HouseholdMobileToyDelivery":
+        from .household_mobile_task import make_adapter as make_mobile_household_adapter
+
+        return make_mobile_household_adapter(config)
+    if config.backend == "roboscenario" and config.task == "HouseholdPickPlace":
+        from .household_robot import make_adapter as make_household_adapter
+
+        return make_household_adapter(config)
     if config.backend == "roboscenario" and config.task == "WorkcellProgram":
         from .composition_backend import make_adapter as make_program_adapter
 

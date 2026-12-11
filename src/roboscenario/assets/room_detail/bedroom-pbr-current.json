@@ -1,0 +1,75 @@
+{
+  "schema": "roboscenario-bedroom-pbr-release-v1",
+  "native_backend": "mujoco-4.1.0",
+  "scene_sha256": "46d67bbf5e86b495b72e3c7360bad437ee8a6ceebef7827a72efc52f4b5f5897",
+  "native_model_sha256": "fb09442752ae0468f1ac02a4d89b358aa3e95e336c97ff5ea073902cc6c78e42",
+  "manual_native_model_sha256": "3402f61a0f33bce4983d592dae2554b18874b445308646a53e450ee7f16c21d5",
+  "parent_robot_release_sha256": "48ca0d726c8e5dc95c5d2d59c644008f7dd1134db485433b2ea10b129ee9a91c",
+  "parent_manual_release_sha256": "7703ec5b2f03b196f91520e7b8f591d1eea08f81468992e1da11e03a585a6d12",
+  "implementation_sha256": {
+    "src/roboscenario/bedroom_pbr_release.py": "cde12c61ff455b8311aa2a87d646f374ad71246495a651035c0962bc9052d2cf",
+    "src/roboscenario/bedroom_pbr_view.py": "e47e99ea7fa8257bb7dfac50d8d232db4d84aca7b017a01cbdeca0ea3af4a7f1",
+    "src/roboscenario/bedroom_pbr_manual.py": "4af2e56ca39ae6ebf391e6f5ec62917a0a1055fe7387f0d94852762e517e2c59",
+    "src/roboscenario/bedroom_pbr_web.py": "931768bd1375bf1613c9233ee36c024e163e956d902fcdb038e0eb58a2aff7db",
+    "src/roboscenario/native_pose.py": "7d8983137e3e1b1d3e71b79503f90ced1782e5bd458ced28033ad3256dc53795",
+    "src/roboscenario/native_projection.py": "5fbc4b9ef8e9d69c07d9617b3f907ef857d4a087e209e311c7a4e5cf97683d18",
+    "src/roboscenario/workspace-pbr.js": "52e8905aa049541e00dd1c454f59969e21bf416bfb50cb0f480bd248baca7951",
+    "src/roboscenario/workspace-native-rods.js": "441dee693878a89870525b5fcf9b418e5b0a7b1ebd26c2c013b2e84b3d4bf814",
+    "src/roboscenario/bedroom-pbr-web.js": "b7018a85156b532f673738aa12bfc8baccdb6faf6f7289eea797d47c3b0140d5",
+    "src/roboscenario/laundry-web.js": "525d222ac0c8436def51522d58bb9fb94ceb5cc00a21a1a601d4a2dd777f1ff3",
+    "src/roboscenario/laundry-web.html": "4e654ca9723e2001033770e8737766491a2782490ad7bc78c03daf325114c3cd",
+    "src/roboscenario/native_switch_web.py": "3f520ddbad776b7420f97645c6bf6a253dcd17caf6af1a42e6a49d9cf6fb088f",
+    "src/roboscenario/workspace-native-switches.js": "4be553424f9f31d7fab6316e105d2816608738aa8bc89f318960302ac3e50a12",
+    "src/roboscenario/native-switches-web.js": "af95e71f249ff1dc393450c2d9646b9904babdf1a66c36bacc6312e7d5b311e1",
+    "scripts/open-bedroom-pbr.sh": "15946dc207094230272dd8563124cf1573f5c05ed54220de3cb5ab79018fcfac",
+    "scripts/open-bedroom-pbr-manual.sh": "5967d55579d8b4095b4f4c577b79b69259056c9f30f10e05c4c6eddd87e27941"
+  },
+  "artifact": {
+    "path": "runs/native-pbr-bedroom-architecture-tangent-v1/scene",
+    "manifest_sha256": "3b52bbe911d388308875e77e1e7fc79b6504bd9a02487d538ebd90d2c3018e42",
+    "qualification_sha256": "f2aa6a103fc9600f49629b0676021dcea09860c6324775d0b07f1db21c76fda9",
+    "validation_sha256": "bd94f428e7949a3dab269d0057bd0e8f43efdb151f92f48625c410d8c3cd5356"
+  },
+  "evidence": {
+    "pose": {
+      "path": "runs/native-pbr-bedroom-architecture-pose-v1/qualification.json",
+      "sha256": "638ef6f129bf105f59e18e92fae2385e1b792d6cf5bb80a9fceec6e7945020ea"
+    },
+    "robot_native": {
+      "path": "runs/bedroom-pbr-coupled-native-v2/qualification.json",
+      "sha256": "e4a9f1a449aad2057f11495629c9c78a421ff040ac89eb2c127aa988cdfc5e40"
+    },
+    "manual_native": {
+      "path": "runs/bedroom-pbr-manual-native-v3/qualification.json",
+      "sha256": "2459feb212ac7e1505e1593354beec816094d1491223f096f6cf7169e44193f1"
+    },
+    "browser": {
+      "path": "runs/bedroom-pbr-workspace-browser-v2/evidence.json",
+      "sha256": "d98368b8d23b1298dd030e1c1ea024342a6aee0d695ae48b89dea74e70b32713"
+    },
+    "assets_browser": {
+      "path": "runs/bedroom-pbr-assets-browser-v1/result.json",
+      "sha256": "ba248de3e4bb21e10e76fd53aa7085b40975b10e1094a9a8b1987bbdc1323795"
+    },
+    "switch_browser": {
+      "path": "runs/bedroom-native-switches-browser-v2/result.json",
+      "sha256": "3183abeaf1f2539faa0eb22b3522a0db745db8149d53d471f2d39a85dffcc173"
+    }
+  },
+  "switch_visuals": {
+    "path": "runs/bedroom-native-switch-visuals-v2/qualification.json",
+    "sha256": "ab302ba52a595e17df2cc53aab93f02fd09c589ce8ec75c3d4fdc2f452c8b6f3"
+  },
+  "preview": {
+    "path": "runs/bedroom-pbr-manual-native-v3/preview.json",
+    "sha256": "5fa2ed5fc4b82871f2969539af6be351138f2ddeb43c249b6d70cd0a58bfd8ae"
+  },
+  "source_visual_decimation": false,
+  "robot_grasp_qualified": false,
+  "physical_material_calibrated": false,
+  "real_time_execution_qualified": false,
+  "sewn_garment_qualified": false,
+  "scope": "Full source visual geometry and original map resolution, authored 4K wood/plaster materials, exact native preview/manual/rover observations and camera frusta, native wardrobe linen and phone cord, unchanged asset/fixture controls. Other fabrics remain rigid. Robot material grasp, complete navigation, measured optics/materials and real-time execution remain unqualified.",
+  "recording": false,
+  "generated_episodes": 0
+}

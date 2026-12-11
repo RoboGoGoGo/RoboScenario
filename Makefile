@@ -2,11 +2,21 @@
 PORT ?= 8766
 ARGS ?=
 TEST_PYTHON ?= .venv-launcher/bin/python
-.PHONY: help roboscenario run setup check describe generate test lint
+.PHONY: help roboscenario run foreground stop setup check describe generate test lint kitchen-view kitchen-preview household-robots
 help:
-	@printf '%s\n' 'make run        Open RoboScenario; first setup is automatic' 'make setup      Prepare the local app without starting it' 'make check      Show the local workspace' 'make describe   Show the supported programmed task' 'make generate   Generate a small batch directly (no browser)' 'make test lint  Development checks (install dev extras first)' 'PORT=8766 ARGS="--no-browser"'
+	@printf '%s\n' 'make run             Open RoboScenario in the background' 'make foreground      Run with live server logs and Ctrl+C to stop' 'make stop            Stop the managed background server' 'make kitchen-view    Open the stocked kitchen in a desktop MuJoCo window' 'make kitchen-preview Render the stocked kitchen to PNGs' 'make setup           Prepare the local app without starting it' 'make check           Show the local workspace' 'make describe        Show the supported programmed task' 'make generate        Generate a small batch directly (no browser)' 'make test lint       Development checks (install dev extras first)' 'PORT=8766 ARGS="--no-browser"'
 roboscenario run:
+	./roboscenario --background --port "$(PORT)" $(ARGS)
+foreground:
 	./roboscenario --port "$(PORT)" $(ARGS)
+stop:
+	./roboscenario --stop --port "$(PORT)" $(ARGS)
+kitchen-view:
+	bash scripts/open-stocked-kitchen.sh desktop $(ARGS)
+kitchen-preview:
+	bash scripts/open-stocked-kitchen.sh render --output runs/stocked-kitchen-$$(date -u +%Y%m%dT%H%M%S)-$$$$ $(ARGS)
+household-robots:
+	MUJOCO_GL=disable bash scripts/check-household-assets.sh audit --output runs/household-robots-$$(date -u +%Y%m%dT%H%M%S)-$$$$ $(ARGS)
 setup check:
 	./roboscenario --check $(ARGS)
 describe:

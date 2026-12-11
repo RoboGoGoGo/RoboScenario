@@ -1,0 +1,61 @@
+{
+  "schema": "roboscenario-laundry-pbr-release-v1",
+  "native_backend": "mujoco-4.1.0",
+  "scene_sha256": "e96fd5413d18c3e1d366c73b47ead791376fe2da4a967f6c6b3b2068fb1954df",
+  "native_model_sha256": "58ed5d702f7fd625df73113c5c81af4814b2a98e5434e43ca894b0ecaafa3c5a",
+  "manual_native_model_sha256": "3ab7b75f2ed612c7cbf8571c95bd2dad34b023ddb49a079f3f3bfa9869ecce1d",
+  "parent_optical_release_sha256": "663234f2c7cd9f4f9302fcd6a5cbde25867065076348e50121008fa189897fa8",
+  "parent_manual_release_sha256": "68c2e35bb46d375e11c13f99b6093d18c54d50323d4ae332f69100765f587efe",
+  "implementation_sha256": {
+    "src/roboscenario/laundry_pbr_release.py": "4f2f1d408cb536937d1dcf780c61d7550addc463e2c56de6fdfc6d547ce7f46c",
+    "src/roboscenario/laundry_pbr_view.py": "c3ab308745eb514079ca29fb1c28bba1eadf9bc7524210a514ba1c64c770e635",
+    "src/roboscenario/laundry_pbr_manual.py": "b6bbe5e24aa7ed63e79c1c62d1d594de3a52b9ec2cdd73952004950cc61f4894",
+    "src/roboscenario/laundry_pbr_web.py": "54738cf1f98d2d08537cbc2174560e0553b5351755d8ac034c163b727e9122a9",
+    "src/roboscenario/native_pose.py": "7d8983137e3e1b1d3e71b79503f90ced1782e5bd458ced28033ad3256dc53795",
+    "src/roboscenario/native_projection.py": "5fbc4b9ef8e9d69c07d9617b3f907ef857d4a087e209e311c7a4e5cf97683d18",
+    "src/roboscenario/workspace-pbr.js": "52e8905aa049541e00dd1c454f59969e21bf416bfb50cb0f480bd248baca7951",
+    "src/roboscenario/laundry-pbr-web.js": "690e35f5f9bd68545555c108be60a446fed87daaca82c5f9c1398d411ced1667",
+    "src/roboscenario/laundry-web.js": "525d222ac0c8436def51522d58bb9fb94ceb5cc00a21a1a601d4a2dd777f1ff3",
+    "src/roboscenario/laundry-web.html": "4e654ca9723e2001033770e8737766491a2782490ad7bc78c03daf325114c3cd",
+    "src/roboscenario/laundry-rover-web.js": "a0c6893f551389cf53aff305bd796cbf9d8aa260f5ad590e3f8aa41982612d8f",
+    "scripts/open-laundry-pbr.sh": "2996401619f4400e187b0b40005333bb845372c4db242b98ebfbf0a029960d42",
+    "scripts/open-laundry-pbr-manual.sh": "26d1cbe0fcf3cab2240f0c89b0473a1eade27a70769157b8d6c8e80e64138aa1"
+  },
+  "artifact": {
+    "path": "runs/native-pbr-laundry-finishes-v2/scene",
+    "manifest_sha256": "ea720238d9b111e68fe8056b9ee2d6125bf02d2639b2bbf6daa286f3fc1dc7bb",
+    "qualification_sha256": "fd26d5f5940f67f1293fee55fe5f60843809a4831e5d00b50e229fc281d09bbe",
+    "validation_sha256": "09fc7735fd2d7666e2ca7d0a2078934be589c50400db62cc9708ac0b0d7e07bc"
+  },
+  "evidence": {
+    "robot_native": {
+      "path": "runs/laundry-pbr-coupled-native-v2/qualification.json",
+      "sha256": "831110a83803c2c94ff163c436809ed3cc80cbd298c66bd3e007823434e473fa"
+    },
+    "manual_native": {
+      "path": "runs/laundry-pbr-manual-native-v3/qualification.json",
+      "sha256": "b5e071f493cb58c7cfa362b4cdf84bdb573129c7895bec0da84c2dfee64b3cf0"
+    },
+    "browser": {
+      "path": "runs/laundry-pbr-workspace-browser-v4/evidence.json",
+      "sha256": "0f915e2e698491b103c47a47e4638475c5e92820b3f5740c0e4b53c91aa7dd4b"
+    },
+    "assets_browser": {
+      "path": "runs/laundry-pbr-assets-browser-v1/result.json",
+      "sha256": "7385d1f4ea6b02dd771667dc140e67d46ba15e52dd673258e2c5f87599712f32"
+    }
+  },
+  "preview": {
+    "path": "runs/laundry-pbr-manual-native-v3/preview.json",
+    "sha256": "96ab4c1d151c285927d62cacf83eb7d7be9d0cd7148bdfa040dceb7a55db2474"
+  },
+  "source_visual_decimation": false,
+  "robot_grasp_qualified": false,
+  "physical_material_calibrated": false,
+  "real_time_execution_qualified": false,
+  "flowing_water_qualified": false,
+  "sewn_garment_qualified": false,
+  "scope": "Full source visual geometry and original map resolution, authored architectural/CAD finishes, exact native preview/manual/rover observations and camera frusta, unchanged native asset/fixture controls. Other fabrics remain rigid. No robot textile grasp, wet operation, calibrated optical/material replica or real-time execution qualification.",
+  "recording": false,
+  "generated_episodes": 0
+}

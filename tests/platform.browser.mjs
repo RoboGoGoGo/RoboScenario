@@ -42,7 +42,7 @@ try {
   const registry = await get("/api/components");
   assert.equal(registry.components.length, 70);
   assert.equal(registry.providers.length, 2);
-  await page.goto(base);
+  await page.goto(base + "/lab");
   await page.locator("#recipe").selectOption("example-reach-sort-push");
   await page.waitForFunction(
     () => document.querySelector("#component-status").dataset.valid === "true",
@@ -91,7 +91,7 @@ try {
       .click();
     await page.waitForURL(/\?run=/);
     preview = new URL(page.url()).searchParams.get("run");
-  } else await page.goto(base + "/?run=" + preview);
+  } else await page.goto(base + "/lab?run=" + preview + "#workspace-area");
   await finished(preview);
   await page.waitForFunction(
     () => document.querySelector("#scene-camera").naturalWidth === 512,
@@ -105,7 +105,7 @@ try {
       preview,
     );
     run = new URL(page.url()).searchParams.get("run");
-  } else await page.goto(base + "/?run=" + run);
+  } else await page.goto(base + "/lab?run=" + run);
   const job = await finished(run);
   assert.equal(job.summary.successful, 2, job.log);
   assert.equal(job.summary.errors, 0);

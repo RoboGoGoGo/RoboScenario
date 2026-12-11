@@ -1,5 +1,25 @@
 include roboscenario Makefile
 recursive-include scripts *.py
+recursive-include src/roboscenario/textures *.png
+recursive-include src/roboscenario/layouts *.json
+recursive-include src/roboscenario/assets/room_detail *.obj *.png *.json *.xml
+recursive-include src/roboscenario/assets/material_detail *.png *.json
+include scripts/open-stocked-kitchen.sh scripts/open-laundry-room.sh
+include scripts/open-laundry-latched.sh scripts/open-laundry-robot.sh scripts/open-bedroom-robot.sh
+include scripts/open-laundry-optics.sh
+include scripts/open-laundry-pbr.sh
+include scripts/open-laundry-pbr-manual.sh
+include scripts/open-bedroom-pbr.sh
+include scripts/open-bedroom-pbr-manual.sh
+include scripts/open-living-pbr.sh
+include scripts/open-living-pbr-manual.sh
+include scripts/open-bedroom.sh scripts/open-living-room.sh
+include scripts/open-material-physics.sh
+include scripts/prepare-detail-renderer.sh
+include scripts/render-room-lighting.sh
+include scripts/prepare-motion-planner.sh
+include scripts/run-household-robot.sh
+include scripts/check-household-assets.sh
 recursive-include examples *.json
 recursive-include docs *.md *.json
 include tests/browser.mjs

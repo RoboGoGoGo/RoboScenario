@@ -35,10 +35,10 @@ async function finished(id) {
   throw Error("Native setup/generation exceeded test budget");
 }
 try {
-  await page.goto(base);
+  await page.goto(base + "/lab");
   assert.equal(
     (await get("/api/app")).api_revision,
-    "roboscenario-platform-v1",
+    "roboscenario-platform-v7",
   );
   await page.waitForFunction(
     () =>
@@ -154,6 +154,7 @@ try {
     .click();
   await (await bundlePromise).saveAs(out + "/dataset.zip");
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Workcell", exact: true }).click();
   await page.getByRole("tab", { name: "Scene", exact: true }).click();
   assert(
     await page.evaluate(

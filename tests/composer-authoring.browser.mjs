@@ -19,7 +19,7 @@ const p = await b.newPage({ viewport: { width: 1440, height: 1050 } });
 const errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
 try {
-  await p.goto(base);
+  await p.goto(base + "/lab");
   await p.waitForFunction(
     () =>
       document.querySelector("#composer-validation")?.dataset.valid === "true",

@@ -1,0 +1,119 @@
+{
+  "source": "Poly Haven",
+  "asset": "multi_cleaner_bottle",
+  "source_url": "https://polyhaven.com/a/multi_cleaner_bottle",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "James Ray Cock": "All"
+  },
+  "bounds_m": [
+    0.08847218751907349,
+    0.089751485735178,
+    0.22856293622158105
+  ],
+  "origin_shift_m": [
+    4.842877388000488e-08,
+    -1.041032373904488e-05,
+    -3.479058946276952e-11
+  ],
+  "parts": [
+    {
+      "mesh": "part-00.obj",
+      "texture": "part-00-color.png",
+      "normal_texture": "part-00-normal.png",
+      "metallic_roughness_texture": "part-00-metallic-roughness.png",
+      "source_material": "multi_cleaner_bottle",
+      "source_alpha_mode": null,
+      "source_node": "multi_cleaner_bottle_sticker",
+      "source_node_origin_m": [
+        -4.842877388000488e-08,
+        1.041032373904488e-05,
+        3.479058946276952e-11
+      ],
+      "vertices": 794,
+      "faces": 1380
+    },
+    {
+      "mesh": "part-01.obj",
+      "texture": "part-00-color.png",
+      "normal_texture": "part-00-normal.png",
+      "metallic_roughness_texture": "part-00-metallic-roughness.png",
+      "source_material": "multi_cleaner_bottle",
+      "source_alpha_mode": null,
+      "source_node": "multi_cleaner_bottle",
+      "source_node_origin_m": [
+        -4.842877388000488e-08,
+        1.041032373904488e-05,
+        3.479058946276952e-11
+      ],
+      "vertices": 3209,
+      "faces": 5412
+    }
+  ],
+  "geometry_decimated": false,
+  "collision_meshes": [
+    "contact-00.obj",
+    "contact-01.obj",
+    "contact-02.obj",
+    "contact-03.obj",
+    "contact-04.obj",
+    "contact-05.obj",
+    "contact-06.obj",
+    "contact-07.obj",
+    "contact-08.obj",
+    "contact-09.obj",
+    "contact-10.obj",
+    "contact-11.obj",
+    "contact-12.obj",
+    "contact-13.obj"
+  ],
+  "collision_volume_m3": [
+    2.4932645685013687e-05,
+    0.0002957170261269346,
+    0.0001961678150221071,
+    0.0001415630471996933,
+    7.996002416051167e-05,
+    8.350160334021568e-05,
+    0.0001063467141788974,
+    6.207128168175637e-05,
+    4.143933131118077e-05,
+    3.388216734276771e-05,
+    4.4747997089869224e-05,
+    0.00010060421927321956,
+    5.320417384837916e-05,
+    1.9665624535527805e-05
+  ],
+  "collision_method": "CoACD",
+  "collision_threshold": 0.025,
+  "collision_hull_limit": 32,
+  "sources": {
+    "multi_cleaner_bottle.gltf": "c6739bf5641a9f62c502493ca5233913f903422c8f36f913c303faf713ea5aa9",
+    "textures/multi_cleaner_bottle_arm_4k.jpg": "900ccd0e03dd5697968e5e5ecb4fb031dce615e2c4a53ff7d17be6b776b8ea58",
+    "multi_cleaner_bottle.bin": "2163efdc37de9a825cede4b579563db12e5c6b0ef2fc8afab063a4540e98eceb",
+    "textures/multi_cleaner_bottle_nor_gl_4k.jpg": "074b732e339046e74d0a0b1cfd70649d43722379b5481efc1156ca88f1ebe5ce",
+    "textures/multi_cleaner_bottle_diff_4k.jpg": "19717deff9e1d00c986b37dc110fc3f6014754c41c01b6ab9305a1cf5841881c"
+  },
+  "files": {
+    "contact-13.obj": "e17797fdd6024d66490b1d2a55aa6d803ad5371e6b3085da2a4c372c11c18454",
+    "contact-11.obj": "4b3130b6009f0f3c3d6756843485d690fc20c5a9fa775946ae37a2bdd28b5075",
+    "contact-04.obj": "63fad4ee8bf97cbe84ca69cab720296cf47501034b51b5add8d27dc3bad41860",
+    "contact-01.obj": "6338c0bd3c9e4425657c472ec7d6bd845c4a598fa4232766aa731940e5a5ca5c",
+    "contact-12.obj": "9e86350cc18fa13b3a1610f6c4e69cc487832386806a1dc5c3590e7f78452168",
+    "contact-09.obj": "caf4f6606454f350a4f91afcf830a094928153f1959627a3dfdff4b7bc689c1a",
+    "source-layout.json": "c6739bf5641a9f62c502493ca5233913f903422c8f36f913c303faf713ea5aa9",
+    "part-00-normal.png": "82dead627e8aa83179ceaef7ece312dcaa190dc717294183e74656544bdbcfe4",
+    "contact-05.obj": "9b92808d6ec29281c0bf8521cf95b631078ac440707fda85ab487189aa6da310",
+    "contact-02.obj": "c36596bbd58bc570ea2b046af74a912c19eea66aecf071d6ff2ff73dbfc2517c",
+    "contact-06.obj": "255b1bb99b483c6acddb1174954df0db3bbf8d4b5d092f6aca2afee5e9e39e9a",
+    "contact-00.obj": "9f1898e11c5f737dc15e09b5dd322dfade150bc78804b58ee2a26a969ca6fc7d",
+    "contact-10.obj": "03a6d1ed3c9631aa1f5dcee512da8f212aac12e625436696e80092c27db329ca",
+    "contact-08.obj": "1e9aee1b3be2d75451071532b81bf2a06ed8d3bb7cb6396caebbd685a0019add",
+    "part-01.obj": "154e47250e5154b5fc851f899f64b07858628389dd0b7ef89e421bc608415ffc",
+    "part-00.obj": "f1154894f331010bb38690bc2313fa1d88b39c0f55a6780dbdfa2a5ae85f1fc8",
+    "part-00-metallic-roughness.png": "c7ffd969b234306e5452106d3d559f9f8271ccd3d1ed3e458e69a7222e372ea8",
+    "contact-03.obj": "8c004c4ea6a1e27d2ff257f7dd8f81813eddb997c81153bcc6d525c373cafd08",
+    "contact-07.obj": "99a8521ff3592538b58f40af400b0bd5b3c72432c484b5d6dabe2e7eb4e6272b",
+    "part-00-color.png": "457d8950deb52d5ff999350ab58a4449706612ba7e1f26a7e5ba6631795a63dd"
+  }
+}

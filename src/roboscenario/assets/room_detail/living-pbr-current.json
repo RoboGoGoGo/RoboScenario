@@ -1,0 +1,88 @@
+{
+  "schema": "roboscenario-living-pbr-release-v1",
+  "native_backend": "mujoco-3.3.1",
+  "scene_sha256": "c3174a89d2be1691e3a45928c7e19182d84e71238a68f1090d8d01780359b2aa",
+  "native_model_sha256": "11e29b695fc334c34e79d1cacb02245dbc169bf33e081bc9686e5939b039c91e",
+  "manual_native_model_sha256": "88ec60dc4d3da759e5bfe6a659d9c46642a1f736ae7fee27f64f8903d74f81d8",
+  "implementation_sha256": {
+    "src/roboscenario/living_pbr_release.py": "9b2a4311e6d081958900c5a7d83bd09dec9fb02134d7267a3289cbcb9052f40a",
+    "src/roboscenario/living_pbr_view.py": "9459fa85bbc152942bcc7c4bc3ddb85a11045b7d3d395df1e4655dd3ccb68223",
+    "src/roboscenario/living_pbr_manual.py": "5315b7035911bc824835b503244a863b8b838be1dc3a97fcdb7b644e2f566e94",
+    "src/roboscenario/living_pbr_runtime.py": "617e54f09406938d3632186e7c013b98a7255ec6321db3bdd00b40996602e887",
+    "src/roboscenario/living_pbr_web.py": "934ebb916b9cea63609510913454d048e0c6ae3f15d340e0e45f470071d4c8d2",
+    "src/roboscenario/native_pose.py": "7d8983137e3e1b1d3e71b79503f90ced1782e5bd458ced28033ad3256dc53795",
+    "src/roboscenario/native_projection_331.py": "d5206cbe37804a3d4a48b7bb325e79190d85a1374b7c6f6a20b47f03715e8d98",
+    "src/roboscenario/native_named_binding.py": "c850eaea3363f3ff551049fd2a36ec3a78cb6047765c3e6945a9af2b19ee8b02",
+    "src/roboscenario/household_live.py": "04f71dc485e975bc74168e7f26b71df9f57f5a030cf487b3fec9143b05fdb1a2",
+    "src/roboscenario/household_live_actions.py": "fd11d4518dbf2ce0917bfea8801912b2dd267e4e47d279b580c2ef0815b74a6a",
+    "src/roboscenario/mesh_live_grasp.py": "dfac1481a5ccadb8e62c6d35cf0f3c8e30514acd2e34d01eb076d89328c64bc1",
+    "src/roboscenario/native_mesh_grasp.py": "dcef9497cf37ff81e8449c2ee2d6327d1f71ac253655b5d4f0d03657cc19910e",
+    "src/roboscenario/household_mobile_navigation.py": "8e669a075cbcdcb549d0a691bb729eed4d332414b2d37197eaad2ce8519add40",
+    "src/roboscenario/household_mobile_env.py": "905e908c5e05d6afecf4e4edbc9469a5e371f59f69e120805f4400d1b66aa710",
+    "src/roboscenario/household_cameras.py": "038b80cd66e889b16562174cc0d762a0c40416ea1c168a0aa93309b490700ac8",
+    "src/roboscenario/scanned_room_detail.py": "abc6f5fc6a111020ff739df10adbf93938e290f9efdebf3f39ba0e3ee77b53d0",
+    "src/roboscenario/source_pillow_detail.py": "1ae200770459ace435e60a2d7c6091fc498d614cad3c38f1e9cfade78b02a12d",
+    "src/roboscenario/storage_scene.py": "435b6dcd59875a4a34423d817a74fc41fcab9dc55805aa5cac29dba5369d081c",
+    "src/roboscenario/domestic.py": "aa0f01f24db9b581c7176360c45bd67f0db10749a3f1e067fffafd6cf8f6ba05",
+    "src/roboscenario/workspace-pbr.js": "52e8905aa049541e00dd1c454f59969e21bf416bfb50cb0f480bd248baca7951",
+    "src/roboscenario/workspace-native-bindings.js": "64faef7a7a020562024777d56cd764eb805e5432f65dc86be9fd88bc571bb251",
+    "src/roboscenario/workspace-gpu-queue.js": "5d01160267ba3f0b64b09730bf20cf0e3ce9a31e1f3603ebce3298d75b121da0",
+    "src/roboscenario/living-pbr-web.js": "513fb56aaca9894be3654b4031ba67c75b4f47c8c066474e28d5df2fe0f5aabb",
+    "src/roboscenario/laundry-web.js": "525d222ac0c8436def51522d58bb9fb94ceb5cc00a21a1a601d4a2dd777f1ff3",
+    "src/roboscenario/laundry-web.html": "4e654ca9723e2001033770e8737766491a2782490ad7bc78c03daf325114c3cd",
+    "src/roboscenario/laundry-rover-web.js": "a0c6893f551389cf53aff305bd796cbf9d8aa260f5ad590e3f8aa41982612d8f",
+    "src/roboscenario/native_switch_web.py": "3f520ddbad776b7420f97645c6bf6a253dcd17caf6af1a42e6a49d9cf6fb088f",
+    "src/roboscenario/workspace-native-switches.js": "4be553424f9f31d7fab6316e105d2816608738aa8bc89f318960302ac3e50a12",
+    "src/roboscenario/native-switches-web.js": "af95e71f249ff1dc393450c2d9646b9904babdf1a66c36bacc6312e7d5b311e1",
+    "scripts/open-living-pbr.sh": "9a41dab76262fe0d686c6537b4f3c4e90619a2b2bcc5d3646d397def995261d5",
+    "scripts/open-living-pbr-manual.sh": "f59ae6cd97f492b59f2a882c1f2372d6bb8bb3824f055315dda890ce53a74a25"
+  },
+  "artifact": {
+    "path": "runs/native-pbr-living-architecture-tangent-v1/scene",
+    "manifest_sha256": "6dd60795a2071f016dd1d1d87cf12bf4fdd04c8a7fe96f8b6671cc3dae8ad6e4",
+    "qualification_sha256": "c4de0b5ac6b726a0021c07787edd29915fcc51d1a856fdb53d3e73d3e3e3b1be",
+    "validation_sha256": "57fe1241ed112a5468fff54b391b384e07b2f8bd2f46dcc17c353ade2250eb9a"
+  },
+  "evidence": {
+    "robot_native": {
+      "path": "runs/living-pbr-observations-native-v2/qualification.json",
+      "sha256": "85c50edb39f35dce5b5c1c6574cac3aefe881c6077bb8917995bd87106e46d39"
+    },
+    "manual_native": {
+      "path": "runs/living-pbr-manual-native-v3/qualification.json",
+      "sha256": "ea2bf5fe852e7bf3e07b535e9375769aa06a496ceda81c06e197c67cbd28bb7c"
+    },
+    "browser": {
+      "path": "runs/living-pbr-workspace-browser-v2/evidence.json",
+      "sha256": "e184def8c2333b4e720b9e334a2faac7d74f21ae5f57b7244e49fbd290030d20"
+    },
+    "assets_browser": {
+      "path": "runs/living-pbr-assets-browser-v1/result.json",
+      "sha256": "d988f41310e73155448746d8b4065a0bd1bbbbc884b5da6169e7d6c73405d123"
+    },
+    "switch_browser": {
+      "path": "runs/living-native-switches-browser-v3/result.json",
+      "sha256": "92402391aa31ee8fc2510d177b8f12f6762d6284ff2543144f818cdfc91a0637"
+    },
+    "grasp_browser": {
+      "path": "runs/living-pbr-grasp-browser-v1/result.json",
+      "sha256": "cad4409898d77bf93a8490dbd536ffa8175b8e125df773b0b7afb1ca363e824c"
+    }
+  },
+  "preview": {
+    "path": "runs/living-pbr-manual-native-v3/preview.json",
+    "sha256": "b48db12dc6493708ae9471c216075c53db72c18169e92bcc84195ff232f34c9b"
+  },
+  "switch_visuals": {
+    "path": "runs/living-native-switch-visuals-v2/qualification.json",
+    "sha256": "baa5fc46fa3a33ff5506a194587a5128937a49bb10aa3ed967afae1f8e42aba0"
+  },
+  "source_visual_decimation": false,
+  "physical_material_calibrated": false,
+  "asynchronous_wall_timing_trajectory_parity_qualified": false,
+  "deformable_plush_qualified": false,
+  "real_time_execution_qualified": false,
+  "scope": "Full source scans and native geometry with original map resolution, authored 4K wood/plaster, original MuJoCo 3.3.1 physical controllers and contacts. Native matched camera sample, full manual asset sweep, actual lamp/TV visuals and toy-car unsupported grasp/release checked. Existing three scanned rigid toy grasp choices retained; this release does not establish all-asset robot grasping, deformable plush, real-time execution, measured optics/materials or asynchronous trajectory parity.",
+  "recording": false,
+  "generated_episodes": 0
+}

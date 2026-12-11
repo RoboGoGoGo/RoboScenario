@@ -1,0 +1,15 @@
+{
+  "schema": "roboscenario-kitchen-suite-v1",
+  "tasks": ["OpenDrawer", "TurnOnMicrowave", "RoboScenarioStoreToolAndShutDrawer"],
+  "robots": ["PandaOmron", "GR1FloatingBody"],
+  "training_rooms": [
+    {"name": "moved-dining", "layout": 11, "style": 23,
+     "group_transforms": [{"group": "dining_group", "translation_m": [0.18, 0.12], "yaw_deg": 8}]}
+  ],
+  "evaluation_rooms": [
+    {"name": "rotated-island", "layout": 23, "style": 38,
+     "group_transforms": [{"group": "island_group", "translation_m": [-0.22, 0.16], "yaw_deg": -8}]}
+  ],
+  "seeds": [23],
+  "camera_size": 128
+}

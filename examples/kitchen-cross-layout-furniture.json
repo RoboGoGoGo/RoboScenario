@@ -1,0 +1,17 @@
+{
+  "schema": "roboscenario-kitchen-suite-v1",
+  "tasks": ["OpenDrawer", "TurnOnMicrowave", "RoboScenarioFetchToolAndShutDrawer"],
+  "robots": ["PandaOmron", "GR1FloatingBody"],
+  "training_rooms": [
+    {"name": "galley-with-dining", "layout": 18, "style": 41,
+     "group_imports": [{"source_layout": 11, "source_group": "dining_group", "name": "dining_niche",
+                        "position_m": [1.205, -5.70], "yaw_deg": 90}]}
+  ],
+  "evaluation_rooms": [
+    {"name": "island-with-dining", "layout": 23, "style": 38,
+     "group_imports": [{"source_layout": 11, "source_group": "dining_group", "name": "dining_niche",
+                        "position_m": [0.80, -4.65], "yaw_deg": 90}]}
+  ],
+  "seeds": [29],
+  "camera_size": 96
+}

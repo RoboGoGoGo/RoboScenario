@@ -156,9 +156,11 @@ Current [live qualification record](live-qualification.json), checked on
   RoboScenario's wheel and source archive build successfully.
 
 Run the opt-in `tests/live.browser.mjs` with a disposable RoboScenario workspace
-and the built RoboGoGoGo static reference server, using `ROBOSCENARIO_TEST_URL`
-and `ROBOGOGOGO_REFERENCE_URL`. It needs the maintainer's Playwright/browser tools;
-users launch the app without Node. The native test command below remains valid.
+using `ROBOSCENARIO_TEST_URL`. It checks native generation and the shared
+Kitchen and Workcell shell. For a read-only desktop and phone check, use
+`tests/workspace-layout.browser.mjs` against a running workspace. It inspects a
+saved generation run when one is available and does not start a simulation.
+Both need Playwright. Users can launch the app without Node.
 
 Browser generation targets native 20 Hz control pacing for watchability; slower
 hardware may lag. JPEG preview updates are throttled (up to roughly 8 Hz at the

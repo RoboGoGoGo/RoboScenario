@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Kitchen · RoboScenario</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/assets/design/base.css">
+    <link rel="stylesheet" href="/assets/kitchen-web.css">
+    <script src="/assets/kitchen-web.js?v=5" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/" aria-label="RoboScenario home">Robo<span>Scenario</span></a>
+      <nav aria-label="Application">
+        <a href="/">Home</a>
+        <select id="room-switch" class="room-switch" aria-label="Room"><option value="kitchen" selected>Kitchen</option><option value="laundry">Laundry</option><option value="living-room">Living room</option><option value="bedroom">Bedroom</option></select>
+      </nav>
+      <span class="local">Local workspace</span>
+      <button id="fullscreen" class="quiet-button fullscreen" type="button" hidden>
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M6 2H2v4m8-4h4v4m0 4v4h-4m-8-4v4h4"/>
+        </svg>
+        <span id="fullscreen-label">Full screen</span>
+      </button>
+    </header>
+    <main>
+      <p id="notice" class="notice" role="alert" hidden></p>
+      <section class="workspace" id="studio" aria-labelledby="room-name" hidden>
+        <section class="gallery" id="room-gallery" aria-labelledby="room-name">
+          <div class="scene-heading">
+            <h1 id="room-name">Cedar &amp; Sage</h1>
+            <span class="scene-meta"><span id="footprint"></span><span class="chip">Native MuJoCo</span></span>
+          </div>
+          <div id="camera-choices" class="camera-choices" role="group" aria-label="Kitchen camera views"></div>
+          <figure>
+            <div class="stage">
+              <div class="image-frame" id="observer-frame">
+                <img id="view-image" alt="" hidden>
+                <span id="object-pin" class="object-pin" aria-hidden="true" hidden><span id="object-pin-label"></span></span>
+              </div>
+              <p id="view-empty" class="empty">Run a scene check to generate the first native camera views.</p>
+              <div class="image-frame interaction-frame" id="interaction-frame" hidden>
+                <img id="drawer-image" alt="Live native view of the selected fixture">
+                <button id="drawer-handle" type="button" aria-label="Drag the fixture handle" title="Drag the fixture handle" hidden></button>
+                <span id="live-object-pin" class="object-pin" aria-hidden="true" hidden></span>
+              </div>
+              <p id="drawer-empty" class="empty" hidden>Starting the native simulator…</p>
+            </div>
+            <figcaption>
+              <span id="view-label">Room overview</span>
+              <a id="view-download" href="#" target="_blank" rel="noopener" hidden>Open full size ↗</a>
+            </figcaption>
+          </figure>
+        </section>
+        <aside class="inspector" aria-label="Scene inspector">
+          <div class="inspector-tabs" role="tablist" aria-label="Inspector panels">
+            <button id="assets-tab" type="button" role="tab" aria-selected="true" aria-controls="inventory">Assets</button>
+            <button id="check-tab" type="button" role="tab" aria-selected="false" aria-controls="scene-testing" tabindex="-1">Scene check</button>
+          </div>
+          <section id="inventory" class="inventory" role="tabpanel" aria-labelledby="assets-tab" tabindex="0">
+            <div class="inventory-head">
+              <div class="inventory-title">
+                <h2>Scene assets</h2>
+                <span class="asset-count" aria-live="polite"><span id="object-count">—</span> objects · <span id="type-count">—</span> types</span>
+              </div>
+              <label class="sr-only" for="object-search">Find an asset</label>
+              <input id="object-search" type="search" placeholder="Search assets">
+              <label class="sr-only" for="zone-choices">Filter by camera view or kitchen station</label>
+              <select id="zone-choices"></select>
+            </div>
+            <div class="asset-scroll">
+              <details class="fixture-group" id="fixture-group">
+                <summary>Fixtures <span id="fixture-count" class="asset-count"></span></summary>
+                <ul id="fixture-list" class="object-list" aria-label="Kitchen fixtures"></ul>
+              </details>
+              <ul id="object-list" class="object-list" aria-label="Kitchen assets"></ul>
+              <p id="no-objects" hidden>No loose objects match these filters.</p>
+            </div>
+            <section id="object-detail" class="object-detail" aria-labelledby="detail-name" hidden>
+              <div class="detail-heading">
+                <h3 id="detail-name"></h3>
+                <button id="clear-selection" class="quiet-button" type="button" aria-label="Clear asset selection">×</button>
+              </div>
+              <p id="detail-location"></p>
+              <div class="item-actions">
+                <button id="show-location" class="quiet-button" type="button">Show in scene</button>
+                <button id="start-drawer" class="quiet-button" type="button" hidden>Start live view</button>
+                <button id="asset-pick" class="quiet-button item-primary" type="button" hidden>Pick up</button>
+                <button id="asset-place" class="quiet-button item-primary" type="button" hidden>Place</button>
+                <button id="asset-drop" class="quiet-button" type="button" hidden>Drop</button>
+                <button id="asset-gate" class="quiet-button item-primary" type="button" hidden></button>
+                <button id="fixture-open" class="quiet-button item-primary" type="button" hidden>Open</button>
+                <button id="fixture-close" class="quiet-button" type="button" hidden>Close</button>
+              </div>
+              <div class="item-actions" id="aim-pad" hidden aria-label="Move held item" role="group">
+                <button class="quiet-button" type="button" data-nudge="-1,0" aria-label="Move left">←</button>
+                <button class="quiet-button" type="button" data-nudge="0,-1" aria-label="Move away">↑</button>
+                <button class="quiet-button" type="button" data-nudge="0,1" aria-label="Move closer">↓</button>
+                <button class="quiet-button" type="button" data-nudge="1,0" aria-label="Move right">→</button>
+              </div>
+              <div id="drawer-controls" hidden>
+                <label class="sr-only" for="drawer-travel">Opening</label>
+                <input id="drawer-travel" type="range" min="0" max="100" value="0">
+                <output id="drawer-reading">0% open</output>
+              </div>
+            </section>
+            <div class="live-tools" id="live-tools" hidden>
+              <small id="drawer-status" role="status"></small>
+              <button class="quiet-button" id="stop-drawer" type="button" hidden>End live view</button>
+            </div>
+          </section>
+          <section class="audit" id="scene-testing" role="tabpanel" aria-labelledby="check-tab" tabindex="0" hidden>
+            <h2>Test the scene</h2>
+            <p>Reset the kitchen in MuJoCo to check object support, appliance visibility and sampled door paths.</p>
+            <form id="scene-check">
+              <label for="scene-seed">Scene seed</label>
+              <select id="scene-seed" aria-describedby="seed-note"></select>
+              <small id="seed-note">Changes small variations in the object placement.</small>
+              <button id="run-check" type="submit">Run scene check <span aria-hidden="true">→</span></button>
+            </form>
+            <div id="check-status" class="check-status" role="status" aria-live="polite">
+              <span class="status-tag" id="status-tag">Ready</span>
+              <p id="check-message">Choose a seed to run a fresh check.</p>
+              <button id="stop-check" type="button" class="quiet-button" hidden>Stop check</button>
+              <a id="check-receipt" class="quiet-link" href="#" download="scene-check.json" hidden>Download scene report</a>
+              <a id="check-log" class="quiet-link" href="#" target="_blank" rel="noopener" hidden>Open simulator log ↗</a>
+            </div>
+            <div class="desktop">
+              <h3>Free orbit and zoom</h3>
+              <p>To open the live MuJoCo viewer, run this from the repo root.</p>
+              <code>make -C modules/roboscenario kitchen-view</code>
+            </div>
+          </section>
+        </aside>
+      </section>
+    </main>
+  </body>
+</html>

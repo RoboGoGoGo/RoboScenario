@@ -1,14 +1,10 @@
-// Explicitly enabled real native camera/generation and cross-app design check.
+// Explicitly enabled real native camera/generation and shared workspace design check.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 const base = process.env.ROBOSCENARIO_TEST_URL,
-  reference = process.env.ROBOGOGOGO_REFERENCE_URL,
   output = process.env.ROBOSCENARIO_TEST_OUTPUT || "runs/live-browser-checks";
-assert(
-  base && reference,
-  "Set disposable RoboScenario and built RoboGoGoGo reference URLs",
-);
+assert(base, "Set a disposable RoboScenario URL");
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
   headless: true,
@@ -43,16 +39,13 @@ const theme = () => {
   return {
     palette: Object.fromEntries(
       [
-        "--canvas",
-        "--surface-0",
-        "--surface-1",
-        "--surface-2",
-        "--stroke",
-        "--text",
-        "--accent",
-        "--success",
-        "--danger",
-        "--mono",
+        "--rs-paper",
+        "--rs-ink",
+        "--rs-muted",
+        "--rs-border",
+        "--rs-sage",
+        "--rs-sagelt",
+        "--rs-viewport",
       ].map((k) => [
         k,
         style
@@ -69,7 +62,7 @@ const theme = () => {
   };
 };
 try {
-  await page.goto(base);
+  await page.goto(base + "/lab");
   await page
     .getByRole("heading", { name: "Robot environment", exact: true })
     .waitFor();
@@ -82,7 +75,7 @@ try {
   const ref = await browser.newPage({
     viewport: { width: 1440, height: 1060 },
   });
-  await ref.goto(reference);
+  await ref.goto(base + "/kitchen");
   await ref.evaluate(async () => {
     await document.fonts.load('400 16px \"DM Sans\"');
     await document.fonts.load('400 12px \"IBM Plex Mono\"');
@@ -94,7 +87,7 @@ try {
   assert(scenarioTheme.fontLoaded);
   evidence.theme = scenarioTheme;
   evidence.checks.push(
-    "Identical shared palette/fonts and 64px header to built RoboGoGoGo",
+    "Workcell and Kitchen share their palette, fonts and header",
   );
   await page.selectOption("#recipe", "panda-red-block-lift-v1");
   assert.equal(await page.locator("#camera-size").inputValue(), "256");
@@ -197,25 +190,14 @@ try {
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page
-    .getByRole("button", { name: "Open navigation", exact: true })
-    .click();
-  await page
-    .getByRole("navigation", { name: "Application" })
+    .getByRole("navigation", { name: "Lab" })
     .getByRole("link", { name: "Runs", exact: true })
     .waitFor();
-  await page
-    .getByRole("button", { name: "Close navigation", exact: true })
-    .click();
+  assert(await page.locator("#runs").isVisible());
   assert(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
-  );
-  assert.equal(
-    await page.evaluate(
-      () => getComputedStyle(document.querySelector("header")).height,
-    ),
-    "64px",
   );
   await page.screenshot({ path: output + "/mobile.png", fullPage: true });
   evidence.checks.push(

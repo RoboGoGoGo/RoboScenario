@@ -1,0 +1,18 @@
+{
+  "asset": "phone_cord",
+  "license": "Apache-2.0",
+  "author": "RoboScenario contributors",
+  "native_runtime": "3.3.1",
+  "native_plugin": "mujoco.elasticity.cable",
+  "length_m": 0.5,
+  "radius_m": 0.0018,
+  "segments": 80,
+  "bend_pa": 10000000.0,
+  "twist_pa": 30000000.0,
+  "geometry_decimated": false,
+  "constitutive_parameters_calibrated": false,
+  "files": {
+    "model.xml": "f62a0b88d5f60c19a06b6d35bfa260561d099f86aac7e3707f41fe5c8aca6963"
+  },
+  "recipe_sha256": "9d6b73baacdf86278a78da2eedba4df5cbbcc618d2bc60350c80cb39a6b444c9"
+}

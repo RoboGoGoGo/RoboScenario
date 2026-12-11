@@ -1,0 +1,14 @@
+{
+  "schema": "roboscenario-room-layout-v1",
+  "room": "laundry",
+  "name": "Rover laundry",
+  "floor_geom": "room_floor",
+  "original_floor": {"center_m": [0, 0], "half_size_m": [2.05, 1.7]},
+  "floor": {"center_m": [1.0, -1.0], "half_size_m": [3.05, 2.7]},
+  "intended_clear_route_width_m": 1.3,
+  "minimum_turning_zone_diameter_m": 1.6,
+  "groups": [],
+  "cameras": {
+    "overview": {"position_m": [1.0, -3.5, 2.5], "target_m": [0, 0.7, 0.9], "fovy_deg": 78}
+  }
+}

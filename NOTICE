@@ -4,3 +4,78 @@ Copyright 2026 RoboGoGoGo contributors
 Uses RoboGoGoGo's native simulator and episode interfaces. Simulator dependencies
 and their robot assets retain their respective licenses. See docs/review.md for
 related research; citations do not imply inclusion of upstream generator code.
+
+Cedar & Sage uses an externally installed RoboCasa asset pack. The room layout,
+finishes, drawer pull, and stock arrangement are authored in RoboScenario. The
+imported models and textures are not bundled in the RoboScenario source tree.
+
+RoboCasa Team. RoboCasa code is published under MIT. RoboCasa lists its asset
+and dataset release under Creative Commons Attribution 4.0 International.
+https://github.com/robocasa/robocasa#license
+https://creativecommons.org/licenses/by/4.0/
+
+The scene includes LightWheel models and Objaverse 1.0 models by individual
+creators, as distributed through the installed RoboCasa pack. NVIDIA's
+published kitchen MJCF pack lists CC BY 4.0. Objaverse object licenses vary by
+model. The installed copies used for this scene were not individually matched
+to their original Objaverse listings, creators, and license records. This
+notice records upstream sources, not complete per-model attribution.
+https://robocasa.ai/docs/build/html/assets/objects.html
+https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-Manipulation-Objects-Kitchen-MJCF
+https://huggingface.co/datasets/allenai/objaverse#license
+
+See docs/kitchen-suites.md for the scene inventory and review status.
+
+The detailed live household rooms include Poly Haven furniture under CC0 1.0:
+Sofa_01 and ArmChair_01 by Kirill Sannikov, modern_coffee_table_01 by Amin.
+dining_chair_02 by James Ray Cock is the bedroom's movable desk chair.
+alarm_clock_01 is modeled/textured by James Ray Cock and rigged by Yann Kervran.
+wicker_basket_01 by Kuutti Siitonen is the laundry room's movable shelf basket.
+bleach_bottle and multi_cleaner_bottle by James Ray Cock are live laundry containers.
+Original geometry and texture maps are retained; separate CoACD contact meshes
+are derived here. Per-file hashes, source links and authors are included in
+src/roboscenario/assets/room_detail/*/manifest.json.
+https://polyhaven.com/license
+https://polyhaven.com/a/Sofa_01
+https://polyhaven.com/a/ArmChair_01
+https://polyhaven.com/a/modern_coffee_table_01
+https://polyhaven.com/a/dining_chair_02
+https://polyhaven.com/a/alarm_clock_01
+https://polyhaven.com/a/wicker_basket_01
+https://polyhaven.com/a/bleach_bottle
+https://polyhaven.com/a/multi_cleaner_bottle
+
+The optional local live-room pillows use throw_pillows_01 by Serhii Khromov,
+Poly Haven, CC0 1.0. Complete visual meshes and 4K maps are retained. Separate
+physical volume repair and convex clustering provide native rigid contacts.
+Source checksums and attribution are retained with the local candidates under
+runs/asset-candidates/room-pillows-convex-volume-v1; these are not bundled in wheels.
+https://polyhaven.com/a/throw_pillows_01
+https://polyhaven.com/license
+
+The optional local scanned-toy viewer uses four individual Google Scanned
+Objects, by Google LLC, under Creative Commons Attribution 4.0 International:
+BABY_CAR, CAR_CARRIER_TRAIN, BUILD_A_ROBOT, and
+Lovable_Huggable_Cuddly_Boutique_Teddy_Bear_Beige.
+Their original version-1 meshes and 4096x4096 textures are retained. Only the
+rigid object frame is translated. Approximate V-HACD contacts use Kevin Zakka's
+MuJoCo conversion at commit 6ff8d275cebfd5b47e49685e3cfbe64b20e49a3c.
+The upstream XML code has a separate MIT license. Preparation preserves both
+licenses, source URLs and checksums in each local candidate's manifest and
+ATTRIBUTION.txt. These optional candidates under runs/ are not bundled in wheels.
+https://creativecommons.org/licenses/by/4.0/
+https://research.google/pubs/google-scanned-objects-a-high-quality-dataset-of-3d-scanned-household-items/
+https://github.com/kevinzakka/mujoco_scanned_objects/tree/6ff8d275cebfd5b47e49685e3cfbe64b20e49a3c
+
+The 4K Terry Cloth color, normal and roughness maps are CC0 from Poly Haven.
+Photography: colormass. Processing: Rico Cilliers. Original map files and
+source checksums are retained in the material asset manifest.
+https://polyhaven.com/a/terry_cloth
+https://polyhaven.com/license
+
+The optional sewn-garment profile uses original 4K Cotton Jersey color, normal
+and roughness maps from Poly Haven under CC0. Photography: colormass.
+Processing: Rico Cilliers. The CAD cutting pattern and sewn mesh are authored
+for this project; no third-party garment geometry is redistributed.
+https://polyhaven.com/a/cotton_jersey
+https://polyhaven.com/license

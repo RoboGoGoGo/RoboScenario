@@ -1,0 +1,84 @@
+{
+  "source": "Poly Haven",
+  "asset": "bleach_bottle",
+  "source_url": "https://polyhaven.com/a/bleach_bottle",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "James Ray Cock": "All"
+  },
+  "bounds_m": [
+    0.08839113637804985,
+    0.061210893094539656,
+    0.2937394976615906
+  ],
+  "origin_shift_m": [
+    -2.7939677238464355e-08,
+    5.204170427930421e-18,
+    -1.6011823095371078e-18
+  ],
+  "parts": [
+    {
+      "mesh": "part-00.obj",
+      "texture": "part-00-color.png",
+      "normal_texture": "part-00-normal.png",
+      "metallic_roughness_texture": "part-00-metallic-roughness.png",
+      "source_material": "bleach_bottle",
+      "source_alpha_mode": null,
+      "source_node": "bleach_bottle",
+      "source_node_origin_m": [
+        2.7939677238464355e-08,
+        -5.204170427930421e-18,
+        1.6011823095371078e-18
+      ],
+      "vertices": 2563,
+      "faces": 4052
+    }
+  ],
+  "geometry_decimated": false,
+  "collision_meshes": [
+    "contact-00.obj",
+    "contact-01.obj",
+    "contact-02.obj",
+    "contact-03.obj",
+    "contact-04.obj",
+    "contact-05.obj",
+    "contact-06.obj",
+    "contact-07.obj"
+  ],
+  "collision_volume_m3": [
+    7.010973944209568e-05,
+    0.0003326067389375339,
+    1.8911492842443443e-05,
+    0.000431072723038431,
+    9.023475237909764e-05,
+    5.290857030763264e-05,
+    9.033751756001678e-05,
+    5.2979218728215514e-05
+  ],
+  "collision_method": "CoACD",
+  "collision_threshold": 0.025,
+  "collision_hull_limit": 32,
+  "sources": {
+    "bleach_bottle.gltf": "dae4ce37883a19edfa50bf2cff693a7bcae8f39ccf84abf9085394964ca3b9aa",
+    "textures/bleach_bottle_01_arm_4k.jpg": "c90b6003ad0c90c3d532ae1828703665bd11c7d2c9134d023d64d1b0c36e0d7c",
+    "textures/bleach_bottle_01_nor_gl_4k.jpg": "3cacb5b55a11bd3a7df360fecfc9b10fd15e1bb2af95537ef95a4bc99a5d71d4",
+    "textures/bleach_bottle_01_diff_4k.jpg": "629469bb898e6d867e3d59fea2eec00ca944f3250177db90fc138ae6a873af50",
+    "bleach_bottle.bin": "2b223425b640f6da3924698a5b94ed4ad31e7fef08fa9cfa0004a096b0b5727e"
+  },
+  "files": {
+    "contact-04.obj": "3734cf200437c15196daa2b5621b756588ec99eca8f57e0ebea716ba6206edfb",
+    "contact-01.obj": "982b0a812bff685449e4efd6dbdf872b8f301ad697cbea0e6e19e3e9fb84b8b5",
+    "source-layout.json": "dae4ce37883a19edfa50bf2cff693a7bcae8f39ccf84abf9085394964ca3b9aa",
+    "part-00-normal.png": "a378b7c124bd1096ecb19ef1cbdbe86fefb52210cb402110402afdf834b7d329",
+    "contact-05.obj": "bce79d6323aa35fd364c6b45c904e793f124ea8f8bd3c3926c9e3cb0f436673d",
+    "contact-02.obj": "95c436295e9bb88150b8e7b51ef3ea5593b268d0c3d32a39ea410f663d0bbb12",
+    "contact-06.obj": "1c4f896942bdc71b26e5aabc0aa95e35d8fe77474d8bf5ed100d839165823d3b",
+    "contact-00.obj": "30fa081034ac1fc6182d006bfc3d201db010b990e20ac9199eba47c31698b2ce",
+    "part-00.obj": "92546376912a6ede10587ca84b89095c5f2e5d4e468a25df5389bdce258ef751",
+    "part-00-metallic-roughness.png": "212801c21cc2878f504e5cbefd93cabf3aaf8c62dc09fc001e4a2fdef87bd9d2",
+    "contact-03.obj": "aea27390d58a8f17c00d2590c9be4a62f7d6d230f97ea6a5962bd9d95c4d1a7d",
+    "contact-07.obj": "8bbf71ca28cf9c4943b02cb92f6f9e2caf7eda230d873923ad1f06414e48c83a",
+    "part-00-color.png": "c64ddabb367bee9e2f080c1a0a328982a2418b9f631568922087b2d5a0c8d064"
+  }
+}

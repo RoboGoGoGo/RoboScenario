@@ -52,7 +52,7 @@ async function clickRun(button) {
   return new URL(page.url()).searchParams.get("run");
 }
 try {
-  await page.goto(base);
+  await page.goto(base + "/lab");
   await page.waitForFunction(
     () => document.querySelector("#recipe").options.length === 3,
   );
@@ -150,6 +150,7 @@ try {
   evidence.checks.push(
     "Live two-arm native generation and recording, both independent physical successes, final frame and URL retained after reload",
   );
+  await page.getByRole("link", { name: "Workcell", exact: true }).click();
   await page.selectOption("#recipe", "workcell-pick-place-v1");
   await page.fill("#train-count", "1");
   await page.fill("#validation-count", "1");
@@ -187,13 +188,10 @@ try {
     "Single-arm pick/transport/release completes; report served; invalid overlapping world creates no run",
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => scrollTo(0, 0));
   await page
-    .getByRole("button", { name: "Open navigation", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Close navigation", exact: true })
-    .click();
+    .getByRole("navigation", { name: "Lab" })
+    .getByRole("link", { name: "Runs", exact: true })
+    .waitFor();
   assert(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

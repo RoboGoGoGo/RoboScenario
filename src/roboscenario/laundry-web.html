@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Linen &amp; Clay · RoboScenario</title>
+    <link rel="stylesheet" href="/assets/design/base.css">
+    <link rel="stylesheet" href="/assets/kitchen-web.css">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <style>
+      .laundry-frame { width:min(100cqw,calc(100cqh * 8 / 5)); aspect-ratio:8/5; }
+      .laundry-frame.robot-recording { width:min(100cqw,calc(100cqh * 3 / 2)); aspect-ratio:3/2; }
+      .robot-recording #frame { cursor:default; }
+      #robot-controls { margin-top:1rem; border-top:1px solid var(--line, #ddd); padding-top:1rem; }
+      #robot-controls select { width:100%; }
+      #robot-links { display:flex; flex-wrap:wrap; gap:1rem; margin-top:.7rem; }
+      #frame { cursor:crosshair; }
+      #message[data-error="true"] { color:#932e1b; }
+      .live-tools { flex-wrap:wrap; }
+      .live-tools small { flex:1 1 130px; }
+      .camera-tools { display:flex; align-items:center; gap:4px; overflow:auto; padding:5px 14px; flex:none; }
+      .camera-tools > * { flex:none; white-space:nowrap; }
+      .robot-camera-choices { display:flex; gap:6px; padding:7px 14px; flex:none; }
+      .robot-camera-choices [aria-pressed="true"] { background:var(--rs-sagelt); border-color:var(--rs-sage); }
+      .room-actions { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0; }
+      .cleanup-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:9px 14px; background:var(--rs-sagelt); border-bottom:1px solid var(--rs-border); flex:none; }
+      .cleanup-toolbar > div { flex:1 1 220px; }
+      .cleanup-toolbar strong { display:block; font-size:13px; }
+      .cleanup-toolbar small { display:block; font-size:11px; color:var(--rs-muted); }
+      .cleanup-toolbar #robot-view-start { background:var(--rs-sage); color:white; }
+      @media(max-width:700px) { .cleanup-toolbar { padding:6px 8px; gap:6px; } .cleanup-toolbar > div { flex-basis:100%; } }
+      .stage.robot-cameras { grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:8px; padding:8px; }
+      .robot-cameras #frame-wrap { width:100%; height:100%; min-height:0; aspect-ratio:auto; grid-area:auto; }
+      .robot-cameras #frame { object-fit:contain; }
+      .wrist-panel { position:relative; width:100%; height:100%; min-height:0; }
+      .wrist-panel img { width:100%; height:100%; object-fit:contain; }
+      .camera-label { position:absolute; z-index:2; top:8px; left:8px; background:#18252cdd; color:white; border-radius:4px; padding:3px 7px; font-size:12px; pointer-events:none; }
+      .robot-pad { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:10px 0; }
+      .robot-pad button { min-height:42px; touch-action:none; }
+      #robot-view-controls [aria-pressed="true"] { background:var(--rs-sagelt); border-color:var(--rs-sage); }
+      .robot-live-mode #robot-controls { display:none; }
+      .robot-live-mode #frame { cursor:grab; touch-action:none; }
+      .robot-live-mode #frame:active { cursor:grabbing; }
+      .robot-live-mode.front-camera-mode #frame { cursor:default; }
+      .robot-live-mode #room-controls > p,
+      .robot-live-mode #room-controls > label,
+      .robot-live-mode #room-controls > select,
+      .robot-live-mode #room-controls > .room-actions { display:none; }
+      @media(max-width:700px) { .stage.robot-cameras { grid-template-columns:1fr 1fr; gap:5px; padding:5px; } .camera-label { top:4px; left:4px; font-size:10px; padding:2px 4px; } }
+      @media(max-width:700px) {
+        .workspace { grid-template-rows:minmax(400px,55%) minmax(220px,1fr); overflow:auto; }
+        #mobile-cleanup-controls { flex-wrap:nowrap; overflow-x:auto; align-items:flex-end; }
+        #mobile-cleanup-controls > div { display:none; }
+        #mobile-cleanup-controls > label { flex:0 0 160px; }
+        #mobile-cleanup-controls > button { flex:none; white-space:nowrap; }
+        #mobile-cleanup-controls select { min-height:30px; padding:4px 6px; font-size:12px; }
+        #room-dimensions { white-space:nowrap; font-size:10px; }
+        .inventory { overflow-y:auto; overscroll-behavior:contain; }
+        .asset-scroll { flex-shrink:0; min-height:84px; }
+        .workspace.robot-live-mode { grid-template-rows:minmax(500px,65%) minmax(220px,1fr); overflow:auto; }
+        .robot-live-mode .stage.robot-cameras { min-height:140px; }
+      }
+      .metrics { font-size:13px; }
+      .metrics div { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid var(--rs-border); }
+      .metrics dd { margin:0; font-weight:600; }
+      .scope { border-top:1px solid var(--rs-border); padding-top:10px; }
+    </style>
+  <script src="/assets/laundry-web.js?v=35" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/" aria-label="RoboScenario home">Robo<span>Scenario</span></a>
+      <nav aria-label="Application">
+        <a href="/">Home</a>
+        <select id="room-switch" class="room-switch" aria-label="Room"><option value="kitchen">Kitchen</option><option value="laundry" selected>Laundry</option><option value="living-room">Living room</option><option value="bedroom">Bedroom</option></select>
+      </nav>
+      <span class="local">Local workspace</span>
+      <button id="fullscreen" class="quiet-button fullscreen" type="button" hidden>
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 2H2v4m8-4h4v4m0 4v4h-4m-8-4v4h4"/></svg>
+        <span id="fullscreen-label">Full screen</span>
+      </button>
+    </header>
+    <main>
+      <section class="workspace" id="studio" aria-labelledby="room-name">
+        <section class="gallery" aria-labelledby="room-name">
+          <div class="scene-heading">
+            <h1 id="room-name">Linen &amp; Clay</h1>
+            <span class="scene-meta"><span id="room-progress" class="chip" hidden></span><span id="room-dimensions" class="chip"></span><span class="chip">Native MuJoCo</span></span>
+          </div>
+          <section id="mobile-cleanup-controls" class="cleanup-toolbar" aria-label="Live robot view" hidden>
+            <div><strong>Live robot</strong><small>Front + wrist cameras · external scene available · no recording</small></div>
+            <button id="robot-view-start" class="quiet-button" type="button" disabled>Enter robot view</button>
+            <button id="robot-view-stop" class="quiet-button" type="button" hidden>End robot view</button>
+            <button id="mobile-cleanup-watch" class="quiet-button" type="button" hidden>Watch example</button>
+            <button id="mobile-cleanup-result" class="quiet-button" type="button" hidden>Show result</button>
+            <button id="mobile-cleanup-back" class="quiet-button" type="button" hidden>Back to room</button>
+          </section>
+          <div id="camera-choices" class="camera-choices" role="group" aria-label="Laundry camera views"></div>
+          <div id="robot-camera-choices" class="robot-camera-choices" role="group" aria-label="Robot camera source" hidden>
+            <button id="robot-camera-front" class="quiet-button" type="button" aria-pressed="true">Rover front</button>
+            <button id="robot-camera-scene" class="quiet-button" type="button" aria-pressed="false">External scene</button>
+          </div>
+          <figure>
+            <div class="stage">
+              <div id="frame-wrap" class="image-frame laundry-frame">
+                <img id="frame" alt="Native MuJoCo view of the laundry room" hidden>
+                <span id="main-camera-label" class="camera-label" hidden>Front camera</span>
+                <span id="asset-pin" class="object-pin" aria-hidden="true" hidden></span>
+              </div>
+              <div id="wrist-panel" class="wrist-panel" hidden>
+                <span class="camera-label">Wrist camera</span>
+                <img id="wrist-frame" alt="Native camera attached to the robot wrist">
+              </div>
+              <p id="empty" class="empty">Loading saved room views…</p>
+            </div>
+            <figcaption><span id="view-label">Room overview</span><a id="view-download" href="#" target="_blank" rel="noopener" hidden>Open full size ↗</a></figcaption>
+          </figure>
+          <div class="camera-tools" role="group" aria-label="Camera controls">
+            <button class="quiet-button" data-camera="left" aria-label="Rotate left" disabled>↶</button>
+            <button class="quiet-button" data-camera="right" aria-label="Rotate right" disabled>↷</button>
+            <button class="quiet-button" data-camera="up" aria-label="Look down" disabled>↑</button>
+            <button class="quiet-button" data-camera="down" aria-label="Look up" disabled>↓</button>
+            <button class="quiet-button" data-camera="near" disabled>Zoom in</button>
+            <button class="quiet-button" data-camera="far" disabled>Zoom out</button>
+            <button id="detail-snapshot" class="quiet-button" hidden title="Path trace the current room and camera. CPU rendering takes several seconds.">Detailed snapshot</button>
+            <a id="cloth-room-link" class="quiet-button" hidden>Robot towel handling →</a>
+          </div>
+        </section>
+        <aside class="inspector" aria-label="Scene inspector">
+          <div class="inspector-tabs" role="tablist" aria-label="Inspector panels">
+            <button id="assets-tab" type="button" role="tab" aria-selected="true" aria-controls="inventory">Assets</button>
+            <button id="controls-tab" type="button" role="tab" aria-selected="false" aria-controls="room-controls" tabindex="-1">Room controls</button>
+          </div>
+          <section id="inventory" class="inventory" role="tabpanel" aria-labelledby="assets-tab" tabindex="0">
+            <div class="inventory-head">
+              <div class="inventory-title"><h2>Scene assets</h2><span class="asset-count" id="asset-count"></span></div>
+              <label class="sr-only" for="asset-search">Find an asset</label>
+              <input id="asset-search" type="search" placeholder="Search assets">
+              <label class="sr-only" for="zone-choices">Filter by camera view or laundry station</label>
+              <select id="zone-choices"></select>
+            </div>
+            <div class="asset-scroll">
+              <details class="fixture-group" id="fixture-group"><summary>Fixtures <span id="fixture-count" class="asset-count"></span></summary><ul id="fixture-list" class="object-list" aria-label="Laundry fixtures"></ul></details>
+              <ul id="asset-list" class="object-list" aria-label="Laundry assets"></ul>
+              <p id="no-assets" hidden>No assets match these filters.</p>
+            </div>
+            <section id="asset-detail" class="object-detail" aria-labelledby="asset-name" hidden>
+              <div class="detail-heading"><h3 id="asset-name"></h3><button id="clear-selection" class="quiet-button" type="button" aria-label="Clear asset selection">×</button></div>
+              <p id="asset-status"></p>
+              <p id="asset-model" class="hint" hidden aria-live="polite"></p>
+              <div class="item-actions">
+                <button id="asset-focus" class="quiet-button" type="button">Show in scene</button>
+                <button id="asset-pick" class="quiet-button item-primary" type="button" hidden>Pick up</button>
+                <button id="asset-place" class="quiet-button item-primary" type="button" hidden>Place</button>
+                <button id="asset-put-away" class="quiet-button item-primary" type="button" hidden>Put in toy chest</button>
+                <button id="asset-drop" class="quiet-button" type="button" hidden>Drop</button>
+                <button id="asset-open" class="quiet-button item-primary" type="button" hidden>Open</button>
+                <button id="asset-close" class="quiet-button" type="button" hidden>Close</button>
+                <button id="asset-robot" class="quiet-button" type="button" hidden>Try with Panda</button>
+                <button id="asset-robot-place" class="quiet-button" type="button" hidden>Robot: put in basket</button>
+                <button id="asset-robot-close" class="quiet-button" type="button" hidden>Robot: close</button>
+              </div>
+              <div id="asset-move" class="item-actions" role="group" aria-label="Move held asset" hidden>
+                <button class="quiet-button" data-nudge="-1,0" aria-label="Move left">←</button>
+                <button class="quiet-button" data-nudge="0,1" aria-label="Move away">↑</button>
+                <button class="quiet-button" data-nudge="0,-1" aria-label="Move closer">↓</button>
+                <button class="quiet-button" data-nudge="1,0" aria-label="Move right">→</button>
+              </div>
+            </section>
+          </section>
+          <section id="room-controls" class="audit" role="tabpanel" aria-labelledby="controls-tab" tabindex="0" hidden>
+            <h2>Room controls</h2>
+            <section id="robot-view-controls" aria-label="Live robot controls" hidden>
+              <h3>Robot controls</h3>
+              <p id="robot-assets-note" class="scope" hidden></p>
+              <div id="robot-grasp-controls" hidden>
+                <label for="robot-grasp-toy">Toy to grasp</label>
+                <select id="robot-grasp-toy"></select>
+                <div class="room-actions">
+                  <button id="robot-grasp" type="button" class="quiet-button">Grasp toy</button>
+                  <button id="robot-grasp-cancel" type="button" class="quiet-button" hidden>Cancel grasp</button>
+                </div>
+                <p><small>Drive near a toy, then grasp it. Watch the wrist camera to check the grip.</small></p>
+                <p id="robot-grasp-status" role="status" hidden></p>
+              </div>
+              <div class="room-actions" role="group" aria-label="Control mode">
+                <button id="robot-mode-base" type="button" class="quiet-button" aria-pressed="true">Drive base</button>
+                <button id="robot-mode-arm" type="button" class="quiet-button" aria-pressed="false">Move arm</button>
+              </div>
+              <p id="robot-keyboard-help">WASD: move · Q/E: turn · Space: gripper</p>
+              <div class="robot-pad" role="group" aria-label="Robot movement">
+                <button class="quiet-button" data-robot-key="KeyQ" aria-label="Turn left">Q ↶</button>
+                <button class="quiet-button" data-robot-key="KeyW" aria-label="Move forward">W ↑</button>
+                <button class="quiet-button" data-robot-key="KeyE" aria-label="Turn right">E ↷</button>
+                <button class="quiet-button" data-robot-key="KeyA" aria-label="Move robot left">A ←</button>
+                <button class="quiet-button" data-robot-key="KeyS" aria-label="Move back">S ↓</button>
+                <button class="quiet-button" data-robot-key="KeyD" aria-label="Move robot right">D →</button>
+              </div>
+              <div class="room-actions">
+                <button class="quiet-button" data-robot-key="KeyR" aria-label="Raise arm">R · Up</button>
+                <button class="quiet-button" data-robot-key="KeyF" aria-label="Lower arm">F · Down</button>
+                <button id="robot-gripper" class="quiet-button" type="button">Close gripper</button>
+                <button id="robot-reset" class="quiet-button" type="button">Reset robot room</button>
+              </div>
+              <div id="robot-wrist-controls" class="room-actions" hidden>
+                <button class="quiet-button" data-robot-key="KeyZ" aria-label="Roll wrist left">Z · Roll left</button>
+                <button class="quiet-button" data-robot-key="KeyC" aria-label="Roll wrist right">C · Roll right</button>
+                <button class="quiet-button" data-robot-key="KeyT" aria-label="Tilt wrist up">T · Tilt up</button>
+                <button class="quiet-button" data-robot-key="KeyG" aria-label="Tilt wrist down">G · Tilt down</button>
+              </div>
+              <p id="robot-live-status" role="status">Live control uses native robot actuators. No episode or dataset recording.</p>
+            </section>
+            <p id="room-task" hidden></p>
+            <p id="task-score" role="status" hidden></p>
+            <div class="room-actions"><a class="quiet-button" href="/materials?mode=cloth">Explore cloth physics</a><a class="quiet-button" href="/materials?mode=fiber">Explore cord physics</a></div>
+            <p>Select an asset to pick it up or operate its fixture. Select a camera above the room to change your view.</p>
+            <label for="seed">Scene seed</label><select id="seed" aria-label="Scene seed" disabled></select>
+            <p><small>End live view before changing the seed.</small></p>
+            <div class="room-actions">
+              <button class="quiet-button" data-action="reset" disabled>Reset room</button>
+              <button class="quiet-button" data-action="transfer" disabled>Transfer to basket</button>
+            </div>
+            <dl id="laundry-metrics" class="metrics">
+              <div><dt>Washer door</dt><dd id="angle">—</dd></div>
+              <div><dt>Item support</dt><dd id="support">—</dd></div>
+              <div><dt>Dryer door</dt><dd id="dryer-angle">—</dd></div>
+              <div><dt>Cupboard door</dt><dd id="storage-angle">—</dd></div>
+            </dl>
+            <p id="room-scope" class="scope">Objects use rigid-body physics. The tap lever moves; flowing water, fabric deformation and wash cycles are not simulated.</p>
+            <section id="robot-controls" hidden aria-labelledby="robot-heading">
+              <h3 id="robot-heading">Robot trial</h3>
+              <p>Run a scripted Panda interaction in a fresh scene with this seed and a preset stance. Follow its live preview, then replay the recording. Native contacts measure pickup, pushing, storage operation or placement.</p>
+              <label for="robot-task">Task</label><select id="robot-task"></select>
+              <p id="robot-task-note" class="scope"></p>
+              <div class="room-actions">
+                <button id="robot-run" class="quiet-button" type="button">Run robot trial</button>
+                <button id="robot-stop" class="quiet-button" type="button" hidden>Stop trial</button>
+                <button id="robot-watch" class="quiet-button" type="button" hidden>View robot</button>
+              </div>
+              <button id="mobile-cleanup-run" class="quiet-button" type="button" hidden>Clean up all six toys</button>
+              <p id="robot-status" role="status">End live view before running the robot.</p>
+              <div id="robot-links" hidden>
+                <a id="robot-episode" download>Episode</a><a id="robot-receipt" download>Measurements</a><a id="robot-log" download>Run log</a>
+              </div>
+            </section>
+          </section>
+          <div class="live-tools">
+            <small id="message" role="status" aria-live="polite">Loading room settings…</small>
+            <button type="button" id="start" class="quiet-button" disabled>Start live view</button>
+            <button type="button" id="stop" class="quiet-button" hidden>End live view</button>
+          </div>
+        </aside>
+      </section>
+    </main>
+  </body>
+</html>

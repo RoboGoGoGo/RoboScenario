@@ -18,10 +18,8 @@ const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 try {
-  await page.goto(base);
-  await page
-    .getByRole("heading", { name: "Program a task. Generate experience." })
-    .waitFor();
+  await page.goto(base + "/lab");
+  await page.getByRole("heading", { name: "Workcell setup" }).waitFor();
   await page.getByLabel("No generation running", { exact: true }).waitFor();
   await page.screenshot({ path: join(output, "desktop.png"), fullPage: true });
   let id = process.env.ROBOSCENARIO_TEST_RUN;
@@ -32,7 +30,7 @@ try {
     await page.waitForURL(/\?run=/);
     id = new URL(page.url()).searchParams.get("run");
   } else {
-    await page.goto(base + "/?run=" + encodeURIComponent(id));
+    await page.goto(base + "/lab?run=" + encodeURIComponent(id));
   }
   console.log("GENERATION_JOB", id);
   await writeFile(join(output, "job.json"), JSON.stringify({ id }));

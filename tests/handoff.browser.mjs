@@ -41,12 +41,12 @@ async function finished(id) {
   throw Error("Native job exceeded 10-minute setup budget");
 }
 try {
-  await page.goto(base);
+  await page.goto(base + "/lab");
   await page.locator("#recipe").selectOption("maniskill-pick-cube-v1");
   assert.match(await page.locator("#recipe-meta").innerText(), /SAPIEN/);
   let previewId = process.env.ROBOSCENARIO_PREVIEW;
   if (previewId) {
-    await page.goto(base + "/?run=" + previewId);
+    await page.goto(base + "/lab?run=" + previewId + "#workspace-area");
     await page.locator("#recipe").selectOption("maniskill-pick-cube-v1");
   } else {
     await page.locator("#preview").click();

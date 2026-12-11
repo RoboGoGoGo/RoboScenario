@@ -1,0 +1,10 @@
+{
+  "schema": "roboscenario-kitchen-suite-v1",
+  "tasks": ["OpenDrawer"],
+  "robots": ["PandaOmron", "GR1FloatingBody"],
+  "sensor_profiles": ["three-rgb", "wrist-rgb", "external-rgb", "proprio"],
+  "training_rooms": [{"name": "counter-run", "layout": 11, "style": 23}],
+  "evaluation_rooms": [{"name": "galley-shift", "layout": 18, "style": 41}],
+  "seeds": [43],
+  "camera_size": 96
+}

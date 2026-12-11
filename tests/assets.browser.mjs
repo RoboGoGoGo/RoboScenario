@@ -50,7 +50,7 @@ async function clickJob(selector) {
   return new URL(page.url()).searchParams.get("run");
 }
 try {
-  await page.goto(base);
+  await page.goto(base + "/lab");
   await page.waitForFunction(
     () => document.querySelector("#target").options.length === 4,
   );
@@ -114,6 +114,7 @@ try {
   );
   assert.equal(report.status(), 200);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Workcell", exact: true }).click();
   await page.locator("#world-editor summary").click();
   assert(
     await page.evaluate(

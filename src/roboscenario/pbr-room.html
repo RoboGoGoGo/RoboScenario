@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RoboScenario · Material preview</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#edeee9;color:#20372f;font:15px system-ui,sans-serif}header{display:flex;justify-content:space-between;align-items:center;padding:22px 30px;border-bottom:1px solid #cbd2c8}header strong{font-size:20px;letter-spacing:-.6px}header small{color:#62766a}main{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;padding:24px}aside{background:#f8f9f4;border:1px solid #cbd2c8;border-radius:14px;padding:22px}h1{font-size:28px;letter-spacing:-1px;margin:0 0 9px}p{line-height:1.5}button{font:inherit;border:1px solid #b8c7b9;background:#fafbf7;color:inherit;border-radius:8px;padding:11px 14px;cursor:pointer}button[aria-pressed=true]{background:#294c3b;color:white}button:disabled{opacity:.45;cursor:wait}.choices{display:flex;gap:7px;margin:20px 0}.choices button{flex:1}.controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}.controls button{font-size:13px}.gallery{min-width:0}figure{margin:0;position:relative;background:#242e28;border-radius:14px;overflow:hidden;border:1px solid #a4b2a5}canvas{width:100%;height:auto;display:block;aspect-ratio:3/2}.label{position:absolute;padding:7px 11px;background:#f8f9f4e8;border:1px solid #cad2c6;border-radius:6px;font-size:12px;pointer-events:none}.label.main{top:14px;left:14px}.label.wrist{bottom:12px;right:12px}#status{margin:14px 0;font-size:13px;color:#62766a}#error{white-space:pre-wrap;color:#9a341e}footer{font-size:12px;color:#62766a;margin-top:20px}@media(max-width:760px){main{grid-template-columns:1fr;padding:14px;gap:14px}aside{padding:16px}.choices{margin:12px 0}header{padding:16px}.controls{grid-template-columns:repeat(3,1fr)}}
+  </style>
+  <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+  <script type="module" src="/pbr-room.js"></script>
+</head>
+<body>
+  <header><strong>RoboScenario</strong><small>Private material preview · no recording</small></header>
+  <main>
+    <aside><h1>Linen &amp; Clay</h1><p>Native room geometry with physically based materials.</p>
+      <div class="choices"><button id="scene" aria-pressed="true">Scene</button><button id="rover" aria-pressed="false">Rover</button></div>
+      <label for="scene-angle">Scene angle</label>
+      <select id="scene-angle" style="width:100%;padding:10px;margin-top:7px;font:inherit;color:inherit">
+        <option value="overview">Room overview</option><option value="transfer">Washer and basket</option>
+        <option value="storage">Storage and sink</option><option value="folding">Folding station</option>
+        <option value="supplies">Supply shelf</option><option value="cupboard">Wall cupboard</option>
+      </select>
+      <p id="hint">Drag to orbit. Scroll to inspect the room.</p>
+      <div class="controls">
+        <button data-control="forward" disabled>Forward</button><button data-control="back" disabled>Back</button>
+        <button data-control="up" disabled>Raise arm</button><button data-control="down" disabled>Lower arm</button>
+        <button id="gripper" disabled>Close fingers</button><button id="settle" disabled>Advance</button>
+      </div>
+      <footer>Source meshes and original texture resolution retained. Robot actions use native physics.</footer>
+    </aside>
+    <section class="gallery"><figure><canvas id="viewport" width="1024" height="683"></canvas><span class="label main" id="camera-label">Scene</span><span class="label wrist">Wrist camera</span></figure><p id="status">Loading native scene…</p><p id="error" role="alert"></p></section>
+  </main>
+</body>
+</html>

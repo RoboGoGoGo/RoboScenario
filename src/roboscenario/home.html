@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Home · RoboScenario</title>
+    <link rel="stylesheet" href="/assets/design/base.css" />
+    <link rel="stylesheet" href="/assets/kitchen-web.css" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // Fragments are not sent to the server. Keep the old Lab bookmarks working.
+      if (["#runs", "#workspace-area"].includes(location.hash)) {
+        location.replace("/lab" + location.search + location.hash);
+      }
+    </script>
+    <style>
+      :root {
+        background: var(--rs-paper);
+      }
+      body {
+        height: auto;
+        min-height: 100dvh;
+        grid-template-rows: auto 1fr;
+        overflow: auto;
+      }
+      main {
+        width: min(100%, 1300px);
+        margin: 0 auto;
+        padding: clamp(24px, 5vw, 62px) clamp(16px, 4vw, 48px) 32px;
+      }
+      h1 {
+        font-size: clamp(32px, 5vw, 58px);
+        letter-spacing: -0.055em;
+      }
+      h2 {
+        font-size: 20px;
+      }
+      p {
+        color: var(--rs-muted);
+        margin: 8px 0 0;
+      }
+      .featured {
+        display: grid;
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+        align-items: center;
+        gap: clamp(20px, 5vw, 64px);
+        padding: clamp(14px, 3vw, 32px);
+        border: 1px solid var(--rs-border);
+        border-radius: 14px;
+        background: #f4f5ed;
+      }
+      .featured h2 {
+        font-size: clamp(27px, 4vw, 40px);
+        margin-top: 9px;
+      }
+      .featured + .featured {
+        margin-top: 16px;
+      }
+      .featured.laundry {
+        background: #edf4f3;
+      }
+      .featured p {
+        max-width: 34ch;
+      }
+      .primary-link {
+        display: inline-block;
+        background: var(--rs-sage);
+        color: #fff;
+        border-radius: 7px;
+        padding: 9px 14px;
+        margin-top: 17px;
+        font-weight: 700;
+      }
+      .primary-link:hover {
+        background: #355a43;
+      }
+      .preview {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 16 / 9;
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--rs-viewport);
+        color: #f0f3ef;
+      }
+      .preview img,
+      .preview span {
+        grid-area: 1 / 1;
+      }
+      .preview img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .preview span {
+        padding: 10px;
+        font-size: 13px;
+        text-align: center;
+      }
+      .intro {
+        margin-bottom: 22px;
+      }
+      .other-rooms,
+      .lab-entry {
+        margin-top: 22px;
+        padding: 18px 0 0;
+        border-top: 1px solid var(--rs-border);
+      }
+      .room-list {
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin: 12px 0 0;
+        padding: 0;
+      }
+      .room-list li {
+        padding: 8px 11px;
+        border: 1px solid var(--rs-border);
+        border-radius: 7px;
+        color: var(--rs-muted);
+        font-weight: 600;
+      }
+      .lab-entry {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+      }
+      .lab-entry h2 {
+        font-size: 16px;
+      }
+      .lab-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        font-size: 14px;
+      }
+      @media (max-width: 700px) {
+        .featured {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/" aria-label="RoboScenario home"
+        >Robo<span>Scenario</span></a
+      >
+      <nav aria-label="Application">
+        <a href="/" aria-current="page">Home</a>
+        <a href="/kitchen">Kitchen</a>
+        <a href="/laundry">Laundry</a>
+      </nav>
+      <span class="local">Local workspace</span>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>Explore scenes</h1>
+        <p>Open a room to inspect its layout and objects in the simulator.</p>
+        <nav class="room-shortcuts" aria-label="Explore rooms" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">
+          <a class="quiet-button" href="/kitchen">Kitchen</a>
+          <a class="quiet-button" href="/laundry">Laundry</a>
+          <a class="quiet-button" href="/living-room">Living room</a>
+          <a class="quiet-button" href="/bedroom">Bedroom</a>
+          <a class="quiet-button" href="/materials">Material physics · cloth, liquid and cord</a>
+          <a class="quiet-button" href="/living-room#robot-view">Control robot · front + wrist cameras →</a>
+          <a class="quiet-button" href="/living-room#cleanup-example">Watch robot toy cleanup →</a>
+        </nav>
+      </div>
+      <section class="featured" aria-labelledby="kitchen-title">
+        <div>
+          <span class="chip">Showcase scene</span>
+          <h2 id="kitchen-title">Cedar &amp; Sage Kitchen</h2>
+          <p>
+            Explore a stocked kitchen, look inside the fridge and cupboards, and
+            run a physics check.
+          </p>
+          <a class="primary-link" href="/kitchen"
+            >Open Kitchen <span aria-hidden="true">→</span></a
+          >
+        </div>
+        <div class="preview">
+          <span>No kitchen preview is saved in this workspace.</span>
+          <img
+            id="kitchen-preview"
+            alt="Native simulation view of the Cedar &amp; Sage kitchen"
+            hidden
+          />
+        </div>
+      </section>
+      <section class="featured laundry" aria-labelledby="laundry-title">
+        <div>
+          <span class="chip">Interactive room</span>
+          <h2 id="laundry-title">Linen &amp; Clay Laundry</h2>
+          <p>Inspect laundry supplies and storage, open appliance doors and drawers, and move loose items through native physics.</p>
+          <a class="primary-link" href="/laundry"
+            >Open Laundry <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="preview">
+          <span>Start live view to see the laundry room.</span>
+          <img id="laundry-preview" alt="Native view of Linen &amp; Clay Laundry" hidden />
+        </div>
+      </section>
+      <section class="featured" aria-labelledby="living-title">
+        <div>
+          <span class="chip">Interactive room</span>
+          <h2 id="living-title">Oak &amp; Ember Living Room</h2>
+          <p>Pick up toy cars, a train, teddy bear, ball and robot. Put them away in a working toy chest, explore media storage and switch on the reading lamp.</p>
+          <a class="primary-link" href="/living-room">Open Living Room <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="preview"><span>Open the living room to interact.</span><img id="living-preview" alt="Native view of Oak and Ember Living Room" hidden></div>
+      </section>
+      <section class="featured" aria-labelledby="bedroom-title">
+        <div>
+          <span class="chip">Interactive room</span>
+          <h2 id="bedroom-title">Willow &amp; Linen Bedroom</h2>
+          <p>Move books, pillows, linens and slippers. Open bedside drawers, the dresser and wardrobe, and use the lamps at the bedside and writing desk.</p>
+          <a class="primary-link" href="/bedroom">Open Bedroom <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="preview"><span>Open the bedroom to interact.</span><img id="bedroom-preview" alt="Native view of Willow and Linen Bedroom" hidden></div>
+      </section>
+      <section class="lab-entry" aria-labelledby="lab-entry-title">
+        <div>
+          <h2 id="lab-entry-title">Experimental lab</h2>
+          <p>Tabletop tasks, scripted demonstrations, and saved results.</p>
+        </div>
+        <div class="lab-links">
+          <a class="quiet-link" href="/lab">Open Workcell</a>
+          <a class="quiet-link" href="/lab#runs">View run history</a>
+        </div>
+      </section>
+    </main>
+    <script>
+      for (const [id, url] of [
+        ["kitchen-preview", "/api/kitchen/previews/room-overview"],
+        ["laundry-preview", "/api/laundry/previews/overview"],
+        ["living-preview", "/api/living-room/previews/overview"],
+        ["bedroom-preview", "/api/bedroom/previews/overview"],
+      ]) {
+        const preview = document.getElementById(id);
+        preview.onload = () => {
+          preview.previousElementSibling.hidden = true;
+          preview.hidden = false;
+        };
+        preview.src = url;
+      }
+    </script>
+  </body>
+</html>

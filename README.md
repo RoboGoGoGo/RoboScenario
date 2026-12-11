@@ -8,6 +8,12 @@ RoboScenario is a component platform: versioned environments, robots, sensor rig
 assets, tasks, skills, programs and native bindings compose into reproducible
 scenarios and bounded generation jobs. Installed providers extend the catalog
 without editing a central recipe list. [Models, providers and storage](docs/platform-models.md).
+[Scene, asset and physics redesign proposal](docs/scene-system-redesign.md)
+compares inspected RoboCasa365 and RoboTwin implementations with the current
+household system and defines the next migration and quality criteria.
+[Explicit scenes and portable asset packs](docs/native-scene-packs.md) documents
+the first implemented migration for living room and bedroom, with shared profile
+identities and source-asset inspection in the frontend.
 [RoboGoGoGo](https://github.com/RoboGoGoGo/RoboGoGoGo) supplies native simulator
 execution, camera capture and episode inspection.
 [RoboPolicy](https://github.com/RoboGoGoGo/RoboPolicy) supplies dataset processing,
@@ -29,11 +35,54 @@ cd RoboScenario
 make run
 ```
 
-Open **http://localhost:8766/**. The launcher creates its own local environment
+Open **http://localhost:8766/** from this checkout. The launcher creates its own local environment
 and opens your browser, following RoboGoGoGo's startup pattern. You do not need
 to activate a virtual environment, install a simulator by hand, or clone
 RoboGoGoGo/RoboPolicy separately. First app setup needs network access and may
 take several minutes. Python 3.12 (or 3.11), or `uv`, must be available.
+
+The homepage leads with Cedar & Sage, the room-scale kitchen. **Open Laundry**
+opens Linen & Clay, with a searchable asset inspector, 21 movable items and
+controls for appliance doors, storage, drawers and the tap lever.
+Its screen uses the kitchen's camera bar, full-window viewport and Assets
+sidebar, with station filters, grouped fixtures and persistent selection.
+**Open Living Room** opens Oak & Ember with 17 movable objects, six pickup toys,
+a working toy chest, media storage and a switchable lamp. **Open Bedroom**
+opens Willow & Linen with 18 movable objects, a wardrobe, bedside drawers,
+a dresser and a writing desk. Both use the kitchen interface and native
+physics. [Household rooms and validation](docs/household-rooms.md).
+The live living-room furniture and bedroom desk chair now retain attributed
+Poly Haven meshes and 4K maps. **Detailed snapshot** in these rooms path traces
+the current simulator state and displayed camera on demand; subsequent
+interaction returns to fast native rendering. It creates no recording.
+The opt-in [room daylight render](docs/room-lighting.md) anchors area lighting
+to actual window geometry and produces denoised, traceable reset views across
+the three household rooms without advancing physics.
+**Material physics** on the homepage opens experimental native cloth, liquid
+and elastic-cord fixtures. These have their own material solvers; robot contact
+and integration into the complete household rooms remain open.
+[Material physics, runtime profiles and checks](docs/material-physics.md).
+In Living Room or Bedroom, **Room controls → Robot trial** runs a native Panda
+pickup and displays its recording, grasp/lift measurements and downloadable
+episode. The controller is scripted and uses privileged state from a preset
+stationary stance. Train-to-basket placement is experimental and can fail.
+[Robot task contracts, results and learning limits](docs/robot-household-tasks.md).
+[Laundry room and transfer qualification](docs/laundry-room.md).
+**Open Kitchen** opens Cedar & Sage
+in a window-filling workspace. Select an item
+in the right-hand **Assets** panel to jump to its camera view and highlight
+it. **Full screen** hides the browser chrome where supported. The **Scene
+check** tab resets the room and measures settled objects, appliance visibility
+and authored storage-door sweeps.
+The fridge faces the left aisle near the entry, with the microwave and pantry
+counters moved toward the rear to clear its full door and freezer travel.
+The live check uses the workstation's installed native RoboCasa profile.
+Run `make kitchen-view` to freely orbit the room in a desktop MuJoCo window.
+See [Kitchen asset sources and licenses](docs/kitchen-suites.md#kitchen-asset-sources-and-licenses)
+for upstream credits, what we authored, and what remains unverified.
+
+Choose **Open Workcell** under **Experimental lab** on the homepage for the
+tabletop dataset workflow. **View run history** opens saved lab results.
 
 1. Start with **Task composer · Build a sequence**. Choose a starter or
    move objects and destinations on the table plan under **Scene**.
@@ -54,15 +103,35 @@ the full composition, generation settings and exact provider/component lock.
 The existing workcell, two-Panda and ManiSkill teachers remain selectable.
 [Task composer guide and limits](docs/task-composer.md).
 
+For room-scale experiments, [kitchen suites](docs/kitchen-suites.md) combine
+installed RoboCasa blueprints with fixture edits, held-out room splits, and
+RoboScenario-authored tasks. They run and record through the native backend.
+
 Recording defaults to 256×256 lossless RGB at 20 Hz, selectable up to 512×512.
 Live JPEGs are throttled for viewing; the original synchronized frames remain in
 recordings. A finished/stale snapshot is marked **Last frame** and survives refresh.
 Browser controls are paced for watchable motion; slow hardware may lag.
 
-RoboScenario uses RoboGoGoGo's packaged dark theme, exact DM Sans/IBM Plex Mono
-fonts, semantic colors, navigation and control styling. These are shared resources
-from the public dependency, with local font files and licenses, rather than a
-separate palette or a font CDN.
+Kitchen, Laundry, Bedroom, Living Room, Workcell, and Runs share RoboScenario's full-window layout, with cameras
+on the left and the active inspector on the right. On phones the inspector sits
+below the cameras. The fonts remain bundled with RoboGoGoGo, with no font CDN.
+
+Each room has one current implementation. Living Room and Bedroom use
+6.8 × 6.4 m rooms; Laundry uses 6.1 × 5.4 m. Furniture and robots retain their
+sizes. Version selectors are removed; older bookmarked selections open the
+current room. [Archive tags and native checks](docs/native-scene-packs.md).
+On the prepared checkout, the living room includes scanned toys and a full-source cabinet
+with two native drawers and two doors. Its manual controls and loaded-drawer
+motion are checked; robot manipulation of the cabinet remains unqualified.
+The bedroom includes the CAD dresser and framed CAD wardrobe, with checked
+door/drawer movement and stored-item retrieval. Previous models and source snapshots
+are retained under annotated Git tags `archive/rooms/2026-12-10/*` and
+`runs/archives/rooms-before-current-20261210`; they are not product choices.
+
+Use **Workcell** to choose a tabletop robot and task, edit the scene, and preview
+or generate scripted demonstrations. Generation opens **Runs**, where you can
+review Workcell previews and results, inspect recordings and download datasets.
+Kitchen scene checks are still under **Kitchen → Scene check**.
 
 The first preview or generation prepares the separate simulator environment. The app
 shows queued/setup/generating/finished/error/stopped states, active-run count,
@@ -77,13 +146,20 @@ See [world authoring and robot bindings](docs/world-authoring.md) for exact scop
 ```sh
 make run PORT=8767                 # Choose another port
 make run ARGS="--no-browser"       # Print the URL for remote/headless use
+make stop                         # Stop the server started by make run
+make foreground                   # Keep live logs in this terminal
 make setup                        # Prepare the app without starting a server
 ./roboscenario --workspace /path/to/my-workspace
 ```
 
-A matching server/workspace is reused on repeated launches. After updating
-application code, stop the old terminal with Ctrl+C and launch again to load the
-new backend. The launcher refreshes changed local dependency copies, including
+After setup, `make run` starts the server in the background and returns as soon
+as the app is ready. Repeated launches reuse a matching server. The default
+server log is `runs/workspace/server-8766.log`. From the monorepo root, use
+`make roboscenario/run`, `make roboscenario/stop`, or `make roboscenario/foreground`.
+
+To reload backend code, use `make stop` for a managed background server, or
+Ctrl+C in the server terminal if it was started in the foreground. The launcher
+refreshes changed local dependency copies, including
 shared styles, while preserving generation data. An occupied port
 belonging to another app is reported clearly. The service binds to loopback.
 App dependencies stay in `.venv-launcher/`; default browser jobs, cache and the

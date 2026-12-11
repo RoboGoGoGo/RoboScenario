@@ -1,0 +1,46 @@
+{
+  "schema": "roboscenario-bedroom-material-release-v1",
+  "native_backend": "mujoco-4.1.0",
+  "scene_sha256": "46d67bbf5e86b495b72e3c7360bad437ee8a6ceebef7827a72efc52f4b5f5897",
+  "candidate_scene_sha256": "7013e71ea9feb62070efcde58abad34a65365589327d9023520a119cc8b61018",
+  "native_model_sha256": "3402f61a0f33bce4983d592dae2554b18874b445308646a53e450ee7f16c21d5",
+  "evidence": {
+    "materials": {
+      "path": "runs/bedroom-native-materials-v4/qualification.json",
+      "sha256": "8c60e5695ad9729783c238c8edf758529dd32578db3d931970ee5134ef0915da"
+    },
+    "fixtures": {
+      "path": "runs/bedroom-native-fixtures-v3/qualification.json",
+      "sha256": "66d67732bbfa3b86f0e3eade94bec6a390dfeee4ff3e24302acdc2aae495b184"
+    },
+    "view": {
+      "path": "runs/bedroom-native-view-v3/qualification.json",
+      "sha256": "afbdb95acc0057b9e9c45109f89674c0954ed7d279a3c937d27d3a29e4340a70"
+    },
+    "browser": {
+      "path": "runs/bedroom-native-browser-v3/evidence.json",
+      "sha256": "2b09abc34a9667611d9b07153438f13b14bfb3bd5151678bb1d0bdeb530d978f"
+    },
+    "inventory": {
+      "path": "runs/bedroom-native-inventory-v2/qualification.json",
+      "sha256": "e7acb785750142b6c453d9cbd121577c5669fa769a03dd091dce9e7efd8b7553"
+    },
+    "portable": {
+      "path": "runs/bedroom-native-portable-v1/qualification.json",
+      "sha256": "d942d008d0b687b737b5906f39cb29cf3da4e3414718b8998a1a869ac1a530ed"
+    },
+    "switches": {
+      "path": "runs/bedroom-native-switches-v1/qualification.json",
+      "sha256": "c5ccbb47b9a502ddcc12706ca37e7285db7ec1e8324a112434aa522502e214ba"
+    }
+  },
+  "integration_sha256": {
+    "bedroom_current_materials.py": "854575e5f940f642bdd103f071bad4de7cc007573347f8e77f10965026ae3d51",
+    "bedroom_current_runtime.py": "3e0db99b7290ca8b215aa319e49bb5a6e98ce3d90aa63717c131a2cd91916425"
+  },
+  "portable_scene_pack": "runs/scene-packs/current-bedroom-material-v2",
+  "archive_tag": "archive/rooms/2026-12-11/bedroom-rigid-linen",
+  "scope": "Current CAD bedroom: native linen, handset/charging rod, twelve force-driven storage joints, all seventeen other props manually movable and both light switches. Other fabrics remain rigid. No robot cloth grasp or calibrated material qualification.",
+  "recording": false,
+  "generated_episodes": 0
+}

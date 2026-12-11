@@ -3,110 +3,36 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <title>RoboScenario · Generate robot data</title>
+    <meta name="color-scheme" content="light" />
+    <title>Workcell · RoboScenario</title>
     <link rel="stylesheet" href="/assets/design/base.css" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/kitchen-web.css" />
     <link rel="stylesheet" href="/assets/composer.css" />
     <style>
       :root {
-        color-scheme: dark;
-      }
-      body {
-        background: var(--surface-1);
-      }
-      header {
-        height: var(--application-nav-height);
-        padding: 0 24px;
-        display: flex;
-        align-items: center;
-        gap: 30px;
-        background: var(--surface-2);
-        border-bottom: 1px solid var(--stroke);
-        position: sticky;
-        top: 0;
-        z-index: 10;
-      }
-      .brand {
-        font-size: 24px;
-        font-weight: 700;
-        letter-spacing: -1px;
-        white-space: nowrap;
-      }
-      .brand span {
-        color: var(--accent);
-      }
-      header nav {
-        display: flex;
-        gap: 5px;
-        align-items: center;
-      }
-      header nav a {
-        padding: 11px 13px;
-        border-radius: 6px;
-        color: var(--text-secondary);
-        font-size: 14px;
-      }
-      header nav a:hover,
-      header nav a[aria-current] {
-        background: var(--accent-soft);
-        color: var(--accent-text);
-      }
-      .navigation-meta {
-        margin-left: auto;
-        display: flex;
-        gap: 16px;
-        align-items: center;
-      }
-      .navigation-meta a {
-        color: var(--text-muted);
-        font-size: 13px;
-      }
-      main {
-        max-width: 1440px;
-        margin: 0 auto;
-        padding: 32px 24px 56px;
-        min-height: calc(100dvh - var(--application-nav-height));
-      }
-      h1 {
-        font-size: clamp(30px, 4vw, 44px);
-        letter-spacing: -1px;
-        line-height: 1.15;
-        margin: 10px 0 16px;
-      }
-      h2 {
-        font-size: 18px;
-        line-height: 1.3;
-        margin: 0 0 14px;
-      }
-      h3 {
-        margin: 0;
-        font-size: 17px;
-      }
-      p {
-        line-height: 1.6;
-      }
-      .lead {
-        color: var(--text-secondary);
-        max-width: 780px;
-        margin: 0 0 28px;
-        font-size: 15px;
-      }
-      .layout {
-        display: grid;
-        grid-template-columns: 320px minmax(0, 1fr);
-        gap: 20px;
-        align-items: start;
-      }
-      .layout > section {
-        min-width: 0;
-      }
-      .panel {
-        min-width: 0;
-        background: var(--surface-2);
-        border: 1px solid var(--stroke-strong);
-        border-radius: 10px;
-        padding: 22px;
+        --surface-0: #fff;
+        --surface-1: #f4f5ed;
+        --surface-2: var(--rs-paper);
+        --surface-3: var(--rs-sagelt);
+        --stroke: var(--rs-border);
+        --stroke-strong: #a8b2a5;
+        --text-dim: #718077;
+        --text-muted: var(--rs-muted);
+        --text-secondary: var(--rs-muted);
+        --text: var(--rs-ink);
+        --accent: var(--rs-sage);
+        --accent-hover: #355a43;
+        --accent-text: var(--rs-sage);
+        --accent-soft: var(--rs-sagelt);
+        --on-accent: #fff;
+        --success: #28533a;
+        --success-soft: var(--rs-sagelt);
+        --warning: #6d4a09;
+        --warning-soft: #fcf0d9;
+        --danger: #883e29;
+        --danger-soft: #fae9dd;
+        background: var(--rs-paper);
       }
       .eyebrow {
         font: 11px var(--mono);
@@ -243,24 +169,32 @@
       }
       .run-list {
         display: grid;
-        gap: 10px;
-        margin-bottom: 22px;
+        gap: 5px;
+        max-height: 190px;
+        overflow: auto;
+        padding: 2px;
+        scrollbar-width: thin;
+      }
+      .run-list:empty {
+        display: none;
       }
       .run-button {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 6px;
         border: 1px solid var(--stroke);
         background: var(--surface-1);
         border-radius: 6px;
-        padding: 13px;
+        padding: 7px 8px;
         width: 100%;
         text-align: left;
         cursor: pointer;
       }
-      .run-button[aria-current="true"] {
+      .run-button[aria-current="true"],
+      .run-button:hover {
         border-color: var(--accent);
+        background: var(--accent-soft);
       }
       .run-title {
         font-size: 13px;
@@ -285,7 +219,8 @@
         overflow: hidden;
       }
       .metric {
-        padding: 14px 10px;
+        min-width: 0;
+        padding: 8px;
         border-right: 1px solid var(--stroke);
       }
       .metric:last-child {
@@ -293,7 +228,7 @@
       }
       .metric strong {
         display: block;
-        font: 22px var(--mono);
+        font: 16px var(--mono);
       }
       .metric span {
         font-size: 11px;
@@ -369,197 +304,21 @@
         display: none !important;
       }
       footer {
+        flex: none;
         font-size: 11px;
         color: var(--text-muted);
-        line-height: 1.8;
-        margin-top: 24px;
+        border-top: 1px solid var(--stroke);
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 5px 12px;
+      }
+      footer a {
+        white-space: nowrap;
       }
       .location {
         overflow-wrap: anywhere;
-      }
-      .live-panel {
-        padding: 0;
-        margin-bottom: 20px;
-        scroll-margin-top: 80px;
-        overflow: hidden;
-      }
-      .live-heading {
-        padding: 16px;
-        border-bottom: 1px solid var(--stroke);
-        margin: 0;
-      }
-      .live-body {
-        padding: 16px;
-      }
-      .cameras {
-        display: grid;
-        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-        gap: 14px;
-      }
-      .cameras.single {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      figure {
-        margin: 0;
-      }
-      .camera {
-        aspect-ratio: 1;
-        position: relative;
-        overflow: hidden;
-        border: 1px solid var(--stroke-strong);
-        border-radius: 7px;
-        background: var(--surface-0);
-      }
-      .camera img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-        display: block;
-      }
-      .camera-empty {
-        height: 100%;
-        display: grid;
-        place-content: center;
-        text-align: center;
-        color: var(--text-muted);
-        gap: 10px;
-        padding: 16px;
-      }
-      .camera-empty span {
-        font: 10px var(--mono);
-      }
-      figcaption {
-        font: 10px var(--mono);
-        color: var(--text-secondary);
-        margin-top: 8px;
-      }
-      .live-detail {
-        display: flex;
-        gap: 12px;
-        align-items: center;
-        flex-wrap: wrap;
-        margin-top: 16px;
-        font: 11px var(--mono);
-        color: var(--text-secondary);
-      }
-      #scene-context {
-        color: var(--text-muted);
-        font-size: 12px;
-        margin-bottom: 0;
-      }
-      #runs {
-        scroll-margin-top: 80px;
-      }
-      @media (max-width: 900px) {
-        header {
-          gap: 16px;
-        }
-        .navigation-meta .source {
-          display: none;
-        }
-      }
-      @media (max-width: 760px) {
-        main {
-          padding: 24px 16px;
-        }
-        .layout {
-          grid-template-columns: 1fr;
-        }
-        .panel {
-          padding: 18px;
-        }
-        .live-panel {
-          padding: 0;
-        }
-        header {
-          height: auto;
-          min-height: 64px;
-          flex-wrap: wrap;
-          padding: 12px 16px;
-          gap: 10px 16px;
-        }
-        .brand {
-          font-size: 22px;
-        }
-        header nav a {
-          padding: 8px;
-          font-size: 13px;
-        }
-        .navigation-meta {
-          width: 100%;
-          margin: 0;
-        }
-        .metric {
-          padding: 12px 8px;
-        }
-      }
-      @media (max-width: 480px) {
-        .cameras {
-          grid-template-columns: 1fr;
-        }
-      }
-      .menu-button {
-        display: none;
-        padding: 8px;
-        color: inherit;
-      }
-      .navigation-meta #activity {
-        background: transparent;
-        color: var(--accent-text);
-        font:
-          13px "DM Sans",
-          sans-serif;
-        padding: 0;
-      }
-      @media (max-width: 1100px) {
-        header {
-          height: var(--application-nav-height);
-          flex-wrap: nowrap;
-          padding: 0 20px;
-          gap: 16px;
-        }
-        .menu-button {
-          display: flex;
-          margin-left: auto;
-        }
-        .navigation-meta {
-          width: auto;
-          margin-left: 0;
-        }
-        header nav {
-          display: none;
-          position: absolute;
-          top: 100%;
-          left: 0;
-          right: 0;
-          padding: 10px 14px;
-          background: var(--surface-2);
-          border-bottom: 1px solid var(--stroke);
-        }
-        header nav.open {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-      }
-      @media (max-width: 760px) {
-        header {
-          padding: 0 16px;
-          gap: 12px;
-        }
-        .brand {
-          font-size: 21px;
-        }
-        .navigation-meta {
-          gap: 5px;
-        }
-        main {
-          padding: 28px 20px 48px;
-        }
-      }
-      @media (max-width: 480px) {
-        .brand {
-          font-size: 20px;
-        }
       }
       .world-toolbar {
         display: flex;
@@ -627,395 +386,531 @@
         line-height: 1.6;
       }
       .recipe-description {
-        min-height: 45px;
+        margin-bottom: 8px;
+      }
+      .inspector-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+      }
+      .lab-nav {
+        flex: none;
+        padding: 6px 12px;
+        border-bottom: 1px solid var(--stroke);
+      }
+      .lab-nav .chip {
+        margin-right: 5px;
+      }
+      .inspector-intro,
+      .inspector-section {
+        padding: 12px;
+      }
+      .inspector-intro {
+        border-bottom: 1px solid var(--stroke);
+      }
+      .inspector-intro p {
+        margin: 4px 0 0;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+      .inspector-intro .section-head {
+        margin: 0;
+      }
+      .inspector-section + .inspector-section {
+        border-top: 1px solid var(--stroke);
+      }
+      #selected {
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--stroke);
+      }
+      .composer-panel .composer-scene,
+      .composer-panel .composer-step-fields,
+      .composer-panel .composer-variation {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .composer-panel .composer-tabs,
+      .composer-panel .composer-step-head,
+      .composer-panel .composer-tools,
+      .composer-panel .composer-footer {
+        flex-wrap: wrap;
+      }
+      .composer-panel .composer-head,
+      .composer-panel .composer-body,
+      .composer-panel .composer-footer {
+        padding-inline: 4px;
       }
       .view-toolbar {
-        display: flex;
         align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin-bottom: 12px;
       }
       .view-toolbar label {
         margin: 0;
+        white-space: nowrap;
       }
       .view-toolbar select {
         width: auto;
-        max-width: 100%;
-        font-size: 12px;
-        padding: 7px;
+        min-width: min-content;
+        padding: 4px 6px;
+        margin-right: 8px;
       }
-      .camera-label {
-        font: 10px var(--mono);
-        color: var(--text-secondary);
-        margin-top: 8px;
+      .cameras {
+        flex: 1;
+        min-height: 0;
+        min-width: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 2.8fr) minmax(0, 1fr);
+        gap: 2px;
+      }
+      .cameras.single {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .cameras figure {
+        min-width: 0;
+      }
+      .camera {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        background: var(--rs-viewport);
+      }
+      .camera img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+      .camera-empty {
+        height: 100%;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        gap: 5px;
+        padding: 6px;
+        color: #f0f3ef;
+      }
+      .camera-empty span {
+        font-size: 12px;
+      }
+      .live-detail {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+        padding: 5px 14px;
+        font: 11px var(--mono);
+        color: var(--text-muted);
+      }
+      #scene-context,
+      #scene-program {
+        margin: 0;
+        padding: 0 14px 5px;
+        color: var(--text-muted);
+        font-size: 12px;
+      }
+      #scene-program:empty {
+        display: none;
+      }
+      @media (max-width: 700px) {
+        .cameras {
+          grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+        }
+        #scene-context,
+        .scene-meta .chip,
+        .inspector footer {
+          display: none;
+        }
+        .live-detail {
+          padding-inline: 8px;
+        }
       }
     </style>
   </head>
   <body>
-    <header>
+    <header class="top">
       <a class="brand" href="/" aria-label="RoboScenario home"
         >Robo<span>Scenario</span></a
       >
+      <nav aria-label="Application">
+        <a href="/">Home</a>
+        <a href="/kitchen">Kitchen</a>
+      </nav>
+      <span class="local" id="activity" role="status">Connecting…</span>
       <button
-        id="menu-button"
-        class="menu-button"
-        aria-label="Open navigation"
-        aria-expanded="false"
-        aria-controls="application-navigation"
+        id="fullscreen"
+        class="quiet-button fullscreen"
+        type="button"
+        hidden
       >
         <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
+          width="15"
+          height="15"
+          viewBox="0 0 16 16"
           fill="none"
           stroke="currentColor"
-          stroke-width="2"
+          stroke-width="1.5"
           aria-hidden="true"
         >
-          <path d="M4 6h16M4 12h16M4 18h16" />
+          <path d="M6 2H2v4m8-4h4v4m0 4v4h-4m-8-4v4h4" />
         </svg>
+        <span id="fullscreen-label">Full screen</span>
       </button>
-      <nav id="application-navigation" aria-label="Application">
-        <a href="#workspace-area" aria-current="page">Generate</a
-        ><a href="#runs">Runs</a>
-      </nav>
-      <div class="navigation-meta">
-        <span id="activity" class="status" role="status">Connecting…</span
-        ><a
-          class="source"
-          href="https://github.com/RoboGoGoGo/RoboScenario"
-          target="_blank"
-          rel="noreferrer"
-          >Source ↗</a
-        >
-      </div>
     </header>
     <main>
-      <div class="eyebrow">Robot data generation</div>
-      <h1>Program a task. Generate experience.</h1>
-      <p class="lead">
-        Create varied robot demonstrations in simulation, without collecting
-        seed demonstrations. Generate a small batch, inspect what happened, then
-        use the recordings for learning.
-      </p>
       <div id="error" class="notice hidden" role="alert"></div>
-      <div class="layout" id="workspace-area">
-        <section class="panel" aria-labelledby="scenario-title">
-          <div class="eyebrow">1 · Choose your scenario</div>
-          <label for="recipe">Robot and task</label
-          ><select id="recipe" aria-label="Robot and task">
-            <option>Loading scenarios…</option>
-          </select>
-          <div id="target-field">
-            <label for="target">Object to pick</label
-            ><select id="target">
-              <option value="block">Red block</option>
-            </select>
-            <p id="target-note" class="hint">
-              The program uses native contact dynamics.
-            </p>
+      <div class="workspace" id="workspace-area">
+        <section class="gallery" id="scene-panel" aria-labelledby="scene-title">
+          <div class="scene-heading">
+            <h1 id="scene-title">Robot environment</h1>
+            <span class="scene-meta"
+              ><span class="chip">Native MuJoCo</span
+              ><span id="scene-status" class="status">Not loaded</span></span
+            >
           </div>
-          <div class="recipe">
-            <h2 id="scenario-title">Workcell · Pick and place</h2>
-            <p id="recipe-meta">Native robots · MuJoCo physics</p>
-            <p id="recipe-description" class="recipe-description"></p>
-            <div id="component-editor" style="margin: 16px 0"></div>
-            <div class="stages" id="recipe-stages"></div>
-          </div>
-          <button class="secondary full" id="preview" type="button">
-            Preview environment
-          </button>
-          <p class="hint">
-            Load the native scene first, or generate and watch it live.
-          </p>
-          <details id="world-editor">
-            <summary>Build your world</summary>
-            <label for="world-preset">Scanned-object scene</label
-            ><select id="world-preset"></select
-            ><button id="apply-preset" class="secondary full" type="button">
-              Apply scene preset
-            </button>
-            <p class="hint">
-              Replaces draft props. Saved runs stay intact; selected scans
-              download on first use.
-            </p>
-            <label for="room">Workspace</label
-            ><select id="room">
-              <option value="lab">Robotics lab</option>
-              <option value="warehouse">Warehouse workcell</option>
-            </select>
-            <label for="layout-seed">Layout seed</label
-            ><input
-              id="layout-seed"
-              type="number"
-              min="0"
-              max="89999"
-              value="0"
-            />
-            <div class="world-toolbar">
-              <button id="new-variation" class="secondary" type="button">
-                New variation</button
-              ><button id="reset-world" class="secondary" type="button">
-                Reset world
-              </button>
-            </div>
-            <label for="world-map"
-              >Table layout · drag props to place them</label
-            ><svg
-              id="world-map"
-              viewBox="0 0 400 400"
-              role="group"
-              aria-label="Table asset layout"
-            ></svg>
-            <p class="hint">
-              Metres in the table frame. The shaded centre is reserved for the
-              task.
-            </p>
-            <label for="asset-kind">Add a physical object</label
-            ><select id="asset-kind"></select
-            ><button class="secondary full" id="add-asset" type="button">
-              Add asset
-            </button>
-            <div id="asset-list"></div>
-            <div class="world-toolbar">
-              <button id="download-world" class="secondary" type="button">
-                Save world JSON</button
-              ><button id="import-world" class="secondary" type="button">
-                Load world JSON</button
-              ><input
-                id="world-file"
-                type="file"
-                accept="application/json,.json"
-                class="hidden"
-              />
-            </div>
-            <p id="world-note" role="status">
-              Preview or generate to apply your world.
-            </p>
-          </details>
-          <form id="generate-form">
-            <div class="eyebrow">2 · Generate a batch</div>
-            <div class="fields">
-              <div>
-                <label for="train-count">Training episodes</label
-                ><input
-                  id="train-count"
-                  type="number"
-                  min="1"
-                  max="128"
-                  value="2"
-                  required
-                />
-              </div>
-              <div>
-                <label for="validation-count">Validation episodes</label
-                ><input
-                  id="validation-count"
-                  type="number"
-                  min="1"
-                  max="128"
-                  value="1"
-                  required
-                />
-              </div>
-            </div>
-            <p class="hint">
-              Start small. Validation uses separate scene seeds. Failed attempts
-              are kept for inspection.
-            </p>
-            <details>
-              <summary>Recording settings</summary>
-              <label
-                >Maximum control steps<input
-                  id="max-steps"
-                  type="number"
-                  min="1"
-                  max="2400"
-                  value="1600"
-              /></label>
-              <label for="camera-size">Camera resolution</label
-              ><select id="camera-size">
-                <option value="256">256 × 256 · balanced recording</option>
-                <option value="512">512 × 512 · high detail</option>
-                <option value="128">128 × 128 · compact recording</option>
-                <option value="64">64 × 64 · small test</option>
-              </select>
-              <p class="hint">
-                All enabled cameras record lossless RGB at 20 Hz. Each attempt
-                has the selected recipe's bounded step limit.
-              </p>
-            </details>
-            <button class="primary full" id="generate" type="submit">
-              Generate episodes
-            </button>
-            <p class="hint">
-              The first generation installs its simulator automatically.
-              Everything stays on this machine.
-            </p>
-          </form>
-        </section>
-        <section>
-          <section
-            class="panel composer-panel hidden"
-            id="program-editor"
-            aria-labelledby="composer-title"
-          ></section>
           <div
-            class="panel live-panel"
-            id="scene-panel"
-            aria-labelledby="scene-title"
+            class="camera-choices view-toolbar"
+            role="group"
+            aria-label="Workcell camera views"
           >
-            <div class="section-head live-heading">
-              <h2 id="scene-title">Robot environment</h2>
-              <span id="scene-status" class="status">Not loaded</span>
-            </div>
-            <div class="live-body">
-              <div class="view-toolbar">
-                <label for="main-view">Main view</label
-                ><select id="main-view">
-                  <option value="overview">World overview</option></select
-                ><label for="detail-view">Detail view</label
-                ><select id="detail-view">
-                  <option value="robot0_eye_in_hand">Arm 1 wrist</option>
-                </select>
-              </div>
-              <div class="cameras">
-                <figure>
-                  <div class="camera">
-                    <img
-                      id="scene-camera"
-                      class="hidden"
-                      alt="Native scene camera"
-                    />
-                    <div id="scene-placeholder" class="camera-empty">
-                      <strong>Scene camera</strong
-                      ><span>Preview the environment or generate episodes</span>
-                    </div>
-                  </div>
-                  <figcaption id="main-camera-label">World overview</figcaption>
-                </figure>
-                <figure>
-                  <div class="camera">
-                    <img
-                      id="wrist-camera"
-                      class="hidden"
-                      alt="Native wrist camera"
-                    />
-                    <div id="wrist-placeholder" class="camera-empty">
-                      <strong>Wrist camera</strong
-                      ><span>Original simulated camera observations</span>
-                    </div>
-                  </div>
-                  <figcaption id="detail-camera-label">Arm 1 wrist</figcaption>
-                </figure>
-              </div>
-              <div class="live-detail">
-                <span class="status" id="scene-stage"
-                  >Waiting for environment</span
-                ><span id="scene-step">No camera frames yet</span
-                ><span id="scene-age"></span>
-              </div>
-              <p class="hint" id="scene-program" aria-live="polite"></p>
-              <p id="scene-context">
-                Watch the robot before and during generation. Live previews use
-                the native cameras; recordings retain their original frames.
-              </p>
-            </div>
+            <label for="main-view">Main view</label
+            ><select id="main-view">
+              <option value="overview">World overview</option></select
+            ><label for="detail-view">Detail view</label
+            ><select id="detail-view">
+              <option value="robot0_eye_in_hand">Arm 1 wrist</option>
+            </select>
           </div>
-          <div class="panel" id="runs">
-            <div class="section-head">
-              <h2>Your generation runs</h2>
-              <span class="status" id="run-count">0 runs</span>
-            </div>
-            <div id="run-list" class="run-list"></div>
-            <div id="empty" class="empty">
-              <strong>Your first dataset starts here.</strong>Choose the episode
-              counts and select Generate episodes.<br />Setup, progress and
-              recordings will appear here.
-            </div>
-            <div id="selected" class="hidden">
-              <div class="eyebrow">3 · Inspect your results</div>
-              <div class="section-head">
-                <h3 id="run-title">Generation run</h3>
-                <span id="run-status" class="status"></span>
-              </div>
-              <p
-                id="run-message"
-                class="run-message"
-                role="status"
-                aria-live="polite"
-              ></p>
-              <label class="hint" for="progress" id="progress-label"
-                >Preparing</label
-              ><progress id="progress" max="1" value="0"></progress>
-              <div class="metrics" id="metrics">
-                <div class="metric">
-                  <strong id="attempted">0 / 0</strong
-                  ><span>attempts recorded</span>
-                </div>
-                <div class="metric">
-                  <strong id="successful">0</strong
-                  ><span>successful demonstrations</span>
-                </div>
-                <div class="metric">
-                  <strong id="failed">0</strong
-                  ><span>failed or errored attempts</span>
+          <div class="cameras">
+            <figure>
+              <div class="camera">
+                <img
+                  id="scene-camera"
+                  class="hidden"
+                  alt="Native scene camera"
+                />
+                <div id="scene-placeholder" class="camera-empty">
+                  <strong>Scene camera</strong
+                  ><span>Preview the environment or generate episodes</span>
                 </div>
               </div>
-              <div class="actions">
-                <a
-                  id="inspect"
-                  class="primary hidden"
-                  target="_blank"
-                  rel="noopener"
-                  >Inspect recordings</a
-                ><button id="stop" type="button" class="secondary hidden">
-                  Stop generation</button
-                ><button
-                  id="export-dataset"
-                  class="secondary hidden"
-                  type="button"
-                >
-                  Export dataset ZIP</button
-                ><a id="download-summary" class="secondary hidden" download
-                  >Download summary</a
-                >
+              <figcaption id="main-camera-label">World overview</figcaption>
+            </figure>
+            <figure>
+              <div class="camera">
+                <img
+                  id="wrist-camera"
+                  class="hidden"
+                  alt="Native wrist camera"
+                />
+                <div id="wrist-placeholder" class="camera-empty">
+                  <strong>Wrist camera</strong
+                  ><span>Original simulated camera observations</span>
+                </div>
               </div>
-              <div class="table-wrap">
-                <table id="episodes" class="hidden">
-                  <thead>
-                    <tr>
-                      <th>Split / seed</th>
-                      <th>Outcome</th>
-                      <th>Steps</th>
-                      <th>Recording</th>
-                    </tr>
-                  </thead>
-                  <tbody id="episode-rows"></tbody>
-                </table>
-              </div>
-              <details id="log-details">
-                <summary>Setup and run log</summary>
-                <pre id="log">Waiting for the run to start.</pre>
-              </details>
-              <p class="note">
-                <button type="button" class="secondary" id="reuse-scene">
-                  Use this scene</button
-                ><br />These are scripted demonstrations. Generation success
-                measures the program; learned-policy performance needs separate
-                training and evaluation.
-              </p>
-            </div>
+              <figcaption id="detail-camera-label">Arm 1 wrist</figcaption>
+            </figure>
           </div>
-          <footer>
-            RoboScenario generates the experience. RoboGoGoGo provides native
-            execution and recording inspection. RoboPolicy provides learning.<br /><span
-              id="workspace"
-              class="location"
-            ></span>
-          </footer>
+          <div class="live-detail">
+            <span class="status" id="scene-stage">Waiting for environment</span
+            ><span id="scene-step">No camera frames yet</span
+            ><span id="scene-age"></span>
+          </div>
+          <p class="hint" id="scene-program" aria-live="polite"></p>
+          <p id="scene-context">
+            Watch the robot before and during generation. Live previews use the
+            native cameras; recordings retain their original frames.
+          </p>
         </section>
+        <aside class="inspector" aria-label="Workcell inspector">
+          <nav class="lab-nav" aria-label="Lab">
+            <span class="chip">Lab</span>
+            <a id="workcell-link" href="#workspace-area" aria-current="page"
+              >Workcell</a
+            >
+            <a id="runs-link" href="#runs">Runs</a>
+          </nav>
+          <section
+            id="workcell-controls"
+            class="inspector-scroll"
+            aria-labelledby="workcell-title"
+          >
+            <div class="inspector-intro">
+              <h2 id="workcell-title">Workcell setup</h2>
+              <p>
+                Choose a robot and a tabletop task, adjust the scene, then
+                generate scripted demonstrations.
+              </p>
+            </div>
+            <div class="inspector-section">
+              <label for="recipe">Robot and task</label
+              ><select id="recipe" aria-label="Robot and task">
+                <option>Loading scenarios…</option>
+              </select>
+              <div id="target-field">
+                <label for="target">Object to pick</label
+                ><select id="target">
+                  <option value="block">Red block</option>
+                </select>
+                <p id="target-note" class="hint">
+                  The program uses native contact dynamics.
+                </p>
+              </div>
+              <div class="recipe">
+                <h2 id="scenario-title">Workcell · Pick and place</h2>
+                <p id="recipe-meta">Native robots · MuJoCo physics</p>
+                <p id="recipe-description" class="recipe-description"></p>
+                <div id="component-editor" style="margin: 16px 0"></div>
+                <div class="stages" id="recipe-stages"></div>
+              </div>
+              <button class="secondary full" id="preview" type="button">
+                Preview environment
+              </button>
+              <p class="hint">
+                Load the native scene first, or generate and watch it live.
+              </p>
+              <details id="world-editor">
+                <summary>Build your world</summary>
+                <label for="world-preset">Scanned-object scene</label
+                ><select id="world-preset"></select
+                ><button id="apply-preset" class="secondary full" type="button">
+                  Apply scene preset
+                </button>
+                <p class="hint">
+                  Replaces draft props. Saved runs stay intact; selected scans
+                  download on first use.
+                </p>
+                <label for="room">Workspace</label
+                ><select id="room">
+                  <option value="lab">Robotics lab</option>
+                  <option value="warehouse">Warehouse workcell</option>
+                </select>
+                <label for="layout-seed">Layout seed</label
+                ><input
+                  id="layout-seed"
+                  type="number"
+                  min="0"
+                  max="89999"
+                  value="0"
+                />
+                <div class="world-toolbar">
+                  <button id="new-variation" class="secondary" type="button">
+                    New variation</button
+                  ><button id="reset-world" class="secondary" type="button">
+                    Reset world
+                  </button>
+                </div>
+                <label for="world-map"
+                  >Table layout · drag props to place them</label
+                ><svg
+                  id="world-map"
+                  viewBox="0 0 400 400"
+                  role="group"
+                  aria-label="Table asset layout"
+                ></svg>
+                <p class="hint">
+                  Metres in the table frame. The shaded centre is reserved for
+                  the task.
+                </p>
+                <label for="asset-kind">Add a physical object</label
+                ><select id="asset-kind"></select
+                ><button class="secondary full" id="add-asset" type="button">
+                  Add asset
+                </button>
+                <div id="asset-list"></div>
+                <div class="world-toolbar">
+                  <button id="download-world" class="secondary" type="button">
+                    Save world JSON</button
+                  ><button id="import-world" class="secondary" type="button">
+                    Load world JSON</button
+                  ><input
+                    id="world-file"
+                    type="file"
+                    accept="application/json,.json"
+                    class="hidden"
+                  />
+                </div>
+                <p id="world-note" role="status">
+                  Preview or generate to apply your world.
+                </p>
+              </details>
+            </div>
+            <section
+              class="inspector-section composer-panel hidden"
+              id="program-editor"
+              aria-labelledby="composer-title"
+            ></section>
+            <div class="inspector-section">
+              <form id="generate-form">
+                <div class="eyebrow">2 · Generate a batch</div>
+                <div class="fields">
+                  <div>
+                    <label for="train-count">Training episodes</label
+                    ><input
+                      id="train-count"
+                      type="number"
+                      min="1"
+                      max="128"
+                      value="2"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label for="validation-count">Validation episodes</label
+                    ><input
+                      id="validation-count"
+                      type="number"
+                      min="1"
+                      max="128"
+                      value="1"
+                      required
+                    />
+                  </div>
+                </div>
+                <p class="hint">
+                  Start small. Validation uses separate scene seeds. Failed
+                  attempts are kept for inspection.
+                </p>
+                <details>
+                  <summary>Recording settings</summary>
+                  <label
+                    >Maximum control steps<input
+                      id="max-steps"
+                      type="number"
+                      min="1"
+                      max="2400"
+                      value="1600"
+                  /></label>
+                  <label for="camera-size">Camera resolution</label
+                  ><select id="camera-size">
+                    <option value="256">256 × 256 · balanced recording</option>
+                    <option value="512">512 × 512 · high detail</option>
+                    <option value="128">128 × 128 · compact recording</option>
+                    <option value="64">64 × 64 · small test</option>
+                  </select>
+                  <p class="hint">
+                    All enabled cameras record lossless RGB at 20 Hz. Each
+                    attempt has the selected recipe's bounded step limit.
+                  </p>
+                </details>
+                <button class="primary full" id="generate" type="submit">
+                  Generate episodes
+                </button>
+                <p class="hint">
+                  The first generation installs its simulator automatically.
+                  Everything stays on this machine.
+                </p>
+              </form>
+            </div>
+          </section>
+          <section
+            id="runs"
+            class="inspector-scroll"
+            aria-labelledby="runs-title"
+            hidden
+          >
+            <div class="inspector-intro">
+              <div class="section-head">
+                <h2 id="runs-title" tabindex="-1">Run history</h2>
+                <span class="status" id="run-count">0 runs</span>
+              </div>
+              <p>
+                Revisit Workcell previews and generation runs, inspect outcomes,
+                or export recordings.
+              </p>
+            </div>
+            <div class="inspector-section">
+              <div id="run-list" class="run-list"></div>
+              <div id="empty" class="empty">
+                <strong>No Workcell runs yet.</strong>
+                <a href="#workspace-area">Open Workcell setup</a> to preview a
+                scene or generate episodes.
+              </div>
+              <div id="selected" class="hidden">
+                <div class="eyebrow">3 · Inspect your results</div>
+                <div class="section-head">
+                  <h3 id="run-title">Generation run</h3>
+                  <span id="run-status" class="status"></span>
+                </div>
+                <p
+                  id="run-message"
+                  class="run-message"
+                  role="status"
+                  aria-live="polite"
+                ></p>
+                <label class="hint" for="progress" id="progress-label"
+                  >Preparing</label
+                ><progress id="progress" max="1" value="0"></progress>
+                <div class="metrics" id="metrics">
+                  <div class="metric">
+                    <strong id="attempted">0 / 0</strong
+                    ><span>attempts recorded</span>
+                  </div>
+                  <div class="metric">
+                    <strong id="successful">0</strong
+                    ><span>successful demonstrations</span>
+                  </div>
+                  <div class="metric">
+                    <strong id="failed">0</strong
+                    ><span>failed or errored attempts</span>
+                  </div>
+                </div>
+                <div class="actions">
+                  <a
+                    id="inspect"
+                    class="primary hidden"
+                    target="_blank"
+                    rel="noopener"
+                    >Inspect recordings</a
+                  ><button id="stop" type="button" class="secondary hidden">
+                    Stop generation</button
+                  ><button
+                    id="export-dataset"
+                    class="secondary hidden"
+                    type="button"
+                  >
+                    Export dataset ZIP</button
+                  ><a id="download-summary" class="secondary hidden" download
+                    >Download summary</a
+                  >
+                </div>
+                <div class="table-wrap">
+                  <table id="episodes" class="hidden">
+                    <thead>
+                      <tr>
+                        <th>Split / seed</th>
+                        <th>Outcome</th>
+                        <th>Steps</th>
+                        <th>Recording</th>
+                      </tr>
+                    </thead>
+                    <tbody id="episode-rows"></tbody>
+                  </table>
+                </div>
+                <details id="log-details">
+                  <summary>Setup and run log</summary>
+                  <pre id="log">Waiting for the run to start.</pre>
+                </details>
+                <p class="note">
+                  <button type="button" class="secondary" id="reuse-scene">
+                    Use this scene</button
+                  ><br />These are scripted demonstrations. Generation success
+                  measures the program; learned-policy performance needs
+                  separate training and evaluation.
+                </p>
+              </div>
+            </div>
+          </section>
+          <footer>
+            <span id="workspace" class="location"></span>
+            <a
+              href="https://github.com/RoboGoGoGo/RoboScenario"
+              target="_blank"
+              rel="noreferrer"
+              >Source ↗</a
+            >
+          </footer>
+        </aside>
       </div>
     </main>
     <script src="/assets/composer.js"></script>
@@ -1070,15 +965,30 @@
               ? "status error"
               : "status";
       }
-      function selectRun(id) {
+      function syncWorkspace() {
+        const showRuns =
+          location.hash === "#runs" ||
+          (!location.hash && new URLSearchParams(location.search).has("run"));
+        $("workcell-controls").hidden = showRuns;
+        $("runs").hidden = !showRuns;
+        $(showRuns ? "workcell-link" : "runs-link").removeAttribute(
+          "aria-current",
+        );
+        $(showRuns ? "runs-link" : "workcell-link").setAttribute(
+          "aria-current",
+          "page",
+        );
+        document.title =
+          (showRuns ? "Runs" : "Workcell") + " · RoboScenario Lab";
+      }
+      function selectRun(id, pane = "#runs") {
         selected = id;
         resetScene(id);
-        document
-          .getElementById("scene-panel")
-          .scrollIntoView({ block: "start" });
         const url = new URL(location.href);
         url.searchParams.set("run", id);
+        url.hash = pane;
         history.replaceState(null, "", url);
+        syncWorkspace();
         refresh();
       }
       function files(id, name) {
@@ -1091,14 +1001,15 @@
           const data = await api("/api/runs");
           const runs = data.runs;
           const running = runs.filter((r) => active.has(r.status));
-          $("activity").textContent = `${running.length} active`;
+          $("activity").textContent = running.length
+            ? `${running.length} active`
+            : "Local workspace";
           $("activity").setAttribute(
             "aria-label",
             running.length
               ? `${running.length} active simulation`
               : "No generation running",
           );
-          $("activity").className = running.length ? "status active" : "status";
           $("generate").disabled =
             running.length > 0 ||
             !componentEditor?.valid ||
@@ -1126,7 +1037,7 @@
             button.type = "button";
             button.className = "run-button";
             button.setAttribute("aria-current", String(run.id === selected));
-            button.innerHTML = `<span><span class="run-title">${run.kind === "preview" ? "Environment preview" : `${esc(run.label || run.scenario?.recipe || "Robot scenario")} · ${run.attempts} episodes`}</span><span class="run-date" style="display:block">Your run · ${esc(new Date(run.created_at * 1000).toLocaleString())}</span></span><span class="${badge(run.status)}">${esc(run.kind === "preview" && run.status === "complete" ? "Preview ready" : run.kind === "preview" && run.status === "running" ? "Loading preview" : labels[run.status] || run.status)}</span>`;
+            button.innerHTML = `<span><span class="run-title">${run.kind === "preview" ? "Environment preview" : `${esc(run.label || run.scenario?.recipe || "Robot scenario")} · ${run.attempts} ${run.kind === "household-robot" ? "robot trial" : "episodes"}`}</span><span class="run-date" style="display:block">Your run · ${esc(new Date(run.created_at * 1000).toLocaleString())}</span></span><span class="${badge(run.status)}">${esc(run.kind === "preview" && run.status === "complete" ? "Preview ready" : run.kind === "preview" && run.status === "running" ? "Loading preview" : labels[run.status] || run.status)}</span>`;
             button.onclick = () => selectRun(run.id);
             $("run-list").append(button);
           }
@@ -1148,13 +1059,15 @@
       function render(run) {
         $("selected").classList.remove("hidden");
         const preview = run.kind === "preview";
+        const robotTrial = run.kind === "household-robot";
+        $("reuse-scene").disabled = !run.scenario;
         $("run-title").textContent = preview
           ? "Environment preview"
           : run.label || "Robot data generation";
         $("metrics").classList.toggle("hidden", preview);
         $("progress").classList.toggle("hidden", preview);
         $("progress-label").classList.toggle("hidden", preview);
-        $("stop").textContent = preview ? "Stop preview" : "Stop generation";
+        $("stop").textContent = preview ? "Stop preview" : robotTrial ? "Stop robot trial" : "Stop generation";
         $("run-status").textContent =
           preview && run.status === "complete"
             ? "Preview ready"
@@ -1169,7 +1082,7 @@
             ? "Finalizing recordings and the inspection report. Native episodes are complete."
             : run.message;
         const summary = run.summary || {},
-          rows = summary.episodes || [];
+          rows = robotTrial ? (summary.runs || []).map(row => ({...row, success:row.passed, episode:"episode.rwepisode"})) : summary.episodes || [];
         const successes = rows.filter(
           (r) => r.success === true && !r.error,
         ).length;
@@ -1196,7 +1109,7 @@
         $("inspect").href = files(run.id, "report.html");
         $("export-dataset").classList.toggle(
           "hidden",
-          run.status !== "complete" || run.kind === "preview",
+          run.status !== "complete" || ["preview", "kitchen", "household-robot"].includes(run.kind),
         );
         $("export-dataset").disabled =
           Boolean(run.summary?.errors) ||
@@ -1216,7 +1129,7 @@
         $("episode-rows").innerHTML = rows
           .map(
             (row) =>
-              `<tr><td>${row.split === "train" ? "Training" : "Validation"} · ${esc(row.seed)}</td><td class="${row.success && !row.error ? "good" : "bad"}">${row.error ? "Error" : row.success ? "Success" : "Not solved"}</td><td>${esc(row.steps)}</td><td>${row.episode ? `<a href="${files(run.id, row.episode)}" download>Download episode</a>` : "No recording"}</td></tr>`,
+              `<tr><td>${robotTrial ? "Scripted robot trial" : row.split === "train" ? "Training" : "Validation"} · ${esc(row.seed)}</td><td class="${row.success && !row.error ? "good" : "bad"}">${row.error ? "Error" : row.success ? "Success" : "Not solved"}</td><td>${esc(row.steps)}</td><td>${row.episode ? `<a href="${files(run.id, row.episode)}" download>Download episode</a>` : "No recording"}</td></tr>`,
           )
           .join("");
       }
@@ -1340,23 +1253,27 @@
           sceneBusy = false;
         }
       }
-      $("menu-button").onclick = () => {
-        const open = $("application-navigation").classList.toggle("open");
-        $("menu-button").setAttribute("aria-expanded", String(open));
-        $("menu-button").setAttribute(
-          "aria-label",
-          open ? "Close navigation" : "Open navigation",
-        );
-      };
-      for (const link of document.querySelectorAll("header nav a"))
-        link.onclick = () => {
-          $("application-navigation").classList.remove("open");
-          $("menu-button").setAttribute("aria-expanded", "false");
-          $("menu-button").setAttribute("aria-label", "Open navigation");
-          for (const item of document.querySelectorAll("header nav a"))
-            item.removeAttribute("aria-current");
-          link.setAttribute("aria-current", "page");
+      window.addEventListener("hashchange", syncWorkspace);
+      syncWorkspace();
+      if (
+        document.fullscreenEnabled &&
+        document.documentElement.requestFullscreen
+      ) {
+        $("fullscreen").hidden = false;
+        document.addEventListener("fullscreenchange", () => {
+          $("fullscreen-label").textContent = document.fullscreenElement
+            ? "Exit full screen"
+            : "Full screen";
+        });
+        $("fullscreen").onclick = async () => {
+          try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await document.documentElement.requestFullscreen();
+          } catch {
+            error("This browser could not enter full screen.");
+          }
         };
+      }
       $("preview").onclick = async () => {
         error("");
         $("preview").disabled = true;
@@ -1366,11 +1283,7 @@
             body: JSON.stringify({ ...draftRequest(), camera_size: 512 }),
           });
           $("world-note").textContent = "World applied to this preview.";
-          selectRun(job.id);
-          $("scene-panel").scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
+          selectRun(job.id, "#workspace-area");
         } catch (e) {
           error(e.message);
           $("preview").disabled = false;
@@ -1392,10 +1305,8 @@
           });
           $("world-note").textContent = "World applied to this run.";
           selectRun(job.id);
-          $("scene-panel").scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
+          $("runs").scrollTop = 0;
+          $("runs-title").focus({ preventScroll: true });
         } catch (e) {
           error(e.message);
           $("generate").disabled = false;
@@ -1836,6 +1747,8 @@
           renderRecipe();
           renderWorld();
           dirty();
+          location.hash = "#workspace-area";
+          $("workcell-controls").scrollTop = 0;
           error("");
         } catch (failure) {
           error("Could not reuse scenario: " + failure.message);

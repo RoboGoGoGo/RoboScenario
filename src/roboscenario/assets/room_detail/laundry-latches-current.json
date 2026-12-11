@@ -1,0 +1,40 @@
+{
+  "schema": "roboscenario-laundry-latches-release-v1",
+  "native_backend": "mujoco-4.1.0",
+  "source_scene_sha256": "21c96318d2a9cc117507076fa2d7ac1888e52b8e14fb6f72e1dad2c314b24c92",
+  "scene_sha256": "e96fd5413d18c3e1d366c73b47ead791376fe2da4a967f6c6b3b2068fb1954df",
+  "native_model_sha256": "3ab7b75f2ed612c7cbf8571c95bd2dad34b023ddb49a079f3f3bfa9869ecce1d",
+  "implementation_sha256": {
+    "appliance_latch.py": "1e75ccaa94bfaa7cac2596e5351d7828b929c76c147ea078ab2bb0b39a26ab95",
+    "laundry_latched_scene.py": "80e67246f7d93226914bc90a66f17e233a0408eae786d30580dbee9929959792",
+    "laundry_latched_runtime.py": "87b28d36d60a61e50bc4b03ca356dc23c50b5ad5dd62463a4d05551536fdbb77",
+    "laundry_latched_interactive.py": "a941283eabbf971738b815eeaa1df19b913ad07df2e0a0a8860600414b8792cf",
+    "laundry_latched_worker.py": "0bce9f743b70ce4d165f98d1c1982d8b45d5f3619629674afa27f8b6cd01aefd",
+    "laundry_latched_release.py": "00aff18dd41be4097b53d490a5aa2ed94702e78c2c797649286bb979e8b0258a",
+    "scripts/open-laundry-latched.sh": "36d55b0906f3d3d21fa9cc9486fed95d263c12f80da3946c428626c45a51da2e"
+  },
+  "evidence": {
+    "mechanism": {
+      "path": "runs/appliance-door-latches-v3/qualification.json",
+      "sha256": "1a8be2a028f7888c04fff86a9b7fe9bac2157fa5688c83f56fefd9d053c6802a"
+    },
+    "room": {
+      "path": "runs/laundry-door-latches-v1/qualification.json",
+      "sha256": "8a5670acf6b78da38d64b0ef6e3278b187a6a0daa7bc67e592aa1532ea10a9e8"
+    },
+    "interactive": {
+      "path": "runs/appliance-incremental-latches-v1/qualification.json",
+      "sha256": "4cfc675a977fa46955b2f5dbe43a25fd52993e09cc8ceb706813776f9f90e121"
+    },
+    "browser": {
+      "path": "runs/laundry-latches-browser-v1/evidence.json",
+      "sha256": "ef03166ffe6891ac5e527e900e99c56870f87a4b0883198aff012dc897b5596f"
+    }
+  },
+  "robot_grasp_qualified": false,
+  "wet_operation_qualified": false,
+  "textile_tumbling_qualified": false,
+  "scope": "Current furnished laundry with native washer/dryer door locks, bounded spinning, incremental braking and deferred door opening after twenty stable stopped steps. Existing CAD assets and native towel controls are retained. No measured bolt break load, cloth tumbling or wet operation qualification.",
+  "recording": false,
+  "generated_episodes": 0
+}

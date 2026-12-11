@@ -1,0 +1,40 @@
+{
+  "asset": "terry_cloth",
+  "source": "Poly Haven",
+  "source_url": "https://polyhaven.com/a/terry_cloth",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "colormass": "Photography",
+    "Rico Cilliers": "Processing"
+  },
+  "dimensions_mm": [
+    367.0535953781794,
+    363.20000886917114
+  ],
+  "resolution": "4k",
+  "maps": {
+    "color": "color.png",
+    "normal": "normal.png",
+    "roughness": "roughness.png"
+  },
+  "source_maps": {
+    "color.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/terry_cloth/terry_cloth_diff_4k.png",
+      "md5": "b102615dace16d82006ea22e6fa5beb5",
+      "sha256": "882bd296acfdafde8460388e6ab71274eefe8aeec11d259a6cc5195914e6aaba"
+    },
+    "normal.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/terry_cloth/terry_cloth_nor_gl_4k.png",
+      "md5": "0caf3ab84b1b6ea58c0565d8278dc230",
+      "sha256": "9a6b66b8d7dba938c4dec0bf883975c6f58cdb4df4c5096060cdaec46a3d3129"
+    },
+    "roughness.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/4k/terry_cloth/terry_cloth_rough_4k.png",
+      "md5": "05240ef6688188bdeb7cfbd8ac4817e2",
+      "sha256": "bae74b6ea9bcdd118f33236a6d3d2b7c9f8a92d4781ad535b21a544e78af6d45"
+    }
+  },
+  "maps_resampled": false,
+  "physical_material_calibrated": false
+}

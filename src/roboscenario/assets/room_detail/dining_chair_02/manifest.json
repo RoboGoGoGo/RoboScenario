@@ -1,0 +1,103 @@
+{
+  "source": "Poly Haven",
+  "asset": "dining_chair_02",
+  "source_url": "https://polyhaven.com/a/dining_chair_02",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "James Ray Cock": "All"
+  },
+  "bounds_m": [
+    0.4335707724094391,
+    0.5764201134443283,
+    0.9733776897192001
+  ],
+  "origin_shift_m": [
+    0.0,
+    0.042813755571842235,
+    0.001285091042518604
+  ],
+  "parts": [
+    {
+      "mesh": "part-00.obj",
+      "texture": "part-00-color.png",
+      "vertices": 12891,
+      "faces": 22013
+    }
+  ],
+  "geometry_decimated": false,
+  "collision_meshes": [
+    "contact-00.obj",
+    "contact-01.obj",
+    "contact-02.obj",
+    "contact-03.obj",
+    "contact-04.obj",
+    "contact-05.obj",
+    "contact-06.obj",
+    "contact-07.obj",
+    "contact-08.obj",
+    "contact-09.obj",
+    "contact-10.obj",
+    "contact-11.obj",
+    "contact-12.obj",
+    "contact-13.obj",
+    "contact-14.obj",
+    "contact-15.obj",
+    "contact-16.obj",
+    "contact-17.obj",
+    "contact-18.obj",
+    "contact-19.obj",
+    "contact-20.obj",
+    "contact-21.obj",
+    "contact-22.obj",
+    "contact-23.obj",
+    "contact-24.obj",
+    "contact-25.obj",
+    "contact-26.obj",
+    "contact-27.obj"
+  ],
+  "collision_method": "CoACD",
+  "collision_threshold": 0.025,
+  "sources": {
+    "dining_chair_02.gltf": "64a7a9ca9aa6b490d0c8584dfd70119aa67c44d548266bf8c44c0a4efd77b4ca",
+    "textures/dining_chair_02_nor_gl_4k.jpg": "19a05e535e2bf2a1e5dc396dcca4f55f46ba22e5633653f6364c49a6463b55f9",
+    "dining_chair_02.bin": "c7f1ef858f73815176d2ab304472a69ccf6097e971e5258eb924a75f841d4af5",
+    "textures/dining_chair_02_arm_4k.jpg": "19539c577bfcdb5e31f92d0845d4fe07c8d579142a451937f38daf9b50a05a0d",
+    "textures/dining_chair_02_diff_4k.jpg": "3f7bfe2d18636e0aaf8ccb9298b9a7a803a6b20d7cbd4058a21fe7923eecb5db"
+  },
+  "files": {
+    "contact-13.obj": "f3d201cfe688d819a242b7b62a61ab79703d90e07eef45f138b6a61a1a7b1c6a",
+    "contact-18.obj": "2ece39df0cc6c05325a383de0bcafaa03d7442c91c9c2f0241b7fe4b770c5c03",
+    "contact-11.obj": "0fb22ca4c4bf20866687f932cfc62089c9a1bab32003bf2fd0857c99cd360faf",
+    "contact-17.obj": "d03a3a1dc8cffceaf1b5dfe2897d307ee3b4dbaaa160564a0851040cec680096",
+    "contact-04.obj": "14c90cbc28442b3cd181fb27c5567a999ac913acf6e33015ad241301ed191594",
+    "contact-01.obj": "69f9d4f4f8d4e613be2cb9564f01daf267aad59b0ef614004b123c4f83f606f9",
+    "contact-12.obj": "e20949a2a281f1e799d4b7fcbe0501fc1a94c78dc60ad516b6ff6e694efb5e1f",
+    "contact-14.obj": "f838a65a45b404800b77173ef59a7af37a5fb9881f90138a36f706caaddd930f",
+    "contact-09.obj": "03aaf41fdc13323923e3ad861240e40db7e259b895db3bec46271a7a508f9799",
+    "contact-16.obj": "ebb2e0abc9d1c861c6558003bd6aaf78d15cc618be3a1c774f320b8d5b1ed181",
+    "source-layout.json": "64a7a9ca9aa6b490d0c8584dfd70119aa67c44d548266bf8c44c0a4efd77b4ca",
+    "part-00-normal.png": "cd73a2b368671cad5a27d9ee0264f3e26ae45d740a974dcb3ac49b54e8082290",
+    "contact-05.obj": "877f20511f6c2e03cafd2e1ce445820d7ba4eefd367b1affac6b5e181f235f78",
+    "contact-24.obj": "2933dcf7a301739bf81a205dda34796ebf95f66ee9dcdf88f1e612be70ab7f80",
+    "contact-02.obj": "7d8820ec214082ad53e23ed59d3378df4b55f3fb56ee8709b997b916f9303d5f",
+    "contact-23.obj": "de2928973e5461c8446ad7180082459177f6d018385f0c07307bddf48be12f06",
+    "contact-06.obj": "b09ca3dec59376a9fa285923dbe084661e6bfff0102c2979991e1ec1b191508b",
+    "contact-00.obj": "0630c62470ff96871e90a7b3536f561826441204f8c3193bc852f3832b2a65ab",
+    "contact-20.obj": "1fc8c03e18014e908c9841f8c17eef56e1e0f3ca359281932ffded06b838abd8",
+    "contact-22.obj": "1c4ad50efe709749cf6449d7f7b5ebf98454048571928fcf2207c4ba75973203",
+    "contact-10.obj": "ad85984f5cbf28ead792f70ad878b323839a344b0f9376801edaa5a9cdbfd14d",
+    "contact-25.obj": "8d24fef08c5f082da219acdc31b308dad7439fd63c995c0fc385ef04c1557e56",
+    "contact-08.obj": "a7d2f4ad9dc5db7f2d3fe05dd2bc473ec266822ba2d104162e19a2213627a7a4",
+    "part-00.obj": "0ec4ddd7a43964463a2e95e7ae0759db3f41b1630c1d2ce9f28e85f426083fe6",
+    "contact-21.obj": "d7cf6289f5db29a9eb0c3494445d24d3cbe6861ead9d9605848224ae99fc7e0e",
+    "contact-27.obj": "382be128fd4977ea55ad99d03a1c4d1cdf3017c503e65048f8d93812d401e2f7",
+    "contact-15.obj": "85a385fa7389350c885b6757fff6b8407781f02a159f9f378a30dfe9ebafdf62",
+    "part-00-metallic-roughness.png": "dd96e2e432557e2950ac8bae9101783880818c4ac8d6ea5b38de787b5d2f3b28",
+    "contact-03.obj": "c16110aff1426753818d893ac987061c5ec4f3b82a188e7947b2d807874c1a4d",
+    "contact-26.obj": "50cc5f6ed042a46e8c62b1ebb8b4bb4e3866216243b554f04ae686feeb3769dd",
+    "contact-19.obj": "f79df6ea965c3be4564ae1c4869bdb85f6cd85e3c9b092e9f7bf2eb11b924564",
+    "contact-07.obj": "78c435188b5947c758a5feb167e92d5ef03424b7876b3e4e9bb0cde5f4d02bdc",
+    "part-00-color.png": "7d61daca24be51de899e2095023e01a60985c21c9c0a613ed60e71d216cdf7ca"
+  }
+}

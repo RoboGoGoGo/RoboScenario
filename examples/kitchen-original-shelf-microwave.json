@@ -1,0 +1,292 @@
+{
+  "schema": "roboscenario-kitchen-suite-v1",
+  "tasks": [
+    "RoboScenarioClosePrepStationDrawer",
+    "PickPlaceCounterToMicrowave",
+    "PickPlaceMicrowaveToCounter"
+  ],
+  "training_rooms": [
+    {
+      "name": "original-galley-cold-storage",
+      "layout": 48,
+      "style": 33,
+      "authored_envelope": {
+        "size_m": [
+          5.7,
+          7.2,
+          2.8
+        ],
+        "entry_width_m": 1.5
+      },
+      "prep_stations": [
+        {
+          "name": "prep_station",
+          "position_m": [
+            5.1,
+            -3.44
+          ],
+          "yaw_deg": -90,
+          "size_m": [
+            1.68,
+            0.7,
+            0.92
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0.5
+        },
+        {
+          "name": "source_bench",
+          "position_m": [
+            0.6,
+            -2.12
+          ],
+          "yaw_deg": 90,
+          "size_m": [
+            1.75,
+            0.72,
+            0.92
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0
+        },
+        {
+          "name": "heat_bench",
+          "position_m": [
+            0.51,
+            -4.28
+          ],
+          "yaw_deg": 90,
+          "size_m": [
+            1.36,
+            0.99,
+            0.9
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0,
+          "appliance": "microwave",
+          "wall_cabinets": 0,
+          "microwave_size_m": [
+            0.76,
+            0.54,
+            0.35
+          ],
+          "microwave_shelf_gap_m": 0.43
+        },
+        {
+          "name": "drink_bench",
+          "position_m": [
+            0.35,
+            -6.1
+          ],
+          "yaw_deg": 90,
+          "size_m": [
+            1.28,
+            0.67,
+            0.94
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0,
+          "appliance": "coffee_machine",
+          "wall_cabinets": 2
+        },
+        {
+          "name": "wash_bench",
+          "position_m": [
+            5.32,
+            -5.6
+          ],
+          "yaw_deg": -90,
+          "size_m": [
+            1.49,
+            0.73,
+            0.91
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0,
+          "appliance": "sink",
+          "wall_cabinets": 2
+        },
+        {
+          "name": "cook_bench",
+          "position_m": [
+            5.325,
+            -1.45
+          ],
+          "yaw_deg": -90,
+          "size_m": [
+            1.39,
+            0.72,
+            0.91
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0,
+          "appliance": "stovetop",
+          "wall_cabinets": 2
+        }
+      ],
+      "mug_target_station": "prep_station",
+      "mug_source_station": "source_bench",
+      "mug_preset": "mug_workshop_11",
+      "cold_storage": [
+        {
+          "name": "cold_tower",
+          "kind": "bottom_freezer",
+          "position_m": [
+            0.44,
+            -0.66
+          ],
+          "yaw_deg": 90,
+          "size_m": [
+            0.79,
+            0.81,
+            1.83
+          ]
+        }
+      ]
+    }
+  ],
+  "evaluation_rooms": [
+    {
+      "name": "original-diagonal-cold-storage",
+      "layout": 38,
+      "style": 48,
+      "authored_envelope": {
+        "size_m": [
+          7.5,
+          6.1,
+          3.1
+        ],
+        "entry_width_m": 1.86
+      },
+      "prep_stations": [
+        {
+          "name": "prep_station",
+          "position_m": [
+            3.4,
+            -2.35
+          ],
+          "yaw_deg": -15,
+          "size_m": [
+            1.62,
+            0.68,
+            0.92
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0.51
+        },
+        {
+          "name": "source_bench",
+          "position_m": [
+            4.85,
+            -4.14
+          ],
+          "yaw_deg": 165,
+          "size_m": [
+            1.78,
+            0.72,
+            0.92
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0
+        },
+        {
+          "name": "heat_bench",
+          "position_m": [
+            5.1,
+            -0.51
+          ],
+          "yaw_deg": 0,
+          "size_m": [
+            1.39,
+            0.99,
+            0.92
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0,
+          "appliance": "microwave",
+          "wall_cabinets": 0,
+          "microwave_size_m": [
+            0.76,
+            0.54,
+            0.35
+          ],
+          "microwave_shelf_gap_m": 0.43
+        },
+        {
+          "name": "drink_bench",
+          "position_m": [
+            7.15,
+            -2.1
+          ],
+          "yaw_deg": -90,
+          "size_m": [
+            1.31,
+            0.67,
+            0.94
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0,
+          "appliance": "coffee_machine",
+          "wall_cabinets": 2
+        },
+        {
+          "name": "wash_bench",
+          "position_m": [
+            0.38,
+            -3.2
+          ],
+          "yaw_deg": 90,
+          "size_m": [
+            1.46,
+            0.73,
+            0.91
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0,
+          "appliance": "sink",
+          "wall_cabinets": 2
+        },
+        {
+          "name": "cook_bench",
+          "position_m": [
+            2.05,
+            -0.375
+          ],
+          "yaw_deg": 0,
+          "size_m": [
+            1.49,
+            0.72,
+            0.91
+          ],
+          "worktop_m": 0.045,
+          "drawer_width_m": 0,
+          "appliance": "stovetop",
+          "wall_cabinets": 2
+        }
+      ],
+      "mug_target_station": "prep_station",
+      "mug_source_station": "source_bench",
+      "mug_preset": "mug_workshop_08",
+      "cold_storage": [
+        {
+          "name": "cold_tower",
+          "kind": "side_by_side",
+          "position_m": [
+            3.55,
+            -0.455
+          ],
+          "yaw_deg": 0,
+          "size_m": [
+            0.91,
+            0.82,
+            1.93
+          ]
+        }
+      ]
+    }
+  ],
+  "seeds": [
+    773
+  ],
+  "camera_size": 96
+}
