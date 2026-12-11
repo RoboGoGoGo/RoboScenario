@@ -37,6 +37,7 @@ def create_app(workspace, *, checkout=None, server_instance=None):
     live_kitchen = LiveKitchen(jobs)
     live_laundry = LiveLaundry(jobs)
     live_rooms = [LiveDomestic(jobs, kind) for kind in ("living-room", "bedroom")]
+    from .room_camera_web import install_room_camera
     # /api/app is also the managed server readiness probe (three-second
     # timeout). Resolve the installed asset capability once at startup;
     # scene entry still verifies the exact release before launching a worker.
@@ -67,6 +68,7 @@ def create_app(workspace, *, checkout=None, server_instance=None):
         },
     )
     app.state.jobs = jobs
+    install_room_camera(app, {"laundry": live_laundry, **{room.kind: room for room in live_rooms}})
     live_materials = install_material_routes(app, jobs)
     install_laundry_routes(app, jobs, live_laundry,pbr_release=pbr_release)
     if pbr_release is not None:

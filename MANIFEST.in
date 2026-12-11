@@ -17,6 +17,7 @@ include scripts/open-bedroom.sh scripts/open-living-room.sh
 include scripts/open-material-physics.sh
 include scripts/prepare-detail-renderer.sh
 include scripts/render-room-lighting.sh
+include scripts/open-room-camera.sh
 include scripts/prepare-motion-planner.sh
 include scripts/run-household-robot.sh
 include scripts/check-household-assets.sh
