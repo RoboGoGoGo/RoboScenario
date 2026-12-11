@@ -31,7 +31,7 @@
         <section class="gallery" id="room-gallery" aria-labelledby="room-name">
           <div class="scene-heading">
             <h1 id="room-name">Cedar &amp; Sage</h1>
-            <span class="scene-meta"><span id="footprint"></span><span class="chip">Native MuJoCo</span></span>
+            <span class="scene-meta"><span id="footprint"></span><span class="chip">MuJoCo</span></span>
           </div>
           <div id="camera-choices" class="camera-choices" role="group" aria-label="Kitchen camera views"></div>
           <figure>
@@ -40,13 +40,13 @@
                 <img id="view-image" alt="" hidden>
                 <span id="object-pin" class="object-pin" aria-hidden="true" hidden><span id="object-pin-label"></span></span>
               </div>
-              <p id="view-empty" class="empty">Run a scene check to generate the first native camera views.</p>
+              <p id="view-empty" class="empty">Run a scene check to load the room views.</p>
               <div class="image-frame interaction-frame" id="interaction-frame" hidden>
-                <img id="drawer-image" alt="Live native view of the selected fixture">
+                <img id="drawer-image" alt="Live view of the selected fixture">
                 <button id="drawer-handle" type="button" aria-label="Drag the fixture handle" title="Drag the fixture handle" hidden></button>
                 <span id="live-object-pin" class="object-pin" aria-hidden="true" hidden></span>
               </div>
-              <p id="drawer-empty" class="empty" hidden>Starting the native simulator…</p>
+              <p id="drawer-empty" class="empty" hidden>Opening live view…</p>
             </div>
             <figcaption>
               <span id="view-label">Room overview</span>
@@ -113,23 +113,23 @@
           </section>
           <section class="audit" id="scene-testing" role="tabpanel" aria-labelledby="check-tab" tabindex="0" hidden>
             <h2>Test the scene</h2>
-            <p>Reset the kitchen in MuJoCo to check object support, appliance visibility and sampled door paths.</p>
+            <p>Check for unsupported objects, blocked views and door collisions.</p>
             <form id="scene-check">
               <label for="scene-seed">Scene seed</label>
               <select id="scene-seed" aria-describedby="seed-note"></select>
-              <small id="seed-note">Changes small variations in the object placement.</small>
+              <small id="seed-note">Varies object placement.</small>
               <button id="run-check" type="submit">Run scene check <span aria-hidden="true">→</span></button>
             </form>
             <div id="check-status" class="check-status" role="status" aria-live="polite">
               <span class="status-tag" id="status-tag">Ready</span>
-              <p id="check-message">Choose a seed to run a fresh check.</p>
+              <p id="check-message">Choose a seed, then run the check.</p>
               <button id="stop-check" type="button" class="quiet-button" hidden>Stop check</button>
               <a id="check-receipt" class="quiet-link" href="#" download="scene-check.json" hidden>Download scene report</a>
               <a id="check-log" class="quiet-link" href="#" target="_blank" rel="noopener" hidden>Open simulator log ↗</a>
             </div>
             <div class="desktop">
               <h3>Free orbit and zoom</h3>
-              <p>To open the live MuJoCo viewer, run this from the repo root.</p>
+              <p>Open the desktop viewer from the workspace root:</p>
               <code>make -C modules/roboscenario kitchen-view</code>
             </div>
           </section>

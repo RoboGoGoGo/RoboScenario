@@ -60,7 +60,7 @@ function renderCamera() {
   picture.hidden = download.hidden = !source;
   byId("view-empty").hidden = Boolean(source);
   if (source && picture.getAttribute("src") !== source) picture.src = source;
-  picture.alt = `Cedar & Sage native view, ${view.label}`;
+  picture.alt = `Cedar & Sage, ${view.label}`;
   if (source) download.href = source;
   byId("view-label").textContent = view.label;
   const anchor = imageEvidence()?.observer_pins?.[view.id]?.[state.selected?.name];
@@ -92,10 +92,10 @@ function renderDrawer() {
   if (!live) return;
   byId("view-empty").hidden = byId("view-download").hidden = true;
   const name = frame?.object ? title(frame.object) : partSpec(frame?.part)?.name || "Kitchen";
-  byId("view-label").textContent = `${name} · live native view`;
+  byId("view-label").textContent = `${name} · live`;
   if (!frame) return;
   const image = byId("drawer-image");
-  image.alt = `Live native view · ${name}`;
+  image.alt = `Live view · ${name}`;
   const source = "data:image/jpeg;base64," + frame.image;
   if (image.getAttribute("src") !== source) image.src = source;
   const marker = (id, point) => {
@@ -136,7 +136,7 @@ function acceptFrame(frame, selectFromScene = false) {
     rememberSelection();
     markSelected();
   }
-  byId("drawer-status").textContent = frame.message || "Live · native physics";
+  byId("drawer-status").textContent = frame.message || "Live";
   renderDrawer();
   renderObjectDetail();
 }
@@ -524,10 +524,10 @@ function renderCheck() {
   if (job?.summary) receiptLink.href = "/api/runs/" + job.id + "/files/summary.json";
   const result = (job && job.summary?.runs[0]) || (!job && scene.showcase_summary?.runs[0]);
   const counts = result
-    ? `${result.items.filter((item) => item.passed).length}/${result.items.length} objects settled on their intended surfaces. `
+    ? `${result.items.filter((item) => item.passed).length}/${result.items.length} objects settled. `
     : "";
   const fixtures = result?.appliance_visibility
-    ? (result.appliance_visibility.passed ? "The appliance visibility check passed. " : "An appliance visibility check failed. ")
+    ? (result.appliance_visibility.passed ? "Appliance views passed. " : "Check appliance views. ")
     : "";
   const doorPaths = Object.values(result?.door_paths || {});
   const doors = doorPaths.length
@@ -538,20 +538,20 @@ function renderCheck() {
   if (pending) {
     tag.textContent = job.status === "stopping" ? "Stopping" : "Checking";
     const elapsed = Math.max(0, Math.floor(Date.now() / 1000 - job.created_at));
-    msg.textContent = `${job.message} ${elapsed}s elapsed. The saved view stays available.`;
+    msg.textContent = `${job.message} ${elapsed}s elapsed.`;
   } else if (job) {
     tag.textContent = { complete: renderFailed ? "Physics passed" : "Passed", error: "Needs review", cancelled: "Stopped", interrupted: "Interrupted" }[job.status] || job.status;
     const cameraStatus = renderFailed && job.status !== "complete" ? "Camera rendering also failed. " : "";
     msg.textContent = counts + fixtures + doors + cameraStatus + (job.status !== "complete" || renderFailed ? job.message : `Seed ${job.seed}.`);
   } else if (!scene.runtime_ready) {
     tag.textContent = "Preview only";
-    msg.textContent = "Testing needs the installed native RoboCasa runtime. Open this app from the configured workstation checkout.";
+    msg.textContent = "Scene checks need a local RoboCasa installation.";
   } else if (counts) {
     tag.textContent = "Saved check";
-    msg.textContent = counts + fixtures + doors + "Run a fresh scene check to try another seed.";
+    msg.textContent = counts + fixtures + doors + "Choose another seed to check a different layout.";
   } else {
     tag.textContent = "Ready";
-    msg.textContent = "Choose a seed to run a fresh check.";
+    msg.textContent = "Choose a seed, then run the check.";
   }
 }
 
