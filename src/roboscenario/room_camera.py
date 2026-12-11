@@ -27,7 +27,7 @@ def validate_camera(value):
         isinstance(target, list)
         and len(target) == 3
         and all(number(n, -12, 12) for n in target)
-        and number(target[2], 0.15, 2.75)
+        and number(target[2], 0, 2.75)
         and number(value["distance"], 0.3, 12)
         and number(value["azimuth"], -36000, 36000)
         and number(value["elevation"], -85, -2)

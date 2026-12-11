@@ -8,6 +8,11 @@ from roboscenario.room_camera import move_camera, validate_camera
 CAMERA = dict(target=[0, 0.4, 1], distance=2, azimuth=90, elevation=-30, fovy=65)
 
 
+def test_floor_level_focus_is_valid():
+    camera = dict(CAMERA, target=[0, 0, 0.03])
+    assert validate_camera(camera) is camera
+
+
 @pytest.mark.parametrize(
     "change",
     [

@@ -177,7 +177,11 @@ class RoomCamera {
   constrain() {
     const box = this.bounds();
     if (!box) return;
-    box.clone().expandByScalar(-.35).clampPoint(this.controls.target, this.controls.target);
+    const targetBox = box.clone();
+    targetBox.min.x += .35; targetBox.min.z += .35;
+    targetBox.max.x -= .35; targetBox.max.z -= .35;
+    targetBox.min.y -= .12; targetBox.max.y -= .35;
+    targetBox.clampPoint(this.controls.target, this.controls.target);
     const offset = this.view.position.clone().sub(this.controls.target);
     let fraction = 1;
     for (const axis of ['x', 'y', 'z']) {
@@ -186,6 +190,9 @@ class RoomCamera {
       fraction = Math.min(fraction, (edge - this.controls.target[axis]) / offset[axis]);
     }
     this.view.position.copy(this.controls.target).addScaledVector(offset, Math.max(0, fraction));
+    box.clampPoint(this.view.position, this.view.position);
+    offset.copy(this.view.position).sub(this.controls.target);
+    if (offset.length() < .3) this.view.position.copy(this.controls.target).add(offset.setLength(.3));
     this.view.lookAt(this.controls.target);
     this.view.updateMatrixWorld();
   }
