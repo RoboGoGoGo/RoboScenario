@@ -20,7 +20,7 @@
   <header class="top"><a class="brand" href="/">Robo<span>Scenario</span></a><nav aria-label="Application"><a href="/kitchen">Kitchen</a><a href="/laundry">Laundry</a><a href="/living-room">Living room</a></nav><span class="local">Local workspace</span></header>
   <main>
     <h1>Material physics</h1>
-    <p class="intro" id="intro">Explore cloth, elastic cords and liquid flow with native physics. These experimental fixtures help qualify materials for the household rooms. They use driven supports, clamps and vessels; robot manipulation is still to be qualified.</p>
+    <p class="intro" id="intro">Try cloth, cord and liquid experiments.</p>
     <div class="workspace">
       <div class="camera-stack" id="camera-stack"><section class="viewport" aria-label="Live material camera"><span class="camera-label" id="scene-label" hidden>Scene camera</span><p id="empty">Choose a material and open the live view.</p><img id="frame" alt="Live native material simulation" hidden></section><section class="viewport" id="wrist-view" aria-label="Robot wrist camera" hidden><span class="camera-label">Wrist camera</span><img id="wrist-frame" alt="Native camera physically mounted on the robot wrist"></section></div>
       <aside class="controls">
@@ -34,8 +34,8 @@
           <div class="actions" id="camera-actions" hidden><button class="quiet-button" id="camera-material">Material close-up</button><button class="quiet-button" id="camera-scene">Scene camera</button></div>
           <dl id="metrics" class="metrics"></dl>
         </div>
-        <p class="note">No episode or dataset recording. Simulation time and measured speed are shown separately. CPU execution may run slower than real time.</p>
-        <p class="note" id="material-note">Cloth uses a deformable surface with stretch, bending and contact. It has no fixed particles or scripted folds.</p>
+        <p class="note">This view doesn't record episodes. Simulation speed is shown below.</p>
+        <p class="note" id="material-note">Raise the support to watch the cloth drape and slide.</p>
       </aside>
     </div>
     <p class="status" id="status" role="status">Ready.</p>
