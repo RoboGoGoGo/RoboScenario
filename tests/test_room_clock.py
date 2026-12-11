@@ -24,10 +24,12 @@ class ClockAssetTests(unittest.TestCase):
         assert len(list(folder.glob("*.png"))) == 3  # Shared source atlas, full resolution.
         for name, digest in receipt["files"].items():
             assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest
+        identity = hashlib.sha256((folder / "manifest.json").read_bytes()).hexdigest()[:12]
         for index in range(5):
-            normal, packed = detail_surface_maps(f"detail_alarm_clock_test_visual_{index}")
+            normal, packed = detail_surface_maps(f"detail_alarm_clock_{identity}_visual_{index}")
             assert normal.name == "part-00-normal.png"
             assert packed.name == "part-00-metallic-roughness.png"
+        assert detail_surface_maps("detail_alarm_clock_stale_visual_0") == (None, None)
 
 
 @unittest.skipUnless(

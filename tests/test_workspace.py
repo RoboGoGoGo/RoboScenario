@@ -165,6 +165,12 @@ exit 2
 """
     )
     monkeypatch.setattr("roboscenario.kitchen_web.kitchen_runner", lambda *_: launcher)
+    # This checkout intentionally contains only the kitchen fixture. Household
+    # releases installed in the developer's source tree are unrelated to it.
+    from roboscenario import bedroom_pbr_release, laundry_pbr_release, living_pbr_release
+
+    for release in (bedroom_pbr_release, laundry_pbr_release, living_pbr_release):
+        monkeypatch.setattr(release, "RELEASE", checkout / "missing-household-release.json")
     app = create_app(tmp_path / "workspace", checkout=checkout)
     with TestClient(app) as client:
         response = client.post("/api/kitchen/checks", json={"seed": 1181})

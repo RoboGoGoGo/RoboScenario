@@ -36,3 +36,18 @@ updating stale worker, inventory and installed-renderer assumptions. Source
 mesh bytes remain unchanged; Git attributes retain exact resource line endings
 and keep large OBJ mesh diffs out of source reviews. These checks do not replace the
 existing native contact, manipulation or material qualification receipts.
+
+The broader source regression was checked in two batches: the first reached
+163 passes and 50 explicit skips before three stale contract failures; the
+remaining batch completed with 291 passes, 30 skips and four failures. All seven
+observed failures were resolved and checked individually. These were current
+worker/inventory/launcher assumptions, an obsolete clock visual identifier,
+optional geometry dependencies and a kitchen fixture contaminated by installed
+household PBR releases. The optional signed-distance geometry check passed both
+tests in the prepared runtime with `rtree`; it skips explicitly when that optional
+dependency is absent. Final focused clock/geometry/latch checks passed five tests
+with two skips in the general workbench runtime, and the kitchen render-failure
+HTTP regression passed separately. No uninterrupted full-suite rerun is claimed.
+The browser GPU-queue unit check also passed; the three new rendered previews
+were inspected visually. Existing live-room browser receipts remain separate
+from this opt-in render-mode check.

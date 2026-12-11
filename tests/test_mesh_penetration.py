@@ -1,11 +1,13 @@
 import numpy as np
 import pytest
-import trimesh
 
 from roboscenario.mesh_penetration import maximum_source_penetration
 
+trimesh = pytest.importorskip("trimesh")
+
 
 def test_batched_query_matches_complete_signed_distance_without_changing_source():
+    pytest.importorskip("rtree", reason="requires the optional geometry-analysis runtime")
     mesh = trimesh.creation.icosphere(subdivisions=2, radius=0.4)
     points = np.random.default_rng(37).uniform(-0.7, 0.7, (200, 3))
     points = np.vstack([points, [[0, 0, 0], [20, -10, 2]]])
