@@ -44,6 +44,62 @@
       "description": "Generate and evaluate supported Panda motion-planning teacher episodes in SAPIEN.",
       "group": "roboscenario",
       "source": "docs/maniskill-teachers.md"
+    },
+    {
+      "slug": "roboscenario/household-setup",
+      "title": "Household room setup",
+      "description": "Prepared assets, runtime requirements and the scope of the current household environments.",
+      "group": "roboscenario",
+      "source": "docs/household-development-checkpoint.md"
+    },
+    {
+      "slug": "roboscenario/kitchen-suites",
+      "title": "Room-scale kitchens",
+      "description": "Inspect furnished kitchens, configure task suites and interpret native interaction results.",
+      "group": "roboscenario",
+      "source": "docs/kitchen-suites.md"
+    },
+    {
+      "slug": "roboscenario/laundry-room",
+      "title": "Laundry room",
+      "description": "Explore appliances, cloth experiments and the supported laundry room profiles.",
+      "group": "roboscenario",
+      "source": "docs/laundry-room.md"
+    },
+    {
+      "slug": "roboscenario/living-room",
+      "title": "Living room",
+      "description": "Explore the furnished living room, storage, loose assets and native interaction checks.",
+      "group": "roboscenario",
+      "source": "docs/living-room.md"
+    },
+    {
+      "slug": "roboscenario/bedroom-materials",
+      "title": "Bedroom materials",
+      "description": "Inspect native linen, furniture, the charging lead and their qualification limits.",
+      "group": "roboscenario",
+      "source": "docs/bedroom-native-materials.md"
+    },
+    {
+      "slug": "roboscenario/material-physics",
+      "title": "Material physics",
+      "description": "Understand cloth, cord, liquid and soft-body fixtures, native runtimes and measured limits.",
+      "group": "roboscenario",
+      "source": "docs/material-physics.md"
+    },
+    {
+      "slug": "roboscenario/household-robot-tasks",
+      "title": "Household robot tasks",
+      "description": "Run scripted native robot trials and distinguish physical outcomes from learned competence.",
+      "group": "roboscenario",
+      "source": "docs/robot-household-tasks.md"
+    },
+    {
+      "slug": "roboscenario/room-lighting",
+      "title": "Room daylight rendering",
+      "description": "Render geometry-bound daylight snapshots while preserving native scene state.",
+      "group": "roboscenario",
+      "source": "docs/room-lighting.md"
     }
   ]
 }
