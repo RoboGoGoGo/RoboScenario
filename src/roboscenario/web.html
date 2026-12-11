@@ -564,7 +564,7 @@
           <div class="scene-heading">
             <h1 id="scene-title">Robot environment</h1>
             <span class="scene-meta"
-              ><span class="chip">Native MuJoCo</span
+              ><span class="chip">MuJoCo</span
               ><span id="scene-status" class="status">Not loaded</span></span
             >
           </div>
@@ -601,11 +601,11 @@
                 <img
                   id="wrist-camera"
                   class="hidden"
-                  alt="Native wrist camera"
+                  alt="Robot wrist camera"
                 />
                 <div id="wrist-placeholder" class="camera-empty">
                   <strong>Wrist camera</strong
-                  ><span>Original simulated camera observations</span>
+                  ><span>View from the robot's wrist</span>
                 </div>
               </div>
               <figcaption id="detail-camera-label">Arm 1 wrist</figcaption>
@@ -618,8 +618,7 @@
           </div>
           <p class="hint" id="scene-program" aria-live="polite"></p>
           <p id="scene-context">
-            Watch the robot before and during generation. Live previews use the
-            native cameras; recordings retain their original frames.
+            Preview the scene or watch the robot as it records episodes.
           </p>
         </section>
         <aside class="inspector" aria-label="Workcell inspector">
@@ -638,8 +637,7 @@
             <div class="inspector-intro">
               <h2 id="workcell-title">Workcell setup</h2>
               <p>
-                Choose a robot and a tabletop task, adjust the scene, then
-                generate scripted demonstrations.
+                Choose a task, adjust the scene and record demonstrations.
               </p>
             </div>
             <div class="inspector-section">
@@ -653,12 +651,12 @@
                   <option value="block">Red block</option>
                 </select>
                 <p id="target-note" class="hint">
-                  The program uses native contact dynamics.
+                  Choose the object the robot should pick up.
                 </p>
               </div>
               <div class="recipe">
                 <h2 id="scenario-title">Workcell · Pick and place</h2>
-                <p id="recipe-meta">Native robots · MuJoCo physics</p>
+                <p id="recipe-meta">MuJoCo simulation</p>
                 <p id="recipe-description" class="recipe-description"></p>
                 <div id="component-editor" style="margin: 16px 0"></div>
                 <div class="stages" id="recipe-stages"></div>
@@ -667,7 +665,7 @@
                 Preview environment
               </button>
               <p class="hint">
-                Load the native scene first, or generate and watch it live.
+                Preview the scene before recording.
               </p>
               <details id="world-editor">
                 <summary>Build your world</summary>
@@ -677,8 +675,7 @@
                   Apply scene preset
                 </button>
                 <p class="hint">
-                  Replaces draft props. Saved runs stay intact; selected scans
-                  download on first use.
+                  Replaces the props in this draft. Scans download on first use.
                 </p>
                 <label for="room">Workspace</label
                 ><select id="room">
@@ -768,8 +765,7 @@
                   </div>
                 </div>
                 <p class="hint">
-                  Start small. Validation uses separate scene seeds. Failed
-                  attempts are kept for inspection.
+                  Validation uses different seeds. You can inspect failed attempts too.
                 </p>
                 <details>
                   <summary>Recording settings</summary>
@@ -789,16 +785,14 @@
                     <option value="64">64 × 64 · small test</option>
                   </select>
                   <p class="hint">
-                    All enabled cameras record lossless RGB at 20 Hz. Each
-                    attempt has the selected recipe's bounded step limit.
+                    Cameras record lossless RGB at 20 Hz. Each attempt stops at its step limit.
                   </p>
                 </details>
                 <button class="primary full" id="generate" type="submit">
                   Generate episodes
                 </button>
                 <p class="hint">
-                  The first generation installs its simulator automatically.
-                  Everything stays on this machine.
+                  The first run installs the simulator. Recordings stay on this machine.
                 </p>
               </form>
             </div>
@@ -1119,8 +1113,8 @@
             ),
           );
         $("export-dataset").title = $("export-dataset").disabled
-          ? "Export needs a runtime-error-free run and at least one success in each split. Failed episodes are retained."
-          : "Download verified episodes and splits for RoboGoGoGo or RoboPolicy";
+          ? "Fix run errors and record at least one success in both training and validation before exporting."
+          : "Download the dataset for RoboGoGoGo or RoboPolicy";
         $("download-summary").classList.toggle("hidden", !run.summary);
         $("download-summary").href = files(run.id, "summary.json");
         $("log").textContent = run.log || "Waiting for the run to start.";
@@ -1161,7 +1155,7 @@
         $("wrist-placeholder").classList.remove("hidden");
         $("scene-status").textContent = "Preparing";
         $("scene-status").className = "status";
-        $("scene-stage").textContent = "Waiting for native cameras";
+        $("scene-stage").textContent = "Waiting for cameras";
         $("scene-step").textContent = "";
         $("scene-age").textContent = "";
       }
@@ -1461,7 +1455,7 @@
         $("target-field").classList.toggle("hidden", !item.target_editor);
         $("target-note").textContent =
           $("target").value === "block"
-            ? "The program uses native contact dynamics."
+            ? "Choose the object the robot should pick up."
             : "Textured YCB scan · CC BY 4.0. Downloads only this object on first use. Collision uses its convex hull.";
       }
       function renderWorld() {
