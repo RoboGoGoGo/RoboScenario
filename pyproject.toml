@@ -42,7 +42,7 @@ line-length = 100
 select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.setuptools.package-data]
-roboscenario = ["layouts/*.json", "textures/*.png", "assets/room_detail/*/*.xml", "assets/room_detail/*/*.obj", "assets/room_detail/*/*.png", "assets/room_detail/*/*.json", "assets/material_detail/*/*.png", "assets/material_detail/*/*.json", "materials-web.html", "materials-web.js", "home.html", "web.html", "ycb-assets.json", "composer.js", "composer.css", "component-editor.js", "kitchen-web.html", "kitchen-web.css", "kitchen-web.js", "laundry-web.html", "laundry-web.js", "laundry-rover-web.js", "workspace-pbr.js", "laundry-pbr-web.js", "workspace-native-rods.js", "bedroom-pbr-web.js", "workspace-native-bindings.js", "living-pbr-web.js", "workspace-gpu-queue.js", "workspace-native-switches.js", "native-switches-web.js", "room-camera.js"]
+roboscenario = ["layouts/*.json", "textures/*.png", "assets/room_detail/*/*.xml", "assets/room_detail/*/*.obj", "assets/room_detail/*/*.png", "assets/room_detail/*/*.json", "assets/material_detail/*/*.png", "assets/material_detail/*/*.json", "materials-web.html", "materials-web.js", "home.html", "web.html", "ycb-assets.json", "composer.js", "composer.css", "component-editor.js", "kitchen-web.html", "kitchen-web.css", "kitchen-web.js", "laundry-web.html", "laundry-web.js", "laundry-rover-web.js", "workspace-pbr.js", "laundry-pbr-web.js", "workspace-native-rods.js", "bedroom-pbr-web.js", "workspace-native-bindings.js", "living-pbr-web.js", "workspace-gpu-queue.js", "workspace-native-switches.js", "native-switches-web.js", "room-camera.js", "room-context-menu.js"]
 
 [project.entry-points."robogogogo.environments"]
 roboscenario = "roboscenario.workcell:make_adapter"

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {attachRoomContextMenu} from './room-context-menu.js';
 
 const image = document.querySelector('#frame');
 const wrap = document.querySelector('#frame-wrap');
@@ -111,7 +112,8 @@ class RoomCamera {
       draw();
     };
     const hide = viewer.hide.bind(viewer);
-    viewer.hide = () => { this.setEnabled(false); hide(); };
+    viewer.hide = () => { this.contextMenu?.close(false); this.setEnabled(false); hide(); };
+    this.contextMenu = attachRoomContextMenu(this);
     if (viewer.frame) this.configure(viewer.frame, null);
   }
 

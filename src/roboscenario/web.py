@@ -15,7 +15,7 @@ from .kitchen_live import LiveKitchen, LiveKitchenBusy
 from .kitchen_parts import DEFAULT_PART
 from .workspace import Workspace
 
-API_REVISION = "roboscenario-platform-v69"
+API_REVISION = "roboscenario-platform-v70"
 
 
 def create_app(workspace, *, checkout=None, server_instance=None):
@@ -170,6 +170,7 @@ def create_app(workspace, *, checkout=None, server_instance=None):
             "laundry-rover-web.js",
             "materials-web.js",
             "room-camera.js",
+            "room-context-menu.js",
         ):
             raise HTTPException(404, "Asset not found")
         return Response(
