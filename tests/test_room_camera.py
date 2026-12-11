@@ -33,6 +33,8 @@ def test_camera_move_keeps_complete_native_state_and_solver_caches():
     </worldbody></mujoco>""")
     data = mj.MjData(model)
     mj.mj_step(model, data, nstep=5)
+    data.qacc[:] = 123
+    data.qacc_warmstart[:] = 0.456
     signature = mj.mjtState.mjSTATE_INTEGRATION
     before = np.empty(mj.mj_stateSize(model, signature))
     mj.mj_getState(model, data, before, signature)
@@ -40,7 +42,13 @@ def test_camera_move_keeps_complete_native_state_and_solver_caches():
         name: getattr(data, name).copy()
         for name in ("qacc", "qacc_warmstart", "efc_force", "qfrc_constraint")
     }
-    room = SimpleNamespace(model=model, data=data, frame=lambda: {"time_s": data.time})
+    room = SimpleNamespace(model=model, data=data)
+
+    def render_frame():
+        mj.mj_forward(model, room.data)
+        return {"time_s": room.data.time}
+
+    room.frame = render_frame
     result = move_camera(room, CAMERA)
     after = np.empty_like(before)
     mj.mj_getState(model, data, after, signature)
@@ -50,6 +58,7 @@ def test_camera_move_keeps_complete_native_state_and_solver_caches():
     assert result["room_camera"] == CAMERA
     assert model.vis.global_.fovy == 65
     assert room.orbit.distance == 2
+    assert room.data is data
 
 
 def test_camera_endpoint_validates_before_sending_to_the_manual_worker():

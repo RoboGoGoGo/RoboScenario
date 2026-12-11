@@ -6,6 +6,8 @@ import json
 import math
 import sys
 
+import numpy as np
+
 
 def validate_camera(value):
     if not isinstance(value, dict) or set(value) != {
@@ -57,7 +59,23 @@ def move_camera(room, value):
     keep_camera_below_ceiling(camera, height=height)
     room.orbit = camera
     room.model.vis.global_.fovy = value["fovy"]
-    result = room.frame()
+    executing = room.data
+    if not hasattr(room, "_camera_render_data"):
+        room._camera_render_data = mujoco.MjData(room.model)
+    scratch = room._camera_render_data
+    if hasattr(mujoco, "mj_copyData"):
+        mujoco.mj_copyData(scratch, room.model, executing)
+    else:
+        signature = mujoco.mjtState.mjSTATE_INTEGRATION
+        state = np.empty(mujoco.mj_stateSize(room.model, signature))
+        mujoco.mj_getState(room.model, executing, state, signature)
+        mujoco.mj_setState(room.model, scratch, state, signature)
+        mujoco.mj_forward(room.model, scratch)
+    room.data = scratch
+    try:
+        result = room.frame()
+    finally:
+        room.data = executing
     result["room_camera"] = dict(value, distance=float(camera.distance))
     return result
 
