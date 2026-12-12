@@ -23,7 +23,14 @@ def launch(tmp_path):
                 (folder / filename).write_text("fixture")
     docker = tmp_path / "docker"
     docker.write_text(
-        '#!/bin/sh\nif [ "$1" = inspect ]; then echo "$OWNER"; else printf "%s\\n" "$@"; fi\n'
+        """#!/bin/sh
+if [ "$1" = ps ]; then
+    if [ "$DENIED" = yes ]; then echo "permission denied" >&2; exit 1; fi
+    if [ -n "$OWNER" ]; then echo "abc123 $OWNER"; fi
+else
+    printf "%s\\n" "$@"
+fi
+"""
     )
     docker.chmod(0o755)
 
@@ -55,4 +62,26 @@ def test_direct_room_launch(launch):
 def test_stop_only_owned_container(launch, tmp_path):
     assert launch("make", "stop", OWNER="elsewhere").returncode != 0
     result = launch("make", "stop", OWNER=str(tmp_path))
-    assert result.returncode == 0 and result.stdout.splitlines() == ["stop", "roboscenario-isaac"]
+    assert result.returncode == 0 and result.stdout.splitlines() == ["stop", "abc123"]
+
+
+def test_stop_distinguishes_denied_from_absent(launch):
+    result = launch("make", "stop", DENIED="yes")
+    assert result.returncode != 0
+    assert "permission denied" in result.stderr
+    assert "No running" not in result.stdout
+    assert launch("make", "stop").returncode == 0
+
+
+def test_previous_server_stops_without_docker_and_stale_records_fall_through(launch, tmp_path):
+    workspace = tmp_path / "runs/workspace"
+    workspace.mkdir()
+    (workspace / "server-8766.json").write_text("{}")
+    python = tmp_path / ".venv-launcher/bin/python"
+    python.parent.mkdir(parents=True)
+    python.write_text('#!/bin/sh\necho "$@"\nexit "${STALE:-0}"\n')
+    python.chmod(0o755)
+    result = launch("make", "stop", DENIED="yes")
+    assert result.returncode == 0 and "--port 8766 --stop" in result.stdout
+    result = launch("make", "stop", STALE="2", OWNER=str(tmp_path))
+    assert result.returncode == 0 and result.stdout.splitlines() == ["stop", "abc123"]

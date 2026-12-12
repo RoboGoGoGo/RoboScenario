@@ -53,8 +53,9 @@ checks against the local snapshots. Neither builder is needed to stream rooms.
 
 The prior source is tagged `archive/2026-12-12/pre-isaac-sim`. To see its
 instructions, run `git show archive/2026-12-12/pre-isaac-sim:README.md`.
-To stop an existing managed server on port 8766 after finishing its sessions,
-run `./roboscenario --port 8766 --stop`. Existing recordings, batch commands
+During migration, `make stop` checks the previous managed server on port 8766
+first. A verified previous server can be stopped without Docker. If it is
+already gone, the command checks this checkout’s Isaac container. Existing recordings, batch commands
 and source assets remain available for reproducibility.
 
 ## Details and licenses

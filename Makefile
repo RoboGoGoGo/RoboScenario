@@ -11,13 +11,13 @@ room-reconstructions:
 	bash scripts/reconstruct-room.sh all --output runs/room-reconstruction-$$(date -u +%Y%m%dT%H%M%S)-$$$$ $(ARGS)
 .PHONY: isaac-build isaac-validate
 help:
-	@printf '%s\n' 'make run [ROOM=living-room|bedroom|laundry]   Start Isaac Sim' 'Append -robot to a room name to start with the rover.' 'make foreground     Stream Isaac Sim with logs' 'make stop           Stop this checkout’s Isaac Sim container' 'make setup          Pull Isaac Sim 6.0.1' 'make check          Check the stages, GPU and Docker image' 'make isaac-validate Check all six stages offline' 'make isaac-build    Rebuild stages from the archived source assets'
+	@printf '%s\n' 'make run [ROOM=living-room|bedroom|laundry]   Start Isaac Sim' 'Append -robot to a room name to start with the rover.' 'make foreground     Stream Isaac Sim with logs' 'make stop           Stop the managed room server' 'make setup          Pull Isaac Sim 6.0.1' 'make check          Check the stages, GPU and Docker image' 'make isaac-validate Check all six stages offline' 'make isaac-build    Rebuild stages from the archived source assets'
 roboscenario run:
 	@./isaac/run.sh run
 foreground:
 	@./isaac/run.sh foreground
 stop:
-	@./isaac/run.sh stop
+	@PORT="$(PORT)" ./isaac/run.sh stop
 isaac-build:
 	@./isaac/build.sh
 isaac-validate:

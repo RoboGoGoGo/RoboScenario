@@ -15,11 +15,34 @@ if [[ "$action" == setup ]]; then
     exec docker pull "$image"
 fi
 if [[ "$action" == stop ]]; then
-    if [[ "$(docker inspect --format '{{index .Config.Labels "roboscenario.root"}}' "$name")" != "$PWD" ]]; then
-        echo 'No matching RoboScenario Isaac container.' >&2
+    # A pre-migration server authenticates its PID and instance via /api/app.
+    # The record alone is insufficient and can outlive the server.
+    port="${PORT:-8766}"
+    if [[ "$port" =~ ^[0-9]+$ && -f "runs/workspace/server-$port.json" ]]; then
+        if [[ -x .venv-launcher/bin/python ]]; then
+            legacy=(.venv-launcher/bin/python -m roboscenario --checkout "$PWD")
+        else
+            legacy=(./roboscenario)
+        fi
+        if legacy_result=$("${legacy[@]}" --port "$port" --stop 2>&1); then
+            printf '%s\n' "$legacy_result"
+            exit 0
+        fi
+    fi
+    if ! match=$(docker ps --no-trunc --filter "name=^/${name}$" --format '{{.ID}} {{.Label "roboscenario.root"}}'); then
+        if [[ -n "${legacy_result:-}" ]]; then printf '%s\n' "$legacy_result" >&2; fi
+        echo 'Cannot check Isaac Sim. Verify Docker access with docker info.' >&2
         exit 1
     fi
-    exec docker stop "$name"
+    if [[ -z "$match" ]]; then
+        echo 'No running RoboScenario Isaac container.'
+        exit 0
+    fi
+    if [[ "${match#* }" != "$PWD" ]]; then
+        echo 'The Isaac container belongs to another checkout. No container was stopped.' >&2
+        exit 1
+    fi
+    exec docker stop "${match%% *}"
 fi
 for stage in {living-room,bedroom,laundry}{,-robot}; do
     [[ -s "runs/isaac/$stage/room.usdc" && -s "runs/isaac/$stage/checked.json" ]] || {
