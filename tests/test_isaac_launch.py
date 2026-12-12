@@ -11,7 +11,14 @@ import pytest
 @pytest.fixture
 def launch(tmp_path):
     root = Path(__file__).resolve().parents[1]
-    for file in ("isaac/run.sh", "isaac/web.sh", "isaac/start.py", "Makefile", "roboscenario"):
+    for file in (
+        "isaac/container.sh",
+        "isaac/run.sh",
+        "isaac/web.sh",
+        "isaac/start.py",
+        "Makefile",
+        "roboscenario",
+    ):
         dest = tmp_path / file
         dest.parent.mkdir(exist_ok=True)
         shutil.copy(root / file, dest)
@@ -38,7 +45,20 @@ elif [ "$1" = logs ]; then
 elif [ "$1" = ps ]; then
     case "$*" in *roboscenario-web*) exit 0;; esac
     if [ "$DENIED" = yes ]; then echo "permission denied" >&2; exit 1; fi
-    if [ -n "$OWNER" ]; then echo "abc123 $OWNER"; fi
+    if [ -f removed ]; then exit 0; fi
+    if [ -f stopped ]; then
+        if [ -f removing ]; then touch removed; exit 0; fi
+        touch removing
+        echo "abc123 removing $OWNER"
+    elif [ -n "$OWNER" ]; then
+        echo "abc123 ${STATE:-running} $OWNER"
+    fi
+elif [ "$1" = stop ]; then
+    touch stopped
+    echo "$@"
+elif [ "$1" = rm ]; then
+    touch removed
+    echo "$@" > removed
 else
     printf "%s\\n" "$@"
 fi
@@ -78,7 +98,11 @@ def test_direct_room_launch(launch):
 def test_stop_only_owned_container(launch, tmp_path):
     assert launch("make", "stop", OWNER="elsewhere").returncode != 0
     result = launch("make", "stop", OWNER=str(tmp_path))
-    assert result.returncode == 0 and result.stdout.splitlines() == ["stop", "abc123"]
+    assert (
+        result.returncode == 0
+        and "stop abc123" in result.stderr
+        and (tmp_path / "removed").exists()
+    )
 
 
 def test_stop_distinguishes_denied_from_absent(launch):
@@ -100,7 +124,11 @@ def test_previous_server_stops_without_docker_and_stale_records_fall_through(lau
     result = launch("make", "stop", DENIED="yes")
     assert result.returncode == 0 and "--port 8766 --stop" in result.stdout
     result = launch("make", "stop", STALE="2", OWNER=str(tmp_path))
-    assert result.returncode == 0 and result.stdout.splitlines() == ["stop", "abc123"]
+    assert (
+        result.returncode == 0
+        and "stop abc123" in result.stderr
+        and (tmp_path / "removed").exists()
+    )
 
 
 def test_standalone_installs_and_launches_from_home(launch, tmp_path):
@@ -172,3 +200,18 @@ def test_stream_requires_host_and_ready_server(launch):
     assert result.returncode == 0
     assert "primaryStream/publicIp=192.168.0.7" in result.stdout
     assert "http://192.168.0.7:8766/" in result.stdout
+
+
+def test_restart_after_delayed_cleanup(launch, tmp_path):
+    result = launch("make", "run", ACCEPT_EULA="Y", OWNER=str(tmp_path), STATE="exited")
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "removed").read_text().strip() == "rm abc123"
+    assert "--detach" in result.stdout
+
+
+def test_start_preserves_active_and_foreign_containers(launch, tmp_path):
+    for owner, state in ((str(tmp_path), "running"), ("elsewhere", "exited")):
+        result = launch("make", "run", ACCEPT_EULA="Y", OWNER=owner, STATE=state)
+        assert result.returncode != 0 and "--detach" not in result.stdout
+        assert not (tmp_path / "removed").exists()
+        assert not (tmp_path / "stopped").exists()

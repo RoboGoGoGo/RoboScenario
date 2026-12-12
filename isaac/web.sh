@@ -4,11 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 name=roboscenario-web
 label="roboscenario.root=$PWD"
-existing=$(docker ps --filter "name=^/${name}$" --filter "label=$label" --format '{{.ID}}')
+source isaac/container.sh
 if [[ ${1:-} == stop ]]; then
-    if [[ -n "$existing" ]]; then docker stop "$existing"; fi
+    managed_container "$name" stop
     exit 0
 fi
+existing=$(managed_container "$name" check)
 owner=$(docker inspect -f '{{index .Config.Labels "roboscenario.root"}}' roboscenario-isaac)
 if [[ "$owner" != "$PWD" ]]; then
     echo "Start this checkout's RoboScenario Isaac container first." >&2

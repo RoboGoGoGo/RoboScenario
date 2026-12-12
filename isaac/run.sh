@@ -8,6 +8,7 @@ if [[ ! "$room" =~ ^(living-room|bedroom|laundry)(-robot)?$ ]]; then
     echo 'Choose living-room, bedroom or laundry, optionally followed by -robot.' >&2
     exit 2
 fi
+source isaac/container.sh
 name=roboscenario-isaac
 image=nvcr.io/nvidia/isaac-sim:6.0.1
 action="${1:-run}"
@@ -42,22 +43,11 @@ if [[ "$action" == stop ]]; then
             exit 0
         fi
     fi
-    if ! match=$(docker ps --no-trunc --filter "name=^/${name}$" --format '{{.ID}} {{.Label "roboscenario.root"}}'); then
-        if [[ -n "${legacy_result:-}" ]]; then printf '%s\n' "$legacy_result" >&2; fi
-        echo 'Cannot check Isaac Sim. Verify Docker access with docker info.' >&2
+    if ! managed_container "$name" stop; then
+        echo 'Cannot stop Isaac Sim. Verify Docker access with docker info.' >&2
         exit 1
     fi
-    if [[ -z "$match" ]]; then
-        bash isaac/web.sh stop
-        echo 'No running RoboScenario Isaac container.'
-        exit 0
-    fi
-    if [[ "${match#* }" != "$PWD" ]]; then
-        echo 'The Isaac container belongs to another checkout. No container was stopped.' >&2
-        exit 1
-    fi
-    bash isaac/web.sh stop
-    exec docker stop "${match%% *}"
+    exec bash isaac/web.sh stop
 fi
 for stage in {living-room,bedroom,laundry}{,-robot}; do
     [[ -s "runs/isaac/$stage/room.usdc" && -s "runs/isaac/$stage/checked.json" ]] || {
@@ -110,6 +100,11 @@ if [[ "$runtime" == standalone ]]; then
     fi
     exec systemd-run --user --collect --unit="$unit" --working-directory="$PWD" \
         --setenv=ACCEPT_EULA --setenv=ROOM_NAME --setenv=ROOMS_ROOT --setenv=TMPDIR "${command[@]}"
+fi
+existing=$(managed_container "$name" check)
+if [[ -n "$existing" ]]; then
+    echo 'Isaac Sim is already running. Use make web to attach or make stop before restarting.' >&2
+    exit 1
 fi
 echo 'Isaac uses host networking. Restrict TCP 49100 and UDP 47998 to trusted clients.' >&2
 exec docker run --rm "${args[@]}" --name "$name" --label "roboscenario.root=$PWD" \
