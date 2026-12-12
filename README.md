@@ -26,6 +26,11 @@ host firewall separately to restrict incoming connections.
 
 ### Docker option
 
+For Ubuntu hosts using Docker with native CDI, run `bash isaac/setup-gpu.sh`
+from this module if the NVIDIA Container Toolkit is missing. This uses sudo
+for package installation and CDI refresh. It tests the cached image without
+downloading another image or restarting Docker.
+
 The default Docker mode requires space on the container storage volume and
 NVIDIA Container Toolkit. From the module directory, review the
 [NVIDIA terms](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/common/NVIDIA_Omniverse_License_Agreement.html)
