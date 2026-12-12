@@ -14,6 +14,11 @@ will measure it.
 The offline workflow generates candidate transfers and joint motions, records
 rejected bindings and proposes new variations from development failures.
 
+For a regression check, replay the same task IDs and seeds with both policy
+versions. Record simulator errors explicitly. The report rejects comparisons
+with different observed case sets. Check the schedule separately for trials
+missing from every version. Keep held-out rooms outside curriculum selection.
+
 ## Current implementation
 
 The checkout targets NVIDIA Isaac Sim 6.0.1. One server process opens

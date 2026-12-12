@@ -243,3 +243,12 @@ def test_draft(tmp_path):
     output = tmp_path / "slide.usda"
     data["track_m"] = [[0.5, i * 0.1, 0.7] for i in range(5)]
     assert draft().returncode == 0 and "PhysicsPrismaticJoint" in output.read_text()
+
+
+def test_report_requires_matched_cases_between_arms():
+    task = package()["tasks"][0]
+    trial = dict(reference(task, "valid"), controller="mock-policy", arm="uniform", seed=8)
+    with pytest.raises(ValueError, match="identical tasks and seeds"):
+        report([task], [trial, dict(trial, arm="feedback", seed=9)])
+    rows = report([task], [trial, dict(trial, arm="feedback", error="runtime stopped")])
+    assert sum(row["invalid"] for row in rows) == 1

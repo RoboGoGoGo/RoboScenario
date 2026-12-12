@@ -56,6 +56,7 @@ def report(tasks, episodes):
     by_id = {t["id"]: t for t in tasks}
     rows = {}
     seen = set()
+    coverage = {}
     for episode in episodes:
         if episode.get("controller") in ("synthetic-regression", "direct-drive-diagnostic"):
             raise ValueError("Diagnostics cannot supply policy results")
@@ -64,11 +65,16 @@ def report(tasks, episodes):
         if identity in seen:
             raise ValueError("Duplicate trial")
         seen.add(identity)
+        coverage.setdefault(episode["arm"], set()).add(identity[1:])
         outcome = score(task, episode)
         key = (episode["arm"], task["split"], task["room"], task["skill"], task["level"])
         row = rows.setdefault(key, dict(success=0, failure=0, invalid=0, steps=0))
         row[outcome["status"]] += 1
         row["steps"] += max(0, len(episode.get("frames", [])) - 1)
+    if len({frozenset(cases) for cases in coverage.values()}) > 1:
+        raise ValueError(
+            "Comparison arms must cover identical tasks and seeds. Record failed runs as invalid."
+        )
     results = []
     for (arm, split, room, skill, level), row in sorted(rows.items()):
         n = row["success"] + row["failure"]
