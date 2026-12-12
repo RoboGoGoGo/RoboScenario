@@ -92,16 +92,32 @@ def main(argv=None):
     )
     scene.add_argument("--output", type=Path, help="Export a portable scene to a new directory")
     scene.add_argument(
-        "--render", type=Path,
+        "--render",
+        type=Path,
         help="Render reset geometry with window-bound area lighting to a new directory",
     )
     scene.add_argument("--camera", default="overview", help="Named native camera for --render")
-    scene.add_argument("--samples", type=int, default=32, help="Path samples per pixel for --render")
+    scene.add_argument(
+        "--samples", type=int, default=32, help="Path samples per pixel for --render"
+    )
     scene.add_argument("--width", type=int, default=768, help="Image width for --render")
     scene.add_argument("--height", type=int, default=512, help="Image height for --render")
-    scene.add_argument("--no-denoise", action="store_true", help="Keep raw path samples for --render")
+    scene.add_argument(
+        "--no-denoise", action="store_true", help="Keep raw path samples for --render"
+    )
     scene.add_argument(
         "--components", action="store_true", help="Include existing-registry asset definitions"
+    )
+    observe = sub.add_parser("observe", help="Export synchronized native room RGB-D observations")
+    observe.add_argument("room", choices=("living-room", "bedroom", "laundry"))
+    observe.add_argument("--output", type=Path, required=True)
+    observe.add_argument("--camera", action="append", dest="cameras")
+    observe.add_argument("--width", type=int, default=256)
+    observe.add_argument("--height", type=int, default=192)
+    observe.add_argument("--samples", type=int, default=16)
+    observe.add_argument("--denoise", action="store_true")
+    observe.add_argument(
+        "--illumination", choices=("daylight", "overcast", "evening"), default="daylight"
     )
     cad = sub.add_parser(
         "cad-asset", help="Inspect or export a CAD assembly without running physics"
@@ -215,9 +231,27 @@ def main(argv=None):
                 from .room_illumination import render_scene
 
                 result["render"] = render_scene(
-                    scene, args.render, camera=args.camera, spp=args.samples,
-                    width=args.width, height=args.height, denoise=not args.no_denoise,
+                    scene,
+                    args.render,
+                    camera=args.camera,
+                    spp=args.samples,
+                    width=args.width,
+                    height=args.height,
+                    denoise=not args.no_denoise,
                 )
+        elif args.command == "observe":
+            from .room_observation_export import export_room
+
+            result = export_room(
+                args.room,
+                args.output,
+                width=args.width,
+                height=args.height,
+                samples=args.samples,
+                denoise=args.denoise,
+                cameras=args.cameras,
+                illumination=args.illumination,
+            )
         elif args.command == "cad-asset":
             from .cad_contacts import read_asset, resolve_asset
 

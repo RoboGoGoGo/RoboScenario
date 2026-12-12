@@ -38,6 +38,12 @@ After backend changes, stop and restart the app. Runs are stored in
 `runs/workspace/`; the server log is `runs/workspace/server-8766.log`.
 Linux with EGL is tested. Use `MUJOCO_GL=osmesa` if your system has OSMesa.
 
+The living room, bedroom and laundry now default to [server-rendered views](docs/server-room-rendering.md).
+The server runs physics and draws the native camera images; the browser displays
+JPEG frames and sends controls, without downloading the 3D room bundle. Each worker tests NVIDIA EGL and falls back to CPU if the probe fails.
+Both use native MuJoCo shading. The detailed Three.js PBR presentation remains
+available with `ROBOSCENARIO_ROOM_RENDERER=browser make run` after stopping the app.
+
 ## Explore rooms
 
 Select an object in **Assets** to find it in the scene. Start live view to move
@@ -45,8 +51,8 @@ objects or use doors, drawers and switches.
 
 In the living room, bedroom and laundry, drag to orbit, scroll or pinch to zoom,
 and right-drag or use two fingers to pan. **Reset view** restores the starting angle.
-Right-click an object or asset row for actions, focus and inspection. On touch,
-hold an object; with a keyboard, press **Shift+F10**.
+Use **Assets** for object actions, focus and inspection in the server view.
+The browser PBR view also supports right-click, touch-and-hold and **Shift+F10** menus.
 
 | Room | What to try | Guide |
 | --- | --- | --- |
@@ -58,6 +64,20 @@ hold an object; with a keyboard, press **Shift+F10**.
 **Material physics** has separate cloth, cord, liquid and soft-toy experiments.
 Their support and performance limits are in the [material guide](docs/material-physics.md).
 For detailed reset images, use the [daylight render command](docs/room-lighting.md).
+
+The living room, bedroom and laundry also share a [calibrated observation path](docs/room-observations.md)
+for synchronized RGB, depth, normals, object labels and point clouds. Run
+`make room-observations ARGS="--samples 32 --denoise"` in the prepared checkout.
+The exported inspector opens offline; **Inspect room cameras** on the home page
+opens the current prepared three-room bundle after the app is restarted.
+
+The same three rooms have a [RGB-D reconstruction and localization path](docs/room-reconstruction.md):
+fused metric surfaces, approximate collision geometry, image-only camera poses,
+and separately checked native robot candidates. `make room-reconstructions`
+captures and checks the whole family in the prepared checkout. **Inspect
+reconstructed rooms** opens the prepared evidence after an app restart. These
+controlled simulation checks do not establish real-room transfer or learned
+policy competence.
 
 ## Record demonstrations
 

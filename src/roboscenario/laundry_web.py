@@ -65,12 +65,18 @@ def preview_file(checkout, view, layout=None, identity=None):
 
 
 class LiveLaundry(NativeRoomSession):
-    def __init__(self, jobs):
+    def __init__(self, jobs, *, server_rendered=False):
         from .laundry_pbr_web import current_rover_session
 
         super().__init__(jobs)
         self.mode_lock = threading.RLock()
-        self.robot_view = current_rover_session(jobs)
+        self.server_rendered = server_rendered
+        if server_rendered:
+            from .room_server_web import ServerRobotSession
+
+            self.robot_view = ServerRobotSession(jobs, "laundry")
+        else:
+            self.robot_view = current_rover_session(jobs)
 
     def close(self):
         self.robot_view.close()
@@ -164,7 +170,10 @@ def install_laundry_routes(app, jobs, live, *, pbr_release=None):
     else:
         pbr_preview = None
 
+    from .room_preview import cache_description
+
     @app.get("/api/laundry")
+    @cache_description(live, jobs.checkout, "laundry")
     def laundry_scene(layout: str | None = None):
         from .native_snapshot import detailed_rendering_available
         from .room_layout import laundry_scene_xml
@@ -182,6 +191,7 @@ def install_laundry_routes(app, jobs, live, *, pbr_release=None):
         if scene:
             from .laundry_current import scene_summary
             from .laundry_pbr_web import current_rover_available as rover_available
+            from .room_server_web import server_native_available
 
             extra = dict(
                 scene_identity=dict(sha256=scene.lock()["scene_sha256"], profile=scene.profile),
@@ -189,7 +199,11 @@ def install_laundry_routes(app, jobs, live, *, pbr_release=None):
                 native_backend=scene.profile["native_backend"],
                 interaction_scope="The cream towel bends and drapes with native textile physics. Other linen remains rigid. Doors, drawers and drums use native dynamics; the tap lever moves. Flowing water, heat and wash cycles are not simulated.",
                 textile_scope="Native towel shell with bounded manual hem forces. Robot textile handling remains unqualified.",
-                robot_view_available=True if pbr_preview else rover_available(scene.lock()["scene_sha256"]),
+                robot_view_available=(
+                    server_native_available(jobs.checkout, "laundry")
+                    if live.server_rendered
+                    else True if pbr_preview else rover_available(scene.lock()["scene_sha256"])
+                ),
             )
             if pbr_preview:
                 extra["pbr_preview"] = pbr_preview

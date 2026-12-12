@@ -1,0 +1,339 @@
+{
+  "schema": "roboscenario-three-room-reconstruction-qualification-v1",
+  "date": "2026-12-12",
+  "passed": true,
+  "scope": "Controlled simulated RGB-D static reconstruction, image-only localization, native collision support and causal native actuator execution across living room, bedroom and laundry",
+  "rooms": [
+    {
+      "room": "living-room",
+      "passed": true,
+      "mapping_frames": 12,
+      "development_and_regression_frames": 6,
+      "reserved_frames": 6,
+      "minimum_static_surface_coverage": 0.9805970343223258,
+      "maximum_median_depth_error_m": 0.0016770362854003906,
+      "maximum_p95_depth_error_m": 0.01234111785888669,
+      "maximum_translation_error_m": 0.023683238295557206,
+      "maximum_rotation_error_deg": 0.3159982895100104,
+      "minimum_static_rgb_psnr_db": 23.818644052085954,
+      "native_backend": "mujoco-3.3.1",
+      "native_contact_probe": {
+        "passed": true,
+        "native_backend": "mujoco-3.3.1",
+        "target_surface_m": [
+          0.0015779960667714477,
+          0.04143652692437172,
+          0.009796380065381527
+        ],
+        "final_probe_position_m": [
+          0.0015779960667714477,
+          0.13029566414501725,
+          0.02478455658291066
+        ],
+        "native_contact_samples": 644,
+        "final_speed_m_s": 0.07125410697573907,
+        "final_vertical_speed_m_s": 4.139502335919109e-05,
+        "at_rest": false,
+        "scope": "unassisted vertical support; a free sphere is allowed to roll",
+        "surface_height_error_m": 0.010011823482470868,
+        "surface_tolerance_m": 0.06,
+        "sphere_radius_m": 0.025,
+        "external_forces_applied": false,
+        "steps": 600
+      },
+      "dynamic_body_count": 44,
+      "native_robot_fields_preserved": true,
+      "original_native_state_unchanged": true,
+      "anonymous_source_geometry_export_names_added": 0,
+      "native_actuator": "gripper0_right_gripper_finger_joint1",
+      "native_qpos_control_effect": 0.00916529265648954,
+      "vertices": 638295,
+      "triangles": 1263168,
+      "collision_boxes": 15722,
+      "capture": {
+        "path": "runs/room-reconstruction-scan-living-v2/capture.json",
+        "sha256": "9bc202e7373f6718a7d7ddf6670e2a87a2d479af23ce539bb21ca6ad2986bbc9"
+      },
+      "reconstruction": {
+        "path": "runs/room-reconstruction-family-v2/living-room/reconstruction/reconstruction.json",
+        "sha256": "cbabdd091c07403165db71e6cb504fbd045208ffbed877e6b479f7b4280b36a1"
+      },
+      "native_qualification": {
+        "path": "runs/room-reconstruction-family-v2/living-room/native/qualification.json",
+        "sha256": "cf628a947f068b5e30477e689b9cf75c1cd4add66eb251c18e15b1028ad7ceaf"
+      },
+      "native_qualification_implementation": {
+        "path": "runs/room-reconstruction-family-v2/living-room/native/qualification-implementation.py",
+        "sha256": "bbed579cf76f286950a1dd76b9011e01ac1349c28a24992f9c2cc0ca564cf845"
+      },
+      "execution": {
+        "path": "runs/room-reconstruction-family-v2/living-room/execution/execution.json",
+        "sha256": "521dfe364ac56abf8b6091566d15330b0e797e5fbea265e775e1f8440055db27"
+      }
+    },
+    {
+      "room": "bedroom",
+      "passed": true,
+      "mapping_frames": 12,
+      "development_and_regression_frames": 6,
+      "reserved_frames": 6,
+      "minimum_static_surface_coverage": 0.9779052284653145,
+      "maximum_median_depth_error_m": 0.0015223026275634766,
+      "maximum_p95_depth_error_m": 0.01071929931640625,
+      "maximum_translation_error_m": 0.043277599150596306,
+      "maximum_rotation_error_deg": 0.5253213882508007,
+      "minimum_static_rgb_psnr_db": 24.296529262067462,
+      "native_backend": "mujoco-4.1.0",
+      "native_contact_probe": {
+        "passed": true,
+        "native_backend": "mujoco-4.1.0",
+        "target_surface_m": [
+          -0.0007584040868096054,
+          0.0390620082616806,
+          0.006272695492953062
+        ],
+        "final_probe_position_m": [
+          -0.0007584040868096054,
+          0.1686344831889266,
+          0.02478408191739261
+        ],
+        "native_contact_samples": 606,
+        "final_speed_m_s": 0.1183917947312223,
+        "final_vertical_speed_m_s": 2.1839649984703917e-05,
+        "at_rest": false,
+        "scope": "unassisted vertical support; a free sphere is allowed to roll",
+        "surface_height_error_m": 0.006488613575560454,
+        "surface_tolerance_m": 0.06,
+        "sphere_radius_m": 0.025,
+        "external_forces_applied": false,
+        "steps": 600
+      },
+      "dynamic_body_count": 836,
+      "native_robot_fields_preserved": true,
+      "original_native_state_unchanged": true,
+      "anonymous_source_geometry_export_names_added": 0,
+      "native_actuator": "gripper0_right_gripper_finger_joint1",
+      "native_qpos_control_effect": 0.0020775790093816512,
+      "vertices": 616244,
+      "triangles": 1215757,
+      "collision_boxes": 15336,
+      "capture": {
+        "path": "runs/room-reconstruction-scan-bedroom-v2/capture.json",
+        "sha256": "00e0a1785892a2bebf226120919e3fb1b1e55f1923593733b816455322116609"
+      },
+      "reconstruction": {
+        "path": "runs/room-reconstruction-family-v2/bedroom/reconstruction/reconstruction.json",
+        "sha256": "2c8b66c2f4c89534d09412aaa63a4bd44e9125655da7145add08243182667a68"
+      },
+      "native_qualification": {
+        "path": "runs/room-reconstruction-family-v2/bedroom/native/qualification.json",
+        "sha256": "f3b2cc6663e07cd26afdd94f2853b56f2165dbcc3438d2f8df4337c4850708f2"
+      },
+      "native_qualification_implementation": {
+        "path": "runs/room-reconstruction-family-v2/bedroom/native/qualification-implementation.py",
+        "sha256": "bbed579cf76f286950a1dd76b9011e01ac1349c28a24992f9c2cc0ca564cf845"
+      },
+      "execution": {
+        "path": "runs/room-reconstruction-family-v2/bedroom/execution/execution.json",
+        "sha256": "065345feb64cc3b1d93b50ae841b7de321cee179b9bcd6869f93a39c03ab4656"
+      }
+    },
+    {
+      "room": "laundry",
+      "passed": true,
+      "mapping_frames": 12,
+      "development_and_regression_frames": 6,
+      "reserved_frames": 6,
+      "minimum_static_surface_coverage": 0.9588222105971154,
+      "maximum_median_depth_error_m": 0.0013265609741210938,
+      "maximum_p95_depth_error_m": 0.008773100376129151,
+      "maximum_translation_error_m": 0.009202106624539767,
+      "maximum_rotation_error_deg": 0.1501336953514854,
+      "minimum_static_rgb_psnr_db": 19.738738596922346,
+      "native_backend": "mujoco-4.1.0",
+      "native_contact_probe": {
+        "passed": true,
+        "native_backend": "mujoco-4.1.0",
+        "target_surface_m": [
+          1.0149214267730713,
+          -0.9999375939369202,
+          -0.00017893016047310084
+        ],
+        "final_probe_position_m": [
+          1.0149214267730713,
+          -1.1100735571099742,
+          0.024893945022431963
+        ],
+        "native_contact_samples": 636,
+        "final_speed_m_s": 0.08349323358047485,
+        "final_vertical_speed_m_s": 0.000961690785384634,
+        "at_rest": false,
+        "scope": "unassisted vertical support; a free sphere is allowed to roll",
+        "surface_height_error_m": 7.287518290506265e-05,
+        "surface_tolerance_m": 0.06,
+        "sphere_radius_m": 0.025,
+        "external_forces_applied": false,
+        "steps": 600
+      },
+      "dynamic_body_count": 675,
+      "native_robot_fields_preserved": true,
+      "original_native_state_unchanged": true,
+      "anonymous_source_geometry_export_names_added": 61,
+      "native_actuator": "gripper0_right_gripper_finger_joint1",
+      "native_qpos_control_effect": 0.0020775790093816512,
+      "vertices": 384240,
+      "triangles": 757032,
+      "collision_boxes": 9608,
+      "capture": {
+        "path": "runs/room-reconstruction-scan-laundry-v2/capture.json",
+        "sha256": "2ae6b163650bd219240d3909e856479940effa9b39afd845e6a50f9f9778de99"
+      },
+      "reconstruction": {
+        "path": "runs/room-reconstruction-family-v2/laundry/reconstruction/reconstruction.json",
+        "sha256": "32544ce84cc741196b008942ddadcc857e183350a35223b5cb2bae9bd102f11a"
+      },
+      "native_qualification": {
+        "path": "runs/room-reconstruction-family-v2/laundry/native/qualification.json",
+        "sha256": "1e429460d400cd58f7b45e6d42ec8c49020c4dd59b336c2e4b544362fd183240"
+      },
+      "native_qualification_implementation": {
+        "path": "runs/room-reconstruction-family-v2/laundry/native/qualification-implementation.py",
+        "sha256": "3bcea5ffd2c00f8db89b4f6526ea9fcc0858bcc552a3296ffbf961ef731e23cb"
+      },
+      "execution": {
+        "path": "runs/room-reconstruction-family-v2/laundry/execution/execution.json",
+        "sha256": "862321263afeac7f32ba93ac0ee6b3000dc3bfb23f8e22e67eab928dc94ca761"
+      }
+    }
+  ],
+  "campaign": {
+    "path": "runs/room-reconstruction-family-v2/campaign.json",
+    "sha256": "49e96536ebafc580f37ff9b3309fc7e6a9b667b7e456fb317c6e9f82b91df79d"
+  },
+  "artifact_verification": {
+    "passed": true,
+    "rooms": [
+      {
+        "room": "living-room",
+        "passed": true,
+        "reserved_queries": 6,
+        "maximum_reserved_translation_error_m": 0.023683238295557206,
+        "maximum_reserved_rotation_error_deg": 0.3159982895100104
+      },
+      {
+        "room": "bedroom",
+        "passed": true,
+        "reserved_queries": 6,
+        "maximum_reserved_translation_error_m": 0.043277599150596306,
+        "maximum_reserved_rotation_error_deg": 0.5253213882508007
+      },
+      {
+        "room": "laundry",
+        "passed": true,
+        "reserved_queries": 6,
+        "maximum_reserved_translation_error_m": 0.009202106624539767,
+        "maximum_reserved_rotation_error_deg": 0.1501336953514854
+      }
+    ],
+    "checked_unique_native_resources": 2162,
+    "campaign_sha256": "49e96536ebafc580f37ff9b3309fc7e6a9b667b7e456fb317c6e9f82b91df79d"
+  },
+  "protocol": {
+    "mapping_inputs": [
+      "RGB",
+      "axial metric depth",
+      "camera intrinsics",
+      "known metric poses",
+      "simulator static masks"
+    ],
+    "query_inputs": [
+      "RGB",
+      "camera intrinsics"
+    ],
+    "reserved_query_pose_and_depth_used_only_for_evaluation": true,
+    "validation_seed": 20261212,
+    "original_reserved_views_reclassified_as_development": true,
+    "new_reserved_views": 18,
+    "earlier_mapping_arrays_and_calibrations_unchanged": true,
+    "thresholds_unchanged": true,
+    "geometry_acceptance": {
+      "minimum_coverage": 0.75,
+      "maximum_median_m": 0.04,
+      "maximum_p95_m": 0.12
+    },
+    "localization_acceptance": {
+      "maximum_translation_m": 0.1,
+      "maximum_rotation_deg": 5.0
+    },
+    "native_naming_fix_changed_perception_algorithm": false
+  },
+  "prior_failures": {
+    "first_campaign": {
+      "path": "runs/room-reconstruction-family-v1/campaign.json",
+      "sha256": "772917c4468dbcd0e9f6602e27ee02bfe37c5f8a84e5463078929064cc977422"
+    },
+    "living_room_original_reserved_query_translation_error_m": 0.4856984206629594,
+    "initial_laundry_native_export_failed_on_anonymous_geometry": true,
+    "retained_laundry_attempt": {
+      "path": "runs/room-reconstruction-family-v2/laundry/native-attempt-1/failure.json",
+      "sha256": "a888ed57eb9b48dabc9649494c3b7e6e7c745280882c498583b7b2f1cd1c1f05"
+    },
+    "corrected_stage_history_preserved_in_campaign": true
+  },
+  "regression": {
+    "passed": 41,
+    "skipped": 1,
+    "skipped_scope": "Existing robosuite camera test requires its own runtime and ROBOSCENARIO_NATIVE_TESTS=1",
+    "renderer_tests_enabled": true,
+    "anonymous_geometry_physics_and_native_trajectory_test_passed": true,
+    "offline_links_verified": 190,
+    "inline_scripts_syntax_checked": 9,
+    "browser_execution_qualified": false,
+    "browser_blocker": "Earlier Chromium attempt blocked by sandbox_host_linux shutdown: Operation not permitted; no browser pass claimed",
+    "final_wheel_import_and_blank_query_rejection_passed": true,
+    "wheel": {
+      "wheel": "/tmp/roboscenario-reconstruction-wheel-v2/roboscenario-0.1.0-py3-none-any.whl",
+      "bytes": 755645188,
+      "sha256": "ef5ff84ac64ab342a4fb60f4ab355885a8adef66495f877b4012cedd45b6bf87",
+      "new_modules_verified": 12,
+      "optional_reconstruction_extra_declared": true
+    },
+    "selected_release_route_endpoints_checked_directly": true
+  },
+  "real_room_capture_supplied": false,
+  "real_world_transfer_qualified": false,
+  "learned_foundation_model": false,
+  "gaussian_splat_model": false,
+  "rgb_only_reconstruction": false,
+  "learned_policy_comparison_completed": false,
+  "full_task_policy_qualified": false,
+  "current_rooms_promoted": false,
+  "current_server_restarted": false,
+  "implementation_sha256": {
+    "src/roboscenario/room_reconstruction_mesh.py": "e44394720f18e555b6fe23d6a07a4f55f5388b7342d7d2cc69e4b45257a18078",
+    "src/roboscenario/room_reconstruction_web.py": "9f0d1d9ebc8499868858e00197592cf0ab224745d3e66cbe63cec7d06518d0af",
+    "src/roboscenario/room_reconstruction_cli.py": "e85f89443b2605dbd93b9090c5fb274aff8778b48344f9178e525f5fc5a55ec3",
+    "src/roboscenario/room_reconstruction_pipeline.py": "5cf0876554fccb2f64c8796da7fdcb1ab6a4c398a507a697d2bd30472fa35ca3",
+    "src/roboscenario/room_reconstruction_campaign.py": "7483c9397808f752bf56fec29153c1f62761b9ce2b4c165de5f7b80c845f6a78",
+    "src/roboscenario/room_reconstruction_native.py": "3bcea5ffd2c00f8db89b4f6526ea9fcc0858bcc552a3296ffbf961ef731e23cb",
+    "src/roboscenario/room_rgbd_capture.py": "62e92786cd58fea93b77d5e730fbf940eb239d32ce4f06bdd6bde923dba4bc96",
+    "src/roboscenario/room_rgbd_fusion.py": "8e91b979ed7be43453a9460bb9cd55eec96b7b575ad6d30f27d35d0cca082182",
+    "src/roboscenario/room_photometric_pose.py": "f91552d819225975d565fea42cb35ad69eb7e8b6d0f0e780cd8159a132ea2e8c",
+    "src/roboscenario/room_visual_localization.py": "5b9a6070409b63aa56d3d69370c19dee722aaea046fa13337a443e43400349eb",
+    "src/roboscenario/reconstructed_room.py": "ea471fa4ee12f67e336b25909beae65745dadbf4a45eeca208662881abf4cc71",
+    "src/roboscenario/room_scan_capture.py": "a3d404f4b3b90d0fc89d6d13bd65766c91de5a497d205c7f31302fd762040550",
+    "scripts/reconstruct-room.sh": "37aaa130c1f5bb8bfcc36e77386071b7e47243f894b080e4a113f62207d73eee",
+    "scripts/check-room-reconstruction.py": "e9fa5046577aa0e09ef3af067b832993a9f8df3cba436d262c302a8b143dcb5f",
+    "tests/test_room_reconstruction.py": "3355f0f57f355980ac4f9290c5b5fa23e5d12ebc99b971b19f6967478d0eddaf",
+    "tests/test_room_reconstruction_web.py": "8fdf3f038b7fa148a17c787e1052f9c10e7557953919dd47dabe11bfe70a8ed5",
+    "pyproject.toml": "f7f1b0b5a3c6174b754b557eb98b30d023c4a0f7efcad8f59c4bc8bbe245b0c0",
+    "docs/room-reconstruction.md": "7bb8ce9aa436e93b39e9a6a9ccd823709da81bcb5dba83270798df59f4b877db"
+  },
+  "processing_versions": {
+    "python": "3.12.16",
+    "numpy": "1.26.4",
+    "opencv": "4.11.0",
+    "scipy": "1.17.1",
+    "pillow": "13.0.0"
+  }
+}

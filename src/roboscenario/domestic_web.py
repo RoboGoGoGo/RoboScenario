@@ -47,6 +47,12 @@ def preview_folder(checkout, kind, layout=None, assets="authored"):
             layout=layout,
         ).xml
     identity = hashlib.sha256(xml.encode()).hexdigest()
+    return verified_preview_folder(checkout, kind, identity)
+
+
+def verified_preview_folder(checkout, kind, identity):
+    if checkout is None:
+        return None
     path = checkout / "runs" / f"{kind}-preview-{identity[:16]}"
     receipt = path / "summary.json"
     if not receipt.is_file() or receipt.is_symlink():
@@ -99,7 +105,7 @@ class LiveDomestic(NativeRoomSession):
             command, timeout=max(timeout, 120) if command == {"action": "detail"} else timeout
         )
 
-    def __init__(self, jobs, kind):
+    def __init__(self, jobs, kind, *, server_rendered=False):
         super().__init__(jobs)
         self.kind = kind
         self.spec = ROOMS[kind]
@@ -108,6 +114,12 @@ class LiveDomestic(NativeRoomSession):
         self.mode_lock = threading.RLock()
         self.source_fixtures = []
         self.pbr_release = self.pbr_preview = None
+        self.server_rendered = server_rendered
+        if server_rendered:
+            from .room_server_web import ServerRobotSession
+
+            self.robot_view = ServerRobotSession(jobs, kind)
+            return
         if kind == "living-room":
             from . import living_pbr_release as pbr_release
             from .living_pbr_web import current_rover_session
@@ -287,7 +299,10 @@ def install_domestic_routes(app, jobs, live):
             template = template.replace("</head>",frontend_tags()+"</head>")
         return template
 
+    from .room_preview import cache_description
+
     @app.get(base)
+    @cache_description(live, jobs.checkout, kind)
     def room_scene(assets: str = "authored", layout: str | None = None):
         try:
             layout, assets = current_room(kind, layout, assets)
@@ -302,7 +317,6 @@ def install_domestic_routes(app, jobs, live):
             raise HTTPException(400, "The qualified local scanned-toy profile is unavailable.")
         _, fixtures = build(kind)
         fixtures = detailed_fixture_names(fixtures, kind)
-        folder = preview_folder(jobs.checkout, kind, layout=layout, assets=assets)
         asset_profile = assets
         assets = []
         source_pillows = kind == "living-room" and source_pillow_profile_available()
@@ -329,15 +343,21 @@ def install_domestic_routes(app, jobs, live):
         resolved = resolve_current_scene(
             kind, toys=asset_profile, source_pillows=source_pillows, layout=layout
         )
+        folder = verified_preview_folder(jobs.checkout, kind, hashlib.sha256(resolved.xml.encode()).hexdigest())
         summary = scene_summary(resolved)
         native_materials = "textiles" in resolved.profile
         from .bedroom_pbr_web import current_rover_available as material_rover_available
 
-        rover_available = (
-            kind == "living-room"
-            or kind == "bedroom"
-            and (live.pbr_release is not None or material_rover_available(summary["identity"]["sha256"]))
-        )
+        if live.server_rendered:
+            from .room_server_web import server_native_available
+
+            rover_available = server_native_available(jobs.checkout, kind)
+        else:
+            rover_available = (
+                kind == "living-room"
+                or kind == "bedroom"
+                and (live.pbr_release is not None or material_rover_available(summary["identity"]["sha256"]))
+            )
         if native_materials:
             for item in assets:
                 if item["id"] == "wardrobe-linen":

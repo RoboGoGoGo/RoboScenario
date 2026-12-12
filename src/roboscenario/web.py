@@ -15,7 +15,7 @@ from .kitchen_live import LiveKitchen, LiveKitchenBusy
 from .kitchen_parts import DEFAULT_PART
 from .workspace import Workspace
 
-API_REVISION = "roboscenario-platform-v70"
+API_REVISION = "roboscenario-platform-v72"
 
 
 def create_app(workspace, *, checkout=None, server_instance=None):
@@ -27,6 +27,9 @@ def create_app(workspace, *, checkout=None, server_instance=None):
     from .laundry_pbr_web import current_rover_available as laundry_rover_available
     from .laundry_web import LiveLaundry, install_laundry_routes
     from .material_web import install_material_routes
+    from .room_server_web import server_native_available, server_rooms_enabled
+
+    server_room_mode = server_rooms_enabled()
 
     if not files("robogogogo").joinpath("design/base.css").is_file():
         raise ValueError(
@@ -35,20 +38,38 @@ def create_app(workspace, *, checkout=None, server_instance=None):
         )
     jobs = Workspace(workspace, checkout=checkout)
     live_kitchen = LiveKitchen(jobs)
-    live_laundry = LiveLaundry(jobs)
-    live_rooms = [LiveDomestic(jobs, kind) for kind in ("living-room", "bedroom")]
+    live_laundry = LiveLaundry(jobs, server_rendered=server_room_mode)
+    live_rooms = [
+        LiveDomestic(jobs, kind, server_rendered=server_room_mode)
+        for kind in ("living-room", "bedroom")
+    ]
     from .room_camera_web import install_room_camera
     # /api/app is also the managed server readiness probe (three-second
     # timeout). Resolve the installed asset capability once at startup;
     # scene entry still verifies the exact release before launching a worker.
-    laundry_rover_ready = laundry_rover_available()
+    laundry_rover_ready = (
+        server_native_available(checkout, "laundry")
+        if server_room_mode else laundry_rover_available()
+    )
     from . import laundry_pbr_release
 
-    pbr_release = laundry_pbr_release.verify() if checkout is not None and laundry_pbr_release.RELEASE.is_file() and laundry_rover_ready else None
+    pbr_release = None
+    if (not server_room_mode and checkout is not None
+        and laundry_pbr_release.RELEASE.is_file() and laundry_rover_ready):
+        pbr_release = laundry_pbr_release.verify()
 
     @asynccontextmanager
     async def lifespan(app):
+        from .room_preview import warm_descriptions
+
+        stopped = threading.Event()
+        if server_room_mode and checkout and server_instance:
+            threading.Thread(
+                target=warm_descriptions, args=([*live_rooms, live_laundry], stopped),
+                daemon=True, name="room-previews",
+            ).start()
         yield
+        stopped.set()
         live_kitchen.close()
         live_laundry.close()
         for room in live_rooms:
@@ -68,6 +89,12 @@ def create_app(workspace, *, checkout=None, server_instance=None):
         },
     )
     app.state.jobs = jobs
+    from .room_observation_web import install_room_observation_routes
+
+    install_room_observation_routes(app, jobs)
+    from .room_reconstruction_web import install_room_reconstruction_routes
+
+    install_room_reconstruction_routes(app, jobs)
     install_room_camera(app, {"laundry": live_laundry, **{room.kind: room for room in live_rooms}})
     live_materials = install_material_routes(app, jobs)
     install_laundry_routes(app, jobs, live_laundry,pbr_release=pbr_release)
@@ -77,6 +104,21 @@ def create_app(workspace, *, checkout=None, server_instance=None):
         install_assets(app,checkout,laundry_pbr_release.ROOT/pbr_release["artifact"]["path"])
     for room in live_rooms:
         install_domestic_routes(app, jobs, room)
+    from .room_server_web import install_server_rooms, server_room_html
+
+    server_room_views = install_server_rooms(
+        app, jobs, {"laundry": live_laundry, **{room.kind: room for room in live_rooms}}
+    )
+    if server_room_views:
+        @app.get("/api/{room}/saved/{view}")
+        def saved_preview(room: str, view: str):
+            from .room_preview import saved_view
+
+            path = saved_view(jobs.checkout, room, view)
+            if path is None:
+                raise HTTPException(404, "Saved room view unavailable.")
+            return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-cache"})
+
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
     )
@@ -97,7 +139,11 @@ def create_app(workspace, *, checkout=None, server_instance=None):
             from fastapi.responses import HTMLResponse
 
             payload = b"".join([block async for block in response.body_iterator]).decode()
-            if 'type="importmap"' in payload:
+            if server_room_views:
+                from .room_preview import show_overview
+
+                payload = show_overview(server_room_html(payload), jobs.checkout, request.url.path[1:])
+            elif 'type="importmap"' in payload:
                 payload = payload.replace(
                     "</head>", '<script type="module" src="/assets/room-camera.js"></script></head>'
                 )
@@ -198,6 +244,7 @@ def create_app(workspace, *, checkout=None, server_instance=None):
             "product": "roboscenario",
             "workspace": str(Path(workspace).resolve()),
             "api_revision": API_REVISION,
+            "room_rendering": "server" if server_room_views else "browser",
             "material_detailed_snapshots": True,
             "material_camera_controls": True,
             "material_panda_cloth": True,
