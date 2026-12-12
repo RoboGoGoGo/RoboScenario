@@ -25,9 +25,16 @@ def launch(tmp_path):
     docker.write_text(
         """#!/bin/sh
 if [ "$1" = inspect ]; then
-    echo "$PWD"
-elif [ "$1" = port ]; then
-    echo "${BIND:-127.0.0.1}:49100"
+    case "$3" in
+        *NetworkMode*) echo "${MODE:-host}";;
+        *stream-ip*) echo "${BIND:-127.0.0.1}";;
+        *Running*) echo false;;
+        *) echo "$PWD";;
+    esac
+elif [ "$1" = exec ]; then
+    echo "0: 00000000:BFCC 00000000:0000 ${TCP_STATE:-0A}"
+elif [ "$1" = logs ]; then
+    echo "${LOG:-Isaac Sim Full Streaming App is loaded.}"
 elif [ "$1" = ps ]; then
     case "$*" in *roboscenario-web*) exit 0;; esac
     if [ "$DENIED" = yes ]; then echo "permission denied" >&2; exit 1; fi
@@ -59,7 +66,10 @@ def test_direct_room_launch(launch):
     assert "nvcr.io/nvidia/isaac-sim:6.0.1" in args
     assert "--detach" in args and "--gpus" not in args
     assert args[args.index("--device") + 1] == "nvidia.com/gpu=all"
-    assert "127.0.0.1:49100:49100/tcp" in args and "127.0.0.1:47998:47998/udp" in args
+    assert "--network=host" in args and "roboscenario.stream-ip=127.0.0.1" in args
+    assert "--/exts/omni.kit.livestream.app/primaryStream/signalPort=49100" in args
+    assert "--/exts/omni.kit.livestream.app/primaryStream/streamPort=47998" in args
+    assert "127.0.0.1:49100:49100/tcp" not in args
     assert "PRIVACY_CONSENT" not in result.stdout
     assert launch("./roboscenario").returncode != 0
     assert launch("make", "run", "ROOM=../other", ACCEPT_EULA="Y").returncode != 0
@@ -141,3 +151,24 @@ def test_browser_attach(launch):
     assert launch("make", "web", "PORT=65536").returncode != 0
     result = launch("make", "run", "WEB=0", ACCEPT_EULA="Y")
     assert result.returncode == 0 and "roboscenario-web" not in result.stdout
+
+
+def test_stream_requires_host_and_ready_server(launch):
+    closed = launch("make", "web", TCP_STATE="06")
+    assert closed.returncode and "Open http" not in closed.stdout
+    legacy = launch("make", "web", MODE="bridge")
+    assert legacy.returncode and "host networking" in legacy.stderr
+    failed = launch("make", "web", LOG="Started primary stream server on signal port 49100")
+    assert failed.returncode and "Open http" not in failed.stdout
+    assert launch("make", "run", ACCEPT_EULA="Y", ISAAC_STREAM_IP="0.0.0.0").returncode
+    result = launch(
+        "make",
+        "run",
+        ACCEPT_EULA="Y",
+        ISAAC_STREAM_IP="192.168.0.7",
+        BIND="192.168.0.7",
+        LOG="RoboScenario opened bedroom",
+    )
+    assert result.returncode == 0
+    assert "primaryStream/publicIp=192.168.0.7" in result.stdout
+    assert "http://192.168.0.7:8766/" in result.stdout

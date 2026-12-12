@@ -86,6 +86,16 @@ case "$action" in
   *) echo 'Unknown launcher action.' >&2; exit 2 ;;
 esac
 ip="${ISAAC_STREAM_IP:-127.0.0.1}"
+python3 - "$ip" <<'PYTHON'
+import ipaddress
+import sys
+
+ip = ipaddress.IPv4Address(sys.argv[1])
+if ip.is_unspecified or ip.is_multicast:
+    raise SystemExit("Choose a specific IPv4 address reachable from the browser.")
+PYTHON
+stream=/exts/omni.kit.livestream.app/primaryStream
+flags=("--$stream/publicIp=$ip" "--$stream/signalPort=49100" "--$stream/streamPort=47998")
 if [[ "$runtime" == standalone ]]; then
     if [[ ! -x "$launcher" ]]; then
         python3 isaac/install.py "$home"
@@ -93,7 +103,7 @@ if [[ "$runtime" == standalone ]]; then
     export ROOM_NAME="$room" ROOMS_ROOT="$PWD/runs/isaac"
     export TMPDIR="$home/tmp"
     mkdir -p "$TMPDIR"
-    command=("$launcher" "--/exts/omni.kit.livestream.app/primaryStream/publicIp=$ip" --exec "$PWD/isaac/start.py")
+    command=("$launcher" "${flags[@]}" --exec "$PWD/isaac/start.py")
     cd "$home"
     if [[ "$action" == foreground ]]; then
         exec "${command[@]}"
@@ -101,10 +111,11 @@ if [[ "$runtime" == standalone ]]; then
     exec systemd-run --user --collect --unit="$unit" --working-directory="$PWD" \
         --setenv=ACCEPT_EULA --setenv=ROOM_NAME --setenv=ROOMS_ROOT --setenv=TMPDIR "${command[@]}"
 fi
+echo 'Isaac uses host networking. Restrict TCP 49100 and UDP 47998 to trusted clients.' >&2
 exec docker run --rm "${args[@]}" --name "$name" --label "roboscenario.root=$PWD" \
     --device nvidia.com/gpu=all --entrypoint /isaac-sim/runheadless.sh \
-    --publish "$ip:49100:49100/tcp" --publish "$ip:47998:47998/udp" \
+    --network=host --label "roboscenario.stream-ip=$ip" \
     -e ACCEPT_EULA -e ROOM_NAME="$room" -e ROOMS_ROOT=/rooms \
     -v "$PWD/runs/isaac:/rooms:ro" -v "$PWD/isaac/start.py:/startup.py:ro" \
     -v roboscenario-isaac-cache:/isaac-sim/.cache \
-    "$image" --/exts/omni.kit.livestream.app/primaryStream/publicIp="$ip" --exec /startup.py
+    "$image" "${flags[@]}" --exec /startup.py

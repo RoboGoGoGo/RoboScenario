@@ -75,8 +75,16 @@ For an offline preview with the archived render folders present, run
 
 Alternatively, connect the [Isaac Sim WebRTC client](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/manual_livestream_clients.html)
 to 127.0.0.1 on the server. For a client on a trusted LAN, pass
-`ISAAC_STREAM_IP=<server-LAN-address>` to `make run`. The launcher publishes
-TCP 49100 and UDP 47998 on that address. Keep these ports private.
+`ISAAC_STREAM_IP=<server-LAN-address>` to `make run`. Isaac uses Docker host networking for WebRTC.
+The advertised IP does not restrict listening interfaces. Limit TCP 49100 and
+UDP 47998 to trusted clients with the host firewall. The viewer publishes HTTP
+on the advertised address. Forwarding only port 8766 over SSH or VS Code
+loads the page but leaves the signaling and media connections unavailable.
+Use a trusted LAN or VPN and open only one viewer tab. After upgrading from
+bridge networking, recreate the containers with `make stop` followed by
+`ACCEPT_EULA=Y make run`. The launcher waits up to five minutes for a startup
+message before launching the viewer. For a longer first load, check
+`docker logs -f roboscenario-isaac` and retry `make web` once loaded.
 Use `make foreground` for attached logs and `make stop` to stop the container.
 Stop the archived app first if it still occupies port 8766.
 
