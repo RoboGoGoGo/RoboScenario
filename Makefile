@@ -9,14 +9,19 @@ ROOM ?= all
 
 room-reconstructions:
 	bash scripts/reconstruct-room.sh all --output runs/room-reconstruction-$$(date -u +%Y%m%dT%H%M%S)-$$$$ $(ARGS)
+.PHONY: isaac-build isaac-validate
 help:
-	@printf '%s\n' 'make run             Open RoboScenario in the background' 'make foreground      Run with live server logs and Ctrl+C to stop' 'make stop            Stop the managed background server' 'make kitchen-view    Open the stocked kitchen in a desktop MuJoCo window' 'make kitchen-preview Render the stocked kitchen to PNGs' 'make setup           Prepare the local app without starting it' 'make check           Show the local workspace' 'make describe        Show the supported programmed task' 'make generate        Generate a small batch directly (no browser)' 'make test lint       Development checks (install dev extras first)' 'PORT=8766 ARGS="--no-browser"'
+	@printf '%s\n' 'make run [ROOM=living-room|bedroom|laundry]   Start Isaac Sim' 'Append -robot to a room name to start with the rover.' 'make foreground     Stream Isaac Sim with logs' 'make stop           Stop this checkout’s Isaac Sim container' 'make setup          Pull Isaac Sim 6.0.1' 'make check          Check the stages, GPU and Docker image' 'make isaac-validate Check all six stages offline' 'make isaac-build    Rebuild stages from the archived source assets'
 roboscenario run:
-	./roboscenario --background --port "$(PORT)" $(ARGS)
+	@./isaac/run.sh run
 foreground:
-	./roboscenario --port "$(PORT)" $(ARGS)
+	@./isaac/run.sh foreground
 stop:
-	./roboscenario --stop --port "$(PORT)" $(ARGS)
+	@./isaac/run.sh stop
+isaac-build:
+	@./isaac/build.sh
+isaac-validate:
+	runs/usd-build/bin/python isaac/check.py
 kitchen-view:
 	bash scripts/open-stocked-kitchen.sh desktop $(ARGS)
 kitchen-preview:
@@ -25,8 +30,10 @@ household-robots:
 	MUJOCO_GL=disable bash scripts/check-household-assets.sh audit --output runs/household-robots-$$(date -u +%Y%m%dT%H%M%S)-$$$$ $(ARGS)
 room-observations:
 	bash scripts/capture-room-observations.sh "$(ROOM)" --output runs/room-observations-$$(date -u +%Y%m%dT%H%M%S)-$$$$ $(ARGS)
-setup check:
-	./roboscenario --check $(ARGS)
+setup:
+	@./isaac/run.sh setup
+check:
+	@./isaac/run.sh check
 describe:
 	./roboscenario describe
 generate:

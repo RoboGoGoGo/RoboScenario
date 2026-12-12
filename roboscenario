@@ -2,6 +2,13 @@
 # One checkout command: isolated setup, then open the local workspace.
 set -euo pipefail
 scenario_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The checkout launches Isaac directly. Historical dataset tools stay separate.
+case "${1:-}" in
+  ""|--no-browser) exec "$scenario_root/isaac/run.sh" foreground ;;
+  --background) exec "$scenario_root/isaac/run.sh" run ;;
+  --stop) exec "$scenario_root/isaac/run.sh" stop ;;
+  --check) exec "$scenario_root/isaac/run.sh" check ;;
+esac
 if [[ -n "${PYTHON:-}" ]]; then
   exec "$PYTHON" "$scenario_root/scripts/launch.py" "$@"
 fi
