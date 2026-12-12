@@ -32,7 +32,7 @@ sudo systemctl restart nvidia-cdi-refresh.service
 nvidia-ctk cdi list
 if docker image inspect "$image" >/dev/null 2>&1; then
     echo 'Testing the same GPU request as RoboScenario with the cached Isaac Sim image.'
-    docker run --pull=never --rm --gpus all --entrypoint nvidia-smi "$image" -L
+    docker run --pull=never --rm --device nvidia.com/gpu=all --entrypoint nvidia-smi "$image" -L
 else
     echo 'Isaac Sim image is not cached. Skipping the container test.'
 fi

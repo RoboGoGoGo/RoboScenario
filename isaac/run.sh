@@ -100,7 +100,7 @@ if [[ "$runtime" == standalone ]]; then
         --setenv=ACCEPT_EULA --setenv=ROOM_NAME --setenv=ROOMS_ROOT --setenv=TMPDIR "${command[@]}"
 fi
 exec docker run --rm "${args[@]}" --name "$name" --label "roboscenario.root=$PWD" \
-    --gpus all --entrypoint /isaac-sim/runheadless.sh \
+    --device nvidia.com/gpu=all --entrypoint /isaac-sim/runheadless.sh \
     --publish "$ip:49100:49100/tcp" --publish "$ip:47998:47998/udp" \
     -e ACCEPT_EULA -e ROOM_NAME="$room" -e ROOMS_ROOT=/rooms \
     -v "$PWD/runs/isaac:/rooms:ro" -v "$PWD/isaac/start.py:/startup.py:ro" \

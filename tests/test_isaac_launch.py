@@ -52,7 +52,8 @@ def test_direct_room_launch(launch):
     args = result.stdout.splitlines()
     assert "ROOM_NAME=laundry-robot" in args
     assert "nvcr.io/nvidia/isaac-sim:6.0.1" in args
-    assert "--detach" in args and "--gpus" in args
+    assert "--detach" in args and "--gpus" not in args
+    assert args[args.index("--device") + 1] == "nvidia.com/gpu=all"
     assert "127.0.0.1:49100:49100/tcp" in args and "127.0.0.1:47998:47998/udp" in args
     assert "PRIVACY_CONSENT" not in result.stdout
     assert launch("./roboscenario").returncode != 0
