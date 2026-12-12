@@ -6,7 +6,28 @@ bedroom or laundry, each with or without the mobile manipulator.
 
 ## Start on the GPU server
 
-Use a host with Docker and NVIDIA Container Toolkit. Review the
+For Linux x86-64 servers with limited system disk space, use NVIDIA’s
+[standalone release](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/download.html).
+After accepting the [NVIDIA terms](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/common/NVIDIA_Omniverse_License_Agreement.html),
+run from the parent repository:
+
+```sh
+ISAAC_RUNTIME=standalone ACCEPT_EULA=Y make roboscenario/foreground
+```
+
+This downloads the official ZIP into `~/.local/share/roboscenario`, verifies
+NVIDIA’s published checksum, extracts it there and starts WebRTC streaming.
+Rerun to resume an interrupted download. Ctrl+C stops the foreground process.
+For a background service, export `ISAAC_RUNTIME=standalone` and use
+`make roboscenario/run` and `make roboscenario/stop` with a user systemd session.
+Use `ISAAC_HOME` for an existing installation. Keep streaming ports private.
+The standalone launcher advertises the configured IP to WebRTC. Configure the
+host firewall separately to restrict incoming connections.
+
+### Docker option
+
+The default Docker mode requires space on the container storage volume and
+NVIDIA Container Toolkit. From the module directory, review the
 [NVIDIA terms](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/common/NVIDIA_Omniverse_License_Agreement.html)
 and [container instructions](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/install_container.html).
 Only set `ACCEPT_EULA=Y` if you accept those terms.

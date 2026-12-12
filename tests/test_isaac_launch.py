@@ -85,3 +85,42 @@ def test_previous_server_stops_without_docker_and_stale_records_fall_through(lau
     assert result.returncode == 0 and "--port 8766 --stop" in result.stdout
     result = launch("make", "stop", STALE="2", OWNER=str(tmp_path))
     assert result.returncode == 0 and result.stdout.splitlines() == ["stop", "abc123"]
+
+
+def test_standalone_installs_and_launches_from_home(launch, tmp_path):
+    import hashlib
+    import importlib.util
+    import zipfile
+
+    spec = importlib.util.spec_from_file_location(
+        "installer", Path(__file__).resolve().parents[1] / "isaac/install.py"
+    )
+    installer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(installer)
+    destination = tmp_path / ".local/share/roboscenario/isaac-sim-6.0.1"
+    destination.parent.mkdir(parents=True)
+    archive = destination.parent / installer.ARCHIVE
+    with zipfile.ZipFile(archive, "w") as z:
+        executable = zipfile.ZipInfo(installer.START)
+        executable.external_attr = 0o100755 << 16
+        z.writestr(executable, '#!/bin/sh\necho "$PWD $ROOM_NAME $ROOMS_ROOT $TMPDIR $*"\n')
+        link = zipfile.ZipInfo("kit/launcher")
+        link.external_attr = 0o120777 << 16
+        z.writestr(link, "../" + installer.START)
+    assert not installer.verified(archive)
+    installer.CHECKSUM = hashlib.md5(archive.read_bytes(), usedforsecurity=False).hexdigest()
+    installer.install(destination)
+    installer.install(destination)
+    assert not archive.exists()
+    assert (destination / "kit/launcher").resolve() == destination / installer.START
+    result = launch(
+        "make",
+        "foreground",
+        "ROOM=bedroom-robot",
+        HOME=str(tmp_path),
+        ISAAC_RUNTIME="standalone",
+        ACCEPT_EULA="Y",
+    )
+    assert result.returncode == 0, result.stderr
+    assert f"{destination} bedroom-robot {tmp_path}/runs/isaac {destination}/tmp" in result.stdout
+    assert f"--exec {tmp_path}/isaac/start.py" in result.stdout

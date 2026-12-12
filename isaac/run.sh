@@ -11,6 +11,19 @@ fi
 name=roboscenario-isaac
 image=nvcr.io/nvidia/isaac-sim:6.0.1
 action="${1:-run}"
+runtime="${ISAAC_RUNTIME:-docker}"
+case "$runtime" in
+    standalone)
+        home="${ISAAC_HOME:-$HOME/.local/share/roboscenario/isaac-sim-6.0.1}"
+        launcher="$home/isaac-sim.streaming.sh"
+        unit="roboscenario-$(printf '%s' "$PWD" | sha256sum | cut -c1-16)"
+        case "$action" in
+            setup) exec python3 isaac/install.py "$home" ;;
+            stop) exec systemctl --user stop "$unit.service" ;;
+        esac ;;
+    docker) ;;
+    *) echo 'Use ISAAC_RUNTIME=standalone or docker.' >&2; exit 2 ;;
+esac
 if [[ "$action" == setup ]]; then
     exec docker pull "$image"
 fi
@@ -52,6 +65,10 @@ for stage in {living-room,bedroom,laundry}{,-robot}; do
 done
 if [[ "$action" == check ]]; then
     echo 'Six checked USD stages found.'
+    if [[ "$runtime" == standalone ]]; then
+        [[ -x "$launcher" ]] || { echo "Missing $launcher" >&2; exit 1; }
+        exec nvidia-smi --query-gpu=name,driver_version --format=csv
+    fi
     docker info >/dev/null
     nvidia-smi --query-gpu=name,driver_version --format=csv
     exec docker image inspect --format '{{.Id}}' "$image"
@@ -67,6 +84,21 @@ case "$action" in
   *) echo 'Unknown launcher action.' >&2; exit 2 ;;
 esac
 ip="${ISAAC_STREAM_IP:-127.0.0.1}"
+if [[ "$runtime" == standalone ]]; then
+    if [[ ! -x "$launcher" ]]; then
+        python3 isaac/install.py "$home"
+    fi
+    export ROOM_NAME="$room" ROOMS_ROOT="$PWD/runs/isaac"
+    export TMPDIR="$home/tmp"
+    mkdir -p "$TMPDIR"
+    command=("$launcher" "--/exts/omni.kit.livestream.app/primaryStream/publicIp=$ip" --exec "$PWD/isaac/start.py")
+    cd "$home"
+    if [[ "$action" == foreground ]]; then
+        exec "${command[@]}"
+    fi
+    exec systemd-run --user --collect --unit="$unit" --working-directory="$PWD" \
+        --setenv=ACCEPT_EULA --setenv=ROOM_NAME --setenv=ROOMS_ROOT --setenv=TMPDIR "${command[@]}"
+fi
 exec docker run --rm "${args[@]}" --name "$name" --label "roboscenario.root=$PWD" \
     --gpus all --entrypoint /isaac-sim/runheadless.sh \
     --publish "$ip:49100:49100/tcp" --publish "$ip:47998:47998/udp" \
