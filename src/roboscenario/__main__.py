@@ -40,6 +40,11 @@ def generation_scenario(config=None, program=None):
 
 
 def main(argv=None):
+    args_in = sys.argv[1:] if argv is None else argv
+    if args_in and args_in[0] == "curriculum":
+        from .curriculum.__main__ import main as curriculum_main
+
+        return curriculum_main(args_in[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--port", type=int, default=8766, help="Local browser port (default: 8766)")

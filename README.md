@@ -8,6 +8,12 @@ Read the [mission and laundry example](MISSION.md) and the
 [implementation plan](docs/roadmap.md) for the proposed workflow and how we
 will measure it.
 
+## Generate robot tasks
+
+[Build and score a curriculum](docs/curriculum.md) from a USD Physics scene.
+The offline workflow generates candidate transfers and joint motions, records
+rejected bindings and proposes new variations from development failures.
+
 ## Current implementation
 
 The checkout targets NVIDIA Isaac Sim 6.0.1. One server process opens

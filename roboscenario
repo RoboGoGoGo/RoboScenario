@@ -4,6 +4,7 @@ set -euo pipefail
 scenario_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # The checkout launches Isaac directly. Historical dataset tools stay separate.
 case "${1:-}" in
+  curriculum) shift; export PYTHONPATH="$scenario_root/src${PYTHONPATH:+:$PYTHONPATH}"; exec "${PYTHON:-python3}" -m roboscenario.curriculum "$@" ;;
   ""|--no-browser) exec "$scenario_root/isaac/run.sh" foreground ;;
   --background) exec "$scenario_root/isaac/run.sh" run ;;
   --stop) exec "$scenario_root/isaac/run.sh" stop ;;

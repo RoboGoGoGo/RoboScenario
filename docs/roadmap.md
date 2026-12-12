@@ -2,6 +2,10 @@
 
 This plan implements the [RoboScenario mission](../MISSION.md). The milestones below describe proposed work. Advance when the evidence in each step is available.
 
+The [first offline implementation](curriculum.md) covers scene inventory,
+panel motion proposals, candidate generation, replay scoring and experiment
+planning. The exit tests below still require physical and learning evidence.
+
 ## Change the unit of work
 
 Today our entry point opens an authored room. The proposed workflow starts with a reconstructed environment and a robot's capabilities. It ends with a reusable scenario package containing the scene reference, functional objects, tasks, variations, scoring rules and replayable results.
