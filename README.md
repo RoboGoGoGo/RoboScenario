@@ -1,6 +1,16 @@
 # RoboScenario
 
-The checkout starts NVIDIA Isaac Sim 6.0.1 directly. One server process opens
+Our mission is to turn unfamiliar real-world environments into executable,
+measurable robot tasks and progressively harder variations. The goal is to
+use observed failures to decide what a robot should practice next.
+
+Read the [mission and laundry example](MISSION.md) and the
+[implementation plan](docs/roadmap.md) for the proposed workflow and how we
+will measure it.
+
+## Current implementation
+
+The checkout targets NVIDIA Isaac Sim 6.0.1. One server process opens
 a USD room and streams the Isaac viewport over WebRTC. Choose the living room,
 bedroom or laundry, each with or without the mobile manipulator.
 
