@@ -60,12 +60,25 @@ ACCEPT_EULA=Y make run ROOM=living-room
 docker logs -f roboscenario-isaac
 ```
 
-Connect the [Isaac Sim WebRTC client](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/manual_livestream_clients.html)
+Docker background launches also start the [NVIDIA web viewer](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/install_container.html).
+Open http://127.0.0.1:8766 in Chrome or Edge on the server. The first launch
+builds a separate viewer image from NVIDIA’s versioned Dockerfile and requires
+internet access. With Isaac already running, use `make web` in this module to
+attach the viewer. Use `make web-stop` to stop only the viewer or `WEB=0`
+to skip it on launch. The viewer uses the same IP as the Isaac container.
+For another computer, launch Isaac with `ISAAC_STREAM_IP` set to the server's
+trusted LAN IPv4 address and use the printed URL. Keep HTTP and streaming
+ports private. The browser shows the Isaac viewport and its room controls.
+
+For an offline preview with the archived render folders present, run
+`python3 isaac/preview.py` and open `runs/room-preview.html` locally.
+
+Alternatively, connect the [Isaac Sim WebRTC client](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/manual_livestream_clients.html)
 to 127.0.0.1 on the server. For a client on a trusted LAN, pass
 `ISAAC_STREAM_IP=<server-LAN-address>` to `make run`. The launcher publishes
 TCP 49100 and UDP 47998 on that address. Keep these ports private.
 Use `make foreground` for attached logs and `make stop` to stop the container.
-The previous browser address on port 8766 belongs to the archived app.
+Stop the archived app first if it still occupies port 8766.
 
 Choose a room in the RoboScenario panel, select a camera, then use the joint
 sliders. Targets are relative to the saved pose. Use `ROOM=bedroom-robot` or

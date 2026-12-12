@@ -11,7 +11,7 @@ import pytest
 @pytest.fixture
 def launch(tmp_path):
     root = Path(__file__).resolve().parents[1]
-    for file in ("isaac/run.sh", "isaac/start.py", "Makefile", "roboscenario"):
+    for file in ("isaac/run.sh", "isaac/web.sh", "isaac/start.py", "Makefile", "roboscenario"):
         dest = tmp_path / file
         dest.parent.mkdir(exist_ok=True)
         shutil.copy(root / file, dest)
@@ -24,7 +24,12 @@ def launch(tmp_path):
     docker = tmp_path / "docker"
     docker.write_text(
         """#!/bin/sh
-if [ "$1" = ps ]; then
+if [ "$1" = inspect ]; then
+    echo "$PWD"
+elif [ "$1" = port ]; then
+    echo "${BIND:-127.0.0.1}:49100"
+elif [ "$1" = ps ]; then
+    case "$*" in *roboscenario-web*) exit 0;; esac
     if [ "$DENIED" = yes ]; then echo "permission denied" >&2; exit 1; fi
     if [ -n "$OWNER" ]; then echo "abc123 $OWNER"; fi
 else
@@ -125,3 +130,14 @@ def test_standalone_installs_and_launches_from_home(launch, tmp_path):
     assert result.returncode == 0, result.stderr
     assert f"{destination} bedroom-robot {tmp_path}/runs/isaac {destination}/tmp" in result.stdout
     assert f"--exec {tmp_path}/isaac/start.py" in result.stdout
+
+
+def test_browser_attach(launch):
+    result = launch("make", "web", BIND="192.168.1.14")
+    assert result.returncode == 0, result.stderr
+    assert "192.168.1.14:8766:8210/tcp" in result.stdout
+    assert "http://192.168.1.14:8766/" in result.stdout
+    assert "runheadless" not in result.stdout
+    assert launch("make", "web", "PORT=65536").returncode != 0
+    result = launch("make", "run", "WEB=0", ACCEPT_EULA="Y")
+    assert result.returncode == 0 and "roboscenario-web" not in result.stdout

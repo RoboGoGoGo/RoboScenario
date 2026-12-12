@@ -48,6 +48,7 @@ if [[ "$action" == stop ]]; then
         exit 1
     fi
     if [[ -z "$match" ]]; then
+        bash isaac/web.sh stop
         echo 'No running RoboScenario Isaac container.'
         exit 0
     fi
@@ -55,6 +56,7 @@ if [[ "$action" == stop ]]; then
         echo 'The Isaac container belongs to another checkout. No container was stopped.' >&2
         exit 1
     fi
+    bash isaac/web.sh stop
     exec docker stop "${match%% *}"
 fi
 for stage in {living-room,bedroom,laundry}{,-robot}; do
