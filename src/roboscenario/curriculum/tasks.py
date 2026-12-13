@@ -247,6 +247,7 @@ def feedback(packages, episodes):
             tasks[t["id"]] = (scene, t)
     groups = {}
     selected = {}
+    retries = {}
     seen = set()
     duplicates = 0
     diagnostic = None
@@ -269,6 +270,7 @@ def feedback(packages, episodes):
         if outcome["status"] == "success":
             selected[t["id"]] = dict(task=t, purpose="retention")
             continue
+        retries[t["id"]] = dict(task=t, purpose=outcome["reason"])
         for level in [t["level"] - 1, t["level"] + 1]:
             if type(level) is not int or not 0 <= level <= 4:
                 continue
@@ -277,6 +279,9 @@ def feedback(packages, episodes):
                     selected[candidate["id"]] = dict(
                         task=candidate, parent=t["id"], purpose=outcome["reason"]
                     )
+    # Practice the observed failure as well as its neighbors. A success on
+    # another attempt must not hide it, regardless of episode input order.
+    selected.update(retries)
     return dict(
         diagnostic=diagnostic,
         duplicates=duplicates,

@@ -127,10 +127,13 @@ Existing recordings without contact evidence cannot qualify a transfer.
 
 ## Compare training schedules
 
-Use `next` on development episodes. The output records failures by condition,
-duplicate count, retained tasks and neighboring levels. A failed boundary
-level has only one neighbor. Use `plan` with all packages, a selection,
-checkpoint identifier, action budget and multiple trainer seeds. Keep
+Use `next` on development episodes. The output keeps the exact failed tasks
+for practice, neighboring levels and successful tasks for retention. A failure
+remains selected even when another attempt on that condition succeeded. The
+output also records failure counts and duplicate episodes. A failed boundary
+level has only one neighbor. Invalid runs do not generate practice tasks, and
+reserved cases stay outside the training pool. Use `plan` with all packages,
+a selection, checkpoint identifier, action budget and multiple trainer seeds. Keep
 reserved scenario seeds distinct from training and development seeds.
 
 ```bash

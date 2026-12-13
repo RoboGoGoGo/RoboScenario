@@ -134,6 +134,45 @@ def test_feedback():
     )
 
 
+@pytest.mark.parametrize("level,expected_levels", [(0, {0, 1}), (2, {1, 2, 3}), (4, {3, 4})])
+def test_failed_condition_remains_in_training_schedule(level, expected_levels):
+    pkg = package(level=level)
+    task = pkg["tasks"][0]
+    failure = dict(reference(task, "outside"), controller="mock-policy")
+    selection = feedback([pkg], [failure])
+    cases = {entry["task"]["id"]: entry for entry in selection["curriculum"]}
+    assert cases[task["id"]] == dict(task=task, purpose="outside")
+    assert {entry["task"]["level"] for entry in cases.values()} == expected_levels
+
+    schedules = plan(
+        [pkg, package("train"), package("heldout", 99)], selection, "ckpt", 100, [1, 2]
+    )
+    for schedule in schedules:
+        if schedule["arm"] == "feedback":
+            assert task in schedule["sampling_pool"]
+        assert task["id"] not in schedule["evaluate"]
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_mixed_outcomes_keep_failed_condition_without_duplicates(reverse):
+    pkg = package()
+    task = pkg["tasks"][0]
+    episodes = [
+        dict(reference(task, case), controller="mock-policy") for case in ("outside", "valid")
+    ]
+    if reverse:
+        episodes.reverse()
+    selection = feedback([pkg], episodes)
+    retries = [entry for entry in selection["curriculum"] if entry["task"]["id"] == task["id"]]
+    assert retries == [dict(task=task, purpose="outside")]
+
+
+def test_invalid_condition_does_not_become_practice():
+    pkg = package()
+    episode = dict(reference(pkg["tasks"][0], "error"), controller="mock-policy")
+    assert not feedback([pkg], [episode])["curriculum"]
+
+
 def test_joint_and_privilege():
     task = package()["tasks"][1]
 
