@@ -118,18 +118,29 @@ def test_manifest_binds_pad_model_and_resume(tmp_path, monkeypatch):
 
     seen = []
 
-    def capture(*args, pad_model):
-        seen.append(pad_model)
+    def capture(*args, pad_model, substeps):
+        seen.append((pad_model, substeps))
         return []
 
     monkeypatch.setattr(panda, "rendered_trials", capture)
     cases = plan(2, 1, 1, revision=3)
-    panda.collect(tmp_path, cases, 128, compliant_pads=True)
-    assert seen == [panda.PAD_MODEL]
+    with pytest.raises(ValueError, match="frequency"):
+        panda.collect(tmp_path, cases, 128, physics_hz=501)
+    panda.collect(tmp_path, cases, 128, compliant_pads=True, physics_hz=1000)
+    assert seen == [(panda.PAD_MODEL, 40)]
     with pytest.raises(ValueError, match="identical"):
-        panda.collect(tmp_path, cases, 128, resume=True)
+        panda.collect(tmp_path, cases, 128, resume=True, compliant_pads=True)
+    with pytest.raises(ValueError, match="identical"):
+        panda.collect(tmp_path, cases, 128, resume=True, physics_hz=1000)
     path = tmp_path / "manifest.json"
     doc = json.loads(path.read_text())
+    assert doc["config"]["dt"] == 0.001
+    altered = json.loads(path.read_text())
+    altered["config"]["substeps"] = 20
+    path.write_text(json.dumps(altered))
+    with pytest.raises(ValueError, match="contract"):
+        audit(tmp_path)
+    path.write_text(json.dumps(doc))
     altered = json.loads(path.read_text())
     altered["config"]["camera"]["eye"][0] += 0.01
     path.write_text(json.dumps(altered))

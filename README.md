@@ -57,8 +57,11 @@ Specify the same option when resuming. Omitting it keeps rigid contact.
 These values model pad deformation and require physical calibration.
 
 Each NPZ contains 93 RGB, depth, instance and robot observations aligned with 92
-actions at 25 Hz. Each action drives 20 solver steps at 500 Hz. `effort`
-contains the applied joint commands. Only successful, non-control training
+actions at 25 Hz. Each action drives 20 solver steps at 500 Hz by default.
+Use `--physics-hz 1000` or `--physics-hz 2000` for 40 or 80 steps per
+action. The manifest binds the timestep and substep count to the dataset.
+Replay uses the recorded rate. `effort` contains the nine applied joint
+commands at each substep. Only successful, non-control training
 episodes qualify for imitation. The manifest records camera intrinsics
 and pose. Depth is float32 in metres along the optical axis. Instance IDs
 are uint16 with 1 for table, 2 and 3 for blue and orange, 10 and 11 for

@@ -266,21 +266,24 @@ def atomic_json(path, obj):
 
 
 PAD_MODEL = {"stiffness": 40000.0, "damping": 20.0}
+PHYSICS_HZ = (500, 1000, 2000)
+CONTROL_HZ = 25
 
 
-def _robot(pad_model):
+def _robot(pad_model, substeps):
     from robophysics.panda import Panda
-
-    if pad_model is None:
-        return Panda()
     from robophysics.rigid import PadCompliance
 
-    return Panda(pad_compliance=PadCompliance(**pad_model))
+    return Panda(
+        dt=1.0 / (CONTROL_HZ * substeps),
+        substeps=substeps,
+        pad_compliance=None if pad_model is None else PadCompliance(**pad_model),
+    )
 
 
-def _start_worker(function, size, pad_model):
+def _start_worker(function, size, pad_model, substeps):
     global _worker
-    env = _robot(pad_model)
+    env = _robot(pad_model, substeps)
     camera = Camera(env, size)
     _worker = function, env, camera
 
@@ -290,7 +293,7 @@ def _worker_trial(job):
     return function(env, camera, job)
 
 
-def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None):
+def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None, substeps=20):
     """Run independent robots and cameras and return results in schedule order."""
 
     if workers < 1:
@@ -298,7 +301,7 @@ def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None):
     if not jobs:
         return
     if workers == 1:
-        env = _robot(pad_model)
+        env = _robot(pad_model, substeps)
         camera = Camera(env, size)
         for job in jobs:
             yield function(env, camera, job)
@@ -310,7 +313,7 @@ def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None):
         min(len(jobs), workers),
         mp_context=get_context("spawn"),
         initializer=_start_worker,
-        initargs=(function, size, pad_model),
+        initargs=(function, size, pad_model, substeps),
     ) as pool:
         yield from pool.map(_worker_trial, jobs)
 
@@ -339,7 +342,9 @@ def _record(env, camera, job):
     return target.stem, entry
 
 
-def collect(path, cases, size, *, resume=False, workers=1, compliant_pads=False):
+def collect(path, cases, size, *, resume=False, workers=1, compliant_pads=False, physics_hz=500):
+    if type(physics_hz) is not int or physics_hz not in PHYSICS_HZ:
+        raise ValueError("Unsupported physics frequency")
     if workers < 1:
         raise ValueError("Expected a positive worker count")
     if (
@@ -363,8 +368,8 @@ def collect(path, cases, size, *, resume=False, workers=1, compliant_pads=False)
         "goals": goals,
         "steps": STEPS,
         "floor": 0.36,
-        "dt": 0.002,
-        "substeps": 20,
+        "dt": 1.0 / physics_hz,
+        "substeps": physics_hz // CONTROL_HZ,
         "iterations": 24,
         "teacher_inputs": ["object start", "target positions", "package geometry"],
         "policy_inputs": ["rgb", "q", "v", "tcp", "instruction"],
@@ -403,7 +408,13 @@ def collect(path, cases, size, *, resume=False, workers=1, compliant_pads=False)
             }
             jobs.append((target, case["layout"], entry))
     for key, entry in rendered_trials(
-        _record, jobs, size, revision, workers, pad_model=config.get("pad_compliance")
+        _record,
+        jobs,
+        size,
+        revision,
+        workers,
+        pad_model=config.get("pad_compliance"),
+        substeps=config["substeps"],
     ):
         records[key] = entry
         atomic_json(manifest, {"config": config, "episodes": records})
@@ -411,7 +422,7 @@ def collect(path, cases, size, *, resume=False, workers=1, compliant_pads=False)
 
 
 def _replay_group(jobs, cfg):
-    env = _robot(cfg.get("pad_compliance"))
+    env = _robot(cfg.get("pad_compliance"), cfg["substeps"])
     camera = Camera(env, cfg["size"]) if "camera" in cfg else None
     for file, sha, scene in jobs:
         if digest(file) != sha:
@@ -467,8 +478,9 @@ def audit(path, *, replay=False, workers=1):
         or ("pad_compliance" in cfg and cfg["pad_compliance"] != PAD_MODEL)
         or cfg["goals"] != goals
         or cfg["steps"] != STEPS
-        or cfg["dt"] != 0.002
-        or cfg["substeps"] != 20
+        or type(cfg["substeps"]) is not int
+        or cfg["substeps"] * CONTROL_HZ not in PHYSICS_HZ
+        or cfg["dt"] != 1.0 / (cfg["substeps"] * CONTROL_HZ)
         or cfg["iterations"] != 24
         or cfg["floor"] != 0.36
     ):
@@ -603,6 +615,7 @@ def main(argv=None):
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--two-packages", action="store_true")
     parser.add_argument("--compliant-pads", action="store_true")
+    parser.add_argument("--physics-hz", type=int, choices=PHYSICS_HZ, default=500)
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--replay-workers", type=int, default=1)
     parser.add_argument("--workers", type=int, default=1)
@@ -615,6 +628,7 @@ def main(argv=None):
             resume=args.resume,
             workers=args.workers,
             compliant_pads=args.compliant_pads,
+            physics_hz=args.physics_hz,
         )
     print(json.dumps(audit(args.path, replay=args.replay, workers=args.replay_workers)))
     return 0
