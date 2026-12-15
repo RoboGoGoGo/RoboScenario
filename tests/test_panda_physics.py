@@ -9,6 +9,7 @@ def test_paired_actions_and_split():
     assert cases == plan(11, 2, 3)
     assert {c["split"] for c in cases} == {"train", "test"}
     assert len({tuple(c["layout"]["xy"]) for c in cases}) == 5
+    assert {np.sign(c["layout"]["targets"]["blue"][1]) for c in cases} == {-1, 1}
     scene = cases[0]["layout"]
     blue, orange = (teacher(scene, goal, {}, 0.36) for goal in ("blue", "orange"))
     assert blue.shape == (STEPS, 4)

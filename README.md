@@ -23,7 +23,9 @@ roboscenario panda audit runs/transfers --replay
 ```
 
 Each layout samples the package position, width, mass, friction and two
-destinations. The robot starts above the table with open fingers. It executes
+destinations. The target colors exchange sides on alternating seeds.
+The camera excludes simulator tracking markers. The robot starts above
+the table with open fingers. It executes
 two separate placements, a keep-still command and a weak-grip control from
 the same saved state. Markers indicate drop zones. Each trial gets its own
 verdict from the observed lift, contacts, release and settled pose. A teacher

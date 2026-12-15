@@ -20,8 +20,9 @@ STEPS = 92
 OBS = ("time", "q", "v", "tcp", "forces", "object", "rotation", "velocity", "angular_momentum")
 
 
-def layout(seed):
+def layout(seed, *, revision=2):
     rng = np.random.default_rng(seed)
+    side = 1 if revision == 1 or seed % 2 == 0 else -1
     return {
         "xy": [rng.uniform(0.285, 0.345), rng.uniform(-0.018, 0.018)],
         "mass": rng.uniform(0.09, 0.18),
@@ -29,12 +30,12 @@ def layout(seed):
         "half_extents": [0.016, rng.uniform(0.017, 0.022), 0.025],
         "targets": {
             name: [rng.uniform(0.29, 0.34), sign * rng.uniform(0.085, 0.115)]
-            for name, sign in (("blue", -1), ("orange", 1))
+            for name, sign in (("blue", -side), ("orange", side))
         },
     }
 
 
-def plan(seed, train, test):
+def plan(seed, train, test, *, revision=2):
     if seed < 0 or min(train, test) < 1:
         raise ValueError("Choose a nonnegative seed and positive split sizes")
     cases = []
@@ -44,7 +45,7 @@ def plan(seed, train, test):
                 "id": f"layout-{seed + i}",
                 "seed": seed + i,
                 "split": "train" if i < train else "test",
-                "layout": layout(seed + i),
+                "layout": layout(seed + i, revision=revision),
             }
         )
     return cases
@@ -57,13 +58,21 @@ def reset(env, scene):
 class Camera:
     """MuJoCo supplies only the mesh renderer. No dynamics calls are made here."""
 
-    def __init__(self, env, size):
+    def __init__(self, env, size, *, revision=2):
         import mujoco as mj
         from robophysics.panda import panda_xml
 
         self.mj = mj
         root = panda_xml(env.assets, visual=True)
         world = root.find("worldbody")
+        if revision >= 2:
+            # Remove the simulator's end-effector axis and tracking markers.
+            for body in world.iter("body"):
+                for site in body.findall("site"):
+                    body.remove(site)
+            ET.SubElement(
+                world, "geom", type="plane", pos="0 0 0", size="0 0 .05", rgba=".15 .19 .23 1"
+            )
         ET.SubElement(root, "visual")
         ET.SubElement(root.find("visual"), "quality", offsamples="1", shadowsize="512")
         ET.SubElement(
@@ -212,6 +221,7 @@ def collect(path, cases, size, *, resume=False):
     manifest = path / "manifest.json"
     config = {
         "schema": SCHEMA,
+        "scene_revision": 2,
         "cases": cases,
         "size": size,
         "goals": GOALS,
@@ -301,7 +311,10 @@ def audit(path, *, replay=False):
     if not cases or {c["split"] for c in cases} != {"train", "test"}:
         raise ValueError("Missing split")
     count = sum(c["split"] == "train" for c in cases)
-    if cases != plan(cases[0]["seed"], count, len(cases) - count):
+    revision = cfg.get("scene_revision", 1)
+    if revision not in (1, 2) or cases != plan(
+        cases[0]["seed"], count, len(cases) - count, revision=revision
+    ):
         raise ValueError("Case schedule or physical split changed")
     if replay:
         from robophysics.panda import Panda
