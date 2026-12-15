@@ -10,6 +10,32 @@ will measure it.
 
 ## Generate robot tasks
 
+### Collect and replay drawer interactions
+
+Use Python 3.12 and a local LIBERO white cabinet asset. The collector
+imports the top drawer only. The surrounding cabinet is omitted. Each
+layout varies the drawer pose and travel remaining before closure.
+
+```sh
+python -m pip install -e '.[panda]'
+python -m roboscenario.panda_drawer path/to/white_cabinet.xml runs/drawers --workers 4
+python -m roboscenario.panda_drawer path/to/white_cabinet.xml runs/drawers --workers 4 --verify
+```
+
+Each start produces three independent episodes. A teacher uses the
+fixture origin and initial tool position to push and withdraw. The
+other attempts hold still or push beyond the intended position.
+The drawer moves through physical contact alone. The score checks
+travel, final position, release, payload disturbance and peak 40 ms
+mean contact load. The 25 N selection threshold is specific to this
+simulation. It has no hardware safety interpretation.
+
+The manifest declares the learner channels and reserved split. Keep
+control episodes, failures and errors separate from positive training
+examples. Replay checks initial states, archive hashes, sensor frames,
+controls, joint states, loads and verdicts. Use a fresh output directory
+and `--hz 1000` to check timestep sensitivity.
+
 ### Collect matched Panda transfers
 
 Use Python 3.12. RoboPhysics provides the built-in arm, CPU dynamics and
