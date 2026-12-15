@@ -89,6 +89,7 @@ def reset(env, scene):
                 [*g["xy"], env.floor + g["half_extents"][2]],
                 half_extents=g["half_extents"],
                 friction=g["friction"],
+                rotation_method=env.rotation_method,
             )
         )
     return env.reset(
@@ -293,7 +294,7 @@ WORKCELL = {
 }
 
 
-def _robot(pad_model, substeps, workcell=None):
+def _robot(pad_model, substeps, workcell=None, rotation_method="midpoint"):
     from robophysics.panda import Panda
     from robophysics.rigid import PadCompliance
 
@@ -307,6 +308,7 @@ def _robot(pad_model, substeps, workcell=None):
     return Panda(
         scene=scene,
         link_collisions=bool(workcell),
+        rotation_method=rotation_method,
         ground_plane=not workcell,
         dt=1.0 / (CONTROL_HZ * substeps),
         substeps=substeps,
@@ -314,9 +316,9 @@ def _robot(pad_model, substeps, workcell=None):
     )
 
 
-def _start_worker(function, size, pad_model, substeps, workcell):
+def _start_worker(function, size, pad_model, substeps, workcell, rotation_method):
     global _worker
-    env = _robot(pad_model, substeps, workcell)
+    env = _robot(pad_model, substeps, workcell, rotation_method)
     camera = Camera(env, size)
     _worker = function, env, camera
 
@@ -327,7 +329,16 @@ def _worker_trial(job):
 
 
 def rendered_trials(
-    function, jobs, size, revision, workers, *, pad_model=None, substeps=20, workcell=None
+    function,
+    jobs,
+    size,
+    revision,
+    workers,
+    *,
+    pad_model=None,
+    substeps=20,
+    workcell=None,
+    rotation_method="midpoint",
 ):
     """Run independent robots and cameras and return results in schedule order."""
 
@@ -336,7 +347,7 @@ def rendered_trials(
     if not jobs:
         return
     if workers == 1:
-        env = _robot(pad_model, substeps, workcell)
+        env = _robot(pad_model, substeps, workcell, rotation_method)
         camera = Camera(env, size)
         for job in jobs:
             yield function(env, camera, job)
@@ -348,7 +359,7 @@ def rendered_trials(
         min(len(jobs), workers),
         mp_context=get_context("spawn"),
         initializer=_start_worker,
-        initargs=(function, size, pad_model, substeps, workcell),
+        initargs=(function, size, pad_model, substeps, workcell, rotation_method),
     ) as pool:
         yield from pool.map(_worker_trial, jobs)
 
@@ -419,6 +430,7 @@ def collect(
         "dt": 1.0 / physics_hz,
         "substeps": physics_hz // CONTROL_HZ,
         "iterations": 24,
+        "rotation_method": "midpoint",
         "teacher_inputs": ["object start", "target positions", "package geometry"],
         "policy_inputs": ["rgb", "q", "v", "tcp", "instruction"],
     }
@@ -431,6 +443,9 @@ def collect(
     records = {}
     if manifest.exists():
         previous = json.loads(manifest.read_text())
+        if "rotation_method" not in previous["config"]:
+            # Keep pre-midpoint collections numerically reproducible on resume.
+            config.pop("rotation_method")
         if not resume or previous["config"] != config:
             raise ValueError("Existing collection requires --resume and identical settings")
         records = previous["episodes"]
@@ -468,6 +483,7 @@ def collect(
         pad_model=config.get("pad_compliance"),
         substeps=config["substeps"],
         workcell=config.get("workcell"),
+        rotation_method=config.get("rotation_method", "frozen"),
     ):
         records[key] = entry
         atomic_json(manifest, {"config": config, "episodes": records})
@@ -475,7 +491,12 @@ def collect(
 
 
 def _replay_group(jobs, cfg):
-    env = _robot(cfg.get("pad_compliance"), cfg["substeps"], cfg.get("workcell"))
+    env = _robot(
+        cfg.get("pad_compliance"),
+        cfg["substeps"],
+        cfg.get("workcell"),
+        cfg.get("rotation_method", "frozen"),
+    )
     camera = Camera(env, cfg["size"]) if "camera" in cfg else None
     for file, sha, scene in jobs:
         if digest(file) != sha:
@@ -533,6 +554,7 @@ def audit(path, *, replay=False, workers=1):
     goals = CHOICES if revision == 3 else GOALS
     if (
         cfg["schema"] != SCHEMA
+        or ("rotation_method" in cfg and cfg["rotation_method"] != "midpoint")
         or ("camera" in cfg and cfg["camera"] != camera_settings(cfg["size"]))
         or ("workcell" in cfg and (cfg["workcell"] != WORKCELL or "camera" not in cfg))
         or ("pad_compliance" in cfg and cfg["pad_compliance"] not in (PAD_MODEL, PATCH_MODEL))
@@ -688,7 +710,7 @@ def main(argv=None):
     )
     parser.add_argument("--physics-hz", type=int, choices=PHYSICS_HZ, default=500)
     parser.add_argument("--replay", action="store_true")
-    parser.add_argument("--replay-workers", type=int, default=1)
+    parser.add_argument("--replay-workers", type=int)
     parser.add_argument("--workers", type=int, default=1)
     args = parser.parse_args(argv)
     if args.command == "collect":
@@ -703,7 +725,10 @@ def main(argv=None):
             link_collisions=args.link_collisions,
             physics_hz=args.physics_hz,
         )
-    print(json.dumps(audit(args.path, replay=args.replay, workers=args.replay_workers)))
+    workers = args.replay_workers
+    if workers is None:
+        workers = args.workers if args.command == "audit" else 1
+    print(json.dumps(audit(args.path, replay=args.replay, workers=workers)))
     return 0
 
 

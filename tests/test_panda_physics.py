@@ -126,7 +126,8 @@ def test_manifest_binds_pad_model_and_resume(tmp_path, monkeypatch):
 
     seen = []
 
-    def capture(*args, pad_model, substeps, workcell):
+    def capture(*args, pad_model, substeps, workcell, rotation_method):
+        assert rotation_method == "midpoint"
         seen.append((pad_model, substeps))
         return []
 
@@ -143,6 +144,13 @@ def test_manifest_binds_pad_model_and_resume(tmp_path, monkeypatch):
     path = tmp_path / "manifest.json"
     doc = json.loads(path.read_text())
     assert doc["config"]["dt"] == 0.001
+    assert doc["config"]["rotation_method"] == "midpoint"
+    altered = json.loads(path.read_text())
+    altered["config"]["rotation_method"] = "unknown"
+    path.write_text(json.dumps(altered))
+    with pytest.raises(ValueError, match="contract"):
+        audit(tmp_path)
+    path.write_text(json.dumps(doc))
     altered = json.loads(path.read_text())
     altered["config"]["substeps"] = 20
     path.write_text(json.dumps(altered))
