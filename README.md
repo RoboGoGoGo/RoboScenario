@@ -10,6 +10,35 @@ will measure it.
 
 ## Generate robot tasks
 
+### Collect and replay mug transfers
+
+Use the local LIBERO `turbosquid_objects` directory. The collector reads
+the collision OBJ files for porcelain, red coffee and white/yellow mugs.
+The CPU renderer uses these same meshes and colors each payload red.
+
+```sh
+python -m pip install -e '.[panda]'
+python -m roboscenario.panda_mug path/to/turbosquid_objects runs/mugs --train 1 --test 1 --workers 4
+python -m roboscenario.panda_mug path/to/turbosquid_objects runs/mugs --train 1 --test 1 --workers 4 --verify
+```
+
+Counts are per mesh. Each draw varies position, mass and friction.
+Four attempts start from identical joint, object and sensor states.
+The teacher uses annotated rim or handle grasp points. A weak grip
+repeats the rim approach. A separate instruction asks the arm to stay
+still. Only the robot actuators can move the payload. The transfer
+requires a sustained lift, contact with both fingers, a 90 mm move
+along positive Y, less than 20 mm placement error, limited tilt and
+a stable upright release. Archives retain failures and controls.
+Use only the declared learner input channels for inference.
+
+With seed 12000 and the counts above, the rim transfers and holds
+each succeeded on six layouts. The handle and weak attempts all
+failed. Repeating at 1000 Hz in a fresh directory preserved the
+24 verdicts. Rim placement error changed by up to 1.28 mm. Handle
+failures were sensitive to timestep, with differences up to 83.1 mm.
+These are simulated outcomes for known geometry and scripted commands.
+
 ### Collect and replay drawer interactions
 
 Use Python 3.12 and a local LIBERO white cabinet asset. The collector

@@ -1,15 +1,9 @@
 """Collect or replay matched close, hold and overtravel trials on a cabinet drawer."""
 
-import argparse
-import hashlib
-import json
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
-from pathlib import Path
-
 import numpy as np
 
-from .panda_physics import STEPS, Camera, atomic_json, camera_settings, digest, execute
+from .panda_physics import STEPS, Camera, camera_settings, digest, execute
+from .panda_trials import arguments, collect, record
 
 COMMANDS = {
     "close": "Close the drawer and release it.",
@@ -87,44 +81,13 @@ def _trial(job):
     trace = execute(env, camera, _commands(case, mode, obs["tcp"]))
     if not np.any(trace["instance"][0] == 200):
         raise ValueError("Missing drawer in initial image")
-    start = hashlib.sha256()
-    for key in sorted(obs.keys() | {"rgb", "depth", "instance"}):
-        start.update(trace[key][0].tobytes())
-    metrics = score(trace, mode)
-    if expected is None:
-        np.savez_compressed(path, **trace)
-    else:
-        if digest(path) != expected["sha256"]:
-            raise ValueError("Archive checksum changed")
-        with np.load(path, allow_pickle=False) as old:
-            if set(old.files) != set(trace):
-                raise ValueError("Channel set changed")
-            for k, array in trace.items():
-                np.testing.assert_array_equal(array, old[k], err_msg=k)
-    return {
-        "instruction": COMMANDS[mode],
-        "split": case["split"],
-        "start": start.hexdigest(),
-        "control": mode == "overtravel",
-        "metrics": metrics,
-        "sha256": digest(path),
-        "status": "success" if metrics["success"] else "failure",
-    }
+    return record(
+        obs, trace, case, COMMANDS[mode], mode == "overtravel", score(trace, mode), path, expected
+    )
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("xml", type=Path)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--seed", type=int, default=11000)
-    parser.add_argument("--train", type=int, default=2)
-    parser.add_argument("--test", type=int, default=2)
-    parser.add_argument("--hz", type=int, choices=(500, 1000, 2000), default=500)
-    parser.add_argument("--workers", type=int, default=1)
-    parser.add_argument("--verify", action="store_true")
-    args = parser.parse_args(argv)
-    if args.workers < 1:
-        parser.error("Expected positive workers")
+    args = arguments(__doc__, "xml", 11000, argv)
     cases = list(_plan(args.seed, args.train, args.test))
     config = {
         "schema": "roboscenario.panda-drawer.v1",
@@ -135,61 +98,10 @@ def main(argv=None):
         "teacher_inputs": ["fixture origin", "initial tcp"],
         "learner_inputs": ["rgb", "q", "v", "tcp", "instruction"],
     }
-    path = args.output / "manifest.json"
-    records = {}
-    if args.verify:
-        previous = json.loads(path.read_text())
-        if previous["config"] != config:
-            raise ValueError("Changed configuration or drawer asset")
-    else:
-        args.output.mkdir(parents=True, exist_ok=False)
-        atomic_json(path, {"config": config, "episodes": records})
-    starts = {}
-    errors = 0
-    with ProcessPoolExecutor(
-        min(args.workers, len(cases) * 3), mp_context=get_context("spawn")
-    ) as pool:
-        pending = {}
-        for case in cases:
-            for mode in COMMANDS:
-                name = f"{case['seed']}-{mode}"
-                archive = args.output / (name + ".npz")
-                expected = previous["episodes"][name] if args.verify else None
-                pending[name] = pool.submit(
-                    _trial, (args.xml, case, mode, args.hz, archive, expected)
-                )
-        for key, future in pending.items():
-            try:
-                row = future.result()
-                layout = key.split("-")[0]
-                if starts.setdefault(layout, row["start"]) != row["start"]:
-                    raise ValueError("Mismatched initial conditions")
-            except Exception as exc:
-                if args.verify:
-                    raise
-                row = {"status": "error", "error": str(exc)}
-                errors += 1
-            records[key] = row
-            if not args.verify:
-                atomic_json(path, {"config": config, "episodes": records})
-    if digest(args.xml) != config["xml_sha256"] or len(set(starts.values())) != len(cases):
-        raise ValueError("Invalid drawer inputs or start groups")
-    if args.verify and records != previous["episodes"]:
-        raise ValueError("Trial outcome or schedule changed")
-    print(
-        json.dumps(
-            {
-                mode: sum(
-                    row["status"] == "success"
-                    for key, row in records.items()
-                    if key.endswith("-" + mode)
-                )
-                for mode in COMMANDS
-            }
-            | {"layouts": len(cases), "errors": errors}
-        )
-    )
-    return int(errors > 0)
+    status = collect(args, config, COMMANDS, args.xml, _trial)
+    if digest(args.xml) != config["xml_sha256"]:
+        raise ValueError("Drawer asset changed")
+    return status
 
 
 if __name__ == "__main__":
