@@ -59,6 +59,13 @@ Use `--finite-pads` instead to combine the same springs with 2 mm radius
 friction disks at each probe. Sliding and twist share one friction bound.
 The manifest records the radius and prevents mixing contact models on resume.
 
+Use `--link-collisions` to include arm, wrist and finger housing contacts
+and a finite workbench. Each frame records `link_loads` with 17 rows in
+model order and four normal load channels in N for payloads, fixtures,
+the plane and self contact. The bench has instance ID 1000. The score
+rejects 0.05 N or more of unintended structural, non-pad or self load in
+any control interval. The audit binds these settings and checks replay.
+
 Each NPZ contains 93 RGB, depth, instance and robot observations aligned with 92
 actions at 25 Hz. Each action drives 20 solver steps at 500 Hz by default.
 Use `--physics-hz 1000` or `--physics-hz 2000` for 40 or 80 steps per

@@ -190,6 +190,20 @@ def measure(arrays, scene, goal, floor):
             "unrequested_contact_N": float(contact),
             "undisturbed": bool(clear),
         }
+    if "link_loads" in arrays:
+        loads = arrays["link_loads"]
+        grips = (
+            arrays["body_forces"][:, :, :2].sum(axis=(1, 2))
+            if "body_forces" in arrays
+            else forces[:, :2].sum(axis=1)
+        )
+        contact = max(0.0, float(np.max(loads[:, :, 0].sum(axis=1) - grips)))
+        structure = float(loads[:, :, 1:3].sum(axis=(1, 2)).max())
+        self_load = float(loads[:, :, 3].sum(axis=1).max() / 2)
+        disturbance.update(
+            nonpad_contact_N=contact, structure_contact_N=structure, self_contact_N=self_load
+        )
+        clear = clear and max(contact, structure, self_load) < 0.05
     lift = pos[:, 2] - pos[0, 2]
     motion = np.linalg.norm(pos - pos[0], axis=1)
     robot_motion = abs(arrays["q"] - arrays["q"][0]).max()
@@ -253,6 +267,8 @@ def digest(path):
 
 def start_hash(arrays):
     extra = BODY_SHAPES if "body_position" in arrays else ()
+    if "link_loads" in arrays:
+        extra = (*extra, "link_loads")
     sensors = ("rgb", "depth", "instance") if "depth" in arrays else ("rgb",)
     return hashlib.sha256(
         b"".join(arrays[k][0].tobytes() for k in (*OBS, *extra, *sensors))
@@ -269,22 +285,38 @@ PAD_MODEL = {"stiffness": 40000.0, "damping": 20.0}
 PATCH_MODEL = {**PAD_MODEL, "patch_radius": 0.002}
 PHYSICS_HZ = (500, 1000, 2000)
 CONTROL_HZ = 25
+WORKCELL = {
+    "model": "panda-links.v1",
+    "table_center": [0.35, 0.0, 0.335],
+    "table_half": [0.25, 0.32, 0.025],
+    "load_channels": ["payload", "fixture", "plane", "self"],
+}
 
 
-def _robot(pad_model, substeps):
+def _robot(pad_model, substeps, workcell=None):
     from robophysics.panda import Panda
     from robophysics.rigid import PadCompliance
 
+    scene = None
+    if workcell:
+        from robophysics.scene import Fixed, StaticScene
+
+        scene = StaticScene(
+            [Fixed(workcell["table_center"], half_extents=workcell["table_half"], name="bench")]
+        )
     return Panda(
+        scene=scene,
+        link_collisions=bool(workcell),
+        ground_plane=not workcell,
         dt=1.0 / (CONTROL_HZ * substeps),
         substeps=substeps,
         pad_compliance=None if pad_model is None else PadCompliance(**pad_model),
     )
 
 
-def _start_worker(function, size, pad_model, substeps):
+def _start_worker(function, size, pad_model, substeps, workcell):
     global _worker
-    env = _robot(pad_model, substeps)
+    env = _robot(pad_model, substeps, workcell)
     camera = Camera(env, size)
     _worker = function, env, camera
 
@@ -294,7 +326,9 @@ def _worker_trial(job):
     return function(env, camera, job)
 
 
-def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None, substeps=20):
+def rendered_trials(
+    function, jobs, size, revision, workers, *, pad_model=None, substeps=20, workcell=None
+):
     """Run independent robots and cameras and return results in schedule order."""
 
     if workers < 1:
@@ -302,7 +336,7 @@ def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None, 
     if not jobs:
         return
     if workers == 1:
-        env = _robot(pad_model, substeps)
+        env = _robot(pad_model, substeps, workcell)
         camera = Camera(env, size)
         for job in jobs:
             yield function(env, camera, job)
@@ -314,7 +348,7 @@ def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None, 
         min(len(jobs), workers),
         mp_context=get_context("spawn"),
         initializer=_start_worker,
-        initargs=(function, size, pad_model, substeps),
+        initargs=(function, size, pad_model, substeps, workcell),
     ) as pool:
         yield from pool.map(_worker_trial, jobs)
 
@@ -353,6 +387,7 @@ def collect(
     compliant_pads=False,
     physics_hz=500,
     finite_pads=False,
+    link_collisions=False,
 ):
     if finite_pads and compliant_pads:
         raise ValueError("Choose one pad model")
@@ -391,6 +426,8 @@ def collect(
         config["pad_compliance"] = PAD_MODEL
     if finite_pads:
         config["pad_compliance"] = PATCH_MODEL
+    if link_collisions:
+        config["workcell"] = WORKCELL
     records = {}
     if manifest.exists():
         previous = json.loads(manifest.read_text())
@@ -430,6 +467,7 @@ def collect(
         workers,
         pad_model=config.get("pad_compliance"),
         substeps=config["substeps"],
+        workcell=config.get("workcell"),
     ):
         records[key] = entry
         atomic_json(manifest, {"config": config, "episodes": records})
@@ -437,7 +475,7 @@ def collect(
 
 
 def _replay_group(jobs, cfg):
-    env = _robot(cfg.get("pad_compliance"), cfg["substeps"])
+    env = _robot(cfg.get("pad_compliance"), cfg["substeps"], cfg.get("workcell"))
     camera = Camera(env, cfg["size"]) if "camera" in cfg else None
     for file, sha, scene in jobs:
         if digest(file) != sha:
@@ -458,13 +496,19 @@ def _replay_group(jobs, cfg):
                 )
 
 
-def _verify_camera(data, size, key, revision):
+def _verify_camera(data, size, key, revision, table_id=1):
     shape = (STEPS + 1, size, size)
     if not {"depth", "instance"} <= data.keys():
         raise ValueError(f"{key} missing camera channels")
     depth, ids = data["depth"], data["instance"]
     allowed = (
-        (ids <= 3) | (ids == 10) | ((ids == 11) & (revision == 3)) | ((ids >= 101) & (ids <= 116))
+        (ids == 0)
+        | (ids == table_id)
+        | (ids == 2)
+        | (ids == 3)
+        | (ids == 10)
+        | ((ids == 11) & (revision == 3))
+        | ((ids >= 101) & (ids <= 116))
     )
     if (
         depth.dtype != np.float32
@@ -475,7 +519,7 @@ def _verify_camera(data, size, key, revision):
         or np.any(depth < 0.0)
         or not np.isfinite(depth).all()
         or not np.array_equal(depth == 0, ids == 0)
-        or not np.all(np.any(ids == 1, axis=(1, 2)))
+        or not np.all(np.any(ids == table_id, axis=(1, 2)))
     ):
         raise ValueError(f"{key} invalid camera channels")
 
@@ -490,6 +534,7 @@ def audit(path, *, replay=False, workers=1):
     if (
         cfg["schema"] != SCHEMA
         or ("camera" in cfg and cfg["camera"] != camera_settings(cfg["size"]))
+        or ("workcell" in cfg and (cfg["workcell"] != WORKCELL or "camera" not in cfg))
         or ("pad_compliance" in cfg and cfg["pad_compliance"] not in (PAD_MODEL, PATCH_MODEL))
         or cfg["goals"] != goals
         or cfg["steps"] != STEPS
@@ -537,7 +582,7 @@ def audit(path, *, replay=False, workers=1):
             with np.load(file, allow_pickle=False) as f:
                 data = dict(f)
             if "camera" in cfg:
-                _verify_camera(data, cfg["size"], key, revision)
+                _verify_camera(data, cfg["size"], key, revision, 1000 if "workcell" in cfg else 1)
             elif "depth" in data or "instance" in data:
                 raise ValueError(f"{key} camera metadata missing")
             shapes = {
@@ -551,6 +596,12 @@ def audit(path, *, replay=False, workers=1):
                 "velocity": (3,),
                 "angular_momentum": (3,),
             }
+            if ("workcell" in cfg) != ("link_loads" in data):
+                raise ValueError(f"{key} link load contract mismatch")
+            if "workcell" in cfg:
+                shapes["link_loads"] = (17, 4)
+                if np.any(data["link_loads"] < 0):
+                    raise ValueError(f"{key} negative normal load")
             if revision == 3:
                 shapes.update(BODY_SHAPES)
                 for key1, key2 in (
@@ -629,6 +680,7 @@ def main(argv=None):
     parser.add_argument("--size", type=int, default=128, choices=(96, 128, 160, 224))
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--two-packages", action="store_true")
+    parser.add_argument("--link-collisions", action="store_true")
     pads = parser.add_mutually_exclusive_group()
     pads.add_argument("--compliant-pads", action="store_true")
     pads.add_argument(
@@ -648,6 +700,7 @@ def main(argv=None):
             workers=args.workers,
             compliant_pads=args.compliant_pads,
             finite_pads=args.finite_pads,
+            link_collisions=args.link_collisions,
             physics_hz=args.physics_hz,
         )
     print(json.dumps(audit(args.path, replay=args.replay, workers=args.replay_workers)))

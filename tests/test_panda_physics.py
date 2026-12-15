@@ -57,6 +57,14 @@ def test_trajectory_alone_determines_outcome():
     arrays["object"][1:8, 2] += 0.08
     arrays["forces"][1:8, :2] = 4.0
     assert measure(arrays, scene, "blue", 0.36)["success"]
+    loads = np.zeros((STEPS + 1, 17, 4))
+    loads[:, 13, 0] = arrays["forces"][:, 0]
+    loads[:, 15, 0] = arrays["forces"][:, 1]
+    assert measure(dict(arrays, link_loads=loads), scene, "blue", 0.36)["success"]
+    for channel in range(4):
+        altered = loads.copy()
+        altered[4, 8, channel] = 0.1
+        assert not measure(dict(arrays, link_loads=altered), scene, "blue", 0.36)["success"]
     assert not measure(arrays, scene, "orange", 0.36)["success"]
     assert not measure(arrays, scene, "still", 0.36)["success"]
     arrays["forces"][-1, 0] = 2.0
@@ -118,7 +126,7 @@ def test_manifest_binds_pad_model_and_resume(tmp_path, monkeypatch):
 
     seen = []
 
-    def capture(*args, pad_model, substeps):
+    def capture(*args, pad_model, substeps, workcell):
         seen.append((pad_model, substeps))
         return []
 
