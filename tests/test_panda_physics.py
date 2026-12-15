@@ -17,6 +17,29 @@ def test_paired_actions_and_split():
     assert np.max(abs(blue - orange)) > 0.15
 
 
+def test_camera_fields_are_aligned_and_bound_to_the_start():
+    from roboscenario.panda_physics import OBS, _verify_camera, start_hash
+
+    shape = (STEPS + 1, 3, 3)
+    data = {field: np.zeros(1) for field in OBS}
+    data.update(rgb=np.zeros((*shape, 3), np.uint8), depth=np.ones(shape, np.float32))
+    with pytest.raises(ValueError, match="missing camera"):
+        _verify_camera(data, 3, "sample", 2)
+    data["instance"] = np.ones(shape, np.uint16)
+    _verify_camera(data, 3, "sample", 2)
+    original = start_hash(data)
+    data["instance"][0, 1, 1] = 11
+    assert start_hash(data) != original
+    with pytest.raises(ValueError, match="invalid camera"):
+        _verify_camera(data, 3, "sample", 2)
+    _verify_camera(data, 3, "sample", 3)
+    data["instance"][0, 1, 1] = 1
+    data["depth"][0, 1, 1] = 0
+    assert start_hash(data) != original
+    with pytest.raises(ValueError, match="invalid camera"):
+        _verify_camera(data, 3, "sample", 2)
+
+
 def test_trajectory_alone_determines_outcome():
     scene = layout(10)
     target = [*scene["targets"]["blue"], 0.385]
@@ -107,6 +130,11 @@ def test_manifest_binds_pad_model_and_resume(tmp_path, monkeypatch):
         panda.collect(tmp_path, cases, 128, resume=True)
     path = tmp_path / "manifest.json"
     doc = json.loads(path.read_text())
+    altered = json.loads(path.read_text())
+    altered["config"]["camera"]["eye"][0] += 0.01
+    path.write_text(json.dumps(altered))
+    with pytest.raises(ValueError, match="contract"):
+        audit(tmp_path)
     doc["config"]["pad_compliance"]["damping"] = -1.0
     path.write_text(json.dumps(doc))
     with pytest.raises(ValueError, match="contract"):

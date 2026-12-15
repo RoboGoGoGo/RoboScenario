@@ -13,7 +13,7 @@ license-files = ["LICENSE", "NOTICE"]
 dependencies = ["numpy>=1.26,<3", "robogogogo @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@c6759cad9e99c09978b115d8182a400d5f66de49"]
 
 [project.optional-dependencies]
-panda = ["robophysics[panda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@72e9aefa3062f51d45bd01a98cbecfa9f680fbac"]
+panda = ["robophysics[panda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@b00ffede3fbadfcb91cba70b09da6a947d016fce"]
 motion = ["ompl==2.0.1"]
 detail = ["mitsuba==3.9.1", "pyoidn==2.5.1.0", "Pillow>=10.1"]
 reconstruction = ["opencv-python-headless>=4.11,<5", "scipy>=1.13,<2", "mitsuba==3.9.1", "Pillow>=10.1"]

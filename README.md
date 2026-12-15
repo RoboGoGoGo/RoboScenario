@@ -12,13 +12,12 @@ will measure it.
 
 ### Collect matched Panda transfers
 
-Use Python 3.12 and a working headless EGL display. This path runs
-RoboPhysics on CPU and uses MuJoCo for camera rendering. Isaac Sim is
-independent of this command.
+Use Python 3.12. RoboPhysics provides the built-in arm, CPU dynamics and
+camera. This path requires no GPU, display or external simulator.
 
 ```sh
 python -m pip install -e '.[panda]'
-MUJOCO_GL=egl roboscenario panda collect runs/transfers --train 8 --test 3 --seed 42
+roboscenario panda collect runs/transfers --train 8 --test 3 --seed 42
 roboscenario panda audit runs/transfers --replay
 ```
 
@@ -36,17 +35,18 @@ The collector writes `manifest.json` before execution and updates it after
 each attempt. Use the same command with `--resume` to recover interrupted
 work. The audit checks file hashes, timing, matched physical and camera
 starts, physical splits and verdicts. Replay also compares every recorded
-state and effort with a fresh dynamics run. The renderer is unnecessary
-for replay.
+state and effort with a fresh dynamics run. For native recordings it
+regenerates every RGB, axial depth and instance image and requires an
+exact match. Legacy RGB-only datasets retain dynamics replay. Start a
+new directory to collect with the native camera.
 Use `--replay --replay-workers 4` to split the verified archives across
 four independent CPU processes. Each worker runs complete trajectories
-and checks every non-image field. Set `OPENBLAS_NUM_THREADS=1` to avoid
+and checks every channel. Set `OPENBLAS_NUM_THREADS=1` to avoid
 competing linear algebra thread pools.
 
 To parallelize collection, use `--workers 4`. Each worker owns its robot
-state and EGL renderer. Workers write separate archives and the parent
-updates the manifest in schedule order. Reduce the count on machines
-with limited GPU memory. The default is one worker. Worker counts can
+state and camera. Workers write separate archives and the parent
+updates the manifest in schedule order. The default is one worker. Worker counts can
 change on resume. The audit requires identical initial RGB and physical
 state hashes across all commands for each layout.
 
@@ -56,10 +56,14 @@ of 40,000 N/m and damping of 20 N s/m. The manifest stores both values in
 Specify the same option when resuming. Omitting it keeps rigid contact.
 These values model pad deformation and require physical calibration.
 
-Each NPZ contains 93 RGB observations and robot states aligned with 92
+Each NPZ contains 93 RGB, depth, instance and robot observations aligned with 92
 actions at 25 Hz. Each action drives 20 solver steps at 500 Hz. `effort`
 contains the applied joint commands. Only successful, non-control training
-episodes qualify for imitation. Keep `object`, `rotation`, `velocity`,
+episodes qualify for imitation. The manifest records camera intrinsics
+and pose. Depth is float32 in metres along the optical axis. Instance IDs
+are uint16 with 1 for table, 2 and 3 for blue and orange, 10 and 11 for
+red and green, and 100 plus the link index for robot surfaces. Zero is
+background in both channels. Keep labels, `object`, `rotation`, `velocity`,
 `angular_momentum`, contact forces and privileged scene metadata out of
 learner inputs. Retain test layouts for fresh evaluation.
 

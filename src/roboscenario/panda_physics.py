@@ -6,7 +6,6 @@ import json
 import os
 import sys
 from pathlib import Path
-from xml.etree import ElementTree as ET
 
 import numpy as np
 
@@ -107,83 +106,42 @@ def selection(scene, goal):
     return (1, scene["green"], target) if color == "green" else (0, scene, target)
 
 
+def camera_settings(size):
+    return {
+        "renderer": "robophysics.pinhole.v1",
+        "eye": [0.7, 0.0, 0.91],
+        "target": [0.315, 0.0, 0.36],
+        "up": [0.0, 0.0, 1.0],
+        "fovy": 42.0,
+        "near": 0.005,
+        "size": size,
+        "pixel_centers": "integer",
+        "depth": "axial_m",
+        "background": 0,
+    }
+
+
 class Camera:
-    """MuJoCo supplies only the mesh renderer. No dynamics calls are made here."""
+    """Native CPU RGB, axial depth and instance IDs from the same physical state."""
 
-    def __init__(self, env, size, *, revision=2):
-        import mujoco as mj
-        from robophysics.panda import panda_xml
+    def __init__(self, env, size):
+        from robophysics.camera import Pinhole
+        from robophysics.panda_camera import PandaCamera
 
-        self.mj = mj
-        root = panda_xml(env.assets, visual=True)
-        world = root.find("worldbody")
-        if revision >= 2:
-            # Remove the simulator's end-effector axis and tracking markers.
-            for body in world.iter("body"):
-                for site in body.findall("site"):
-                    body.remove(site)
-            ET.SubElement(
-                world, "geom", type="plane", pos="0 0 0", size="0 0 .05", rgba=".15 .19 .23 1"
-            )
-        ET.SubElement(root, "visual")
-        ET.SubElement(root.find("visual"), "quality", offsamples="1", shadowsize="512")
-        ET.SubElement(
-            world,
-            "light",
-            pos=".5 -.15 1.5",
-            dir="0 0 -1",
-            directional="true",
-            diffuse=".72 .72 .72",
-            castshadow="false",
+        cfg = camera_settings(size)
+        pinhole = Pinhole(
+            size, size, cfg["eye"], cfg["target"], up=cfg["up"], fovy=cfg["fovy"], near=cfg["near"]
         )
-        ET.SubElement(
-            world, "camera", name="overhead", pos=".70 0 .91", xyaxes="0 1 0 -.82 0 .57", fovy="42"
-        )
-        ET.SubElement(
-            world,
-            "geom",
-            type="box",
-            size=".25 .32 .025",
-            pos=f".35 0 {env.floor - 0.025}",
-            rgba=".46 .49 .52 1",
-        )
-        for name, color in (("blue", ".08 .4 .95 1"), ("orange", "1 .42 .05 1")):
-            marker = ET.SubElement(world, "body", mocap="true", name=name)
-            ET.SubElement(marker, "geom", type="box", size=".035 .035 .0002", rgba=color)
-        package = ET.SubElement(world, "body", mocap="true", name="package")
-        ET.SubElement(
-            package, "geom", type="box", name="cargo", size=".016 .022 .025", rgba=".86 .24 .32 1"
-        )
-        if revision == 3:
-            package = ET.SubElement(world, "body", mocap="true", name="second")
-            ET.SubElement(
-                package, "geom", type="box", name="green", size=".016 .022 .025", rgba=".1 .8 .25 1"
-            )
-        self.model = mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
-        self.data = mj.MjData(self.model)
-        self.renderer = mj.Renderer(self.model, height=size, width=size)
-        self.floor = env.floor
+        self.renderer = PandaCamera(env, camera=pinhole)
 
     def configure(self, scene):
-        for i, key in enumerate(("blue", "orange")):
-            self.data.mocap_pos[i] = [*scene["targets"][key], self.floor]
-        self.model.geom("cargo").size[:] = scene["half_extents"]
-        if "green" in scene:
-            self.model.geom("green").size[:] = scene["green"]["half_extents"]
+        self.renderer.configure(scene["targets"])
+
+    def capture(self, obs):
+        return self.renderer.capture(obs)
 
     def frame(self, obs):
-        self.data.qpos[:] = obs["q"]
-        self.data.mocap_pos[2] = obs["object"]
-        self.mj.mju_mat2Quat(self.data.mocap_quat[2], obs["rotation"].ravel())
-        if "body_position" in obs:
-            self.data.mocap_pos[3] = obs["body_position"][1]
-            self.mj.mju_mat2Quat(self.data.mocap_quat[3], obs["body_rotation"][1].ravel())
-        self.mj.mj_forward(self.model, self.data)
-        self.renderer.update_scene(self.data, camera="overhead")
-        return self.renderer.render().copy()
-
-    def close(self):
-        self.renderer.close()
+        return self.capture(obs).rgb
 
 
 def teacher(scene, goal, obs, floor, *, grip=12.0):
@@ -273,18 +231,19 @@ def execute(env, camera, actions):
     if np.shape(actions) != (STEPS, 4) or not np.isfinite(actions).all():
         raise ValueError("Expected a finite control sequence")
     history = [env.observe()]
-    images = [camera.frame(history[0])] if camera else []
+    images = [camera.capture(history[0])] if camera else []
     efforts = []
     for a in actions:
         obs, trace = env.advance(a)
         history.append(obs)
         efforts.append(trace)
         if camera:
-            images.append(camera.frame(obs))
+            images.append(camera.capture(obs))
     out = {k: np.stack([obs[k] for obs in history]) for k in history[0]}
     out.update(action=np.asarray(actions), effort=np.stack(efforts))
     if images:
-        out["rgb"] = np.stack(images)
+        for field in ("rgb", "depth", "instance"):
+            out[field] = np.stack([getattr(frame, field) for frame in images])
     return out
 
 
@@ -294,8 +253,9 @@ def digest(path):
 
 def start_hash(arrays):
     extra = BODY_SHAPES if "body_position" in arrays else ()
+    sensors = ("rgb", "depth", "instance") if "depth" in arrays else ("rgb",)
     return hashlib.sha256(
-        b"".join(arrays[k][0].tobytes() for k in (*OBS, *extra, "rgb"))
+        b"".join(arrays[k][0].tobytes() for k in (*OBS, *extra, *sensors))
     ).hexdigest()
 
 
@@ -318,13 +278,10 @@ def _robot(pad_model):
     return Panda(pad_compliance=PadCompliance(**pad_model))
 
 
-def _start_worker(function, size, revision, pad_model):
-    from multiprocessing.util import Finalize
-
+def _start_worker(function, size, pad_model):
     global _worker
     env = _robot(pad_model)
-    camera = Camera(env, size, revision=revision)
-    Finalize(None, camera.close, exitpriority=10)
+    camera = Camera(env, size)
     _worker = function, env, camera
 
 
@@ -334,7 +291,7 @@ def _worker_trial(job):
 
 
 def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None):
-    """Isolate render contexts and return trial metadata in schedule order."""
+    """Run independent robots and cameras and return results in schedule order."""
 
     if workers < 1:
         raise ValueError("Expected a positive worker count")
@@ -342,12 +299,9 @@ def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None):
         return
     if workers == 1:
         env = _robot(pad_model)
-        camera = Camera(env, size, revision=revision)
-        try:
-            for job in jobs:
-                yield function(env, camera, job)
-        finally:
-            camera.close()
+        camera = Camera(env, size)
+        for job in jobs:
+            yield function(env, camera, job)
         return
     from concurrent.futures import ProcessPoolExecutor
     from multiprocessing import get_context
@@ -356,7 +310,7 @@ def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None):
         min(len(jobs), workers),
         mp_context=get_context("spawn"),
         initializer=_start_worker,
-        initargs=(function, size, revision, pad_model),
+        initargs=(function, size, pad_model),
     ) as pool:
         yield from pool.map(_worker_trial, jobs)
 
@@ -403,6 +357,7 @@ def collect(path, cases, size, *, resume=False, workers=1, compliant_pads=False)
     config = {
         "schema": SCHEMA,
         "scene_revision": revision,
+        "camera": camera_settings(size),
         "cases": cases,
         "size": size,
         "goals": goals,
@@ -455,18 +410,48 @@ def collect(path, cases, size, *, resume=False, workers=1, compliant_pads=False)
         print(key, entry["status"], entry.get("error", ""), flush=True)
 
 
-def _replay_group(jobs, pad_model):
-    env = _robot(pad_model)
+def _replay_group(jobs, cfg):
+    env = _robot(cfg.get("pad_compliance"))
+    camera = Camera(env, cfg["size"]) if "camera" in cfg else None
     for file, sha, scene in jobs:
         if digest(file) != sha:
             raise ValueError(f"{file.stem} changed before replay")
         reset(env, scene)
+        if camera:
+            camera.configure(scene)
         with np.load(file, allow_pickle=False) as data:
-            observed = execute(env, None, data["action"])
+            observed = execute(env, camera, data["action"])
             for field, value in observed.items():
+                if field in ("rgb", "depth", "instance"):
+                    np.testing.assert_array_equal(
+                        value, data[field], err_msg=f"{file.stem} {field}"
+                    )
+                    continue
                 np.testing.assert_allclose(
                     value, data[field], atol=1e-8, rtol=1e-7, err_msg=f"{file.stem} {field}"
                 )
+
+
+def _verify_camera(data, size, key, revision):
+    shape = (STEPS + 1, size, size)
+    if not {"depth", "instance"} <= data.keys():
+        raise ValueError(f"{key} missing camera channels")
+    depth, ids = data["depth"], data["instance"]
+    allowed = (
+        (ids <= 3) | (ids == 10) | ((ids == 11) & (revision == 3)) | ((ids >= 101) & (ids <= 116))
+    )
+    if (
+        depth.dtype != np.float32
+        or ids.dtype != np.uint16
+        or depth.shape != shape
+        or ids.shape != shape
+        or not allowed.all()
+        or np.any(depth < 0.0)
+        or not np.isfinite(depth).all()
+        or not np.array_equal(depth == 0, ids == 0)
+        or not np.all(np.any(ids == 1, axis=(1, 2)))
+    ):
+        raise ValueError(f"{key} invalid camera channels")
 
 
 def audit(path, *, replay=False, workers=1):
@@ -478,6 +463,7 @@ def audit(path, *, replay=False, workers=1):
     goals = CHOICES if revision == 3 else GOALS
     if (
         cfg["schema"] != SCHEMA
+        or ("camera" in cfg and cfg["camera"] != camera_settings(cfg["size"]))
         or ("pad_compliance" in cfg and cfg["pad_compliance"] != PAD_MODEL)
         or cfg["goals"] != goals
         or cfg["steps"] != STEPS
@@ -523,6 +509,10 @@ def audit(path, *, replay=False, workers=1):
                 raise ValueError(f"{key} file digest differs")
             with np.load(file, allow_pickle=False) as f:
                 data = dict(f)
+            if "camera" in cfg:
+                _verify_camera(data, cfg["size"], key, revision)
+            elif "depth" in data or "instance" in data:
+                raise ValueError(f"{key} camera metadata missing")
             shapes = {
                 "time": (),
                 "q": (9,),
@@ -590,7 +580,7 @@ def audit(path, *, replay=False, workers=1):
     if expected != set(records) or counts["error"] or len(starts) != len(cfg["cases"]):
         raise ValueError(f"Incomplete batch {counts}")
     if replay and workers == 1:
-        _replay_group(jobs, cfg.get("pad_compliance"))
+        _replay_group(jobs, cfg)
     elif replay:
         from concurrent.futures import ProcessPoolExecutor
         from multiprocessing import get_context
@@ -598,11 +588,7 @@ def audit(path, *, replay=False, workers=1):
         n = min(len(jobs), workers)
         # A fresh process prevents workers inheriting the renderer or a live JIT thread pool.
         with ProcessPoolExecutor(n, mp_context=get_context("spawn")) as pool:
-            list(
-                pool.map(
-                    _replay_group, [jobs[i::n] for i in range(n)], [cfg.get("pad_compliance")] * n
-                )
-            )
+            list(pool.map(_replay_group, [jobs[i::n] for i in range(n)], [cfg] * n))
     return counts
 
 
