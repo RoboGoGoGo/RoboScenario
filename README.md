@@ -10,6 +10,42 @@ will measure it.
 
 ## Generate robot tasks
 
+### Collect matched Panda transfers
+
+Use Python 3.12 and a working headless EGL display. This path runs
+RoboPhysics on CPU and uses MuJoCo for camera rendering. Isaac Sim is
+independent of this command.
+
+```sh
+python -m pip install -e '.[panda]'
+MUJOCO_GL=egl roboscenario panda collect runs/transfers --train 8 --test 3 --seed 42
+roboscenario panda audit runs/transfers --replay
+```
+
+Each layout samples the package position, width, mass, friction and two
+destinations. The robot starts above the table with open fingers. It executes
+two separate placements, a keep-still command and a weak-grip control from
+the same saved state. Markers indicate drop zones. Each trial gets its own
+verdict from the observed lift, contacts, release and settled pose. A teacher
+uses privileged start and goal geometry to issue Cartesian targets and
+closing forces. Contact dynamics determine whether the transfer succeeds.
+
+The collector writes `manifest.json` before execution and updates it after
+each attempt. Use the same command with `--resume` to recover interrupted
+work. The audit checks file hashes, timing, matched physical and camera
+starts, physical splits and verdicts. Replay also compares every recorded
+state and effort with a fresh dynamics run. The renderer is unnecessary
+for replay.
+
+Each NPZ contains 93 RGB observations and robot states aligned with 92
+actions at 25 Hz. Each action drives 20 solver steps at 500 Hz. `effort`
+contains the applied joint commands. Only successful, non-control training
+episodes qualify for imitation. Keep `object`, `rotation`, `velocity`,
+`angular_momentum`, contact forces and privileged scene metadata out of
+learner inputs. Retain test layouts for fresh evaluation.
+
+### Build a curriculum
+
 [Build and score a curriculum](docs/curriculum.md) from a USD Physics scene.
 The offline workflow generates candidate transfers and joint motions, records
 rejected bindings and proposes new variations from development failures.
