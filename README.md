@@ -50,6 +50,12 @@ with limited GPU memory. The default is one worker. Worker counts can
 change on resume. The audit requires identical initial RGB and physical
 state hashes across all commands for each layout.
 
+Use `--compliant-pads` during collection for a per-contact normal spring
+of 40,000 N/m and damping of 20 N s/m. The manifest stores both values in
+`pad_compliance`. Audits and policy rollouts read them from the manifest.
+Specify the same option when resuming. Omitting it keeps rigid contact.
+These values model pad deformation and require physical calibration.
+
 Each NPZ contains 93 RGB observations and robot states aligned with 92
 actions at 25 Hz. Each action drives 20 solver steps at 500 Hz. `effort`
 contains the applied joint commands. Only successful, non-control training

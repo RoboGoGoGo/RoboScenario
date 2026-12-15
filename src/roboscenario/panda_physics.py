@@ -305,13 +305,24 @@ def atomic_json(path, obj):
     os.replace(tmp, path)
 
 
-def _start_worker(function, size, revision):
-    from multiprocessing.util import Finalize
+PAD_MODEL = {"stiffness": 40000.0, "damping": 20.0}
 
+
+def _robot(pad_model):
     from robophysics.panda import Panda
 
+    if pad_model is None:
+        return Panda()
+    from robophysics.rigid import PadCompliance
+
+    return Panda(pad_compliance=PadCompliance(**pad_model))
+
+
+def _start_worker(function, size, revision, pad_model):
+    from multiprocessing.util import Finalize
+
     global _worker
-    env = Panda()
+    env = _robot(pad_model)
     camera = Camera(env, size, revision=revision)
     Finalize(None, camera.close, exitpriority=10)
     _worker = function, env, camera
@@ -322,16 +333,15 @@ def _worker_trial(job):
     return function(env, camera, job)
 
 
-def rendered_trials(function, jobs, size, revision, workers):
+def rendered_trials(function, jobs, size, revision, workers, *, pad_model=None):
     """Isolate render contexts and return trial metadata in schedule order."""
-    from robophysics.panda import Panda
 
     if workers < 1:
         raise ValueError("Expected a positive worker count")
     if not jobs:
         return
     if workers == 1:
-        env = Panda()
+        env = _robot(pad_model)
         camera = Camera(env, size, revision=revision)
         try:
             for job in jobs:
@@ -346,7 +356,7 @@ def rendered_trials(function, jobs, size, revision, workers):
         min(len(jobs), workers),
         mp_context=get_context("spawn"),
         initializer=_start_worker,
-        initargs=(function, size, revision),
+        initargs=(function, size, revision, pad_model),
     ) as pool:
         yield from pool.map(_worker_trial, jobs)
 
@@ -375,7 +385,7 @@ def _record(env, camera, job):
     return target.stem, entry
 
 
-def collect(path, cases, size, *, resume=False, workers=1):
+def collect(path, cases, size, *, resume=False, workers=1, compliant_pads=False):
     if workers < 1:
         raise ValueError("Expected a positive worker count")
     if (
@@ -404,6 +414,8 @@ def collect(path, cases, size, *, resume=False, workers=1):
         "teacher_inputs": ["object start", "target positions", "package geometry"],
         "policy_inputs": ["rgb", "q", "v", "tcp", "instruction"],
     }
+    if compliant_pads:
+        config["pad_compliance"] = PAD_MODEL
     records = {}
     if manifest.exists():
         previous = json.loads(manifest.read_text())
@@ -435,16 +447,16 @@ def collect(path, cases, size, *, resume=False, workers=1):
                 "split": case["split"],
             }
             jobs.append((target, case["layout"], entry))
-    for key, entry in rendered_trials(_record, jobs, size, revision, workers):
+    for key, entry in rendered_trials(
+        _record, jobs, size, revision, workers, pad_model=config.get("pad_compliance")
+    ):
         records[key] = entry
         atomic_json(manifest, {"config": config, "episodes": records})
         print(key, entry["status"], entry.get("error", ""), flush=True)
 
 
-def _replay_group(jobs):
-    from robophysics.panda import Panda
-
-    env = Panda()
+def _replay_group(jobs, pad_model):
+    env = _robot(pad_model)
     for file, sha, scene in jobs:
         if digest(file) != sha:
             raise ValueError(f"{file.stem} changed before replay")
@@ -466,6 +478,7 @@ def audit(path, *, replay=False, workers=1):
     goals = CHOICES if revision == 3 else GOALS
     if (
         cfg["schema"] != SCHEMA
+        or ("pad_compliance" in cfg and cfg["pad_compliance"] != PAD_MODEL)
         or cfg["goals"] != goals
         or cfg["steps"] != STEPS
         or cfg["dt"] != 0.002
@@ -577,7 +590,7 @@ def audit(path, *, replay=False, workers=1):
     if expected != set(records) or counts["error"] or len(starts) != len(cfg["cases"]):
         raise ValueError(f"Incomplete batch {counts}")
     if replay and workers == 1:
-        _replay_group(jobs)
+        _replay_group(jobs, cfg.get("pad_compliance"))
     elif replay:
         from concurrent.futures import ProcessPoolExecutor
         from multiprocessing import get_context
@@ -585,7 +598,11 @@ def audit(path, *, replay=False, workers=1):
         n = min(len(jobs), workers)
         # A fresh process prevents workers inheriting the renderer or a live JIT thread pool.
         with ProcessPoolExecutor(n, mp_context=get_context("spawn")) as pool:
-            list(pool.map(_replay_group, [jobs[i::n] for i in range(n)]))
+            list(
+                pool.map(
+                    _replay_group, [jobs[i::n] for i in range(n)], [cfg.get("pad_compliance")] * n
+                )
+            )
     return counts
 
 
@@ -599,6 +616,7 @@ def main(argv=None):
     parser.add_argument("--size", type=int, default=128, choices=(96, 128, 160, 224))
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--two-packages", action="store_true")
+    parser.add_argument("--compliant-pads", action="store_true")
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--replay-workers", type=int, default=1)
     parser.add_argument("--workers", type=int, default=1)
@@ -610,6 +628,7 @@ def main(argv=None):
             args.size,
             resume=args.resume,
             workers=args.workers,
+            compliant_pads=args.compliant_pads,
         )
     print(json.dumps(audit(args.path, replay=args.replay, workers=args.replay_workers)))
     return 0

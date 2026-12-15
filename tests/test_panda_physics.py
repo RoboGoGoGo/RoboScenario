@@ -88,6 +88,31 @@ def test_reject_concurrent_duplicate_writers_before_startup(tmp_path):
     assert not dest.exists()
 
 
+def test_manifest_binds_pad_model_and_resume(tmp_path, monkeypatch):
+    import json
+
+    from roboscenario import panda_physics as panda
+
+    seen = []
+
+    def capture(*args, pad_model):
+        seen.append(pad_model)
+        return []
+
+    monkeypatch.setattr(panda, "rendered_trials", capture)
+    cases = plan(2, 1, 1, revision=3)
+    panda.collect(tmp_path, cases, 128, compliant_pads=True)
+    assert seen == [panda.PAD_MODEL]
+    with pytest.raises(ValueError, match="identical"):
+        panda.collect(tmp_path, cases, 128, resume=True)
+    path = tmp_path / "manifest.json"
+    doc = json.loads(path.read_text())
+    doc["config"]["pad_compliance"]["damping"] = -1.0
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="contract"):
+        audit(tmp_path)
+
+
 def test_reject_wrong_object_and_transient_disturbance():
     scene = layout(33, revision=3)
     count = STEPS + 1
