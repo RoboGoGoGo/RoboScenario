@@ -46,6 +46,20 @@ episodes qualify for imitation. Keep `object`, `rotation`, `velocity`,
 `angular_momentum`, contact forces and privileged scene metadata out of
 learner inputs. Retain test layouts for fresh evaluation.
 
+For object selection, add `--two-packages` to `collect` and use a fresh
+directory. Each group of four seeds covers both orders of the red and
+green packages and both orders of the blue and orange targets. Each start
+has four transfers, keep-still and a weak red-to-blue grip. Both packages
+are dynamic. An otherwise successful transfer fails if the other package
+moves 1 mm, rotates 2 degrees or receives 0.05 N of pad or package contact
+averaged over any control interval. The same limits apply to both packages
+for keep-still. Motion is measured at 25 Hz.
+
+The additional `body_*` arrays contain privileged traces for red at index
+zero and green at index one. Force channels are left finger, right finger,
+table and other package. The original single-object fields describe red.
+The audit checks both objects and replays their trajectories with `--replay`.
+
 ### Build a curriculum
 
 [Build and score a curriculum](docs/curriculum.md) from a USD Physics scene.

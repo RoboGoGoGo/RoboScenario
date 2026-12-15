@@ -15,15 +15,27 @@ GOALS = {
     "orange": "Place the package on the orange target.",
     "still": "Keep still.",
 }
+CHOICES = {
+    f"{color}-{target}": f"Place the {color} package on the {target} target."
+    for color in ("red", "green")
+    for target in ("blue", "orange")
+} | {"still": GOALS["still"]}
 SCHEMA = "roboscenario.panda-transfer.v1"
 STEPS = 92
 OBS = ("time", "q", "v", "tcp", "forces", "object", "rotation", "velocity", "angular_momentum")
+BODY_SHAPES = {
+    "body_position": (2, 3),
+    "body_rotation": (2, 3, 3),
+    "body_velocity": (2, 3),
+    "body_angular_momentum": (2, 3),
+    "body_forces": (2, 4),
+}
 
 
 def layout(seed, *, revision=2):
     rng = np.random.default_rng(seed)
     side = 1 if revision == 1 or seed % 2 == 0 else -1
-    return {
+    scene = {
         "xy": [rng.uniform(0.285, 0.345), rng.uniform(-0.018, 0.018)],
         "mass": rng.uniform(0.09, 0.18),
         "friction": rng.uniform(0.45, 0.85),
@@ -33,6 +45,21 @@ def layout(seed, *, revision=2):
             for name, sign in (("blue", -side), ("orange", side))
         },
     }
+    if revision == 3:
+        # Counterbalance package and destination sides independently over four seeds.
+        red, green = (0.265, 0.365) if seed % 4 < 2 else (0.365, 0.265)
+
+        def xy(x):
+            return [x + rng.uniform(-0.009, 0.009), rng.uniform(-0.014, 0.014)]
+
+        scene["xy"] = xy(red)
+        scene["green"] = {
+            "xy": xy(green),
+            "mass": rng.uniform(0.09, 0.18),
+            "friction": rng.uniform(0.45, 0.85),
+            "half_extents": [0.016, rng.uniform(0.017, 0.022), 0.025],
+        }
+    return scene
 
 
 def plan(seed, train, test, *, revision=2):
@@ -52,7 +79,32 @@ def plan(seed, train, test, *, revision=2):
 
 
 def reset(env, scene):
-    return env.reset(**{key: scene[key] for key in ("xy", "mass", "friction", "half_extents")})
+    extras = []
+    if "green" in scene:
+        from robophysics.rigid import Body
+
+        g = scene["green"]
+        extras.append(
+            Body(
+                g["mass"],
+                [*g["xy"], env.floor + g["half_extents"][2]],
+                half_extents=g["half_extents"],
+                friction=g["friction"],
+            )
+        )
+    return env.reset(
+        extra_bodies=extras,
+        **{key: scene[key] for key in ("xy", "mass", "friction", "half_extents")},
+    )
+
+
+def selection(scene, goal):
+    if "green" not in scene or goal == "still":
+        return 0, scene, goal
+    if goal not in CHOICES:
+        raise ValueError("Unknown package or destination")
+    color, target = goal.split("-")
+    return (1, scene["green"], target) if color == "green" else (0, scene, target)
 
 
 class Camera:
@@ -102,6 +154,11 @@ class Camera:
         ET.SubElement(
             package, "geom", type="box", name="cargo", size=".016 .022 .025", rgba=".86 .24 .32 1"
         )
+        if revision == 3:
+            package = ET.SubElement(world, "body", mocap="true", name="second")
+            ET.SubElement(
+                package, "geom", type="box", name="green", size=".016 .022 .025", rgba=".1 .8 .25 1"
+            )
         self.model = mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
         self.data = mj.MjData(self.model)
         self.renderer = mj.Renderer(self.model, height=size, width=size)
@@ -111,11 +168,16 @@ class Camera:
         for i, key in enumerate(("blue", "orange")):
             self.data.mocap_pos[i] = [*scene["targets"][key], self.floor]
         self.model.geom("cargo").size[:] = scene["half_extents"]
+        if "green" in scene:
+            self.model.geom("green").size[:] = scene["green"]["half_extents"]
 
     def frame(self, obs):
         self.data.qpos[:] = obs["q"]
         self.data.mocap_pos[2] = obs["object"]
         self.mj.mju_mat2Quat(self.data.mocap_quat[2], obs["rotation"].ravel())
+        if "body_position" in obs:
+            self.data.mocap_pos[3] = obs["body_position"][1]
+            self.mj.mju_mat2Quat(self.data.mocap_quat[3], obs["body_rotation"][1].ravel())
         self.mj.mj_forward(self.model, self.data)
         self.renderer.update_scene(self.data, camera="overhead")
         return self.renderer.render().copy()
@@ -128,9 +190,10 @@ def teacher(scene, goal, obs, floor, *, grip=12.0):
     """Privileged task-space teacher. Only commands the robot actuators."""
     if goal == "still":
         return np.tile(np.r_[obs["tcp"], 0.0], (STEPS, 1))
-    x, y = scene["xy"]
-    a, b = scene["targets"][goal]
-    z = floor + scene["half_extents"][2]
+    _, package, target = selection(scene, goal)
+    x, y = package["xy"]
+    a, b = scene["targets"][target]
+    z = floor + package["half_extents"][2]
     commands = [
         (16, [x, y, z, -6.0]),
         (10, [x, y, z, grip]),
@@ -145,23 +208,47 @@ def teacher(scene, goal, obs, floor, *, grip=12.0):
 
 def measure(arrays, scene, goal, floor):
     """Score an observed trajectory without consulting actions or teacher phases."""
-    pos, forces = arrays["object"], arrays["forces"]
+    selected, package, target = selection(scene, goal)
+    pos, forces, velocity = arrays["object"], arrays["forces"], arrays["velocity"]
+    disturbance = {}
+    clear = True
+    if "green" in scene:
+        pos = arrays["body_position"][:, selected]
+        velocity = arrays["body_velocity"][:, selected]
+        forces = np.column_stack((arrays["body_forces"][:, selected, :3], arrays["forces"][:, 3]))
+        other = 1 - selected
+        check = slice(None) if goal == "still" else other
+        centers = arrays["body_position"][:, check]
+        rotations = arrays["body_rotation"][:, check]
+        drift = np.linalg.norm(centers - centers[0], axis=-1).max()
+        angle = 2 * np.arcsin(
+            min(1.0, np.linalg.norm(rotations - rotations[0], axis=(-2, -1)).max() / np.sqrt(8))
+        )
+        contact = arrays["body_forces"][:, check][..., [0, 1, 3]].max()
+        clear = drift < 0.001 and angle < np.deg2rad(2) and contact < 0.05
+        disturbance = {
+            "unrequested_motion_m": float(drift),
+            "unrequested_rotation_rad": float(angle),
+            "unrequested_contact_N": float(contact),
+            "undisturbed": bool(clear),
+        }
     lift = pos[:, 2] - pos[0, 2]
     motion = np.linalg.norm(pos - pos[0], axis=1)
     robot_motion = abs(arrays["q"] - arrays["q"][0]).max()
     base = {
+        **disturbance,
         "peak_lift_m": float(lift.max()),
         "object_motion_m": float(motion.max()),
         "max_joint_change": float(robot_motion),
         "pad_table_N": float(forces[:, 3].max()),
     }
     if goal == "still":
-        return {**base, "success": bool(motion.max() < 0.001 and robot_motion < 0.001)}
-    dist = np.linalg.norm(pos[-6:, :2] - scene["targets"][goal], axis=1)
+        return {**base, "success": bool(clear and motion.max() < 0.001 and robot_motion < 0.001)}
+    dist = np.linalg.norm(pos[-6:, :2] - scene["targets"][target], axis=1)
     supported = (forces[:, :2].min(axis=1) > 0.1) & (lift > 0.045) & (forces[:, 2] < 0.05)
     resting = (
-        np.max(abs(pos[-6:, 2] - floor - scene["half_extents"][2])) < 0.002
-        and np.linalg.norm(arrays["velocity"][-6:], axis=1).max() < 0.005
+        np.max(abs(pos[-6:, 2] - floor - package["half_extents"][2])) < 0.002
+        and np.linalg.norm(velocity[-6:], axis=1).max() < 0.005
         and forces[-6:, 2].min() > 0.1
         and forces[-6:, :2].max() < 0.05
         and np.min(arrays["tcp"][-6:, 2] - pos[-6:, 2]) > 0.04
@@ -173,6 +260,7 @@ def measure(arrays, scene, goal, floor):
         "supported_frames": int(supported.sum()),
         "success": bool(
             resting
+            and clear
             and supported.sum() >= 4
             and dist.max() < 0.012
             and forces[:, 3].max() < 0.05
@@ -193,7 +281,7 @@ def execute(env, camera, actions):
         efforts.append(trace)
         if camera:
             images.append(camera.frame(obs))
-    out = {k: np.stack([obs[k] for obs in history]) for k in OBS}
+    out = {k: np.stack([obs[k] for obs in history]) for k in history[0]}
     out.update(action=np.asarray(actions), effort=np.stack(efforts))
     if images:
         out["rgb"] = np.stack(images)
@@ -205,7 +293,10 @@ def digest(path):
 
 
 def start_hash(arrays):
-    return hashlib.sha256(b"".join(arrays[k][0].tobytes() for k in (*OBS, "rgb"))).hexdigest()
+    extra = BODY_SHAPES if "body_position" in arrays else ()
+    return hashlib.sha256(
+        b"".join(arrays[k][0].tobytes() for k in (*OBS, *extra, "rgb"))
+    ).hexdigest()
 
 
 def atomic_json(path, obj):
@@ -217,14 +308,17 @@ def atomic_json(path, obj):
 def collect(path, cases, size, *, resume=False):
     from robophysics.panda import Panda
 
+    revision = 3 if "green" in cases[0]["layout"] else 2
+    goals = CHOICES if revision == 3 else GOALS
+    weak = next(iter(goals))
     path.mkdir(parents=True, exist_ok=True)
     manifest = path / "manifest.json"
     config = {
         "schema": SCHEMA,
-        "scene_revision": 2,
+        "scene_revision": revision,
         "cases": cases,
         "size": size,
-        "goals": GOALS,
+        "goals": goals,
         "steps": STEPS,
         "floor": 0.36,
         "dt": 0.002,
@@ -243,15 +337,15 @@ def collect(path, cases, size, *, resume=False):
         raise ValueError("Refusing to mix files into a nonempty directory")
     atomic_json(manifest, {"config": config, "episodes": records})
     env = Panda()
-    camera = Camera(env, size)
+    camera = Camera(env, size, revision=revision)
     try:
         for case in cases:
             scene = case["layout"]
             reset(env, scene)
             initial = env.snapshot()
             camera.configure(scene)
-            for goal in (*GOALS, "weak"):
-                label = "blue" if goal == "weak" else goal
+            for goal in (*goals, "weak"):
+                label = weak if goal == "weak" else goal
                 key = case["id"] + "-" + goal
                 target = path / (key + ".npz")
                 old = records.get(key)
@@ -265,7 +359,7 @@ def collect(path, cases, size, *, resume=False):
                 entry = {
                     "case": case["id"],
                     "goal": label,
-                    "instruction": GOALS[label],
+                    "instruction": goals[label],
                     "control": goal == "weak",
                     "split": case["split"],
                 }
@@ -297,9 +391,11 @@ def collect(path, cases, size, *, resume=False):
 def audit(path, *, replay=False):
     manifest = json.loads((path / "manifest.json").read_text())
     cfg, records = manifest["config"], manifest["episodes"]
+    revision = cfg.get("scene_revision", 1)
+    goals = CHOICES if revision == 3 else GOALS
     if (
         cfg["schema"] != SCHEMA
-        or cfg["goals"] != GOALS
+        or cfg["goals"] != goals
         or cfg["steps"] != STEPS
         or cfg["dt"] != 0.002
         or cfg["substeps"] != 20
@@ -311,8 +407,7 @@ def audit(path, *, replay=False):
     if not cases or {c["split"] for c in cases} != {"train", "test"}:
         raise ValueError("Missing split")
     count = sum(c["split"] == "train" for c in cases)
-    revision = cfg.get("scene_revision", 1)
-    if revision not in (1, 2) or cases != plan(
+    if revision not in (1, 2, 3) or cases != plan(
         cases[0]["seed"], count, len(cases) - count, revision=revision
     ):
         raise ValueError("Case schedule or physical split changed")
@@ -326,17 +421,17 @@ def audit(path, *, replay=False):
     for case in cfg["cases"]:
         scene = case["layout"]
         group = set()
-        for name in (*GOALS, "weak"):
+        for name in (*goals, "weak"):
             key = f"{case['id']}-{name}"
             expected.add(key)
             meta = records[key]
-            label = "blue" if name == "weak" else name
+            label = next(iter(goals)) if name == "weak" else name
             if (
                 meta["goal"] != label
                 or meta["split"] != case["split"]
                 or meta["case"] != case["id"]
                 or meta["control"] != (name == "weak")
-                or meta["instruction"] != GOALS[label]
+                or meta["instruction"] != goals[label]
             ):
                 raise ValueError(f"{key} inconsistent episode identity")
             counts[meta["status"]] += 1
@@ -358,6 +453,22 @@ def audit(path, *, replay=False):
                 "velocity": (3,),
                 "angular_momentum": (3,),
             }
+            if revision == 3:
+                shapes.update(BODY_SHAPES)
+                for key1, key2 in (
+                    ("position", "object"),
+                    ("rotation", "rotation"),
+                    ("velocity", "velocity"),
+                    ("angular_momentum", "angular_momentum"),
+                ):
+                    if not np.array_equal(data["body_" + key1][:, 0], data[key2]):
+                        raise ValueError(f"{key} primary state differs")
+                green = scene["green"]
+                if not np.allclose(
+                    data["body_position"][0, 1],
+                    [*green["xy"], cfg["floor"] + green["half_extents"][2]],
+                ) or not np.array_equal(data["body_forces"][:, 0, :3], data["forces"][:, :3]):
+                    raise ValueError(f"{key} inconsistent second package or forces")
             if (
                 any(data[k].shape != (STEPS + 1, *shape) for k, shape in shapes.items())
                 or data["rgb"].shape != (STEPS + 1, cfg["size"], cfg["size"], 3)
@@ -414,10 +525,16 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--size", type=int, default=128, choices=(96, 128, 160, 224))
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--two-packages", action="store_true")
     parser.add_argument("--replay", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "collect":
-        collect(args.path, plan(args.seed, args.train, args.test), args.size, resume=args.resume)
+        collect(
+            args.path,
+            plan(args.seed, args.train, args.test, revision=3 if args.two_packages else 2),
+            args.size,
+            resume=args.resume,
+        )
     print(json.dumps(audit(args.path, replay=args.replay)))
     return 0
 

@@ -60,3 +60,47 @@ def test_rejects_split_tampering(tmp_path):
     (tmp_path / "manifest.json").write_text(json.dumps({"config": cfg, "episodes": {}}))
     with pytest.raises(ValueError, match="schedule"):
         audit(tmp_path)
+
+
+def test_object_and_destination_swaps_are_independent():
+    sides = set()
+    for seed in range(4):
+        scene = layout(seed, revision=3)
+        sides.add((scene["xy"][0] < scene["green"]["xy"][0], scene["targets"]["blue"][1] < 0))
+        red, green, orange = (
+            teacher(scene, g, {}, 0.36) for g in ("red-blue", "green-blue", "green-orange")
+        )
+        np.testing.assert_array_equal(green[:38], orange[:38])
+        np.testing.assert_array_equal(green[38:], red[38:])
+        assert abs(red[0, 0] - green[0, 0]) > 0.08
+    assert len(sides) == 4
+
+
+def test_reject_wrong_object_and_transient_disturbance():
+    scene = layout(33, revision=3)
+    count = STEPS + 1
+    pos = np.tile([[*p["xy"], 0.385] for p in (scene, scene["green"])], (count, 1, 1))
+    force = np.zeros((count, 2, 4))
+    pos[1:8, 1, 2] += 0.08
+    pos[8:, 1, :2] = scene["targets"]["blue"]
+    force[1:8, 1, :2] = 4.0
+    force[-6:, 1, 2] = 1.0
+    arrays = {
+        "body_position": pos,
+        "body_forces": force,
+        "body_rotation": np.tile(np.eye(3), (count, 2, 1, 1)),
+        "body_velocity": np.zeros_like(pos),
+        "object": pos[:, 0],
+        "forces": np.zeros((count, 4)),
+        "velocity": np.zeros((count, 3)),
+        "q": np.zeros((count, 9)),
+        "tcp": np.tile([0.0, 0.0, 0.46], (count, 1)),
+    }
+    assert measure(arrays, scene, "green-blue", 0.36)["success"]
+    for goal in ("still", "red-blue", "green-orange"):
+        assert not measure(arrays, scene, goal, 0.36)["success"]
+    pos[3, 0, 1] += 0.002
+    assert not measure(arrays, scene, "green-blue", 0.36)["success"]
+    pos[3, 0, 1] -= 0.002
+    force[9, 0, 3] = 0.1
+    assert not measure(arrays, scene, "green-blue", 0.36)["success"]
