@@ -38,6 +38,10 @@ work. The audit checks file hashes, timing, matched physical and camera
 starts, physical splits and verdicts. Replay also compares every recorded
 state and effort with a fresh dynamics run. The renderer is unnecessary
 for replay.
+Use `--replay --replay-workers 4` to split the verified archives across
+four independent CPU processes. Each worker runs complete trajectories
+and checks every non-image field. Set `OPENBLAS_NUM_THREADS=1` to avoid
+competing linear algebra thread pools.
 
 Each NPZ contains 93 RGB observations and robot states aligned with 92
 actions at 25 Hz. Each action drives 20 solver steps at 500 Hz. `effort`

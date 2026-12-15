@@ -388,7 +388,25 @@ def collect(path, cases, size, *, resume=False):
         camera.close()
 
 
-def audit(path, *, replay=False):
+def _replay_group(jobs):
+    from robophysics.panda import Panda
+
+    env = Panda()
+    for file, sha, scene in jobs:
+        if digest(file) != sha:
+            raise ValueError(f"{file.stem} changed before replay")
+        reset(env, scene)
+        with np.load(file, allow_pickle=False) as data:
+            observed = execute(env, None, data["action"])
+            for field, value in observed.items():
+                np.testing.assert_allclose(
+                    value, data[field], atol=1e-8, rtol=1e-7, err_msg=f"{file.stem} {field}"
+                )
+
+
+def audit(path, *, replay=False, workers=1):
+    if workers < 1:
+        raise ValueError("Expected a positive replay worker count")
     manifest = json.loads((path / "manifest.json").read_text())
     cfg, records = manifest["config"], manifest["episodes"]
     revision = cfg.get("scene_revision", 1)
@@ -411,10 +429,7 @@ def audit(path, *, replay=False):
         cases[0]["seed"], count, len(cases) - count, revision=revision
     ):
         raise ValueError("Case schedule or physical split changed")
-    if replay:
-        from robophysics.panda import Panda
-
-        env = Panda()
+    jobs = []
     counts = {"success": 0, "failure": 0, "error": 0}
     expected = set()
     starts = set()
@@ -502,17 +517,22 @@ def audit(path, *, replay=False):
             if name == "weak" and result["success"]:
                 raise ValueError(f"{key} negative control unexpectedly succeeded")
             if replay:
-                reset(env, scene)
-                observed = execute(env, None, data["action"])
-                for field, value in observed.items():
-                    np.testing.assert_allclose(
-                        value, data[field], atol=1e-8, rtol=1e-7, err_msg=f"{key} {field}"
-                    )
+                jobs.append((file, meta["sha256"], scene))
         if len(group) != 1 or starts.intersection(group):
             raise ValueError("Expected a distinct matched start per layout")
         starts.update(group)
     if expected != set(records) or counts["error"] or len(starts) != len(cfg["cases"]):
         raise ValueError(f"Incomplete batch {counts}")
+    if replay and workers == 1:
+        _replay_group(jobs)
+    elif replay:
+        from concurrent.futures import ProcessPoolExecutor
+        from multiprocessing import get_context
+
+        n = min(len(jobs), workers)
+        # A fresh process prevents workers inheriting the renderer or a live JIT thread pool.
+        with ProcessPoolExecutor(n, mp_context=get_context("spawn")) as pool:
+            list(pool.map(_replay_group, [jobs[i::n] for i in range(n)]))
     return counts
 
 
@@ -527,6 +547,7 @@ def main(argv=None):
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--two-packages", action="store_true")
     parser.add_argument("--replay", action="store_true")
+    parser.add_argument("--replay-workers", type=int, default=1)
     args = parser.parse_args(argv)
     if args.command == "collect":
         collect(
@@ -535,7 +556,7 @@ def main(argv=None):
             args.size,
             resume=args.resume,
         )
-    print(json.dumps(audit(args.path, replay=args.replay)))
+    print(json.dumps(audit(args.path, replay=args.replay, workers=args.replay_workers)))
     return 0
 
 
