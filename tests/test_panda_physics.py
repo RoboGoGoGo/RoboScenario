@@ -76,6 +76,18 @@ def test_object_and_destination_swaps_are_independent():
     assert len(sides) == 4
 
 
+def test_reject_concurrent_duplicate_writers_before_startup(tmp_path):
+    from roboscenario.panda_physics import collect
+
+    cases = plan(2, 1, 1, revision=3)
+    dest = tmp_path / "episodes"
+    with pytest.raises(ValueError, match="distinct"):
+        collect(dest, [cases[0], cases[0]], 128, workers=2)
+    with pytest.raises(ValueError, match="positive"):
+        collect(dest, cases, 128, workers=0)
+    assert not dest.exists()
+
+
 def test_reject_wrong_object_and_transient_disturbance():
     scene = layout(33, revision=3)
     count = STEPS + 1

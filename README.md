@@ -27,7 +27,7 @@ destinations. The target colors exchange sides on alternating seeds.
 The camera excludes simulator tracking markers. The robot starts above
 the table with open fingers. It executes
 two separate placements, a keep-still command and a weak-grip control from
-the same saved state. Markers indicate drop zones. Each trial gets its own
+the same recorded initial state. Markers indicate drop zones. Each trial gets its own
 verdict from the observed lift, contacts, release and settled pose. A teacher
 uses privileged start and goal geometry to issue Cartesian targets and
 closing forces. Contact dynamics determine whether the transfer succeeds.
@@ -42,6 +42,13 @@ Use `--replay --replay-workers 4` to split the verified archives across
 four independent CPU processes. Each worker runs complete trajectories
 and checks every non-image field. Set `OPENBLAS_NUM_THREADS=1` to avoid
 competing linear algebra thread pools.
+
+To parallelize collection, use `--workers 4`. Each worker owns its robot
+state and EGL renderer. Workers write separate archives and the parent
+updates the manifest in schedule order. Reduce the count on machines
+with limited GPU memory. The default is one worker. Worker counts can
+change on resume. The audit requires identical initial RGB and physical
+state hashes across all commands for each layout.
 
 Each NPZ contains 93 RGB observations and robot states aligned with 92
 actions at 25 Hz. Each action drives 20 solver steps at 500 Hz. `effort`

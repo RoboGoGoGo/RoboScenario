@@ -305,8 +305,85 @@ def atomic_json(path, obj):
     os.replace(tmp, path)
 
 
-def collect(path, cases, size, *, resume=False):
+def _start_worker(function, size, revision):
+    from multiprocessing.util import Finalize
+
     from robophysics.panda import Panda
+
+    global _worker
+    env = Panda()
+    camera = Camera(env, size, revision=revision)
+    Finalize(None, camera.close, exitpriority=10)
+    _worker = function, env, camera
+
+
+def _worker_trial(job):
+    function, env, camera = _worker
+    return function(env, camera, job)
+
+
+def rendered_trials(function, jobs, size, revision, workers):
+    """Isolate render contexts and return trial metadata in schedule order."""
+    from robophysics.panda import Panda
+
+    if workers < 1:
+        raise ValueError("Expected a positive worker count")
+    if not jobs:
+        return
+    if workers == 1:
+        env = Panda()
+        camera = Camera(env, size, revision=revision)
+        try:
+            for job in jobs:
+                yield function(env, camera, job)
+        finally:
+            camera.close()
+        return
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    with ProcessPoolExecutor(
+        min(len(jobs), workers),
+        mp_context=get_context("spawn"),
+        initializer=_start_worker,
+        initargs=(function, size, revision),
+    ) as pool:
+        yield from pool.map(_worker_trial, jobs)
+
+
+def _record(env, camera, job):
+    target, scene, entry = job
+    try:
+        obs = reset(env, scene)
+        camera.configure(scene)
+        actions = teacher(
+            scene, entry["goal"], obs, env.floor, grip=0.5 if entry["control"] else 12.0
+        )
+        data = execute(env, camera, actions)
+        result = measure(data, scene, entry["goal"], env.floor)
+        with target.with_suffix(".tmp").open("wb") as f:
+            np.savez_compressed(f, **data)
+        os.replace(target.with_suffix(".tmp"), target)
+        entry.update(
+            status="success" if result["success"] else "failure",
+            measurements=result,
+            sha256=digest(target),
+            start=start_hash(data),
+        )
+    except Exception as exc:
+        entry.update(status="error", error=f"{type(exc).__name__}: {exc}")
+    return target.stem, entry
+
+
+def collect(path, cases, size, *, resume=False, workers=1):
+    if workers < 1:
+        raise ValueError("Expected a positive worker count")
+    if (
+        not cases
+        or len({c["id"] for c in cases}) != len(cases)
+        or any(c["id"] != f"layout-{c['seed']}" or not isinstance(c["seed"], int) for c in cases)
+    ):
+        raise ValueError("Expected distinct scheduled layout IDs")
 
     revision = 3 if "green" in cases[0]["layout"] else 2
     goals = CHOICES if revision == 3 else GOALS
@@ -336,56 +413,32 @@ def collect(path, cases, size, *, resume=False):
     elif any(path.iterdir()):
         raise ValueError("Refusing to mix files into a nonempty directory")
     atomic_json(manifest, {"config": config, "episodes": records})
-    env = Panda()
-    camera = Camera(env, size, revision=revision)
-    try:
-        for case in cases:
-            scene = case["layout"]
-            reset(env, scene)
-            initial = env.snapshot()
-            camera.configure(scene)
-            for goal in (*goals, "weak"):
-                label = weak if goal == "weak" else goal
-                key = case["id"] + "-" + goal
-                target = path / (key + ".npz")
-                old = records.get(key)
-                if (
-                    old
-                    and old["status"] != "error"
-                    and target.is_file()
-                    and digest(target) == old["sha256"]
-                ):
-                    continue
-                entry = {
-                    "case": case["id"],
-                    "goal": label,
-                    "instruction": goals[label],
-                    "control": goal == "weak",
-                    "split": case["split"],
-                }
-                try:
-                    obs = env.restore(initial)
-                    actions = teacher(
-                        scene, label, obs, env.floor, grip=0.5 if goal == "weak" else 12.0
-                    )
-                    data = execute(env, camera, actions)
-                    result = measure(data, scene, label, env.floor)
-                    with target.with_suffix(".tmp").open("wb") as f:
-                        np.savez_compressed(f, **data)
-                    os.replace(target.with_suffix(".tmp"), target)
-                    entry.update(
-                        status="success" if result["success"] else "failure",
-                        measurements=result,
-                        sha256=digest(target),
-                        start=start_hash(data),
-                    )
-                except Exception as exc:
-                    entry.update(status="error", error=f"{type(exc).__name__}: {exc}")
-                records[key] = entry
-                atomic_json(manifest, {"config": config, "episodes": records})
-                print(key, entry["status"], entry.get("error", ""), flush=True)
-    finally:
-        camera.close()
+    jobs = []
+    for case in cases:
+        for goal in (*goals, "weak"):
+            label = weak if goal == "weak" else goal
+            key = case["id"] + "-" + goal
+            target = path / (key + ".npz")
+            old = records.get(key)
+            if (
+                old
+                and old["status"] != "error"
+                and target.is_file()
+                and digest(target) == old["sha256"]
+            ):
+                continue
+            entry = {
+                "case": case["id"],
+                "goal": label,
+                "instruction": goals[label],
+                "control": goal == "weak",
+                "split": case["split"],
+            }
+            jobs.append((target, case["layout"], entry))
+    for key, entry in rendered_trials(_record, jobs, size, revision, workers):
+        records[key] = entry
+        atomic_json(manifest, {"config": config, "episodes": records})
+        print(key, entry["status"], entry.get("error", ""), flush=True)
 
 
 def _replay_group(jobs):
@@ -548,6 +601,7 @@ def main(argv=None):
     parser.add_argument("--two-packages", action="store_true")
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--replay-workers", type=int, default=1)
+    parser.add_argument("--workers", type=int, default=1)
     args = parser.parse_args(argv)
     if args.command == "collect":
         collect(
@@ -555,6 +609,7 @@ def main(argv=None):
             plan(args.seed, args.train, args.test, revision=3 if args.two_packages else 2),
             args.size,
             resume=args.resume,
+            workers=args.workers,
         )
     print(json.dumps(audit(args.path, replay=args.replay, workers=args.replay_workers)))
     return 0
