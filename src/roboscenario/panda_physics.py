@@ -266,6 +266,7 @@ def atomic_json(path, obj):
 
 
 PAD_MODEL = {"stiffness": 40000.0, "damping": 20.0}
+PATCH_MODEL = {**PAD_MODEL, "patch_radius": 0.002}
 PHYSICS_HZ = (500, 1000, 2000)
 CONTROL_HZ = 25
 
@@ -342,7 +343,19 @@ def _record(env, camera, job):
     return target.stem, entry
 
 
-def collect(path, cases, size, *, resume=False, workers=1, compliant_pads=False, physics_hz=500):
+def collect(
+    path,
+    cases,
+    size,
+    *,
+    resume=False,
+    workers=1,
+    compliant_pads=False,
+    physics_hz=500,
+    finite_pads=False,
+):
+    if finite_pads and compliant_pads:
+        raise ValueError("Choose one pad model")
     if type(physics_hz) is not int or physics_hz not in PHYSICS_HZ:
         raise ValueError("Unsupported physics frequency")
     if workers < 1:
@@ -376,6 +389,8 @@ def collect(path, cases, size, *, resume=False, workers=1, compliant_pads=False,
     }
     if compliant_pads:
         config["pad_compliance"] = PAD_MODEL
+    if finite_pads:
+        config["pad_compliance"] = PATCH_MODEL
     records = {}
     if manifest.exists():
         previous = json.loads(manifest.read_text())
@@ -475,7 +490,7 @@ def audit(path, *, replay=False, workers=1):
     if (
         cfg["schema"] != SCHEMA
         or ("camera" in cfg and cfg["camera"] != camera_settings(cfg["size"]))
-        or ("pad_compliance" in cfg and cfg["pad_compliance"] != PAD_MODEL)
+        or ("pad_compliance" in cfg and cfg["pad_compliance"] not in (PAD_MODEL, PATCH_MODEL))
         or cfg["goals"] != goals
         or cfg["steps"] != STEPS
         or type(cfg["substeps"]) is not int
@@ -614,7 +629,11 @@ def main(argv=None):
     parser.add_argument("--size", type=int, default=128, choices=(96, 128, 160, 224))
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--two-packages", action="store_true")
-    parser.add_argument("--compliant-pads", action="store_true")
+    pads = parser.add_mutually_exclusive_group()
+    pads.add_argument("--compliant-pads", action="store_true")
+    pads.add_argument(
+        "--finite-pads", action="store_true", help="Compliant contacts with 2 mm friction patches"
+    )
     parser.add_argument("--physics-hz", type=int, choices=PHYSICS_HZ, default=500)
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--replay-workers", type=int, default=1)
@@ -628,6 +647,7 @@ def main(argv=None):
             resume=args.resume,
             workers=args.workers,
             compliant_pads=args.compliant_pads,
+            finite_pads=args.finite_pads,
             physics_hz=args.physics_hz,
         )
     print(json.dumps(audit(args.path, replay=args.replay, workers=args.replay_workers)))

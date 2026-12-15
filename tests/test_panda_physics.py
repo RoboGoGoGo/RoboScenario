@@ -180,3 +180,25 @@ def test_reject_wrong_object_and_transient_disturbance():
     pos[3, 0, 1] -= 0.002
     force[9, 0, 3] = 0.1
     assert not measure(arrays, scene, "green-blue", 0.36)["success"]
+
+
+def test_finite_patch_contract(tmp_path, monkeypatch):
+    import json
+
+    from roboscenario import panda_physics as panda
+
+    monkeypatch.setattr(panda, "rendered_trials", lambda *args, **kwargs: [])
+    cases = plan(100, 2, 2)
+    with pytest.raises(ValueError, match="one pad"):
+        panda.collect(tmp_path, cases, 96, compliant_pads=True, finite_pads=True)
+    panda.collect(tmp_path, cases, 96, finite_pads=True)
+    with pytest.raises(ValueError, match="identical"):
+        panda.collect(tmp_path, cases, 96, compliant_pads=True, resume=True)
+    path = tmp_path / "manifest.json"
+    doc = json.loads(path.read_text())
+    model = doc["config"]["pad_compliance"]
+    assert model["patch_radius"] == 0.002
+    model["patch_radius"] = 0.02
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="contract"):
+        audit(tmp_path)
