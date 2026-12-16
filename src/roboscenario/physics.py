@@ -155,16 +155,20 @@ def replay(path):
 
 
 def main(argv=None):
+    from robophysics.tasks import EXAMPLES, example
+
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("collect")
     run.add_argument("path", type=Path)
     inputs = run.add_mutually_exclusive_group()
     inputs.add_argument("--config", type=Path, help="RoboGoGoGo task JSON")
-    inputs.add_argument("--example", choices=["push", "station"], default="push")
+    inputs.add_argument("--example", choices=EXAMPLES, default="push")
     run.add_argument("--worlds", type=int, default=8)
     run.add_argument("--steps", type=int)
-    run.add_argument("--actions", type=Path, help="NumPy .npy with shape (steps, worlds, controls)")
+    run.add_argument(
+        "--actions", type=Path, help="Batch .npy or viewer actions.json for --worlds 1"
+    )
     run.add_argument("--device", choices=["cpu", "cuda"])
     run.add_argument("--seed", type=int, default=42)
     images = run.add_mutually_exclusive_group()
@@ -176,8 +180,6 @@ def main(argv=None):
         if args.command == "replay":
             info = replay(args.path)
         else:
-            from robophysics.tasks import example
-
             config = TaskConfig.from_dict(
                 json.loads(args.config.read_text(encoding="utf-8"))
                 if args.config
@@ -185,7 +187,19 @@ def main(argv=None):
             )
             if args.device:
                 config = replace(config, kwargs={**config.kwargs, "device": args.device})
-            actions = None if args.actions is None else np.load(args.actions, allow_pickle=False)
+            actions = None
+            if args.actions is not None:
+                if args.actions.suffix.lower() == ".json":
+                    single = np.asarray(json.loads(args.actions.read_text(encoding="utf-8")))
+                    if args.worlds != 1 or single.ndim != 2:
+                        raise ValueError(
+                            "Viewer actions need --worlds 1 and a list of control vectors"
+                        )
+                    actions = single[:, None, :]
+                    if args.steps is None:
+                        args.steps = len(actions)
+                else:
+                    actions = np.load(args.actions, allow_pickle=False)
             info = collect(
                 args.path,
                 config,

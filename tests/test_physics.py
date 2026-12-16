@@ -119,3 +119,40 @@ def test_bad_inputs_leave_no_completed_run(tmp_path):
         with pytest.raises(ValueError):
             collect(path, config, worlds=2, **{"steps": 2, **options})
         assert not path.exists()
+
+
+@pytest.mark.parametrize("name", ["door", "drawer", "gripper"])
+def test_contact_example_cli(tmp_path, name):
+    out = tmp_path / name
+    assert (
+        main(
+            [
+                "physics",
+                "collect",
+                str(out),
+                "--example",
+                name,
+                "--worlds",
+                "2",
+                "--steps",
+                "3",
+                "--camera-lane",
+                "1",
+            ]
+        )
+        == 0
+    )
+    assert replay(out)["environment"]["config"]["task"] == name
+
+
+def test_collect_viewer_controls(tmp_path):
+    actions = tmp_path / "actions.json"
+    actions.write_text(json.dumps([[4.0]] * 4))
+    out = tmp_path / "jaws"
+    args = ["physics", "collect", str(out), "--example", "gripper", "--actions", str(actions)]
+    with pytest.raises(SystemExit):
+        main(args)
+    assert not out.exists()
+    assert main([*args, "--worlds", "1"]) == 0
+    info = replay(out)
+    assert info["steps"] == 4 and info["final_successes"] == 1

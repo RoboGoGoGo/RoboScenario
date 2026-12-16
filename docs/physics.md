@@ -12,7 +12,8 @@ python -m roboscenario physics collect runs/push --example push --worlds 16 --ca
 python -m roboscenario physics replay runs/push
 ```
 
-Use fresh output directories. The collector leaves any existing recording
+Use `--example door`, `--example drawer` or `--example gripper` to switch to
+a contact task. Use fresh output directories. The collector leaves any existing recording
 untouched. It records failures as well as successes. `final_successes` counts
 lanes inside the target tolerance at the last recorded interval. When a
 scene has no evaluator this value is null.
@@ -33,7 +34,7 @@ python -m roboscenario physics replay runs/station
 ```
 
 Edit the exported JSON to change the scene, control rate, camera views or
-sensor target. The [scene specification](https://github.com/RoboGoGoGo/RoboPhysics/blob/f1aaf3dd4203e03840d701dd178e1fe19469f3c6/docs/tasks.md)
+sensor target. The [scene specification](https://github.com/RoboGoGoGo/RoboPhysics/blob/9819a9eb9e9be878c2f99042e6eaf8ae0605a5cd/docs/tasks.md)
 covers the powered tap and user-defined assemblies with a bounded URDF robot,
 spherical contacts, named objects, friction and joint controls. RoboGoGoGo
 records one episode with RGB and sensor observations in a workbench ZIP.

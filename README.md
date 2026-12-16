@@ -67,6 +67,23 @@ CPU run produced 25 transitions per lane and one final success.
 A verified batch can include failed attempts. The replay checks whether
 the recorded actions reproduce the observations and scores.
 
+### Collect a 3D viewer run
+
+Choose `door`, `drawer` or `gripper` for a contact task. Open the gripper
+demo, select **Save actions** and place the downloaded `actions.json` in
+your working directory. Close the server with Ctrl+C. Run the collector
+on that action sequence with the same scene and seed.
+
+```sh
+python -m robophysics.viewer gripper --seed 42
+python -m roboscenario physics collect runs/jaws --example gripper --worlds 1 --seed 42 --actions actions.json
+python -m roboscenario physics replay runs/jaws
+```
+
+The viewer records one control vector per step. The collector infers the
+horizon from the JSON length. The original demo brings the pads to about
+2 N each. A zero drive leaves them open.
+
 ### Supply your own actions
 
 To compare controllers, keep the scene fixed and supply an array shaped

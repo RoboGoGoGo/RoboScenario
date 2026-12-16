@@ -10,13 +10,13 @@ readme = "README.md"
 requires-python = ">=3.11,<3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@f1aaf3dd4203e03840d701dd178e1fe19469f3c6"]
+dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@9819a9eb9e9be878c2f99042e6eaf8ae0605a5cd"]
 
 [project.optional-dependencies]
 physics = []
 app = ["robogogogo[app] @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@bb9550187560a277b586d66ffa403c0ffa964bb1"]
-physics-cuda = ["robophysics[cuda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@f1aaf3dd4203e03840d701dd178e1fe19469f3c6"]
-panda = ["robophysics[panda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@f1aaf3dd4203e03840d701dd178e1fe19469f3c6"]
+physics-cuda = ["robophysics[cuda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@9819a9eb9e9be878c2f99042e6eaf8ae0605a5cd"]
+panda = ["robophysics[panda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@9819a9eb9e9be878c2f99042e6eaf8ae0605a5cd"]
 motion = ["roboscenario[app]", "ompl==2.0.1"]
 detail = ["roboscenario[app]", "mitsuba==3.9.1", "pyoidn==2.5.1.0", "Pillow>=10.1"]
 reconstruction = ["roboscenario[app]", "opencv-python-headless>=4.11,<5", "scipy>=1.13,<2", "mitsuba==3.9.1", "Pillow>=10.1"]
