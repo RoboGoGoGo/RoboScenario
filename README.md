@@ -1,87 +1,231 @@
 # RoboScenario
 
-Our mission is to turn unfamiliar real-world environments into executable,
-measurable robot tasks and progressively harder variations. The goal is to
-use observed failures to decide what a robot should practice next.
+**Generate robot tasks, record matched attempts and replay their physical outcomes.**
+RoboScenario varies objects, layouts and instructions while keeping the
+initial conditions available for comparison. Each trial records what the
+robot saw, what it did and whether the task's physical criteria were met.
 
-Read the [mission and laundry example](MISSION.md) and the
-[implementation plan](docs/roadmap.md) for the proposed workflow and how we
-will measure it.
+![Three simulated attempts from the same starting state. Red goes to blue, green goes to orange, and a weak grip misses the transfer.](docs/matched-trials.gif)
+
+*One layout, three independent attempts.* The first two commands select
+different packages and destinations. In the third, a weaker grip leaves
+the red package on the table. These views were rendered from the recorded
+robot and package poses for layout 9250. The training images are 96 × 96.
+[Reproduce the collection](#one-layout-six-attempts).
+
+[Quickstart](#run-shared-robophysics-scenes) · [Custom controls](#supply-your-own-actions) · [Recordings](#read-a-recording) · [Panda](#collect-matched-panda-transfers) · [Mugs](#collect-and-replay-mug-transfers) · [Drawers](#collect-and-replay-drawer-interactions) · [Curriculum](#build-a-curriculum) · [Isaac Sim](#start-on-the-gpu-server)
+
+## Choose an experiment
+
+| Goal | Starting point | Requirements |
+| --- | --- | --- |
+| Compare actions in many small scenes | Push a ball or operate a powered tap | Python 3.11 or 3.12, Git and a CPU |
+| Collect matched RGB, depth, joint and contact trajectories | Panda package transfers | `panda` extra, CPU and built-in robot |
+| Change the geometry or grasp strategy | Mug and drawer experiments | `panda` extra and local LIBERO assets |
+| Generate and score candidate exercises | USD laundry curriculum | OpenUSD, NumPy and a prepared stage |
+| Explore a household room interactively | Isaac Sim and WebRTC | Prepared USD assets and a compatible GPU host |
+
+The first two routes work headlessly without a graphics driver, Isaac
+Sim, room downloads or a trained model. The longer-term aim is to use
+observed failures to decide what a robot should practice next. The
+[mission](MISSION.md) and [roadmap](docs/roadmap.md) describe the research
+questions that remain open.
 
 ## Generate robot tasks
 
 ### Run shared RoboPhysics scenes
 
-The base package depends only on RoboPhysics, which installs NumPy.
-Use Python 3.12 and Git to install the pinned revision over HTTPS. Run
-the collector independently from RoboGoGoGo.
+Use Python 3.12 and Git. The base package depends directly on
+[RoboPhysics](https://github.com/RoboGoGoGo/RoboPhysics), which installs NumPy.
+The collector runs independently of RoboGoGoGo.
 
 ```sh
-python -m pip install -e .
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install "git+https://github.com/RoboGoGoGo/RoboScenario.git"
 python -m roboscenario physics collect runs/push --worlds 16 --camera-lane 1
 python -m roboscenario physics replay runs/push
 ```
 
-The [shared scene guide](docs/physics.md) covers RoboGoGoGo task JSON,
-supplied actions, synchronized RGB, depth and instance masks, and CUDA
-execution. The general collector and the Panda collectors use the same
-RoboPhysics revision. Install `'.[app]'` for the optional browser and
-RoboGoGoGo integrations.
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`.
+Choose a fresh output directory for each collection. The collector
+preserves existing recordings.
 
-### Collect and replay mug transfers
+The first command after installation runs 16 independent copies of a
+sliding robot and a ball. Each copy is called a lane. You get the sensor
+trajectory for every lane and synchronized images for lane 1. A default
+CPU run produced 25 transitions per lane and one final success.
 
-Use the local LIBERO `turbosquid_objects` directory. The collector reads
-the collision OBJ files for porcelain, red coffee and white/yellow mugs.
-The CPU renderer uses these same meshes and colors each payload red.
+| Field | How to interpret it |
+| --- | --- |
+| `steps` | Control intervals per world, excluding the reset observation |
+| `worlds` | Number of independent simulations in the batch |
+| `camera_lane` | Zero-based index of the world whose images were saved |
+| `final_successes` | Lanes inside the goal tolerance at the final sample, or null without an evaluator |
+| `verified` | Collection reports false until a separate replay check reports true |
 
-```sh
-python -m pip install -e '.[panda]'
-python -m roboscenario.panda_mug path/to/turbosquid_objects runs/mugs --train 1 --test 1 --workers 4
-python -m roboscenario.panda_mug path/to/turbosquid_objects runs/mugs --train 1 --test 1 --workers 4 --verify
+A verified batch can include failed attempts. The replay checks whether
+the recorded actions reproduce the observations and scores.
+
+### Supply your own actions
+
+To compare controllers, keep the scene fixed and supply an array shaped
+`(steps, worlds, controls)`. This example leaves lane 0 idle and applies
+2 N to the robot in lane 1 for 12 intervals.
+
+```python
+import numpy as np
+
+actions = np.zeros((12, 2, 1))
+actions[:, 1, 0] = 2.0
+np.save("commands.npy", actions)
 ```
 
-Counts are per mesh. Each draw varies position, mass and friction.
-Four attempts start from identical joint, object and sensor states.
-The teacher uses annotated rim or handle grasp points. A weak grip
-repeats the rim approach. A separate instruction asks the arm to stay
-still. Only the robot actuators can move the payload. The transfer
-requires a sustained lift, contact with both fingers, a 90 mm move
-along positive Y, less than 20 mm placement error, limited tilt and
-a stable upright release. Archives retain failures and controls.
-Use only the declared learner input channels for inference.
-
-With seed 12000 and the counts above, the rim transfers and holds
-each succeeded on six layouts. The handle and weak attempts all
-failed. Repeating at 1000 Hz in a fresh directory preserved the
-24 verdicts. Rim placement error changed by up to 1.28 mm. Handle
-failures were sensitive to timestep, with differences up to 83.1 mm.
-These are simulated outcomes for known geometry and scripted commands.
-
-### Collect and replay drawer interactions
-
-Use Python 3.12 and a local LIBERO white cabinet asset. The collector
-imports the top drawer only. The surrounding cabinet is omitted. Each
-layout varies the drawer pose and travel remaining before closure.
-
 ```sh
-python -m pip install -e '.[panda]'
-python -m roboscenario.panda_drawer path/to/white_cabinet.xml runs/drawers --workers 4
-python -m roboscenario.panda_drawer path/to/white_cabinet.xml runs/drawers --workers 4 --verify
+python -m roboscenario physics collect runs/commands --example push --worlds 2 --steps 12 --actions commands.npy --camera-lane 1
+python -m roboscenario physics replay runs/commands
 ```
 
-Each start produces three independent episodes. A teacher uses the
-fixture origin and initial tool position to push and withdraw. The
-other attempts hold still or push beyond the intended position.
-The drawer moves through physical contact alone. The score checks
-travel, final position, release, payload disturbance and peak 40 ms
-mean contact load. The 25 N selection threshold is specific to this
-simulation. It has no hardware safety interpretation.
+The robot receives commands at 25 Hz. After 0.48 s the first ball is
+still at x = 0.095 m. The second reaches x ≈ 0.225 m, inside the target
+interval of 0.20 to 0.24 m. The two lanes share the same physical model
+and differ in the applied action.
 
-The manifest declares the learner channels and reserved split. Keep
-control episodes, failures and errors separate from positive training
-examples. Replay checks initial states, archive hashes, sensor frames,
-controls, joint states, loads and verdicts. Use a fresh output directory
-and `--hz 1000` to check timestep sensitivity.
+### Read a recording
+
+A completed collection contains `manifest.json` and `trajectory.npz`.
+The manifest records the configuration, scene and model identifiers,
+seed, device, software versions, action source, camera order, outcomes
+and SHA-256 of the trajectory. This example reads the two-lane recording.
+
+```python
+import json
+from pathlib import Path
+
+import numpy as np
+
+run = Path("runs/commands")
+manifest = json.loads((run / "manifest.json").read_text())
+x = manifest["environment"]["state_names"].index("ball.0")
+with np.load(run / "trajectory.npz", allow_pickle=False) as data:
+    print(data["state"][-1, :, x].round(3).tolist())  # [0.095, 0.225]
+    print(data["success"][-1].tolist())              # [False, True]
+    print(data["camera_0_rgb"].shape)                # (13, 96, 128, 3)
+```
+
+For `T` controls in each of `N` worlds, action `i` connects samples `i` and
+`i + 1`. The leading observation is the reset state.
+
+| Array | Shape | Contents |
+| --- | --- | --- |
+| `timestamp` | T+1 | Seconds since reset |
+| `state` | (T+1, N, S) | Sensors in manifest order |
+| `action` | (T, N, A) | Applied controls in physical units |
+| `reward` | (T, N) | Negative absolute target error, zero without a goal |
+| `success` | (T, N) | Boolean outcomes when a goal is present |
+| `camera_0_rgb` | (T+1, H, W, 3) | RGB bytes from the selected lane |
+| `camera_0_depth` | (T+1, H, W) | Optical depth in metres |
+| `camera_0_instance` | (T+1, H, W) | Integer labels with background ID zero |
+
+The collector buffers samples on the host. Use `--no-images` for a
+numeric-only run. For online control, step `robophysics.tasks.TaskBatch`
+directly and choose new actions from the current observations.
+
+### Share a task or run on CUDA
+
+The task JSON from [RoboGoGoGo](https://github.com/RoboGoGoGo/RoboGoGoGo)
+also works here. To create a configuration with just the base install,
+use the packaged station example. It includes joint sensors, a scale,
+motor current, temperature and handle contact.
+
+```python
+import json
+from pathlib import Path
+from robophysics.tasks import example
+
+task = example("station")
+Path("station.json").write_text(json.dumps(task, indent=2), encoding="utf-8")
+```
+
+```sh
+python -m roboscenario physics collect runs/station --config station.json --worlds 64 --steps 12 --camera-lane 1
+python -m roboscenario physics replay runs/station
+```
+
+On a supported NVIDIA host, install the CUDA extra and select the device
+at collection time. Replay on the same device and software stack.
+
+```sh
+python -m pip install "roboscenario[physics-cuda] @ git+https://github.com/RoboGoGoGo/RoboScenario.git"
+python -m roboscenario physics collect runs/gpu --example push --worlds 512 --device cuda
+python -m roboscenario physics replay runs/gpu
+```
+
+In the [recorded CPU and CUDA checks](docs/physics.md), a 512-world push
+run replayed exactly on an RTX A6000. Across 64 stations for 12 intervals,
+all success flags and images from lane 1 agreed across devices. The
+largest absolute sensor difference was below 10⁻¹¹ in the respective
+channel units. These results apply to the tested scenes and settings.
+
+## Collect from a source checkout
+
+Use a checkout for the following collectors and experiment scripts.
+The `panda` extra adds compiled CPU kernels. Allow time for compilation
+on the first run. The optional `app` extra enables browser integrations.
+
+```sh
+git clone https://github.com/RoboGoGoGo/RoboScenario.git
+cd RoboScenario
+python -m pip install -e '.[panda]'
+```
+
+### One layout, six attempts
+
+The animation at the top comes from this two-package collection.
+A balanced set of four layouts per split swaps both package order
+and target order. Set the physical train and test split before looking
+at the outcomes.
+
+```sh
+export OPENBLAS_NUM_THREADS=1
+roboscenario panda collect runs/choice --two-packages --compliant-pads --seed 9250 --train 4 --test 4 --size 96 --workers 4
+roboscenario panda audit runs/choice --replay --replay-workers 4
+```
+
+Each layout has four object and destination pairs, one keep-still
+instruction and a weak-grip control. The teacher uses privileged geometry.
+The simulator scores actual motion, contact, release and settling.
+
+| Recorded result for seed 9250 | Training layouts | Reserved layouts |
+| --- | ---: | ---: |
+| Successful transfers | 16 / 16 | 16 / 16 |
+| Successful keep-still trials | 4 / 4 | 4 / 4 |
+| Weak grips that failed to transfer | 4 / 4 | 4 / 4 |
+| Eligible demonstrations for fitting | 20 | 0 |
+
+The 48 recordings included eight failures and zero simulation errors.
+On layout 9250 the red-to-blue attempt lifted the payload by 79.8 mm.
+The weak grip lifted it by 0 mm. All six episodes shared one recorded
+start hash. Verify the pairing before treating a collection as matched.
+
+```python
+import json
+from pathlib import Path
+
+manifest = json.loads(Path("runs/choice/manifest.json").read_text())
+rows = list(manifest["episodes"].values())
+matched = [row for row in rows if row["case"] == "layout-9250"]
+assert len(matched) == 6 and len({row["start"] for row in matched}) == 1
+eligible = [row for row in rows if row["split"] == "train"
+            and row["status"] == "success" and not row["control"]]
+print(len(eligible))  # 20
+```
+
+Use the RGB frame and instruction for the visual baseline. Keep simulator
+poses, instance labels, contact measurements and teacher metadata out of
+its inputs. [RoboPolicy](https://github.com/RoboGoGoGo/RoboPolicy) fits a
+trajectory policy to these demonstrations and evaluates it against a
+per-instruction baseline on the reserved layouts.
 
 ### Collect matched Panda transfers
 
@@ -167,7 +311,62 @@ zero and green at index one. Force channels are left finger, right finger,
 table and other package. The original single-object fields describe red.
 The audit checks both objects and replays their trajectories with `--replay`.
 
-### Build a curriculum
+### Collect and replay mug transfers
+
+Use the local LIBERO `turbosquid_objects` directory. The collector reads
+the collision OBJ files for porcelain, red coffee and white/yellow mugs.
+The CPU renderer uses these same meshes and colors each payload red.
+
+```sh
+python -m pip install -e '.[panda]'
+python -m roboscenario.panda_mug path/to/turbosquid_objects runs/mugs --train 1 --test 1 --workers 4
+python -m roboscenario.panda_mug path/to/turbosquid_objects runs/mugs --train 1 --test 1 --workers 4 --verify
+```
+
+Counts are per mesh. Each draw varies position, mass and friction.
+Four attempts start from identical joint, object and sensor states.
+The teacher uses annotated rim or handle grasp points. A weak grip
+repeats the rim approach. A separate instruction asks the arm to stay
+still. Only the robot actuators can move the payload. The transfer
+requires a sustained lift, contact with both fingers, a 90 mm move
+along positive Y, less than 20 mm placement error, limited tilt and
+a stable upright release. Archives retain failures and controls.
+Use only the declared learner input channels for inference.
+
+With seed 12000 and the counts above, the rim transfers and holds
+each succeeded on six layouts. The handle and weak attempts all
+failed. Repeating at 1000 Hz in a fresh directory preserved the
+24 verdicts. Rim placement error changed by up to 1.28 mm. Handle
+failures were sensitive to timestep, with differences up to 83.1 mm.
+These are simulated outcomes for known geometry and scripted commands.
+
+### Collect and replay drawer interactions
+
+Use Python 3.12 and a local LIBERO white cabinet asset. The collector
+imports the top drawer only. The surrounding cabinet is omitted. Each
+layout varies the drawer pose and travel remaining before closure.
+
+```sh
+python -m pip install -e '.[panda]'
+python -m roboscenario.panda_drawer path/to/white_cabinet.xml runs/drawers --workers 4
+python -m roboscenario.panda_drawer path/to/white_cabinet.xml runs/drawers --workers 4 --verify
+```
+
+Each start produces three independent episodes. A teacher uses the
+fixture origin and initial tool position to push and withdraw. The
+other attempts hold still or push beyond the intended position.
+The drawer moves through physical contact alone. The score checks
+travel, final position, release, payload disturbance and peak 40 ms
+mean contact load. The 25 N selection threshold is specific to this
+simulation. It has no hardware safety interpretation.
+
+The manifest declares the learner channels and reserved split. Keep
+control episodes, failures and errors separate from positive training
+examples. Replay checks initial states, archive hashes, sensor frames,
+controls, joint states, loads and verdicts. Use a fresh output directory
+and `--hz 1000` to check timestep sensitivity.
+
+## Build a curriculum
 
 [Build and score a curriculum](docs/curriculum.md) from a USD Physics scene.
 The offline workflow generates candidate transfers and joint motions, records
@@ -178,7 +377,38 @@ versions. Record simulator errors explicitly. The report rejects comparisons
 with different observed case sets. Check the schedule separately for trials
 missing from every version. Keep held-out rooms outside curriculum selection.
 
+### Try the laundry evaluator
+
+Use a prepared laundry stage and a Python environment with NumPy and
+OpenUSD. The following offline test uses synthetic observations. It
+tests the scoring rules without requiring a live Isaac Sim session.
+
+```sh
+export PYTHON=runs/usd-build/bin/python
+out=runs/curriculum
+mkdir -p "$out"
+./roboscenario curriculum build runs/isaac/laundry/room.usdc \
+  --room laundry --split development --robot examples/curriculum/robot.json \
+  --seed 17 --level 2 -o "$out/laundry.json"
+for case in valid wrong outside held closed timeout error; do
+  ./roboscenario curriculum fixture "$out/laundry.json" practice_block "$case" -o "$out/$case.json"
+  ./roboscenario curriculum score "$out/laundry.json" "$out/$case.json"
+done
+./roboscenario curriculum next "$out/laundry.json" \
+  --episodes "$out/valid.json" "$out/outside.json" -o "$out/next.json"
+```
+
+The valid case opens the washer, releases the requested item inside and
+keeps it supported and settled for five samples. Wrong item, outside,
+still held, closed access and timeout each score as a failure. The error
+fixture produces an invalid trial. The next plan retains the successful
+condition and proposes mass variations after the drop outside.
+
 ## Current implementation
+
+The room viewer is a separate workflow from the data collectors above.
+It requires generated assets outside Git. Check [assets and recovery](#assets-and-recovery)
+before installing the GPU runtime.
 
 The checkout targets NVIDIA Isaac Sim 6.0.1. One server process opens
 a USD room and streams the Isaac viewport over WebRTC. Choose the living room,
@@ -189,17 +419,17 @@ bedroom or laundry, each with or without the mobile manipulator.
 For Linux x86-64 servers with limited system disk space, use NVIDIA’s
 [standalone release](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/download.html).
 After accepting the [NVIDIA terms](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/common/NVIDIA_Omniverse_License_Agreement.html),
-run from the parent repository:
+run from the RoboScenario checkout.
 
 ```sh
-ISAAC_RUNTIME=standalone ACCEPT_EULA=Y make roboscenario/foreground
+ISAAC_RUNTIME=standalone ACCEPT_EULA=Y make foreground
 ```
 
 This downloads the official ZIP into `~/.local/share/roboscenario`, verifies
 NVIDIA’s published checksum, extracts it there and starts WebRTC streaming.
 Rerun to resume an interrupted download. Ctrl+C stops the foreground process.
 For a background service, export `ISAAC_RUNTIME=standalone` and use
-`make roboscenario/run` and `make roboscenario/stop` with a user systemd session.
+`make run` and `make stop` with a user systemd session.
 Use `ISAAC_HOME` for an existing installation. Keep streaming ports private.
 The standalone launcher advertises the configured IP to WebRTC. Configure the
 host firewall separately to restrict incoming connections.
@@ -285,6 +515,20 @@ first. A verified previous server can be stopped without Docker. If it is
 already gone, the command checks this checkout’s Isaac container. Existing recordings, batch commands
 and source assets remain available for reproducibility.
 
+## Test the collectors
+
+Run the focused checks from a checkout with the Panda extra installed.
+
+```sh
+python -m pip install pytest
+python -m pytest -q tests/test_physics.py tests/test_panda_physics.py
+```
+
+When [reporting an issue](https://github.com/RoboGoGoGo/RoboScenario/issues),
+include the command, seed, solver frequency, package versions, scene
+identifier and first mismatched channel or frame. Keep original recordings
+intact so a new run can be compared with them.
+
 ## Details and licenses
 
 - [Scene and asset packs](docs/native-scene-packs.md)
@@ -294,5 +538,5 @@ and source assets remain available for reproducibility.
 - [Scene-system design proposal](docs/scene-system-redesign.md)
 - [Research review](docs/review.md)
 
-Code and documentation use Apache-2.0. Third-party assets and frameworks retain
+Code and documentation use [Apache-2.0](LICENSE). Third-party assets and frameworks retain
 their own licenses.
