@@ -10,6 +10,21 @@ will measure it.
 
 ## Generate robot tasks
 
+### Run shared RoboPhysics scenes
+
+Install the CPU integration with Python 3.12 and run a batch of robot pushes.
+
+```sh
+python -m pip install -e '.[physics]'
+python -m roboscenario physics collect runs/push --worlds 16 --camera-lane 1
+python -m roboscenario physics replay runs/push
+```
+
+The [shared scene guide](docs/physics.md) covers RoboGoGoGo task JSON,
+supplied actions, synchronized RGB, depth and instance masks, and CUDA
+execution. The general collector and the Panda collectors use the same
+RoboPhysics revision.
+
 ### Collect and replay mug transfers
 
 Use the local LIBERO `turbosquid_objects` directory. The collector reads
