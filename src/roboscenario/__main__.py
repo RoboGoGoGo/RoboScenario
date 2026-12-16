@@ -352,6 +352,12 @@ def main(argv=None):
                 Episode(path)
         print(json.dumps(result, indent=2, allow_nan=False))
         return 0
+    except ModuleNotFoundError as error:
+        if error.name.split(".")[0] not in ("robogogogo", "robogogogo_sdk", "fastapi", "uvicorn", "PIL"):
+            raise
+        print("This command uses the optional app integration. Install '.[app]' from the checkout "
+              "or use roboscenario physics --help for standalone simulation.", file=sys.stderr)
+        return 2
     except (ValueError, TypeError, OSError, ImportError, KeyError) as error:
         print(f"roboscenario: {error}", file=sys.stderr)
         return 2

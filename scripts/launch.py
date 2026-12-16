@@ -14,13 +14,17 @@ def main():
     sys.path.insert(0, str(root / "src"))
     from roboscenario.runtime import local_sources, refresh_sources, source_signature
 
-    environment = root / ".venv-launcher"
+    # Keep the physics command separate from an existing web application install.
+    standalone = sys.argv[1:2] in (["physics"], ["panda"])
+    environment = root / ("runs/launcher/physics" if standalone else ".venv-launcher")
     python = environment / "bin/python"
     cache = root / "runs/launcher"
     cache.mkdir(parents=True, exist_ok=True)
     signature = hashlib.sha256((root / "pyproject.toml").read_bytes())
     signature.update(Path(__file__).read_bytes())
-    overrides, sources = local_sources(root, cache)
+    overrides, sources = ([], []) if standalone else local_sources(root, cache)
+    profile = "" if standalone else "[app]"
+    signature.update(profile.encode())
     signature.update(source_signature(sources).encode())
     marker = environment / ".roboscenario-installed"
     env = {
@@ -34,30 +38,34 @@ def main():
             subprocess.run([sys.executable, "-m", "venv", str(environment)], check=True, env=env)
         if not marker.is_file() or marker.read_text() != signature.hexdigest():
             print(
-                "Installing RoboScenario. First setup may take several minutes; "
-                "the simulator installs when you generate data.",
+                "Installing RoboScenario with RoboPhysics."
+                if standalone
+                else "Installing RoboScenario and browser dependencies.",
                 flush=True,
             )
             log_path = cache / "install.log"
             with log_path.open("w") as log:
-                subprocess.run(
-                    [str(python), "-m", "pip", "install", "uv>=0.13,<0.14"],
-                    stdout=log,
-                    stderr=subprocess.STDOUT,
-                    check=True,
-                    env=env,
-                )
-                command = [
-                    str(environment / "bin/uv"),
-                    "pip",
-                    "install",
-                    "--python",
-                    str(python),
-                    "--editable",
-                    str(root),
-                    *overrides,
-                ]
-                command += refresh_sources(sources)
+                if standalone:
+                    command = [str(python), "-m", "pip", "install", "--editable", str(root)]
+                else:
+                    subprocess.run(
+                        [str(python), "-m", "pip", "install", "uv>=0.13,<0.14"],
+                        stdout=log,
+                        stderr=subprocess.STDOUT,
+                        check=True,
+                        env=env,
+                    )
+                    command = [
+                        str(environment / "bin/uv"),
+                        "pip",
+                        "install",
+                        "--python",
+                        str(python),
+                        "--editable",
+                        str(root) + profile,
+                        *overrides,
+                    ]
+                    command += refresh_sources(sources)
                 subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, env=env)
             marker.write_text(signature.hexdigest())
     except (OSError, subprocess.CalledProcessError) as error:

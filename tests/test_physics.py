@@ -4,17 +4,35 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from robogogogo.workbench.backends import make_environment
-from robogogogo.workbench.contracts import TaskConfig
+from robophysics.task_config import TaskConfig
+from robophysics.tasks import example
 
 from roboscenario.__main__ import main
 from roboscenario.physics import collect, replay
 
-example = pytest.importorskip("robophysics.tasks").example
+
+def test_only_robophysics_in_base_install():
+    import tomllib
+    from pathlib import Path
+
+    project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())["project"]
+    assert [d.split(" @ ")[0] for d in project["dependencies"]] == ["robophysics"]
+
+
+def test_exported_config_is_standalone(tmp_path):
+    config = example("push")
+    path = tmp_path / "standalone"
+    metadata = collect(path, config, worlds=2, steps=2, camera_lane=1)
+    assert metadata["format"] == "roboscenario.physics/2"
+    assert "robogogogo" not in metadata
+    assert replay(path)["environment"] == metadata["environment"]
 
 
 def test_shared_scene_matches_workbench_on_every_frame(tmp_path):
-    config = TaskConfig.from_dict(example("push"))
+    make_environment = pytest.importorskip("robogogogo.workbench.backends").make_environment
+    from robogogogo.workbench.contracts import TaskConfig as WorkbenchConfig
+
+    config = WorkbenchConfig.from_dict(example("push"))
     config = replace(config, camera_size=(40, 64), max_steps=6)
     path = tmp_path / "push"
     actions = np.full((6, 1, 1), 2.0)

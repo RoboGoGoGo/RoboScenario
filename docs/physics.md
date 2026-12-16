@@ -1,11 +1,13 @@
 # Shared RoboPhysics scenes
 
-Use Python 3.12 in a RoboScenario checkout. The optional physics dependency
-and the workbench are pinned to tested Git revisions. The examples are
-included with RoboPhysics. The CPU path needs no display or external simulator.
+Use Python 3.12 and Git in a RoboScenario checkout. The sole required
+runtime dependency is RoboPhysics. It supplies NumPy, task configuration,
+sensor and camera definitions, control bounds and the examples. Standalone
+collection and replay work without the workbench, SDK or a display.
+The older `physics` extra is accepted for compatibility.
 
 ```sh
-python -m pip install -e '.[physics]'
+python -m pip install -e .
 python -m roboscenario physics collect runs/push --example push --worlds 16 --camera-lane 1
 python -m roboscenario physics replay runs/push
 ```
@@ -17,16 +19,21 @@ scene has no evaluator this value is null.
 
 ## Use one configuration in both applications
 
+If you have RoboGoGoGo in another environment, export the task there and
+pass its JSON file to this collector. To use both commands in one environment,
+install both base packages. The optional `python -m pip install -e '.[app]'`
+adds the workbench, web interface and SDK for legacy integrations.
+
 ```sh
-python -m robogogogo.workbench.robophysics_backend example station station.json
+robogogogo physics example station station.json
 python -m robogogogo integrations check-environment --config station.json --output runs/check --steps 8
-python -m robogogogo.workbench.robophysics_backend replay runs/check/episode.zip
+robogogogo physics replay runs/check/episode.zip
 python -m roboscenario physics collect runs/station --config station.json --worlds 64 --steps 12 --camera-lane 1
 python -m roboscenario physics replay runs/station
 ```
 
 Edit the exported JSON to change the scene, control rate, camera views or
-sensor target. The [scene specification](https://github.com/RoboGoGoGo/RoboPhysics/blob/07cb881a91f06a5851cbb344da181923d38ac592/docs/tasks.md)
+sensor target. The [scene specification](https://github.com/RoboGoGoGo/RoboPhysics/blob/f1aaf3dd4203e03840d701dd178e1fe19469f3c6/docs/tasks.md)
 covers the powered tap and user-defined assemblies with a bounded URDF robot,
 spherical contacts, named objects, friction and joint controls. RoboGoGoGo
 records one episode with RGB and sensor observations in a workbench ZIP.
@@ -65,6 +72,10 @@ host. Use `--no-images` for numeric-only trials. The CPU renderer captures
 one selected lane for all configured views. The default camera lane is 0.
 
 ## Inspect a recording
+
+New recordings use `roboscenario.physics/2`. Replay also accepts version 1
+recordings from RoboGoGoGo 0.27.0 and RoboPhysics 0.2.0 with the same
+simulator settings and matching numerical and image data.
 
 The completion file `manifest.json` holds the task and environment contract,
 camera order, instance IDs, simulation versions, scene and model IDs, device,

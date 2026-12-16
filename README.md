@@ -12,10 +12,12 @@ will measure it.
 
 ### Run shared RoboPhysics scenes
 
-Install the CPU integration with Python 3.12 and run a batch of robot pushes.
+The base package depends only on RoboPhysics, which installs NumPy.
+Use Python 3.12 and Git to install the pinned revision over HTTPS. Run
+the collector independently from RoboGoGoGo.
 
 ```sh
-python -m pip install -e '.[physics]'
+python -m pip install -e .
 python -m roboscenario physics collect runs/push --worlds 16 --camera-lane 1
 python -m roboscenario physics replay runs/push
 ```
@@ -23,7 +25,8 @@ python -m roboscenario physics replay runs/push
 The [shared scene guide](docs/physics.md) covers RoboGoGoGo task JSON,
 supplied actions, synchronized RGB, depth and instance masks, and CUDA
 execution. The general collector and the Panda collectors use the same
-RoboPhysics revision.
+RoboPhysics revision. Install `'.[app]'` for the optional browser and
+RoboGoGoGo integrations.
 
 ### Collect and replay mug transfers
 

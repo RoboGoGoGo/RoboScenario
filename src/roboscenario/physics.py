@@ -4,14 +4,12 @@ import argparse
 import hashlib
 import json
 from dataclasses import replace
-from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
-from robogogogo.workbench.contracts import TaskConfig
-from robogogogo.workbench.robophysics_backend import environment_spec, host, make_batch
+from robophysics.task_config import TaskConfig, host
 
-FORMAT = "roboscenario.physics/1"
+FORMAT = "roboscenario.physics/2"
 
 
 def _digest(path):
@@ -44,8 +42,7 @@ def _simulate(config, worlds, steps, seed, camera_lane, actions=None):
         raise ValueError("Expected positive worlds and steps within the task horizon")
     if camera_lane is not None and (type(camera_lane) is not int or not 0 <= camera_lane < worlds):
         raise ValueError("Camera lane must be inside the batch")
-    batch = make_batch(config, worlds, seed)
-    spec = environment_spec(config, batch)
+    batch, spec = config.build(worlds, seed=seed)
     cameras = (
         []
         if camera_lane is None
@@ -93,9 +90,8 @@ def _simulate(config, worlds, steps, seed, camera_lane, actions=None):
         "worlds": worlds,
         "camera_lane": camera_lane,
         "policy": policy,
-        "environment": spec.to_dict(),
+        "environment": spec,
         "instances": [c.instances for c in cameras],
-        "robogogogo": version("robogogogo"),
         "final_successes": None if batch.goal is None else int(arrays["success"][-1].sum()),
     }
     return json.loads(json.dumps(metadata, allow_nan=False)), arrays
@@ -106,6 +102,9 @@ def collect(path, config, *, worlds=8, steps=None, seed=42, camera_lane=0, actio
     path = Path(path)
     if path.exists():
         raise FileExistsError(f"Choose a fresh recording directory: {path}")
+    if not isinstance(config, TaskConfig):
+        # Also accept exported JSON and existing workbench TaskConfig callers.
+        config = TaskConfig.from_dict(config if isinstance(config, dict) else config.to_dict())
     if steps is None:
         steps = config.max_steps
     info, arrays = _simulate(config, worlds, steps, seed, camera_lane, actions)
@@ -125,6 +124,15 @@ def replay(path):
     path = Path(path)
     info = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
     data = path / "trajectory.npz"
+    if info.get("format") == "roboscenario.physics/1":
+        # The original collector delegated the same task description to the workbench.
+        if (
+            info.pop("robogogogo", None) != "0.27.0"
+            or info["environment"]["backend_version"] != "0.2.0"
+        ):
+            raise ValueError("Unsupported legacy recording versions")
+        info["format"] = FORMAT
+        info["environment"]["backend_version"] = "0.2.1"
     if info.get("format") != FORMAT or info.pop("sha256", None) != _digest(data):
         raise ValueError("Unsupported batch format or trajectory hash mismatch")
     config = TaskConfig.from_dict(info["environment"]["config"])
@@ -188,7 +196,7 @@ def main(argv=None):
                 actions=actions,
             )
     except ImportError as exc:
-        parser.error(f"Install the physics or physics-cuda extra. {exc}")
+        parser.error(f"Check the installation and use the physics-cuda extra for CUDA. {exc}")
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, FloatingPointError) as exc:
         parser.error(str(exc))
     result = {key: info[key] for key in ("steps", "worlds", "camera_lane", "final_successes")}

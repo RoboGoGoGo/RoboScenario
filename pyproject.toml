@@ -10,20 +10,21 @@ readme = "README.md"
 requires-python = ">=3.11,<3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-dependencies = ["numpy>=1.26,<3", "robogogogo @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@8ba5f0fdedeb791426d58752e0d23c11e287566b"]
+dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@f1aaf3dd4203e03840d701dd178e1fe19469f3c6"]
 
 [project.optional-dependencies]
-physics = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@07cb881a91f06a5851cbb344da181923d38ac592"]
-physics-cuda = ["robophysics[cuda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@07cb881a91f06a5851cbb344da181923d38ac592"]
-panda = ["robophysics[panda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@07cb881a91f06a5851cbb344da181923d38ac592"]
-motion = ["ompl==2.0.1"]
-detail = ["mitsuba==3.9.1", "pyoidn==2.5.1.0", "Pillow>=10.1"]
-reconstruction = ["opencv-python-headless>=4.11,<5", "scipy>=1.13,<2", "mitsuba==3.9.1", "Pillow>=10.1"]
-materials = ["genesis-world==1.5.0", "torch==2.8.0", "mujoco==4.1.0", "Pillow>=10.1"]
-sim = ["robosuite==1.5.2", "mujoco==3.3.7", "numpy==1.26.4", "Pillow>=10.1"]
-maniskill = ["mani-skill==3.0.1", "torch==2.7.1", "mplib==0.1.1", "numpy==1.26.4", "scipy==1.16.3"]
-policy = ["robopolicy @ git+https://github.com/RoboGoGoGo/RoboPolicy.git@f1f7ccb2e425e1ecc4a86bb5e7bf58f133c3b4bb"]
-dev = ["pytest>=8,<10", "ruff>=0.11,<1", "build>=1.2,<2"]
+physics = []
+app = ["robogogogo[app] @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@bb9550187560a277b586d66ffa403c0ffa964bb1"]
+physics-cuda = ["robophysics[cuda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@f1aaf3dd4203e03840d701dd178e1fe19469f3c6"]
+panda = ["robophysics[panda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@f1aaf3dd4203e03840d701dd178e1fe19469f3c6"]
+motion = ["roboscenario[app]", "ompl==2.0.1"]
+detail = ["roboscenario[app]", "mitsuba==3.9.1", "pyoidn==2.5.1.0", "Pillow>=10.1"]
+reconstruction = ["roboscenario[app]", "opencv-python-headless>=4.11,<5", "scipy>=1.13,<2", "mitsuba==3.9.1", "Pillow>=10.1"]
+materials = ["roboscenario[app]", "genesis-world==1.5.0", "torch==2.8.0", "mujoco==4.1.0", "Pillow>=10.1"]
+sim = ["roboscenario[app]", "robosuite==1.5.2", "mujoco==3.3.7", "numpy==1.26.4", "Pillow>=10.1"]
+maniskill = ["roboscenario[app]", "mani-skill==3.0.1", "torch==2.7.1", "mplib==0.1.1", "numpy==1.26.4", "scipy==1.16.3"]
+policy = ["roboscenario[app]", "robopolicy @ git+https://github.com/RoboGoGoGo/RoboPolicy.git@f1f7ccb2e425e1ecc4a86bb5e7bf58f133c3b4bb"]
+dev = ["roboscenario[app]", "pytest>=8,<10", "ruff>=0.11,<1", "build>=1.2,<2"]
 
 [project.scripts]
 roboscenario = "roboscenario.__main__:main"
