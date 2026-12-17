@@ -22,8 +22,8 @@ scene has no evaluator this value is null.
 
 If you have RoboGoGoGo in another environment, export the task there and
 pass its JSON file to this collector. To use both commands in one environment,
-install both base packages. The optional `python -m pip install -e '.[app]'`
-adds the workbench, web interface and SDK for legacy integrations.
+install both base packages. The workbench viewer and RoboScenario collector
+can also run in separate environments.
 
 ```sh
 robogogogo physics example station station.json

@@ -6,98 +6,126 @@
     {
       "slug": "roboscenario/getting-started",
       "title": "Getting started",
-      "description": "Launch the local scenario workspace, generate native episodes and inspect or export them.",
+      "description": "Generate tasks in furnished rooms, run matched attempts and replay physical outcomes.",
       "group": "roboscenario",
       "source": "README.md"
     },
     {
+      "slug": "roboscenario/mission",
+      "title": "Project target",
+      "description": "How rooms, robots, tasks and policy training fit together.",
+      "group": "roboscenario",
+      "source": "MISSION.md"
+    },
+    {
+      "slug": "roboscenario/physics",
+      "title": "Native collection and replay",
+      "description": "Record physics trials, check measurements and replay saved controls.",
+      "group": "roboscenario",
+      "source": "docs/physics.md"
+    },
+    {
+      "slug": "roboscenario/curriculum",
+      "title": "Task curricula",
+      "description": "Generate candidate exercises, score outcomes and use development failures.",
+      "group": "roboscenario",
+      "source": "docs/curriculum.md"
+    },
+    {
+      "slug": "roboscenario/roadmap",
+      "title": "Research milestones",
+      "description": "Measure task generation, transfer to new rooms and retention.",
+      "group": "roboscenario",
+      "source": "docs/roadmap.md"
+    },
+    {
       "slug": "roboscenario/platform-models",
-      "title": "Component platform and models",
-      "description": "Compose versioned environments, robots, sensors, assets, tasks and programs through native bindings.",
+      "title": "Archive · Component platform and models",
+      "description": "Historical experiment and reproduction instructions for Component platform and provider contracts.",
       "group": "roboscenario",
       "source": "docs/platform-models.md"
     },
     {
       "slug": "roboscenario/task-composer",
-      "title": "Task composer",
-      "description": "Build supported reach, pick, place and push programs with native physical checks.",
+      "title": "Archive · Task composer",
+      "description": "Historical experiment and reproduction instructions for Composable native workcell tasks.",
       "group": "roboscenario",
       "source": "docs/task-composer.md"
     },
     {
       "slug": "roboscenario/world-authoring",
-      "title": "Worlds and robot bindings",
-      "description": "Understand supported props, native controllers, sensors and the two-Panda teacher.",
+      "title": "Archive · Worlds and robot bindings",
+      "description": "Historical experiment and reproduction instructions for Native workcells and authored worlds.",
       "group": "roboscenario",
       "source": "docs/world-authoring.md"
     },
     {
       "slug": "roboscenario/asset-integrations",
-      "title": "Assets and external projects",
-      "description": "Review implemented asset sources, upstream projects and integration limits.",
+      "title": "Archive · Assets and external projects",
+      "description": "Historical experiment and reproduction instructions for External assets and open-source integration review.",
       "group": "roboscenario",
       "source": "docs/asset-integrations.md"
     },
     {
       "slug": "roboscenario/maniskill-teachers",
-      "title": "Native ManiSkill teachers",
-      "description": "Generate and evaluate supported Panda motion-planning teacher episodes in SAPIEN.",
+      "title": "Archive · Native ManiSkill teachers",
+      "description": "Historical experiment and reproduction instructions for Native ManiSkill teachers.",
       "group": "roboscenario",
       "source": "docs/maniskill-teachers.md"
     },
     {
       "slug": "roboscenario/household-setup",
-      "title": "Household room setup",
-      "description": "Prepared assets, runtime requirements and the scope of the current household environments.",
+      "title": "Archive · Household room setup",
+      "description": "Historical experiment and reproduction instructions for Household environment development checkpoint.",
       "group": "roboscenario",
       "source": "docs/household-development-checkpoint.md"
     },
     {
       "slug": "roboscenario/kitchen-suites",
-      "title": "Room-scale kitchens",
-      "description": "Inspect furnished kitchens, configure task suites and interpret native interaction results.",
+      "title": "Archive · Room-scale kitchens",
+      "description": "Historical experiment and reproduction instructions for Room-scale kitchen suites.",
       "group": "roboscenario",
       "source": "docs/kitchen-suites.md"
     },
     {
       "slug": "roboscenario/laundry-room",
-      "title": "Laundry room",
-      "description": "Explore appliances, cloth experiments and the supported laundry room profiles.",
+      "title": "Archive · Laundry room",
+      "description": "Historical experiment and reproduction instructions for Linen & Clay laundry room.",
       "group": "roboscenario",
       "source": "docs/laundry-room.md"
     },
     {
       "slug": "roboscenario/living-room",
-      "title": "Living room",
-      "description": "Explore the furnished living room, storage, loose assets and native interaction checks.",
+      "title": "Archive · Living room",
+      "description": "Historical experiment and reproduction instructions for Current living room.",
       "group": "roboscenario",
       "source": "docs/living-room.md"
     },
     {
       "slug": "roboscenario/bedroom-materials",
-      "title": "Bedroom materials",
-      "description": "Inspect native linen, furniture, the charging lead and their qualification limits.",
+      "title": "Archive · Bedroom materials",
+      "description": "Historical experiment and reproduction instructions for Current bedroom: native linen and charging lead.",
       "group": "roboscenario",
       "source": "docs/bedroom-native-materials.md"
     },
     {
       "slug": "roboscenario/material-physics",
-      "title": "Material physics",
-      "description": "Understand cloth, cord, liquid and soft-body fixtures, native runtimes and measured limits.",
+      "title": "Archive · Material physics",
+      "description": "Historical experiment and reproduction instructions for Native material physics and detailed room rendering.",
       "group": "roboscenario",
       "source": "docs/material-physics.md"
     },
     {
       "slug": "roboscenario/household-robot-tasks",
-      "title": "Household robot tasks",
-      "description": "Run scripted native robot trials and distinguish physical outcomes from learned competence.",
+      "title": "Archive · Household robot tasks",
+      "description": "Historical experiment and reproduction instructions for Robot tasks in the authored household rooms.",
       "group": "roboscenario",
       "source": "docs/robot-household-tasks.md"
     },
     {
       "slug": "roboscenario/room-lighting",
-      "title": "Room daylight rendering",
-      "description": "Render geometry-bound daylight snapshots while preserving native scene state.",
+      "title": "Archive · Room daylight rendering",
+      "description": "Historical experiment and reproduction instructions for Geometry-bound room daylight.",
       "group": "roboscenario",
       "source": "docs/room-lighting.md"
     }

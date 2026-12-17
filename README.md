@@ -476,7 +476,7 @@ channel units. These results apply to the tested scenes and settings.
 
 Use a checkout for the following collectors and experiment scripts.
 The `panda` extra adds compiled CPU kernels. Allow time for compilation
-on the first run. The optional `app` extra enables browser integrations.
+on the first run. The task viewer is included with the base install.
 
 ```sh
 git clone https://github.com/RoboGoGoGo/RoboScenario.git
@@ -715,7 +715,6 @@ OpenUSD. The following offline test uses synthetic observations. It
 tests the scoring rules without running a simulator.
 
 ```sh
-export PYTHON=runs/usd-build/bin/python
 out=runs/curriculum
 mkdir -p "$out"
 ./roboscenario curriculum build runs/usd/laundry/room.usdc \
@@ -751,7 +750,10 @@ checkout before running archived scripts.
 
 ## Test the collectors
 
-Run the focused checks from a checkout with the Panda extra installed.
+Run `make test` and `make lint` from the checkout. The first run prepares
+the development packages in an isolated environment. To check only the
+collectors in an existing environment with the Panda extra installed,
+run the following commands.
 
 ```sh
 python -m pip install pytest
@@ -763,14 +765,12 @@ include the command, seed, solver frequency, package versions, scene
 identifier and first mismatched channel or frame. Keep original recordings
 intact so a new run can be compared with them.
 
-## Details and licenses
+## Reference and licenses
 
-- [Scene and asset packs](docs/native-scene-packs.md)
-- [Robot tasks and results](docs/robot-household-tasks.md)
-- [Asset sources](docs/asset-integrations.md) and [NOTICE](NOTICE)
-- [ManiSkill teachers](docs/maniskill-teachers.md)
-- [Scene-system design proposal](docs/scene-system-redesign.md)
-- [Research review](docs/review.md)
+- [Recordings, controls and replay](docs/physics.md)
+- [Curriculum generation and scoring](docs/curriculum.md)
+- [Project responsibilities](MISSION.md#what-belongs-in-each-project)
+- [Research milestones](docs/roadmap.md)
 
-Code and documentation use [Apache-2.0](LICENSE). Third-party assets and frameworks retain
-their own licenses.
+See [licensing and attribution](LICENSING.md) and [NOTICE](NOTICE).
+Third-party assets and frameworks retain their own licenses.

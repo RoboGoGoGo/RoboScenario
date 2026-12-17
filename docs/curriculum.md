@@ -6,13 +6,12 @@ doesn't establish collision-free robot reach, contact reliability or learning pr
 
 ## Reproduce a laundry exercise
 
-Run from the module root. Supply a prepared USD stage. Use a Python
-installation with NumPy and OpenUSD (tested with usd-core 26.8). The local stage
-builder environment works for the examples below. A fresh checkout can use
-Python 3.11 or 3.12 with NumPy and usd-core installed. The CLI accepts PYTHON.
+Supply a prepared laundry USD stage with a practice block. The checkout
+launcher uses a dedicated OpenUSD environment for curriculum commands.
+For a manual install, run `python -m pip install -e '.[usd]'` in your
+environment and set `PYTHON` to that Python executable.
 
 ```bash
-export PYTHON=runs/usd-build/bin/python
 out=runs/curriculum
 mkdir -p "$out"
 ./roboscenario curriculum build runs/usd/laundry/room.usdc \
@@ -154,8 +153,9 @@ All initial joint positions were within 0.001 of zero in their native units.
 | Laundry | 11 | 8 | 5 | 18 / 30 |
 
 Run `python -m pytest -q tests/test_curriculum.py`
-with the project on PYTHONPATH. Set USD_PYTHON if the OpenUSD interpreter
-is elsewhere. Stage tests skip if assets or OpenUSD are absent.
+with the project on PYTHONPATH. Set `USD_PYTHON` to use a separate OpenUSD
+interpreter and `USD_STAGES` to choose a directory of local stages. Stage tests
+skip if their assets or OpenUSD are absent.
 
 These results cover authored scenes, synthetic captures and scorer regression.
 The [roadmap](roadmap.md) still requires permitted real captures, independent

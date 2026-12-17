@@ -237,7 +237,8 @@ def test_usd(room, item, suffix):
     if not usd.exists():
         pytest.importorskip("pxr.Usd")
         usd = Path(sys.executable)
-    if not (ROOT / "runs/isaac" / (room + suffix) / "room.usdc").exists():
+    stages = Path(os.environ.get("USD_STAGES", ROOT / "runs/usd")).resolve()
+    if not (stages / (room + suffix) / "room.usdc").exists():
         pytest.skip("Build local stages first")
     subprocess.run(
         [
@@ -248,7 +249,7 @@ def test_usd(room, item, suffix):
             suffix,
         ],
         cwd=ROOT,
-        env=dict(os.environ, PYTHONPATH="src"),
+        env=dict(os.environ, PYTHONPATH="src", USD_STAGES=str(stages)),
         check=True,
     )
 

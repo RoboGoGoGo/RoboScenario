@@ -1,6 +1,7 @@
 """Offline USD stage checks, usable with a dedicated OpenUSD interpreter."""
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -17,7 +18,7 @@ def check(room, item, suffix):
 
     from roboscenario.curriculum.stage import configure, position
 
-    path = ROOT / "runs/isaac" / (room + suffix) / "room.usdc"
+    path = Path(os.environ.get("USD_STAGES", ROOT / "runs/usd")) / (room + suffix) / "room.usdc"
     scene = inventory(path, room, "development")
     pkg = generate(scene, ROBOT, 17, 2)
     stage = Usd.Stage.Open(str(path))

@@ -1,2 +1,0 @@
-# Isolated authoring environment; keep separate from native simulator runtimes.
-build123d==0.14.0

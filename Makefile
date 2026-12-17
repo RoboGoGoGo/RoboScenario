@@ -3,7 +3,6 @@ PORT ?= 8766
 ARGS ?=
 ROOM ?= studio_apartment
 PAYLOAD_KG ?= 0.5
-TEST_PYTHON ?= python3
 .PHONY: help roboscenario run foreground stop setup check describe generate test lint
 
 help:
@@ -34,7 +33,6 @@ generate:
 	    ./roboscenario physics replay "$$out"; \
 	    printf 'Saved %s\n' "$$out"
 test:
-	$(TEST_PYTHON) -m pytest -q
+	@PYTHON="$(or $(TEST_PYTHON),$(PYTHON))" ./roboscenario test $(ARGS)
 lint:
-	$(TEST_PYTHON) -m ruff check src tests scripts
-	$(TEST_PYTHON) -m ruff format --check src tests scripts
+	@PYTHON="$(or $(TEST_PYTHON),$(PYTHON))" ./roboscenario lint

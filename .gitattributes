@@ -1,3 +1,0 @@
-# Asset manifests lock exact resource bytes, including text mesh line endings.
-src/roboscenario/assets/** -text
-*.obj -diff

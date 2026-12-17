@@ -6,12 +6,9 @@ scenario_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # from this checkout so a stale editable install cannot shadow its CLI.
 export PYTHONPATH="$scenario_root/src${PYTHONPATH:+:$PYTHONPATH}"
 if [[ -n "${PYTHON:-}" ]]; then
-  if [[ $# == 0 || "$1" == --* ]]; then
-    exec "$PYTHON" -m roboscenario --checkout "$scenario_root" "$@"
-  fi
-  exec "$PYTHON" -m roboscenario "$@"
+  exec "$PYTHON" "$scenario_root/scripts/launch.py" "$@"
 fi
-for scenario_python in python3.12 python3.11 "$scenario_root/.venv-launcher/bin/python" "$scenario_root/../robogogogo/.venv-launcher/bin/python" python3; do
+for scenario_python in python3.12 python3.11 "$scenario_root/runs/launcher/physics/bin/python" "$scenario_root/.venv-launcher/bin/python" python3; do
   if command -v "$scenario_python" >/dev/null 2>&1 && "$scenario_python" -c 'import sys; raise SystemExit(not ((3,11) <= sys.version_info[:2] < (3,13)))' 2>/dev/null; then
     exec "$scenario_python" "$scenario_root/scripts/launch.py" "$@"
   fi

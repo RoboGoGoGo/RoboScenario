@@ -1,7 +1,7 @@
 """Portable calibrated RGB-D input for reconstruction and image localization.
 
-This contract has no MuJoCo dependency. Depth is axial metres. Known poses are
-mapping inputs; held-out query poses must only be used by the evaluator.
+Depth is measured in axial metres. Known poses are mapping inputs.
+Only the evaluator may use held-out query poses.
 """
 
 import hashlib
