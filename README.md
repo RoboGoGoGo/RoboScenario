@@ -21,6 +21,45 @@ robot and package poses for layout 9250. The training images are 96 × 96.
 
 [Quickstart](#run-shared-robophysics-scenes) · [Custom controls](#supply-your-own-actions) · [Recordings](#read-a-recording) · [Panda](#collect-matched-panda-transfers) · [Mugs](#collect-and-replay-mug-transfers) · [Drawers](#collect-and-replay-drawer-interactions) · [Curriculum](#build-a-curriculum) · [Task workspace](#open-the-task-workspace)
 
+## Control a robot from Python
+
+Run `./roboscenario python examples/panda_control.py` in this checkout.
+The launcher runs the script with the Panda extra and passes through
+your arguments. You can also import RoboScenario in your own Python
+environment with `pip install -e '.[panda]'`. No viewer is required.
+
+```python
+from roboscenario import PandaScene
+
+scene = PandaScene(seed=5103, goal="green-blue")
+for seed in (4, 21):
+    obs = scene.reset()
+    path = scene.sample_path(seed=seed)
+    for action in path:
+        obs = scene.step(action)
+    print(scene.instruction, scene.score())
+    trace = scene.trace()
+    print(trace["rgb"].shape, trace["action"].shape)
+```
+
+The scene seed fixes the packages, destinations and physical properties.
+The path seed varies the approach, lift, route and grip force. Each call
+to `step` drives the robot for 40 ms. An action contains a world XYZ
+setpoint in metres and signed force in newtons per finger. Positive closes.
+Use `scene.follow(path)` to execute a complete array of shape `[T, 4]`.
+
+`scene.observe()` returns a copy of the instruction, front and wrist RGB,
+joint positions and velocities, and tool position. The scripted sampler
+uses privileged object and destination coordinates. A policy can instead
+use the observation to choose the next action. Inspect `trace["tcp"]` to
+compare the actual tool motion with the commands in `trace["action"]`.
+The trace has T + 1 frames, including the final state.
+
+The [editable example](examples/panda_control.py) also builds a path
+from `move_to` and `hold`. Change the goal with `scene.reset(goal="red-orange")`
+or use `scene.sample_path(4, grip=0.5)` to test a weak grasp from the
+same start. See `PandaScene.goals` for all supported instructions.
+
 ## How RoboScenario manages tasks
 
 An **asset** defines how a drawer can move. A **scenario** places the

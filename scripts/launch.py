@@ -18,6 +18,7 @@ def interpreter(root, command):
         "panda-mug": "panda",
         "panda-drawer": "panda",
         "vla": "panda",
+        "python": "panda",
         "curriculum": "usd",
         "test": "dev,assets,panda,images,usd",
         "lint": "dev",
@@ -69,6 +70,8 @@ def main():
         command = "mobile-camera"
     launching = not command or command.startswith("-")
     python = os.environ.get("PYTHON") or interpreter(root, "workspace" if launching else command)
+    if command == "python":
+        os.execvp(python, [python, *args[1:]])
     if command in ("test", "lint"):
         os.chdir(root)
         if command == "test":

@@ -14,6 +14,7 @@ import numpy as np
 from . import panda_drawer, panda_mug, panda_vla, vla, vla_libero
 from . import panda_physics as panda
 from .camera_rig import PandaRig
+from .panda_scene import _commands, _Recording
 from .room_rgbd_capture import local_file
 
 FORMAT = "roboscenario.panda-rollout/1"
@@ -160,56 +161,40 @@ def _setup(job):
     if _start(obs, camera, task) != job.identity["start"]:
         raise ValueError(f"{job.key} physical start differs from collection")
     rig = PandaRig(env, targets, cfg["camera"]["size"], job.rig)
-    frame = rig.capture(obs)
-    if panda_vla._view_start(frame) != job.identity["view_start"]:
+    recording = _Recording(env, rig, obs, job.identity["instruction"], job.indices)
+    if panda_vla._view_start(recording.first_frame) != job.identity["view_start"]:
         raise ValueError(f"{job.key} camera start differs from export")
-    return env, rig, obs, frame
+    return recording
 
 
 def _actions(value, count):
     actions = np.asarray(value)
     if actions.shape == (4,):
         actions = actions[None]
-    if (
-        actions.ndim != 2
-        or actions.shape[1] != 4
-        or actions.dtype.kind not in "iuf"
-        or not count <= len(actions) <= panda.STEPS
-        or not np.isfinite(actions).all()
-    ):
+    if actions.ndim != 2 or not count <= len(actions) <= panda.STEPS:
         raise ValueError(f"Expected at least {count} finite XYZ and gripper commands")
-    return np.array(actions[:count], dtype=np.float64, copy=True)
+    return _commands(actions)[:count]
 
 
 def _execute(job):
-    env, rig, obs, frame = _setup(job)
+    recording = _setup(job)
     interval = job.header["replan_every"]
     if job.factory is None:
         stored = vla._archive(job.path, "traces", job.key, job.expected["sha256"])
     else:
         policy = job.factory()
-    history = [{**obs, **frame}]
-    efforts, actions = [], []
     for step in range(0, panda.STEPS, interval):
         count = min(interval, panda.STEPS - step)
         if job.factory is None:
             value = stored["action"][step : step + count]
         else:
-            inputs = vla._inputs(obs, frame["rgb"], job.identity["instruction"], job.indices)
-            value = policy(inputs)
+            value = policy(recording.observe())
         for action in _actions(value, count):
-            actions.append(action)
-            obs, effort = env.advance(action)
-            efforts.append(effort)
-            frame = rig.capture(obs)
-            history.append({**obs, **frame})
-    trace = {k: np.stack([state[k] for state in history]) for k in history[0]}
-    trace.update(action=np.stack(actions), effort=np.stack(efforts))
-    if any(x.dtype.kind == "f" and not np.isfinite(x).all() for x in trace.values()):
-        raise ValueError("Nonfinite state during rollout")
+            recording.advance(action)
+    trace = recording.trace()
     task, goal = job.header["task"], job.identity["goal"]
     if task == "transfer":
-        metrics = panda.measure(trace, job.case["layout"], goal, env.floor)
+        metrics = panda.measure(trace, job.case["layout"], goal, recording.env.floor)
     else:
         module = panda_drawer if task == "drawer" else panda_mug
         metrics = module.score(trace, goal)
