@@ -28,26 +28,6 @@ def _overlap(a, b):
     return bool(np.all(np.minimum(a[1], b[1]) - np.maximum(a[0], b[0]) > 1e-7))
 
 
-def _clearance(place):
-    """Enclose the full travel of each front. Quarter-turn hinges sweep toward -Y."""
-    lo, hi = place.bounds
-    for j in place.asset.joints:
-        if j.pivot is None:
-            lo[1] = min(lo[1], place.bounds[0, 1] - j.travel)
-        else:
-            origin = np.array(place.center) + j.pivot
-            radius = max(
-                np.linalg.norm((np.abs(np.subtract(p.center, j.pivot)) + p.half)[:2])
-                for p in place.asset.parts
-                if p.link == j.name
-            )
-            lo[1] = min(lo[1], origin[1] - radius)
-            # The forward-facing pull can project to the left of the hinge.
-            lo[0] = min(lo[0], origin[0] - 0.085)
-            hi[0] = max(hi[0], origin[0] + radius)
-    return np.stack([lo, hi])
-
-
 @dataclass(frozen=True)
 class Room:
     seed: int
@@ -70,7 +50,7 @@ class Room:
         for p in self.furniture:
             if p.yaw != 0 or p.asset.movable:
                 raise ValueError("The wall layout expects fixed front-facing furniture")
-            box = _clearance(p)
+            box = p.swept_bounds
             if (
                 (np.abs(box[:, :2]) > [self.width / 2, self.depth / 2]).any()
                 or abs(box[0, 2]) > 1e-8
@@ -131,8 +111,14 @@ def _architecture(w, d):
     return ra.Place("room", ra.Asset("shell", parts))
 
 
-def generate(seed=0, *, width=5.0, depth=4.0, count=6, table_height=0.76):
-    """Build a wall of mixed storage, a table, supported objects and named tasks."""
+def generate(
+    seed=0, *, width=5.0, depth=4.0, count=6, table_height=0.76, fixtures=None, item_kinds=None
+):
+    """Build a seeded room. Override named wall slots with complete RoboAssets objects.
+
+    The fixed slot spacing and table grid constrain dimensions. Oversized
+    objects and blocked joint travel are rejected during layout validation.
+    """
     if (
         type(seed) is not int
         or seed < 0
@@ -141,6 +127,13 @@ def generate(seed=0, *, width=5.0, depth=4.0, count=6, table_height=0.76):
         or not (4.8 <= width <= 12 and 3.8 <= depth <= 12)
     ):
         raise ValueError("Invalid room dimensions, seed or object count")
+    kinds = (
+        ("carton", "bottle", "cup", "can", "fruit", "plate")
+        if item_kinds is None
+        else tuple(item_kinds)
+    )
+    if not kinds or any(k not in ra.ITEM_KINDS for k in kinds):
+        raise ValueError("Choose one or more known RoboAssets item kinds")
     rng = np.random.default_rng(seed)
     wall = depth / 2 - 0.34
     xs = np.linspace(-2.0, 2.0, 6)
@@ -153,6 +146,13 @@ def generate(seed=0, *, width=5.0, depth=4.0, count=6, table_height=0.76):
         ("linen", ra.storage(finish=TEAL)),
         ("pantry", ra.storage(height=1.82, finish=OAK)),
     ]
+    if fixtures is not None:
+        unknown = set(fixtures) - {name for name, _ in modules}
+        if unknown or any(
+            not isinstance(asset, ra.Asset) or asset.movable for asset in fixtures.values()
+        ):
+            raise ValueError("Each fixture must be a stationary asset in a named wall slot")
+        modules = [(name, fixtures.get(name, asset)) for name, asset in modules]
     rng.shuffle(modules)
     furniture = [
         ra.Place(name, asset, (float(x), wall, 0))
@@ -165,7 +165,6 @@ def generate(seed=0, *, width=5.0, depth=4.0, count=6, table_height=0.76):
     )
     furniture.append(table)
     items = []
-    kinds = ("carton", "bottle", "cup", "can", "fruit", "plate")
     for n, slot in enumerate(rng.permutation(8)[:count]):
         x = (slot % 4 - 1.5) * 0.33 + rng.uniform(-0.025, 0.025)
         y = (slot // 4 - 0.5) * 0.33 + rng.uniform(-0.02, 0.02)

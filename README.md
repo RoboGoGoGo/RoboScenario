@@ -61,6 +61,26 @@ assert goal.success(world)
 
 Opening goals require 80% of joint travel. Lift goals require 10 cm of vertical displacement. Use `generate(42, table_height=0.95)` to change the working height in metres. RoboAssets places each object on the tabletop and the lift threshold follows its starting position. Each reads simulated state and can be checked independently. The example applies efforts directly to fixtures. It does not evaluate robot reach or grasp success. [The layout tests](tests/test_asset_room.py) check 100 seeds, invalid placements and task reset.
 
+### Assemble a room from individual assets
+
+RoboAssets owns each object's dimensions, appearance and mechanism. RoboScenario places complete objects and creates tasks from their joint and body names. Change the fixtures or object pool without editing the room generator.
+
+```python
+import roboassets as ra
+from roboscenario.asset_room import generate
+
+room = generate(
+    42,
+    fixtures={"store": ra.sideboard(width=0.70), "linen": ra.dishwasher()},
+    item_kinds=("vase", "book", "thermos", "sponge"),
+)
+world = room.world()
+world.step({world.key("store.right_door", "effort"): 12}, steps=160)
+assert next(t for t in room.tasks if t.component == "store.right_door").success(world)
+```
+
+Wall slots are `cold`, `bank`, `store`, `trays`, `linen` and `pantry`. A custom fixture can also be an `ra.assemble(...)` result. The generator retains the seed and checks each fixture's swept bounds. Oversized assets can exceed the wall spacing or overlap on the table grid. The default room keeps its original object pool and eleven joints.
+
 ## Generate robot tasks
 
 ### Run shared RoboPhysics scenes

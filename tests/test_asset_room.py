@@ -63,3 +63,31 @@ def test_placements_and_lift_thresholds_follow_the_table(height):
 def test_table_leaves_lift_clearance():
     with pytest.raises(ValueError, match="lift goal"):
         generate(8, table_height=2.75)
+
+
+def test_custom_room_uses_assembled_mechanism():
+    import roboassets as ra
+
+    model = ra.assemble("custom", ra.elements.sideboard_parts(width=0.70))
+    pool = ("vase", "book", "thermos", "sponge")
+    room = generate(42, fixtures={"store": model, "linen": ra.dishwasher()}, item_kinds=pool)
+    assert all(o.asset.name in pool for o in room.objects)
+    assert next(p for p in room.furniture if p.name == "store").asset is model
+    world = room.world()
+    world.step({world.key("store.right_door", "effort"): 12}, steps=160)
+    assert [t.component for t in room.tasks if t.success(world)] == ["store.right_door"]
+    world.reset()
+    assert not any(t.success(world) for t in room.tasks)
+
+
+def test_reject_invalid_customizations():
+    import roboassets as ra
+
+    for fixtures in ({"misc": ra.oven()}, {"bank": ra.item("can")}):
+        with pytest.raises(ValueError, match="fixture"):
+            generate(fixtures=fixtures)
+    for pool in ((), ("unknown",)):
+        with pytest.raises(ValueError, match="item kinds"):
+            generate(item_kinds=pool)
+    with pytest.raises(ValueError, match="clearance|bounds"):
+        generate(fixtures={"store": ra.sideboard(width=1.24)})
