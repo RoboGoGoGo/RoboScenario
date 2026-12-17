@@ -247,3 +247,27 @@ def test_component_transfer_and_moving_storage_site():
         spans.append(span)
         assert next(t for t in room.tasks if t.component == "store.drawer").success(world)
     assert np.ptp(spans) > 0.02
+
+
+def test_appliance_action_in_room():
+    import roboassets as ra
+
+    room = generate(
+        42,
+        count=1,
+        item_kinds=("custard_flan",),
+        fixtures={"store": ra.reference("cooling_fan")},
+    )
+    world = room.world()
+    power = world.key("store.control", "effort")
+    dial = world.key("store.dial", "effort")
+    flow = world.key("store.air", "flow")
+    target = world.key("store.target", "temperature")
+    baseline = world.step(steps=150)
+    world.reset()
+    world.step({power: 4, dial: 2}, steps=10)
+    world.step({power: 0}, steps=80)
+    state = world.step({dial: 0}, steps=60)
+    assert state[flow] > 0 == baseline[flow]
+    assert state[target] < baseline[target]
+    assert world.reset()[flow] == 0

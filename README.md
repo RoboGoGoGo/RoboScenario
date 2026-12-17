@@ -141,7 +141,7 @@ for grip in ("palm", "tee", "loop", "raised"):
 
 ### Vary one product across sizes
 
-The optional `assets` install includes 5,461 catalog presets from 1,061 base definitions and 2,640 modular assemblies. To test size transfer, keep the seed and placement fixed and change the object in the same table slot. Each size has its own geometry and mass. The generator checks the selected size against the available space.
+The optional `assets` install includes 5,513 catalog presets from 1,113 base definitions and 2,640 modular assemblies. To test size transfer, keep the seed and placement fixed and change the object in the same table slot. Each size has its own geometry and mass. The generator checks the selected size against the available space.
 
 ```python
 import roboassets as ra
@@ -174,6 +174,24 @@ print(state[world.key("cold.inside", "temperature")])
 ```
 
 `detail_near` selects eligible cylindrical and multi-part box items by distance in metres from a named item's initial placement. The selected cup has an open interior. Distant items retain fast proxies. Selection happens once when building the room, so contact geometry and center of mass stay fixed throughout an episode. Lift thresholds use the actual initial center of mass. Pass a free `ra.Asset` in `item_kinds` to preserve a specific L0 or L1 model, including fitted mass and friction. Use the dedicated RoboAssets solvers for L3 materials.
+
+To operate an appliance in the same room, supply its functional reference. The example turns on a fan, adjusts its dial, and reads airflow in m³/s and target temperature in kelvin.
+
+```python
+from roboscenario.asset_room import generate
+import roboassets as ra
+room = generate(42, count=1, item_kinds=("custard_flan",),
+                fixtures={"store": ra.reference("cooling_fan")})
+world = room.world()
+power = world.key("store.control", "effort")
+dial = world.key("store.dial", "effort")
+world.step({power: 4, dial: 2}, steps=10)
+world.step({power: 0}, steps=80)
+state = world.step({dial: 0}, steps=60)
+print(state[world.key("store.air", "flow")], state[world.key("store.target", "temperature")])
+```
+
+The fan exchanges heat with a modeled target. The flan uses a rigid collider on the table. For an independent deformation simulation, use [RoboAssets material models](https://github.com/RoboGoGoGo/RoboAssets#compress-food-and-lift-clothing). The [appliance guide](https://github.com/RoboGoGoGo/RoboAssets#operate-appliances-and-electronics) also covers burners, push buttons, timers and screw drives.
 
 For a gripper task, enable the paired drive on a wall fixture and give only the nearest fork pin detailed contact. Driving one jaw moves both. The other two pins keep their single collision proxies.
 
