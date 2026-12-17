@@ -841,7 +841,10 @@ collection and keep them unchanged on resume.
 Run `make vla` to collect paired front and wrist images, instructions,
 robot state and control targets from the same Panda attempts. Replay
 checks the source dynamics and each camera stream. The training reader
-excludes weak grips, failures, development layouts and reserved commands.
+excludes controls, failures and reserved commands and layouts. Packages
+use the built-in scene. With local LIBERO assets, choose
+[`VLA_TASK=mug` or `VLA_TASK=drawer`](docs/vla.md#use-the-same-cameras-on-mugs-and-drawers)
+to collect other tasks with the same arm, controls and camera mounts.
 
 Open [VLA recordings](http://localhost:8766/vla) in the running workspace
 to compare matched attempts at the same frame. See

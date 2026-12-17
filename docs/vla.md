@@ -30,7 +30,7 @@ link. An external observation camera can change between experiments without
 changing the room. Keep the rig fixed across paired commands. A camera
 aimed at whichever object the teacher selected would leak the answer.
 
-The current transfer task uses the native RoboPhysics Panda. Its **front**
+All three task families use the native RoboPhysics Panda. Its **front**
 camera is the original external view. Its **wrist** camera is a virtual
 pinhole fixed to `right_hand`, with the eye 82 mm along local X and 35 mm
 along local Z. It adds no mass or collision shape. Its 86° vertical field
@@ -66,9 +66,10 @@ this export in the browser, replace `runs/paired` throughout with
 ```
 
 Export checks the source schedule, file hashes, dynamics, original camera
-frames and physical outcomes before rendering. A simulation error or an
-incomplete collection blocks export. Use the original `panda collect` command
-with `--resume` to retry missing or errored attempts. Audit independently
+frames and physical outcomes before publishing the manifest. A simulation
+error or an incomplete collection blocks export. For package trials use
+the original `panda collect` command with `--resume` to retry missing or
+errored attempts. Audit independently
 regenerates the views and compares every exported array and the metadata.
 Keep the source files for this check.
 
@@ -92,6 +93,64 @@ transfers. Terminal frames and keep-still episodes are excluded.
 A camera can show a label without resolving a grasp. Test front-only,
 wrist-only and paired policies on the same physical splits before drawing
 conclusions about learning or transfer.
+
+## Use the same cameras on mugs and drawers
+
+If you have local LIBERO assets, set `LIBERO_ASSETS` to the absolute path
+of the directory containing `turbosquid_objects` and `articulated_objects`.
+From the parent repository run the following commands.
+
+```sh
+make roboscenario/vla VLA_TASK=mug VLA_WORKERS=3 \
+  VLA_ASSET="$LIBERO_ASSETS/turbosquid_objects" \
+  ARGS="--seed 12406 --train 1 --test 1"
+make roboscenario/vla VLA_TASK=drawer VLA_WORKERS=3 \
+  VLA_ASSET="$LIBERO_ASSETS/articulated_objects/white_cabinet.xml" \
+  ARGS="--seed 11404 --train 2 --test 2"
+```
+
+These runs use local collision geometry in RoboPhysics. They do not run
+the LIBERO benchmark. Mugs use three collision meshes and a shared red
+material. The drawer experiment imports only the moving top drawer. A
+cabinet shell could occlude the fixed camera. For the mug collector, one
+requested training layout generates one layout **per mesh**. Each split
+uses distinct initial states. The same three shapes occur in both splits.
+
+| Recorded trial | Attempts | Successes | Eligible episodes | Training steps |
+| --- | ---: | ---: | ---: | ---: |
+| Mug transfer, rim and control grasps, hold | 24 | 12 | 6 | 552 |
+| Drawer close, overtravel and hold | 12 | 8 | 4 | 368 |
+
+Open **VLA recordings** and switch datasets. In layout 12406 the rim
+grasp lifted the mug 73.7 mm. The handle grasp tilted it 90.2° and failed.
+In layout 11404 the drawer moved 58.4 mm and stopped 0.9 mm short of zero.
+The overtravel attempt reached +10 mm and failed to release. Handle,
+weak-grip and overtravel attempts are controls regardless of their outcomes.
+
+At eight pixels per label, both views showed the mug and both fingers on
+all 276 eligible movement steps. Across 184 drawer steps the front camera
+showed the drawer on 184 and both fingers on 163. The wrist camera showed
+the drawer on 78 and both fingers on 184. A wrist view alone loses context
+on this setup. Keep-still attempts are excluded from these visibility counts.
+
+For existing [mug](../README.md#collect-and-replay-mug-transfers) or
+[drawer](../README.md#collect-and-replay-drawer-interactions) recordings,
+pass the original directory or XML as `--asset` to both export and audit.
+For example, from a RoboScenario checkout run
+
+```sh
+./roboscenario panda-mug "$LIBERO_ASSETS/turbosquid_objects" runs/mugs --workers 3
+./roboscenario vla export runs/mugs runs/workspace/vla/mugs \
+  --asset "$LIBERO_ASSETS/turbosquid_objects" --workers 3
+./roboscenario vla audit runs/mugs runs/workspace/vla/mugs \
+  --asset "$LIBERO_ASSETS/turbosquid_objects" --workers 3
+```
+
+The training reader and browser need only the exported data. Both tasks
+use 96 × 96 images. Use `ARGS="--size 96"` for package collection to match
+that resolution when combining tasks. Each task retains its own split and
+outcome checks. Exporting a depth-enabled source still keeps depth outside
+the RGB training inputs.
 
 ## Read training samples
 
@@ -136,9 +195,10 @@ outcomes, camera poses and future observations stay outside learner inputs.
 
 ## Try another placement
 
-Pass `--rig views.json` to export a different set of cameras from the same
-recorded states. The file is an ordered list. This example keeps the wrist
-and moves the external camera to one side.
+Use `make vla VLA_RIG=/absolute/path/to/views.json` for a fresh collection.
+Pass `--rig views.json` to `./roboscenario vla export` to render different
+cameras from the same recorded states. The file is an ordered list.
+This example keeps the wrist and moves the external camera to one side.
 
 ```json
 [
@@ -168,5 +228,5 @@ print(camera_pose(camera))
 ```
 
 Pass the robot's world transform as `root=` when it is placed in a room.
-This helper resolves the mount. The VLA exporter currently executes
-the native Panda transfer task family only.
+This helper resolves the mount. The VLA exporter currently supports
+native Panda package, mug and drawer trials.

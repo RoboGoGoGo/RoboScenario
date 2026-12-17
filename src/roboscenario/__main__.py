@@ -18,6 +18,14 @@ def main(argv=None):
         from .panda_physics import main as panda_main
 
         return panda_main(args_in[1:])
+    if args_in and args_in[0] == "panda-mug":
+        from .panda_mug import main as mug_main
+
+        return mug_main(args_in[1:])
+    if args_in and args_in[0] == "panda-drawer":
+        from .panda_drawer import main as drawer_main
+
+        return drawer_main(args_in[1:])
     if args_in and args_in[0] == "vla":
         from .panda_vla import main as vla_main
 
@@ -60,6 +68,8 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("physics", help="Collect and replay RoboPhysics batches")
     sub.add_parser("panda", help="Collect and audit matched Panda transfers")
+    sub.add_parser("panda-mug", help="Collect and replay Panda mug transfers")
+    sub.add_parser("panda-drawer", help="Collect and replay Panda drawer closures")
     sub.add_parser("vla", help="Export and audit calibrated vision-language-action data")
     sub.add_parser("mobile", help="Run and replay matched kinematic docking tasks")
     sub.add_parser("scara", help="Collect and replay physical relay transfers")

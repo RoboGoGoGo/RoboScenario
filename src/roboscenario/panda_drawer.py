@@ -59,12 +59,12 @@ def score(trace, mode):
     }
 
 
-def _trial(job):
+def setup(xml, case, hz):
+    """Build the same articulated drawer for collection and state-based camera replay."""
     from robophysics.fixture_xml import load_fixture
     from robophysics.panda import Panda
     from robophysics.rigid import PadCompliance
 
-    xml, case, mode, hz, path, expected = job
     f = load_fixture(xml, "top_level", origin=case["origin"], yaw=-np.pi / 2, q=case["q"])
     if f.pivot is not None or not np.allclose(f.axis, [1, 0, 0]):
         raise ValueError("Expected the cabinet top drawer sliding along local y")
@@ -78,6 +78,12 @@ def _trial(job):
     obs = env.reset(xy=(0.29, 0.17))
     camera = Camera(env, 96)
     camera.renderer.configure(None)
+    return env, camera, obs
+
+
+def _trial(job):
+    xml, case, mode, hz, path, expected = job
+    env, camera, obs = setup(xml, case, hz)
     trace = execute(env, camera, _commands(case, mode, obs["tcp"]))
     if not np.any(trace["instance"][0] == 200):
         raise ValueError("Missing drawer in initial image")

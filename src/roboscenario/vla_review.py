@@ -60,6 +60,7 @@ def review(workspace, path):
     if len(parts) == 1:
         return {
             "summary": vla.summary(doc),
+            "task": doc["schedule"].get("task", "transfer"),
             "hz": doc["contract"]["control_hz"],
             "reserved": doc["schedule"]["reserved_goal"],
             "cameras": doc["cameras"],

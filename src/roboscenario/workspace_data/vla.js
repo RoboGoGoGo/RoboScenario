@@ -8,6 +8,15 @@ const node = (tag, content, cls = "") =>
 const title = (s) => s.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const mm = (x) => (x * 1000).toFixed(1) + " mm";
 const color = { red: "#dc3454", green: "#13a671", orange: "#ed741c", blue: "#2466cb" };
+const tasks = { transfer: "Panda transfers", mug: "Panda mug transfers", drawer: "Panda drawer closures" };
+const methods = {
+  rim: "Rim grasp",
+  handle: "Handle grasp",
+  weak: "Weak grip",
+  close: "Close drawer",
+  overtravel: "Overtravel",
+};
+const controlName = (row) => (catalog.task === "transfer" ? "Weak grip" : methods[row.goal]);
 let catalog,
   dir,
   key,
@@ -41,8 +50,10 @@ function dot(name) {
 }
 function label(row) {
   const badge = node("span", "", "choice");
-  if (row.goal === "still") {
+  if (row.goal === "still" || row.goal === "hold") {
     badge.append(node("span", "Ⅱ", "still-mark"), "Keep still");
+  } else if (catalog.task !== "transfer") {
+    badge.append(methods[row.goal]);
   } else {
     const [target, object] = row.goal.split("-").reverse();
     badge.append(
@@ -67,10 +78,21 @@ function buttons() {
       const b = node("button", "");
       b.setAttribute("aria-pressed", id === key);
       b.dataset.episode = id;
-      const badge = e.control ? "Weak grip" : e.status === "failure" ? "Failed" : title(e.split);
+      const weak = e.control && catalog.task === "transfer";
+      const badge = weak
+        ? "Weak grip"
+        : e.control
+          ? "Control"
+          : e.status === "failure"
+            ? "Failed"
+            : title(e.split);
       b.append(
         label(e),
-        node("span", badge, e.control ? "failed weak" : e.status === "failure" ? "failed" : "partition"),
+        node(
+          "span",
+          badge,
+          weak ? "failed weak" : e.control ? "partition" : e.status === "failure" ? "failed" : "partition",
+        ),
       );
       b.title = e.instruction + " · " + badge;
       b.onclick = () => loadEpisode(id, frame);
@@ -78,14 +100,24 @@ function buttons() {
     }),
   );
   text("instruction", row.instruction);
-  text("split", row.training ? "Training" : row.control ? "Weak grip" : title(row.split));
+  text("split", row.training ? "Training" : row.control ? controlName(row) : title(row.split));
   $("split").className = "pill " + (row.training ? "ok" : row.control ? "bad" : "");
   const result = row.measurements;
   text("verdict", title(row.status));
   $("verdict").className = "pill " + (row.status === "success" ? "ok" : "bad");
   const metrics = $("metrics");
   metrics.replaceChildren();
-  if (row.goal === "still") {
+  if (catalog.task === "drawer") {
+    pair(metrics, "Drawer travel", mm(result.travel_m));
+    pair(metrics, "Final position", mm(result.final_q_m));
+    pair(metrics, "Peak mean load", result.peak_mean_load_N.toFixed(1) + " N");
+    pair(metrics, "Released", result.released ? "Yes" : "No");
+  } else if (catalog.task === "mug") {
+    pair(metrics, "Object", title(row.mesh));
+    pair(metrics, "Peak lift", mm(result.max_lift_m));
+    pair(metrics, "Maximum tilt", result.max_tilt_deg.toFixed(1) + "°");
+    if (row.goal !== "hold") pair(metrics, "Placement error", mm(result.placement_error_m));
+  } else if (row.goal === "still") {
     pair(metrics, "Package motion", mm(result.object_motion_m));
   } else {
     pair(metrics, "Peak lift", mm(result.peak_lift_m));
@@ -97,7 +129,7 @@ function buttons() {
     row.training
       ? "Included in training."
       : row.control
-        ? "Weak grip control. Excluded from training."
+        ? controlName(row) + " control. Excluded from training."
         : row.status === "failure"
           ? "Unsuccessful attempt. Excluded from training."
           : row.goal === catalog.reserved
@@ -241,6 +273,7 @@ async function loadDataset(name, id, t = 0) {
     const data = await get("/" + name);
     if (epoch !== generation) return;
     catalog = data;
+    text("task-title", tasks[catalog.task]);
     const { episodes, training_episodes, training_steps, failure } = catalog.summary;
     text(
       "summary",
@@ -266,8 +299,7 @@ $("dataset").onchange = (e) => loadDataset(e.target.value);
 $("layout").onchange = (e) => {
   const current = catalog.episodes[key];
   const item = Object.entries(catalog.episodes).find(
-    ([, row]) =>
-      row.case === e.target.value && row.goal === current.goal && row.control === current.control,
+    ([, row]) => row.case === e.target.value && row.goal === current.goal && row.control === current.control,
   );
   if (item) loadEpisode(item[0], frame);
 };

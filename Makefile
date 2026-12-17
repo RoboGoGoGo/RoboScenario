@@ -4,6 +4,9 @@ ARGS ?=
 ROOM ?= studio_apartment
 PAYLOAD_KG ?= 0.5
 VLA_WORKERS ?= 2
+VLA_TASK ?= package
+VLA_ASSET ?=
+VLA_RIG ?=
 .PHONY: help roboscenario run foreground stop setup check describe generate vla test lint
 
 help:
@@ -15,7 +18,7 @@ help:
 	    'make check       Check the scenario catalog without opening a browser' \
 	    'make describe    List tasks in ROOM=$(ROOM) with PAYLOAD_KG=$(PAYLOAD_KG)' \
 	    'make generate    Record a CPU task batch and replay it' \
-	    'make vla         Collect matched Panda attempts and verify front and wrist observations' \
+	    'make vla         Record and verify Panda views for VLA_TASK=package, mug or drawer' \
 	    'make test        Run the local test suite' \
 	    'make lint        Check Python formatting and lint'
 
@@ -35,14 +38,27 @@ generate:
 	    ./roboscenario physics replay "$$out"; \
 	    printf 'Saved %s\n' "$$out"
 vla:
-	@set -e; export OPENBLAS_NUM_THREADS=1; name=panda-$$(date -u +%Y%m%dT%H%M%S)-$$$$; \
+	@set -e; export OPENBLAS_NUM_THREADS=1; task="$(VLA_TASK)"; \
+	    case "$$task" in \
+	        package) label=panda ;; \
+	        mug|drawer) label=$$task; test -n "$(VLA_ASSET)" || { echo 'Set VLA_ASSET to the turbosquid_objects directory or white_cabinet.xml' >&2; exit 2; } ;; \
+	        *) echo 'Choose VLA_TASK=package, mug or drawer' >&2; exit 2 ;; \
+	    esac; \
+	    name=$$label-$$(date -u +%Y%m%dT%H%M%S)-$$$$; \
 	    raw=runs/vla-source/$$name; out=runs/workspace/vla/$$name; \
 	    printf 'Collecting Panda trials in %s\n' "$$raw"; \
-	    ./roboscenario panda collect "$$raw" --two-packages --compliant-pads \
-	        --seed 9250 --train 1 --development 1 --test 1 --size 128 \
-	        --reserve-goal green-orange --workers "$(VLA_WORKERS)" $(ARGS); \
-	    ./roboscenario vla export "$$raw" "$$out" --workers "$(VLA_WORKERS)"; \
-	    ./roboscenario vla audit "$$raw" "$$out" --workers "$(VLA_WORKERS)"; \
+	    set -- "$$raw" "$$out" --workers "$(VLA_WORKERS)"; \
+	    if test "$$task" = package; then \
+	        ./roboscenario panda collect "$$raw" --two-packages --compliant-pads \
+	            --seed 9250 --train 1 --development 1 --test 1 --size 128 \
+	            --reserve-goal green-orange --workers "$(VLA_WORKERS)" $(ARGS); \
+	    else \
+	        ./roboscenario "panda-$$task" "$(VLA_ASSET)" "$$raw" --train 1 --test 1 \
+	            --workers "$(VLA_WORKERS)" $(ARGS); \
+	        set -- "$$@" --asset "$(VLA_ASSET)"; \
+	    fi; \
+	    ./roboscenario vla export "$$@" $(if $(VLA_RIG),--rig "$(VLA_RIG)"); \
+	    ./roboscenario vla audit "$$@"; \
 	    printf 'Verified VLA dataset in %s\n' "$$out"
 test:
 	@PYTHON="$(or $(TEST_PYTHON),$(PYTHON))" ./roboscenario test $(ARGS)

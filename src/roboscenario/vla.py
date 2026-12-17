@@ -9,6 +9,7 @@ from re import fullmatch
 import numpy as np
 
 from . import panda_physics as panda
+from . import vla_libero
 from .camera_rig import View
 from .room_rgbd_capture import local_file
 
@@ -42,36 +43,63 @@ def _views(metadata):
     return views
 
 
-def _check_schedule(doc):
-    """Rebuild command identities and reserved combinations independently of outcomes."""
-    schedule = doc["schedule"]
+def _contract(schedule):
+    task = schedule.get("task", "transfer")
+    if task == "transfer":
+        return CONTRACT
+    if task not in vla_libero.TEACHER:
+        raise ValueError("Unknown Panda trial family")
+    return {**CONTRACT, "teacher": vla_libero.TEACHER[task]}
+
+
+def _groups(schedule, count):
+    sizes = schedule["layouts"]
+    if (
+        set(sizes) != {"train", "development", "test"}
+        or any(type(n) is not int or n < 0 for n in sizes.values())
+        or sum(sizes.values()) > count
+    ):
+        raise ValueError("Incomplete VLA schedule")
+    task = schedule.get("task", "transfer")
+    if task != "transfer":
+        for case in vla_libero.cases(schedule):
+            yield vla_libero.attempts(task, case)
+        return
     revision = schedule["revision"]
     goals = panda.CHOICES if revision == 3 else panda.GOALS
     reserved = schedule["reserved_goal"]
     if reserved is not None and (revision != 3 or reserved not in goals or reserved == "still"):
         raise ValueError("Invalid reserved goal")
-    episodes = doc["episodes"]
-    sizes = schedule["layouts"]
-    if set(sizes) != {"train", "development", "test"} or sum(sizes.values()) * (
-        len(goals) + 1
-    ) != len(episodes):
-        raise ValueError("Incomplete VLA schedule")
-    starts = set()
     for case in panda.plan(schedule["seed"], revision=revision, **sizes):
-        group = set()
+        entries = {}
         for mode in (*goals, "weak"):
-            key = case["id"] + "-" + mode
-            row = episodes.get(key, {})
             goal = next(iter(goals)) if mode == "weak" else mode
+            entries[case["id"] + "-" + mode] = {
+                "case": case["id"],
+                "layout_split": case["split"],
+                "split": panda.episode_split(case, goal, reserved),
+                "instruction": goals[goal],
+                "goal": goal,
+                "control": mode == "weak",
+            }
+        yield entries
+
+
+def _check_schedule(doc):
+    """Rebuild command identities and reserved combinations independently of outcomes."""
+    schedule, episodes = doc["schedule"], doc["episodes"]
+    transfer = schedule.get("task", "transfer") == "transfer"
+    starts, seen = set(), set()
+    for entries in _groups(schedule, len(episodes)):
+        group = set()
+        for key, identity in entries.items():
+            row = episodes.get(key, {})
             if (
-                row.get("case") != case["id"]
-                or row.get("layout_split") != case["split"]
-                or row.get("split") != panda.episode_split(case, goal, reserved)
-                or row.get("instruction") != goals[goal]
-                or row.get("goal") != goal
-                or row.get("control") is not (mode == "weak")
+                not isinstance(row, dict)
+                or any(row.get(k) != v for k, v in identity.items())
+                or row.get("control") is not identity["control"]
                 or row.get("status") not in {"success", "failure"}
-                or (mode == "weak" and row["status"] != "failure")
+                or (transfer and row["control"] and row["status"] != "failure")
                 or row["measurements"]["success"] is not (row["status"] == "success")
             ):
                 raise ValueError(f"{key} inconsistent VLA episode identity or result")
@@ -85,15 +113,27 @@ def _check_schedule(doc):
                 if not isinstance(row.get(field), str) or not fullmatch("[a-f0-9]{64}", row[field]):
                     raise ValueError(f"{key} invalid {field}")
             group.add((row["start"], row["view_start"]))
-        if len(group) != 1 or group & starts:
+            seen.add(key)
+        if len(group) != 1:
+            raise ValueError("Expected matched physical and camera starts")
+        start, _ = group.pop()
+        if start in starts:
             raise ValueError("Expected distinct matched physical and camera starts")
-        starts.update(group)
+        starts.add(start)
+    if seen != episodes.keys():
+        raise ValueError("Incomplete VLA schedule")
 
 
 def manifest(path):
     """Inspect metadata and outcomes. Use training_samples() for policy inputs."""
     doc = json.loads(local_file(path, "manifest.json").read_bytes())
-    if doc.get("format") != FORMAT or doc.get("contract") != CONTRACT:
+    if (
+        not isinstance(doc, dict)
+        or doc.get("format") != FORMAT
+        or not isinstance(doc.get("schedule"), dict)
+        or not isinstance(doc.get("episodes"), dict)
+        or doc.get("contract") != _contract(doc["schedule"])
+    ):
         raise ValueError("Unsupported VLA recording")
     _views(doc)
     _check_schedule(doc)
@@ -178,26 +218,28 @@ def training_samples(path, *, chunk_size=1, views=None):
             yield {"inputs": inputs, "action": targets, "action_mask": np.arange(chunk_size) < n}
 
 
-def _visible(ids, package, destination, fingers, minimum):
+def _visible(ids, package, destination, fingers, minimum, *, name="package"):
     """Frame-by-view masks plus one column for coverage across all views."""
 
     def seen(label):
         visible = np.count_nonzero(ids == label, axis=(-1, -2)) >= minimum
         return np.column_stack((visible, visible.any(axis=1)))
 
-    payload, target = seen(package), seen(destination)
+    payload = seen(package)
     pads = seen(fingers[0]) & seen(fingers[1])
-    return {
-        "package": payload,
-        "destination": target,
+    counts = {
+        name: payload,
         "both_fingers": pads,
-        "package_and_fingers": payload & pads,
-        "package_and_destination": payload & target,
+        name + "_and_fingers": payload & pads,
     }
+    if destination is not None:
+        counts["destination"] = seen(destination)
+        counts[name + "_and_destination"] = payload & counts["destination"]
+    return counts
 
 
 def coverage(path, *, min_pixels=8):
-    """Count visible objects in pre-action frames of eligible training transfers.
+    """Count visible objects in pre-action frames of eligible training movements.
 
     Uses evaluator IDs only. A union can see the package in one camera and the
     destination in another. This is an occlusion diagnostic, not a policy score.
@@ -205,12 +247,13 @@ def coverage(path, *, min_pixels=8):
     if type(min_pixels) is not int or min_pixels < 1:
         raise ValueError("Choose a positive pixel count")
     doc = manifest(path)
+    task = doc["schedule"].get("task", "transfer")
     names = [d["mount"]["name"] for d in doc["cameras"]]
     fingers = [100 + i for i in panda._robot(None, panda.PHYSICS_HZ[0] // panda.CONTROL_HZ).fingers]
     counts = {}
     total = 0
     for key, row in doc["episodes"].items():
-        if not _eligible(row) or row["goal"] == "still":
+        if not _eligible(row) or row["goal"] in {"still", "hold"}:
             continue
         data = _archive(path, "evaluation", key, row["evaluation_sha256"])
         ids = data["instance"]
@@ -221,9 +264,13 @@ def coverage(path, *, min_pixels=8):
             doc["size"],
         ):
             raise ValueError(f"{key} invalid instance stream")
-        package = 11 if row["goal"].startswith("green-") else 10
-        destination = 2 if row["goal"].endswith("blue") else 3
-        masks = _visible(ids[:-1], package, destination, fingers, min_pixels)
+        if task == "transfer":
+            package = 11 if row["goal"].startswith("green-") else 10
+            destination = 2 if row["goal"].endswith("blue") else 3
+            masks = _visible(ids[:-1], package, destination, fingers, min_pixels)
+        else:
+            label = 200 if task == "drawer" else 10
+            masks = _visible(ids[:-1], label, None, fingers, min_pixels, name=task)
         for tag, visible in masks.items():
             counts[tag] = counts.get(tag, 0) + visible.sum(axis=0)
         total += panda.STEPS
@@ -233,7 +280,7 @@ def coverage(path, *, min_pixels=8):
 
     return {
         "min_pixels": min_pixels,
-        "training_transfer_steps": total,
+        f"training_{task}_steps": total,
         "views": {name: column(i) for i, name in enumerate(names)},
         "union": column(-1),
     }

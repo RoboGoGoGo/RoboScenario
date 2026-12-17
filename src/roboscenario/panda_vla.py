@@ -5,13 +5,23 @@ import json
 from collections import Counter
 from hashlib import sha256 as digest
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
 from . import panda_physics as panda
-from . import vla
+from . import vla, vla_libero
 from .camera_rig import PandaRig, View, panda_views
 from .room_rgbd_capture import local_file, sha256
+
+
+class _Recording(NamedTuple):
+    source: Path
+    path: Path
+    key: str
+    size: int
+    views: tuple[View, ...]
+    expected: dict | None
 
 
 def _store(path, folder, key, arrays, expected):
@@ -30,16 +40,42 @@ def _store(path, folder, key, arrays, expected):
 
 
 def _episode(env, _camera, job):
-    source, path, key, row, case, size, views, expected = job
+    case, row, recording = job
     scene = case["layout"]
-    data = vla._archive(source, ".", key, row["sha256"])
     panda.reset(env, scene)
-    rig = PandaRig(env, scene["targets"], size, views)
+    return _render(env, scene["targets"], {**row, "layout_split": case["split"]}, recording)
+
+
+def _libero_episode(job):
+    task, assets, hz, case, identity, expected, recording = job
+    archive = local_file(recording.source, recording.key + ".npz")
+    env, row = vla_libero.replay(task, assets, hz, case, identity, archive, expected)
+    return _render(env, None, row, recording)
+
+
+def _libero_trials(jobs, workers):
+    # Unlike the package bench, each layout uses its own mesh or fixture.
+    if workers == 1:
+        yield from map(_libero_episode, jobs)
+        return
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    with ProcessPoolExecutor(min(len(jobs), workers), mp_context=get_context("spawn")) as pool:
+        yield from pool.map(_libero_episode, jobs)
+
+
+def _render(env, targets, row, recording):
+    source, path, key, size, views, expected = recording
+    data = vla._archive(source, ".", key, row["sha256"])
+    rig = PandaRig(env, targets, size, views)
     # Use the already verified state at every observation, including the
-    # terminal one. No inverse kinematics, interpolation or teacher replanning.
+    # terminal one. This rendering pass never interpolates or replans.
     fields = ("q", "v", "object", "rotation")
     if "body_position" in data:
         fields += ("body_position", "body_rotation")
+    if "fixture_q" in data:
+        fields += ("fixture_q",)
     frames = [rig.capture({k: data[k][t] for k in fields}) for t in range(panda.STEPS + 1)]
     streams = {k: np.stack([frame[k] for frame in frames]) for k in frames[0]}
     for i, view in enumerate(views):
@@ -52,7 +88,6 @@ def _episode(env, _camera, job):
     trajectory["rgb"] = streams.pop("rgb")
     return key, {
         **row,
-        "layout_split": case["split"],
         "view_start": start,
         "trajectory_sha256": _store(
             path,
@@ -67,8 +102,10 @@ def _episode(env, _camera, job):
     }
 
 
-def _process(source, path, views, workers, previous):
+def _process(source, path, views, workers, previous, asset):
     source, path = Path(source), Path(path)
+    if type(workers) is not int or workers < 1:
+        raise ValueError("Expected a positive worker count")
     if previous is None and path.exists():
         raise FileExistsError(f"Choose a fresh export directory: {path}")
     raw = local_file(source, "manifest.json").read_bytes()
@@ -77,67 +114,72 @@ def _process(source, path, views, workers, previous):
         raise ValueError("Source manifest changed")
     src = json.loads(raw)
     cfg = src["config"]
-    if "camera" not in cfg or cfg.get("schema") != panda.SCHEMA:
-        raise ValueError("Expected a native Panda transfer collection with calibrated cameras")
-    size = cfg["size"]
+    libero = cfg.get("schema") in vla_libero.SCHEMAS
+    if "camera" not in cfg or not (libero or cfg.get("schema") == panda.SCHEMA):
+        raise ValueError("Expected a native Panda collection with calibrated cameras")
+    if asset is not None and not libero:
+        raise ValueError("Only mug and drawer collections use --asset")
+    size = cfg["camera"]["size"]
     views = panda_views(size) if views is None else tuple(views)
     if not views or len(set(v.name for v in views)) != len(views):
         raise ValueError("Provide at least one view and unique names")
-    # The Panda articulation is shared by all transfer layouts. Reject bad
+    # The Panda articulation is shared by all three tasks. Reject bad
     # attachment frames before any replay, file creation or worker startup.
     parents = panda._robot(None, panda.PHYSICS_HZ[0] // panda.CONTROL_HZ).articulation.body_names
     for view in views:
         if view.parent != "world" and view.parent not in parents:
             raise ValueError(f"Unknown Panda camera parent {view.parent!r}")
-    cases = {c["id"]: c for c in cfg["cases"]}
-    counts = Counter(c["split"] for c in cases.values())
-    doc = {
-        "format": vla.FORMAT,
-        "source_sha256": source_hash,
-        "contract": vla.CONTRACT,
-        "schedule": {
+    if libero:
+        schedule, files, planned = vla_libero.prepare(src, asset)
+    else:
+        cases = {c["id"]: c for c in cfg["cases"]}
+        counts = Counter(c["split"] for c in cases.values())
+        schedule = {
             "seed": cfg["cases"][0]["seed"],
             "revision": cfg.get("scene_revision", 1),
             "layouts": {k: counts[k] for k in ("train", "development", "test")},
             "reserved_goal": cfg.get("reserved_goal"),
-        },
+        }
+        panda.audit(source, replay=True, workers=workers)
+    doc = {
+        "format": vla.FORMAT,
+        "source_sha256": source_hash,
+        "contract": vla._contract(schedule),
+        "schedule": schedule,
         "size": size,
         "cameras": [v.description(size) for v in views],
     }
-    # Verify all commands and their measured outcomes, including failures and
-    # held-out trials, before selecting any examples. An error blocks export.
-    panda.audit(source, replay=True, workers=workers)
-    if sha256(source / "manifest.json") != source_hash:
-        raise ValueError("Source changed during replay")
     if previous is None:
         path.mkdir(parents=True, exist_ok=False)
         for folder in ("trajectories", "evaluation"):
             (path / folder).mkdir()
-    jobs = [
-        (
-            source,
-            path,
-            key,
-            row,
-            cases[row["case"]],
-            size,
-            views,
-            previous["episodes"][key] if previous is not None else None,
+    jobs = []
+    for key, row in src["episodes"].items():
+        expected = previous["episodes"][key] if previous is not None else None
+        recording = _Recording(source, path, key, size, views, expected)
+        if libero:
+            jobs.append((schedule["task"], files, cfg["physics_hz"], *planned[key], row, recording))
+        else:
+            jobs.append((cases[row["case"]], row, recording))
+    if libero:
+        doc["episodes"] = dict(_libero_trials(jobs, workers))
+        vla_libero.check_assets(cfg, asset)
+    else:
+        doc["episodes"] = dict(
+            panda.rendered_trials(
+                _episode,
+                jobs,
+                size,
+                schedule["revision"],
+                workers,
+                pad_model=cfg.get("pad_compliance"),
+                substeps=cfg["substeps"],
+                workcell=cfg.get("workcell"),
+                rotation_method=cfg.get("rotation_method", "frozen"),
+            )
         )
-        for key, row in src["episodes"].items()
-    ]
-    episodes = panda.rendered_trials(
-        _episode,
-        jobs,
-        size,
-        doc["schedule"]["revision"],
-        workers,
-        pad_model=cfg.get("pad_compliance"),
-        substeps=cfg["substeps"],
-        workcell=cfg.get("workcell"),
-        rotation_method=cfg.get("rotation_method", "frozen"),
-    )
-    doc["episodes"] = dict(episodes)
+    if sha256(source / "manifest.json") != source_hash:
+        raise ValueError("Source changed during replay")
     vla._check_schedule(doc)
     if previous is None:
         # A partially rendered directory is never presented as a dataset.
@@ -147,15 +189,15 @@ def _process(source, path, views, workers, previous):
     return vla.summary(doc)
 
 
-def export(source, path, *, views=None, workers=1):
+def export(source, path, *, views=None, workers=1, asset=None):
     """Replay a complete source collection and export all attempts with a fixed rig."""
-    return _process(source, path, views, workers, None)
+    return _process(source, path, views, workers, None, asset)
 
 
-def audit(source, path, *, workers=1):
+def audit(source, path, *, workers=1, asset=None):
     """Check every output channel against replay, including recalculated wrist poses."""
     doc = vla.manifest(path)
-    return _process(source, path, vla._views(doc), workers, doc)
+    return _process(source, path, vla._views(doc), workers, doc, asset)
 
 
 def main(argv=None):
@@ -165,11 +207,14 @@ def main(argv=None):
     coverage.add_argument("dataset", type=Path)
     coverage.add_argument("--min-pixels", type=int, default=8)
     for name, help_text in (
-        ("export", "Replay Panda transfers and write synchronized camera and action data"),
+        ("export", "Replay Panda trials and write synchronized camera and action data"),
         ("audit", "Replay the source and regenerate all views for comparison"),
     ):
         child = sub.add_parser(name, help=help_text)
-        child.add_argument("source", type=Path, help="Panda transfer collection")
+        child.add_argument("source", type=Path, help="Panda package, mug or drawer collection")
+        child.add_argument(
+            "--asset", type=Path, help="Original turbosquid_objects directory or white_cabinet.xml"
+        )
         child.add_argument("dataset", type=Path, help="VLA dataset directory")
         child.add_argument(
             "--workers", type=int, default=1, help="CPU replay and rendering workers"
@@ -184,9 +229,11 @@ def main(argv=None):
             views = None
             if args.rig is not None:
                 views = [View(**item) for item in json.loads(args.rig.read_text())]
-            result = export(args.source, args.dataset, views=views, workers=args.workers)
+            result = export(
+                args.source, args.dataset, views=views, workers=args.workers, asset=args.asset
+            )
         else:
-            result = audit(args.source, args.dataset, workers=args.workers)
+            result = audit(args.source, args.dataset, workers=args.workers, asset=args.asset)
     except (OSError, ValueError, KeyError, TypeError, AssertionError) as exc:
         parser.error(str(exc))
     print(json.dumps(result))
