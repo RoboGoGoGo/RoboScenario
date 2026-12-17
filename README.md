@@ -51,11 +51,12 @@ skills. See the [mission](MISSION.md) and [roadmap](docs/roadmap.md).
 | --- | --- | --- |
 | Compare actions in many small scenes | Push a ball or operate a powered tap | Python 3.11 or 3.12, Git and a CPU |
 | Inspect tasks in an existing room | [Check a drawer in a furnished apartment](#use-a-furnished-room) | `assets` extra and a CPU |
+| Compare mobile robot commands | [Dock, wait or keep still](#compare-mobile-robot-commands) | `assets` extra and a CPU |
 | Collect matched RGB, depth, joint and contact trajectories | Panda package transfers | `panda` extra, CPU and built-in robot |
 | Change the geometry or grasp strategy | Mug and drawer experiments | `panda` extra and local LIBERO assets |
 | Generate and score candidate exercises | USD laundry curriculum | OpenUSD, NumPy and a prepared stage |
 
-The first three routes run on a CPU without a graphics driver, an external
+The first four routes run on a CPU without a graphics driver, an external
 simulator, room downloads or a trained model.
 
 ## Start the local viewer
@@ -158,6 +159,41 @@ vacuum = mobile_robot("vacuum_robot")  # Or pass an inline .ggg file or a RoboAs
 Keep the supplied instance names when passing a modified assembly. They
 identify the robot, station and payload in the RoboAssets approach records.
 An imported robot still needs a compatible controller and an outcome check.
+
+## Compare mobile robot commands
+
+RoboScenario turns each RoboAssets robot and dock pair into three tasks.
+Run them from the same placement with independent wheel commands.
+
+```python
+from roboscenario.asset_room import from_environment
+from roboscenario.mobile import GOALS, lanes
+
+room = from_environment("hotel_robot_lobby")
+for lane in lanes(room):
+    for goal in GOALS:
+        actions = lane.script(goal)
+        trial = lane.execute(goal, actions)
+        print(trial["instruction"], trial["passed"], trial["terminal_gaps_m"])
+```
+
+| Goal | Check |
+| --- | --- |
+| `dock` | Both charging pads end within 2 mm of their matching contacts |
+| `wait` | Stop 100 mm before the contacts, within 2 mm, without overshooting that range |
+| `hold` | Stay within 2 mm of the start throughout the attempt |
+
+Supply your own sequence of `[left, right]` wheel increments in radians
+to `lane.execute`. This first test covers straight approaches, so each pair
+must be equal. Negative angles back the robot toward its station. The
+reference controller uses the known distance and wheel geometry. Leaving
+the checked lane fails the attempt, even if the robot returns.
+
+This is a **kinematic check**. RoboScenario checks the swept bounds of
+individual parts against the room and assumes the payload stays in place
+on its carrier. RoboAssets computes poses from wheel rotation without slip.
+These results measure alignment only. They provide no evidence about
+motor forces, electrical charging or payload stability.
 
 ## Generate a storage room
 

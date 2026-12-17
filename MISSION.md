@@ -5,6 +5,7 @@
 Our research goal is to turn the physical world into a curriculum for robot intelligence. We want a robotics team to scan a workplace or home, find out what its robot can do there, and use each failure to design a better next exercise.
 
 Today we can [generate a storage room and its goals](README.md#generate-a-storage-room),
+[check mobile robot approaches in furnished rooms](README.md#compare-mobile-robot-commands),
 [run and replay matched Panda trials](README.md#one-layout-six-attempts)
 and [propose new exercises from recorded failures](docs/curriculum.md).
 These are separate workflows. Automatically turning an unfamiliar room
@@ -27,12 +28,12 @@ places the robot and chooses a starting state. Moving the cabinet farther
 away for a reach test changes the exercise without changing the room for
 every other task.
 
-The same principle applies to robots. We propose keeping reusable robot
-descriptions in RoboAssets, including links, joint limits, grippers and
-sensor mounts. A scenario chooses a particular robot, base pose, controller
-and camera configuration. The current Panda collector uses the model in
-RoboPhysics. A robot description alone cannot establish that its controller
-can reach the handle or operate the drawer.
+RoboAssets supplies mobile robots, charging stations and their default
+placements. RoboScenario selects the participating instances, checks the
+approach and measures progress against the requested goal. Wheel commands
+currently test kinematic alignment. A physical demonstration also needs
+evidence about contact and control. The Panda collector uses the arm model
+in RoboPhysics.
 
 ## Why a task needs more than a room
 
