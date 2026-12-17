@@ -31,6 +31,36 @@ observed failures to decide what a robot should practice next. The
 [mission](MISSION.md) and [roadmap](docs/roadmap.md) describe the research
 questions that remain open.
 
+## Generate a storage room
+
+![Six storage units, a table and loose objects after two simulated joint commands](docs/asset-room.png)
+
+Run the seeded generator with the optional [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) package. It builds a 5 × 4 metre room with a doorway, six storage modules, eleven independent joints and a table supporting up to eight free objects. A seed determines the furniture order, finishes, small objects and placement. The generator checks front clearance, support footprints and initial overlaps. The floor is a collision plane and the shell has an open top.
+
+```sh
+python -m pip install '.[assets]'
+python examples/asset_room.py --seed 12 --open
+```
+
+To render, install the optional Rust-backed renderer and Pillow, then choose a new output path.
+
+```sh
+python -m pip install 'robographics[demo] @ git+https://github.com/RoboGoGoGo/RoboGraphics.git'
+python examples/asset_room.py --seed 12 --open --output storage.png
+```
+
+```python
+from roboscenario.asset_room import generate
+
+room = generate(42, count=4)
+world = room.world(iterations=16)
+goal = next(t for t in room.tasks if t.component == "bank.drawer_1")
+world.step({world.key(goal.component, "effort"): 25}, steps=80)
+assert goal.success(world)
+```
+
+Opening goals require 80% of joint travel. Lift goals require 10 cm of vertical displacement. Each reads simulated state and can be checked independently. The example applies efforts directly to fixtures. It does not evaluate robot reach or grasp success. [The layout tests](tests/test_asset_room.py) check 100 seeds, invalid placements and task reset.
+
 ## Generate robot tasks
 
 ### Run shared RoboPhysics scenes

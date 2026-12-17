@@ -13,6 +13,7 @@ license-files = ["LICENSE", "NOTICE"]
 dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@9819a9eb9e9be878c2f99042e6eaf8ae0605a5cd"]
 
 [project.optional-dependencies]
+assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@8554fcf9b68bc309b447ebb9202310f2924d5d2a"]
 physics = []
 app = ["robogogogo[app] @ git+https://github.com/RoboGoGoGo/RoboGoGoGo.git@bb9550187560a277b586d66ffa403c0ffa964bb1"]
 physics-cuda = ["robophysics[cuda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@9819a9eb9e9be878c2f99042e6eaf8ae0605a5cd"]
