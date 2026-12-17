@@ -83,10 +83,23 @@ class Room:
         self.validate()
         return ra.make_world(self.places, **options)
 
-    def visuals(self):
+    def interaction_points(self, world=None):
+        """Return named world-space positions in metres for annotated assets."""
+        return {
+            f"{p.name}.{key}": point
+            for p in self.places
+            if p.asset.sites
+            for key, point in p.interaction_points(world).items()
+        }
+
+    def visuals(self, **options):
+        """Forward print, skin and background options to RoboAssets."""
+
         import robographics as rg
 
-        return ra.Visuals(self.places, light=rg.Light((-0.25, -0.45, 1), (0, 0, 0.65), 3.6, 3.1))
+        if "light" not in options:
+            options["light"] = rg.Light((-0.25, -0.45, 1), (0, 0, 0.65), 3.6, 3.1)
+        return ra.Visuals(self.places, **options)
 
 
 def _architecture(w, d):

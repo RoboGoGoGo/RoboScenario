@@ -94,9 +94,35 @@ assert any(t.component == "store.door_1" for t in room.tasks)
 
 Wall slots are `cold`, `bank`, `store`, `trays`, `linen` and `pantry`. A custom fixture can also be an `ra.assemble(...)` result. The generator retains the seed and checks each fixture's swept bounds. Oversized assets can exceed the wall spacing or overlap on the table grid. The default room keeps its original object pool and eleven joints.
 
+### Follow handles and read labels in a camera frame
+
+![Four printed objects on a table after opening the drawer in the background](docs/asset-camera.jpg)
+
+The [camera example](examples/asset_camera.py) simulates a drawer opening, then saves the RGB image, a 16-bit instance mask and JSON with visible text regions and 3D interaction points. Install the camera extra with a Rust toolchain and a supported graphics adapter. Use a new output directory.
+
+```sh
+python -m pip install '.[asset-camera]'
+python examples/asset_camera.py capture
+```
+
+```python
+import roboassets as ra
+from roboscenario.asset_room import generate
+
+carton = ra.reference("milk_carton", language="fr", texts={"label": "LAIT ENTIER"})
+room = generate(42, count=2, item_kinds=(carton,), fixtures={"store": ra.reference("drawer")})
+world = room.world()
+world.step({world.key("store.drawer_0", "effort"): 25}, steps=100)
+print(room.interaction_points(world)["store.handle"])
+view = room.visuals(label_resolution=512, background=("item_1",))
+view.update(world)
+```
+
+Use `view.annotations(frame)` to read visible print regions. Match the returned `instance` to pixels in the mask. An annotation gives the source text of a visible panel even if some letters are occluded. The world positions from `room.interaction_points(world)` include hidden sites and use metres. Background objects keep their physics. Set `label_resolution=0` to omit all printing.
+
 ### Vary one product across sizes
 
-The optional `assets` install includes 2,521 catalog entries. To test size transfer, keep the seed and placement fixed and change the object in the same table slot. Each size has its own geometry and mass. The generator checks the selected size against the available space.
+The optional `assets` install includes 2,821 catalog presets from 1,061 design definitions. To test size transfer, keep the seed and placement fixed and change the object in the same table slot. Each size has its own geometry and mass. The generator checks the selected size against the available space.
 
 ```python
 import roboassets as ra

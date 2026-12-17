@@ -193,3 +193,36 @@ def test_nearby_compound_pin_and_paired_drive():
     for item in (ra.load("fork_pin"), "fruit"):
         scene = generate(2, count=1, item_kinds=(item,), detail_near=("item_0", 1))
         assert scene.objects[0].asset.fidelity == "L0"
+
+
+def test_reference_sites_follow_fixture_and_free_body():
+    import roboassets as ra
+
+    carton = ra.reference("milk_carton", texts={"label": "LAIT"})
+    room = generate(42, count=2, item_kinds=(carton,), fixtures={"store": ra.reference("drawer")})
+    world = room.world()
+    initial = room.interaction_points()
+    assert room.objects[0].asset is carton
+    assert "item_1.fold" in initial
+    world.step({world.key("store.drawer_0", "effort"): 25}, steps=100)
+    moved = room.interaction_points(world)
+    np.testing.assert_allclose(moved["item_0.body"], initial["item_0.body"], atol=2e-4)
+    travel = world.observe()[world.key("store.drawer_0", "q")]
+    assert travel > 0.3
+    np.testing.assert_allclose(
+        moved["store.handle"] - initial["store.handle"], [0, -travel, 0], atol=1e-8
+    )
+
+
+def test_selective_camera_detail():
+    import roboassets as ra
+
+    for dep in ("robographics", "PIL", "qrcode", "barcode"):
+        pytest.importorskip(dep)
+    room = generate(42, count=2, item_kinds=(ra.reference("milk_carton"),))
+    world = room.world()
+    view = room.visuals(background=("item_1",), label_resolution=256, wear=0.1, seed=3)
+    view.update(world)
+    assert "item_0.print.label" in view.markings
+    assert "item_1.print.label" not in view.markings
+    assert not room.visuals(label_resolution=0).markings
