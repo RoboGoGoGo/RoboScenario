@@ -20,7 +20,8 @@ def interpreter(root, command):
     env = cache / name
     python = env / "bin/python"
     marker = env / ".roboscenario-installed"
-    signature = hashlib.sha256((root / "pyproject.toml").read_bytes())
+    signature = hashlib.sha256(b"launcher-v2")
+    signature.update((root / "pyproject.toml").read_bytes())
     signature.update(str(root).encode())
     signature.update(extra.encode())
     if not python.is_file():
@@ -31,8 +32,18 @@ def interpreter(root, command):
         log = cache / f"install-{name}.log"
         print(f"Installing RoboScenario{profile}. See {log}", file=sys.stderr)
         with log.open("w") as stream:
+            # Different pinned Git commits can report the same package version.
+            # Refresh the isolated environment when the dependency signature changes.
             result = subprocess.run(
-                [str(python), "-m", "pip", "install", "--editable", str(root) + profile],
+                [
+                    str(python),
+                    "-m",
+                    "pip",
+                    "install",
+                    "--force-reinstall",
+                    "--editable",
+                    str(root) + profile,
+                ],
                 stdout=stream,
                 stderr=subprocess.STDOUT,
                 env={**os.environ, "PIP_CACHE_DIR": str(cache / "pip-cache")},

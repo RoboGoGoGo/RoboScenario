@@ -97,3 +97,28 @@ def test_background_stop_does_not_signal_an_unrelated_process(tmp_path, monkeypa
     )
     with pytest.raises(ValueError, match="No matching managed server"):
         stop_background(port=port, workspace=tmp_path)
+
+
+def test_managed_environment_refreshes_once_per_pin_change(tmp_path, monkeypatch):
+    import runpy
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    launch = runpy.run_path(str(Path(__file__).parents[1] / "scripts/launch.py"))
+    interpreter = launch["interpreter"]
+    project = tmp_path / "pyproject.toml"
+    python = tmp_path / "runs/launcher/assets/bin/python"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    installs = []
+
+    def install(command, **options):
+        installs.append(command)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", install)
+    for revision in ("a", "a", "b", "b"):
+        project.write_text(f'assets = ["roboassets @ git+https://example.org/assets@{revision}"]')
+        assert interpreter(tmp_path, "room") == str(python)
+    assert len(installs) == 2
+    assert all("--force-reinstall" in cmd and cmd[-1].endswith("[assets]") for cmd in installs)
