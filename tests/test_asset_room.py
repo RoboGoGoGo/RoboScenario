@@ -164,3 +164,32 @@ def test_size_transfer_and_hinged_chest():
     assert lid.success(world)
     world.reset()
     assert not lid.success(world)
+
+
+def test_nearby_compound_pin_and_paired_drive():
+    import roboassets as ra
+
+    room = generate(
+        42,
+        count=3,
+        item_kinds=("fork_pin",),
+        fixtures={"store": ra.load("parallel_gripper", fidelity="L2")},
+        detail_near=("item_0", 0.20),
+    )
+    assert [p.asset.compound for p in room.objects] == [True, False, False]
+    world = room.world()
+    position = world.key("item_0.body", "position")
+    start = world.observe()[position].copy()
+    lift = next(t for t in room.tasks if t.name == "lift_item_0")
+    assert lift.goal == pytest.approx(start[2] + 0.10)
+    state = world.step({world.key("store.left", "effort"): 1.0}, steps=30)
+    assert state[world.key("store.right", "q")] > 0
+    assert state[world.key("store.right", "q")] == pytest.approx(
+        state[world.key("store.left", "q")]
+    )
+    np.testing.assert_allclose(state[position], start, atol=5e-4)
+    world.reset()
+    assert world.observe()[world.key("store.right", "q")] == 0
+    for item in (ra.load("fork_pin"), "fruit"):
+        scene = generate(2, count=1, item_kinds=(item,), detail_near=("item_0", 1))
+        assert scene.objects[0].asset.fidelity == "L0"

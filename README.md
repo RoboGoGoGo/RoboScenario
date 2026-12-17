@@ -128,7 +128,26 @@ state = world.step(steps=2)
 print(state[world.key("cold.inside", "temperature")])
 ```
 
-`detail_near` selects cylindrical items by distance in metres from a named item's initial placement. The selected cup has an open interior. Distant items retain fast proxies. Selection happens once when building the room, so contact geometry and center of mass stay fixed throughout an episode. Lift thresholds use the actual initial center of mass. Pass a free `ra.Asset` in `item_kinds` to preserve a specific L0 or L1 model, including fitted mass and friction. Use the dedicated RoboAssets solvers for L3 materials.
+`detail_near` selects eligible cylindrical and multi-part box items by distance in metres from a named item's initial placement. The selected cup has an open interior. Distant items retain fast proxies. Selection happens once when building the room, so contact geometry and center of mass stay fixed throughout an episode. Lift thresholds use the actual initial center of mass. Pass a free `ra.Asset` in `item_kinds` to preserve a specific L0 or L1 model, including fitted mass and friction. Use the dedicated RoboAssets solvers for L3 materials.
+
+For a gripper task, enable the paired drive on a wall fixture and give only the nearest fork pin detailed contact. Driving one jaw moves both. The other two pins keep their single collision proxies.
+
+```python
+import roboassets as ra
+from roboscenario.asset_room import generate
+
+room = generate(
+    42, count=3, item_kinds=("fork_pin",),
+    fixtures={"store": ra.load("parallel_gripper", fidelity="L2")},
+    detail_near=("item_0", 0.20),
+)
+assert [p.asset.compound for p in room.objects] == [True, False, False]
+world = room.world()
+state = world.step({world.key("store.left", "effort"): 1.0}, steps=30)
+print(state[world.key("store.right", "q")])
+```
+
+The fixture starts by the wall and the pins start on the table. Moving a pin into the jaws requires a separate controller. Browse [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets#explore-300-new-task-objects) for other tools, latches, valves and switches.
 
 ## Generate robot tasks
 

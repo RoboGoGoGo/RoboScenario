@@ -128,7 +128,7 @@ def generate(
 
     The fixed slot spacing and table grid constrain dimensions. Oversized
     objects and blocked joint travel are rejected during layout validation.
-    Pass detail_near=(item_name, radius_m) for local cylindrical collision
+    Pass detail_near=(item_name, radius_m) for local radial or compound contact
     detail at creation. Explicit assets retain their selected representation.
     """
     if (
@@ -204,7 +204,7 @@ def generate(
                 if item_kinds is None
                 else ra.load(kind)
             )
-            if len(next(p for p in asset.parts if p.collision).size) == 2:
+            if detail_near is not None and asset.supports_detail:
                 eligible.add(n)
         items.append(
             table.on("top", f"item_{n}", asset, offset=(x, y), yaw=float(rng.uniform(-0.15, 0.15)))
