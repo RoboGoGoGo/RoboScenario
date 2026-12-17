@@ -1,8 +1,9 @@
-"""Seeded metric rooms assembled from RoboAssets. The scene owns layout and tasks."""
+"""Generate tasks for furnished RoboAssets environments and seeded storage rooms."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from itertools import combinations
+from math import isfinite
 
 import numpy as np
 import roboassets as ra
@@ -17,6 +18,7 @@ class Task:
     field: str
     goal: float
     description: str
+    unit: str | None = None
 
     def success(self, world):
         state = world.observe()
@@ -30,8 +32,119 @@ def _overlap(a, b):
     return bool(np.all(np.minimum(a[1], b[1]) - np.maximum(a[0], b[0]) > 1e-7))
 
 
+def _joint_task(place, joint, verb):
+    return Task(
+        f"{verb}_{place.name}_{joint.name}",
+        f"{place.name}.{joint.name}",
+        "q",
+        joint.travel * 0.8,
+        f"{verb.capitalize()} {place.name} {joint.name} to at least 80% of its travel",
+        "m" if joint.pivot is None else "rad",
+    )
+
+
+def _lift_task(obj):
+    local, _ = body_frame(obj.asset)
+    return Task(
+        f"lift_{obj.name}",
+        f"{obj.name}.body",
+        "position",
+        float((obj.root @ local)[2, 3]) + 0.10,
+        f"Raise {obj.name} by at least 10 cm",
+        "m",
+    )
+
+
+class _RoomViews:
+    def interaction_points(self, world=None):
+        """Return named world-space positions in metres for annotated assets."""
+        return {
+            f"{p.name}.{key}": point
+            for p in self.places
+            if p.asset.sites
+            for key, point in p.interaction_points(world).items()
+        }
+
+    def visuals(self, **options):
+        """Forward print, skin and background options to RoboAssets."""
+        import robographics as rg
+
+        if "light" not in options:
+            options["light"] = rg.Light((-0.25, -0.45, 1), (0, 0, 0.65), 3.6, 3.1)
+        return ra.Visuals(self.places, **options)
+
+
 @dataclass(frozen=True)
-class Room:
+class FurnishedRoom(_RoomViews):
+    """A catalog layout with candidate goals. Keep all placements in the simulation."""
+
+    name: str
+    places: tuple[ra.Place, ...]
+    tasks: tuple[Task, ...]
+
+    def world(self, *, dt=0.002, **options):
+        return ra.make_world(self.places, dt=dt, **options)
+
+    def probe(self, component, *, effort, steps=150):
+        """Compare a direct joint effort to zero effort from the same physical state."""
+        task = next((t for t in self.tasks if t.component == component and t.field == "q"), None)
+        if task is None:
+            raise ValueError(f"Expected a joint component in {self.name}, got {component!r}")
+        if (
+            isinstance(effort, bool)
+            or not isfinite(effort)
+            or effort <= 0
+            or type(steps) is not int
+            or steps < 1
+        ):
+            raise ValueError("Expected a positive finite effort and positive step count")
+        world = self.world(iterations=12)
+        position = world.key(component, "q")
+        action = world.key(component, "effort")
+        start = world.state_dict()
+        rest = world.step({action: 0.0}, steps=steps)[position]
+        world.reset()
+        if world.state_dict() != start:
+            raise ValueError("Probe reset did not restore the starting state")
+        driven = world.step({action: effort}, steps=steps)[position]
+        return {
+            "environment": self.name,
+            "method": "direct_joint_effort",
+            "model": world.model_id,
+            "task": asdict(task),
+            "dt": world.dt,
+            "steps": steps,
+            "effort": effort,
+            "effort_unit": "N" if task.unit == "m" else "N m",
+            "initial_q": start["state"][position],
+            "rest_q": rest,
+            "driven_q": driven,
+            "passed": rest < task.goal and task.success(world),
+        }
+
+
+def from_environment(name, *, payload_kg=None, center=(0, 0, 0), yaw=0.0):
+    """Use a furnished RoboAssets layout. Lift candidates require a payload limit."""
+    if name not in ra.ENVIRONMENTS:
+        raise ValueError(f"Unknown RoboAssets environment {name!r}")
+    if payload_kg is not None and (
+        isinstance(payload_kg, bool) or not isfinite(payload_kg) or payload_kg <= 0
+    ):
+        raise ValueError("Expected a positive finite payload in kg")
+    places = ra.place_environment(name, center, yaw=yaw)
+    tasks = []
+    for place in places:
+        tasks.extend(_joint_task(place, joint, "move") for joint in place.asset.joints)
+        if place.asset.movable and payload_kg is not None:
+            # RoboAssets gives a free body one collision proxy carrying its mass.
+            mass = next(part.mass for part in place.asset.parts if part.collision)
+            if mass <= payload_kg:
+                tasks.append(_lift_task(place))
+    return FurnishedRoom(name, places, tuple(tasks))
+
+
+@dataclass(frozen=True)
+class Room(_RoomViews):
     seed: int
     width: float
     depth: float
@@ -82,24 +195,6 @@ class Room:
     def world(self, **options):
         self.validate()
         return ra.make_world(self.places, **options)
-
-    def interaction_points(self, world=None):
-        """Return named world-space positions in metres for annotated assets."""
-        return {
-            f"{p.name}.{key}": point
-            for p in self.places
-            if p.asset.sites
-            for key, point in p.interaction_points(world).items()
-        }
-
-    def visuals(self, **options):
-        """Forward print, skin and background options to RoboAssets."""
-
-        import robographics as rg
-
-        if "light" not in options:
-            options["light"] = rg.Light((-0.25, -0.45, 1), (0, 0, 0.65), 3.6, 3.1)
-        return ra.Visuals(self.places, **options)
 
 
 def _architecture(w, d):
@@ -233,29 +328,8 @@ def generate(
             obj = items[i]
             if np.linalg.norm(np.subtract(obj.center, target.center)) <= radius:
                 items[i] = replace(obj, asset=detailed(obj.asset))
-    tasks = []
-    for p in furniture:
-        for j in p.asset.joints:
-            tasks.append(
-                Task(
-                    f"open_{p.name}_{j.name}",
-                    f"{p.name}.{j.name}",
-                    "q",
-                    j.travel * 0.8,
-                    f"Open {p.name} {j.name} to at least 80% of its travel",
-                )
-            )
-    for obj in items:
-        local, _ = body_frame(obj.asset)
-        tasks.append(
-            Task(
-                f"lift_{obj.name}",
-                f"{obj.name}.body",
-                "position",
-                float((obj.root @ local)[2, 3]) + 0.10,
-                f"Raise {obj.name} by at least 10 cm",
-            )
-        )
+    tasks = [_joint_task(p, j, "open") for p in furniture for j in p.asset.joints]
+    tasks.extend(_lift_task(obj) for obj in items)
     room = Room(
         seed,
         width,

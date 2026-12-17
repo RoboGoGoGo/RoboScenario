@@ -94,6 +94,12 @@ def main(argv=None):
         "resolve", help="Resolve a component composition without starting a simulator"
     )
     resolve.add_argument("config", type=Path)
+    room = sub.add_parser("room", help="List RoboAssets layouts or inspect their task candidates")
+    room.add_argument("environment", nargs="?", help="RoboAssets layout ID")
+    room.add_argument("--payload-kg", type=float, help="Include lift goals up to this payload")
+    room.add_argument("--probe", metavar="COMPONENT", help="Test a joint with direct effort")
+    room.add_argument("--effort", type=float, help="Force in N or hinge torque in N m for --probe")
+    room.add_argument("--steps", type=int, help="Physics steps per probe condition (default 150)")
     scene = sub.add_parser("scene", help="Inspect or export a native room without running physics")
     scene.add_argument("room", choices=("living-room", "bedroom", "laundry"))
     scene.add_argument("--assets", choices=("authored", "scanned"), help=argparse.SUPPRESS)
@@ -210,6 +216,36 @@ def main(argv=None):
                 result["components"] = [
                     row for row in result["components"] if row["component"]["kind"] == args.kind
                 ]
+        elif args.command == "room":
+            from dataclasses import asdict
+
+            import roboassets as ra
+
+            from .asset_room import from_environment
+
+            if not hasattr(ra, "ENVIRONMENTS"):
+                raise ValueError("Update RoboAssets with pip install -U '.[assets]'")
+            if args.probe is None and (args.effort is not None or args.steps is not None):
+                raise ValueError("--effort and --steps require --probe")
+            if args.environment is None:
+                if args.probe is not None or args.payload_kg is not None:
+                    raise ValueError("Choose a RoboAssets environment first")
+                result = {"environments": ra.ENVIRONMENTS}
+            else:
+                layout = from_environment(args.environment, payload_kg=args.payload_kg)
+                if args.probe is not None:
+                    if args.effort is None:
+                        raise ValueError("Specify --effort for a joint probe")
+                    result = layout.probe(
+                        args.probe, effort=args.effort, steps=150 if args.steps is None else args.steps
+                    )
+                else:
+                    result = {
+                        "environment": layout.name,
+                        "placements": len(layout.places),
+                        "payload_kg": args.payload_kg,
+                        "candidates": [asdict(task) for task in layout.tasks],
+                    }
         elif args.command == "scene":
             from .bedroom_current_materials import resolve_domestic as resolve_room
             from .bedroom_current_materials import scene_summary
@@ -353,6 +389,9 @@ def main(argv=None):
         print(json.dumps(result, indent=2, allow_nan=False))
         return 0
     except ModuleNotFoundError as error:
+        if error.name == "roboassets":
+            print("Install the optional room tools with pip install '.[assets]'", file=sys.stderr)
+            return 2
         if error.name.split(".")[0] not in ("robogogogo", "robogogogo_sdk", "fastapi", "uvicorn", "PIL"):
             raise
         print("This command uses the optional app integration. Install '.[app]' from the checkout "

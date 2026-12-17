@@ -29,7 +29,7 @@ how far. An **episode** records one attempt at that task.
 
 | Step | What RoboScenario does | Example |
 | --- | --- | --- |
-| Build the scene | Place objects and check clearance and support | [Generate a storage room](#generate-a-storage-room) with a three-drawer cabinet |
+| Build the scene | Reuse a furnished layout or place objects and check support | [Load an apartment](#use-a-furnished-room) or [generate a storage room](#generate-a-storage-room) |
 | Define the task | Give a specific part a named goal and a measurable success rule | `open_bank_drawer_1` passes at 80% of that drawer's travel |
 | Set up attempts | Choose a supported robot, controller and camera, then restore the starting state for each command | Ask the [Panda](#one-layout-six-attempts) to move red to blue, move green to orange or keep still |
 | Record and score | Save observations and actions. Check the physical outcome independently of the controller | A weak grip leaves the package on the table. Keep the failure for diagnosis |
@@ -50,13 +50,56 @@ skills. See the [mission](MISSION.md) and [roadmap](docs/roadmap.md).
 | Goal | Starting point | Requirements |
 | --- | --- | --- |
 | Compare actions in many small scenes | Push a ball or operate a powered tap | Python 3.11 or 3.12, Git and a CPU |
+| Inspect tasks in an existing room | [Check a drawer in a furnished apartment](#use-a-furnished-room) | `assets` extra and a CPU |
 | Collect matched RGB, depth, joint and contact trajectories | Panda package transfers | `panda` extra, CPU and built-in robot |
 | Change the geometry or grasp strategy | Mug and drawer experiments | `panda` extra and local LIBERO assets |
 | Generate and score candidate exercises | USD laundry curriculum | OpenUSD, NumPy and a prepared stage |
 | Explore a household room interactively | Isaac Sim and WebRTC | Prepared USD assets and a compatible GPU host |
 
-The first two routes work headlessly without a graphics driver, Isaac
-Sim, room downloads or a trained model.
+The first three routes run on a CPU without a graphics driver, an external
+simulator, room downloads or a trained model.
+
+## Use a furnished room
+
+RoboAssets supplies the default layout. RoboScenario keeps every placement
+and proposes tasks for individual instances. List the layouts, inspect a
+room and test one drawer from a checkout.
+
+```sh
+python -m pip install -e '.[assets]'
+roboscenario room
+roboscenario room studio_apartment --payload-kg 0.5
+roboscenario room studio_apartment --probe night_drawers.drawer_0_1 --effort 20
+roboscenario room studio_lounge --probe low_credenza.drawer_0_1 --effort 20
+```
+
+By default, each joint gets a goal of 80% travel. A payload limit adds
+10 cm lift goals for free objects within the limit. For the apartment,
+0.5 kg adds the television remote alongside two drawers and a door.
+The heavier furniture stays in the simulation. A mass check alone cannot
+tell whether a robot can reach or grasp an object.
+
+The probe runs 150 steps at 2 ms with zero effort, resets the world,
+checks the full starting state and repeats with the requested joint
+effort. Use newtons for slides and newton metres for hinges.
+
+| Drawer | Rest | With 20 N | Required travel | Result |
+| --- | ---: | ---: | ---: | --- |
+| Apartment nightstand | 0 mm | 283.5 mm | 226.8 mm | Pass |
+| Lounge credenza | 0 mm | 90.0 mm | 252.0 mm | Fail |
+
+These measurements test direct joint motion in the furnished scene.
+They count as diagnostics only. A robot demonstration requires a controller
+to achieve the goal through contact.
+
+```python
+from roboscenario.asset_room import from_environment
+
+room = from_environment("studio_apartment", payload_kg=0.5)
+world = room.world()
+for task in room.tasks:
+    print(task.component, task.description, task.success(world))
+```
 
 ## Generate a storage room
 
