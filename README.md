@@ -71,7 +71,8 @@ make setup
 make run
 ```
 
-Open [the local viewer](http://127.0.0.1:8766/) to try the drawer task.
+Open [the local viewer](http://127.0.0.1:8766/) or
+[localhost:8766](http://localhost:8766/) to try the drawer task.
 Change the controls and [record a replay](#collect-a-3d-viewer-run).
 Use `make run ARGS=--no-browser` on a headless host, `make foreground`
 for terminal logs and `make stop` for the background viewer.

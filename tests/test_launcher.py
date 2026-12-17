@@ -19,6 +19,7 @@ def test_cli_setup_does_not_start_server_or_create_workspace(tmp_path, capsys):
 
 
 def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
+    from http.client import HTTPConnection
     from urllib.request import Request, urlopen
 
     from roboscenario.viewer import running_app
@@ -59,6 +60,32 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         )
         with urlopen(request, timeout=10) as response:
             assert len(json.load(response)["frames"]) > 1
+
+        def local_request(path, host, origin=None):
+            conn = HTTPConnection("127.0.0.1", port, timeout=10)
+            try:
+                headers = {"Host": host}
+                if origin:
+                    headers.update({"Origin": origin, "Content-Type": "application/json"})
+                    conn.request("POST", path, b'{"name":"drawer"}', headers)
+                else:
+                    conn.request("GET", path, headers=headers)
+                response = conn.getresponse()
+                return response.status, response.read()
+            finally:
+                conn.close()
+
+        alias = f"localhost:{port}"
+        for route in ("/", "/?scene=drawer", "/api/app"):
+            assert local_request(route, alias)[0] == 200
+        assert local_request("/favicon.ico", alias)[0] == 204
+        status, body = local_request("/run", alias, f"http://{alias}")
+        assert status == 200 and len(json.loads(body)["frames"]) > 1
+        assert local_request("/run", alias, url)[0] == 403
+        assert local_request("/run", alias, "https://example.org")[0] == 403
+        assert local_request("/", f"localhost:{port + 1}")[0] == 404
+        assert local_request("/", f"example.org:{port}")[0] == 404
+        assert local_request("/missing", alias)[0] == 404
 
         reused = call("--background")
         assert reused.returncode == 0 and "already running" in reused.stdout
