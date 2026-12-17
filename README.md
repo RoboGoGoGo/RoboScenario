@@ -226,6 +226,22 @@ The loaded café task adds four independent rigid bodies. Two approaches
 start from the same full payload state, reach the same dock and peak at
 0.871 m/s. One brakes for a second and the other brakes for 60 ms.
 
+```sh
+./roboscenario mobile collect runs/cafe --room robot_cafe --tray-hz 100
+./roboscenario mobile replay runs/cafe
+```
+
+This records a gentle approach, a 10 cm standoff, a stationary trial
+and an abrupt approach. All four should pass alignment. The last should
+fail with `unstable_payload`. The four trials share one room and one
+initial physics state. The CLI accepts `--tray-hz 100` or `--tray-hz 200`.
+For supplied wheel sequences, finish at rest and allow time to settle.
+
+The `payload` record in each attempt stores the initial checkpoint and
+base accelerations. Each item has a position, rotation and velocity at
+the start and after every step. Per-step vertical support impulses are
+in N·s. Replay compares every sample on the same numerical runtime.
+
 ```python
 from roboscenario.asset_room import from_environment
 from roboscenario.mobile import lanes

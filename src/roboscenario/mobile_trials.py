@@ -55,7 +55,7 @@ def _actors(lane):
     }
 
 
-def _record(*, room, robot, steps, goal, actions, archive):
+def _record(*, room, robot, steps, goal, actions, archive, tray_hz):
     from .mobile import GOALS, TOLERANCE_M
 
     if (actions is None) != (goal is None):
@@ -64,25 +64,37 @@ def _record(*, room, robot, steps, goal, actions, archive):
         raise ValueError("Choose --room and --robot for supplied actions")
     attempts, starts = [], {}
     for lane in _lanes(room, robot, archive):
+        experiment = lane
+        if tray_hz is not None:
+            from .tray import TrayExperiment
+
+            if not lane.cargo:
+                continue
+            experiment = TrayExperiment(lane, hz=tray_hz)
         start = _start(lane.room)
         key = sha256(_encode(start)).hexdigest()
         starts[key] = start
-        if actions is None:
+        if actions is not None:
+            runs = [(goal, "supplied", actions)]
+        elif tray_hz is not None:
+            runs = [(g, "reference", experiment.script(g)) for g in GOALS]
+            runs.append(("dock", "abrupt", experiment.script("dock", abrupt=True)))
+        else:
             runs = [(g, "reference", lane.script(g, steps=steps)) for g in GOALS]
             # An independent docking attempt whose wheel travel is 5 cm short.
             short = lane.script("dock", steps=steps) * (1 - 0.05 / lane.distance_m)
             runs.append(("dock", "short", short))
-        else:
-            runs = [(goal, "supplied", actions)]
         for command, controller, controls in runs:
             attempts.append(
                 {
                     **_actors(lane),
                     "start_sha256": key,
                     "controller": controller,
-                    **lane.execute(command, controls),
+                    **experiment.execute(command, controls),
                 }
             )
+    if not attempts:
+        raise ValueError("Choose a robot carrying independent cargo for --tray-hz")
     passed = sum(a["passed"] for a in attempts)
     data = _encode({"starts": starts, "attempts": attempts})
     manifest = {
@@ -101,16 +113,42 @@ def _record(*, room, robot, steps, goal, actions, archive):
         "failed": len(attempts) - passed,
         "attempts_sha256": sha256(data).hexdigest(),
     }
+    if tray_hz is not None:
+        manifest.update(
+            tray_hz=tray_hz,
+            payload_motion="robophysics_translating_frame",
+            payload_results=[
+                {
+                    "robot": a["robot"],
+                    "goal": a["goal"],
+                    "controller": a["controller"],
+                    "peak_shift_m": max(s["peak_shift_m"] for s in a["payload"]["items"].values()),
+                    "alignment_passed": a["alignment_passed"],
+                    "failure": a["failure"],
+                }
+                for a in attempts
+            ],
+        )
     return manifest, data
 
 
-def collect(path, *, room=None, robot=None, steps=80, goal=None, actions=None, archive=None):
+def collect(
+    path, *, room=None, robot=None, steps=None, goal=None, actions=None, archive=None, tray_hz=None
+):
     """Write complete trials once. Invalid setups and malformed actions raise before recording."""
     path = Path(path)
     if path.exists():
         raise FileExistsError(f"Choose a fresh recording directory: {path}")
+    if steps is not None and (tray_hz is not None or actions is not None):
+        raise ValueError("--steps only applies to scripted kinematic trials")
     manifest, data = _record(
-        room=room, robot=robot, steps=steps, goal=goal, actions=actions, archive=archive
+        room=room,
+        robot=robot,
+        steps=80 if steps is None else steps,
+        goal=goal,
+        actions=actions,
+        archive=archive,
+        tray_hz=tray_hz,
     )
     path.mkdir(parents=True, exist_ok=False)
     (path / "attempts.json").write_bytes(data)
@@ -142,6 +180,7 @@ def replay(path, *, archive=None):
             goal=info["goal"],
             actions=actions,
             archive=archive,
+            tray_hz=info.get("tray_hz"),
         )
     except (KeyError, TypeError, IndexError) as exc:
         raise ValueError("Invalid mobile recording") from exc
@@ -164,9 +203,15 @@ def main(argv=None):
     for cmd in (show, run, check):
         cmd.add_argument("--archive", type=Path, help="Local RoboAssets environments.zip")
     controls = run.add_mutually_exclusive_group()
-    controls.add_argument("--steps", type=int, default=80, help="Increments per scripted attempt")
+    controls.add_argument("--steps", type=int, help="Increments per kinematic attempt (default 80)")
     controls.add_argument("--actions", type=Path, help="JSON list of [left, right] wheel radians")
     run.add_argument("--goal", choices=("dock", "wait", "hold"), help="Goal for supplied actions")
+    run.add_argument(
+        "--tray-hz",
+        type=int,
+        choices=(100, 200),
+        help="Simulate independent tray items at this frequency",
+    )
     args = parser.parse_args(argv)
     try:
         if args.command == "list":
@@ -183,13 +228,14 @@ def main(argv=None):
                 goal=args.goal,
                 actions=actions,
                 archive=args.archive,
+                tray_hz=args.tray_hz,
             )
         else:
             result = {**replay(args.path, archive=args.archive), "verified": True}
     except ImportError as exc:
         print(f"Install the room tools with pip install '.[assets]'. {exc}", file=sys.stderr)
         return 2
-    except (OSError, ValueError, TypeError, KeyError, OverflowError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, ArithmeticError, RuntimeError) as exc:
         print(f"roboscenario mobile: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, indent=2, allow_nan=False))

@@ -128,3 +128,47 @@ def test_replay_of_native_archive_checks_every_placed_model_and_pose(tmp_path):
     export()
     with pytest.raises(ValueError, match="mismatch"):
         replay(batch, archive=path)
+
+
+def test_loaded_cafe_replays_physics_and_failures(tmp_path, capsys):
+    out = tmp_path / "cafe"
+    assert main(["mobile", "collect", str(out), "--room", "robot_cafe", "--tray-hz", "100"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["tray_hz"] == 100 and report["steps"] == 430
+    assert report["passed"] == 3 and report["failed"] == 1
+    assert report["payload_results"][-1]["failure"] == "unstable_payload"
+    assert all(result["alignment_passed"] for result in report["payload_results"])
+    assert replay(out) == report
+    assert (
+        main(
+            [
+                "mobile",
+                "collect",
+                str(tmp_path / "bad"),
+                "--room",
+                "vacuum_apartment",
+                "--tray-hz",
+                "100",
+            ]
+        )
+        == 2
+    )
+    assert not (tmp_path / "bad").exists()
+
+
+def test_supplied_rest_sequence_replays_without_the_controller(tmp_path):
+    out = tmp_path / "hold"
+    controls = [[0.0, 0.0]] * 10
+    report = collect(
+        out,
+        room="robot_cafe",
+        robot="tray_service_robot",
+        tray_hz=100,
+        goal="hold",
+        actions=controls,
+    )
+    assert report["passed"] == 1 and report["steps"] == 10
+    assert report["privileged_controller"] is None
+    assert replay(out) == report
+    with pytest.raises(ValueError, match="steps"):
+        collect(tmp_path / "bad", tray_hz=200, steps=10)
