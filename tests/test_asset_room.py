@@ -139,3 +139,28 @@ def test_explicit_models_and_bad_detail_options():
     for model in (ra.load("napkin", fidelity="L3"), ra.load("oven")):
         with pytest.raises(ValueError, match="item kinds"):
             generate(6, item_kinds=(model,))
+
+
+def test_size_transfer_and_hinged_chest():
+    import roboassets as ra
+
+    capacities = []
+    centers = []
+    for entry in ra.search("salad_bowl", family="mixing_bowls"):
+        room = generate(
+            42,
+            count=1,
+            item_kinds=(entry.name,),
+            fixtures={"store": "toy_chest_420mm"},
+            detail_near=("item_0", 0.2),
+        )
+        centers.append(room.objects[0].center)
+        capacities.append(room.objects[0].asset.radial.capacity)
+    assert len(capacities) == 5 and min(np.diff(capacities)) > 0
+    np.testing.assert_allclose(np.ptp(centers, axis=0), 0, atol=1e-12)
+    world = room.world()
+    lid = next(task for task in room.tasks if task.component == "store.open")
+    world.step({world.key("store.open", "effort"): 12.0}, steps=60)
+    assert lid.success(world)
+    world.reset()
+    assert not lid.success(world)

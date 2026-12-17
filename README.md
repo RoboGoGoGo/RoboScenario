@@ -94,6 +94,23 @@ assert any(t.component == "store.door_1" for t in room.tasks)
 
 Wall slots are `cold`, `bank`, `store`, `trays`, `linen` and `pantry`. A custom fixture can also be an `ra.assemble(...)` result. The generator retains the seed and checks each fixture's swept bounds. Oversized assets can exceed the wall spacing or overlap on the table grid. The default room keeps its original object pool and eleven joints.
 
+### Vary one product across sizes
+
+The optional `assets` install includes 2,521 catalog entries. To test size transfer, keep the seed and placement fixed and change the object in the same table slot. Each size has its own geometry and mass. The generator checks the selected size against the available space.
+
+```python
+import roboassets as ra
+from roboscenario.asset_room import generate
+
+for entry in ra.search("salad_bowl", family="mixing_bowls"):
+    room = generate(
+        42, count=1, item_kinds=(entry.name,),
+        fixtures={"store": "toy_chest_420mm"},
+        detail_near=("item_0", 0.20),
+    )
+    print(entry.name, room.objects[0].asset.radial.capacity * 1e6, "mL")
+```
+
 ### Choose detail around a manipulation target
 
 ```python
