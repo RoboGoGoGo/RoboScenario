@@ -226,3 +226,24 @@ def test_selective_camera_detail():
     assert "item_0.print.label" in view.markings
     assert "item_1.print.label" not in view.markings
     assert not room.visuals(label_resolution=0).markings
+
+
+def test_component_transfer_and_moving_storage_site():
+    import roboassets as ra
+
+    spans = []
+    for grip in ("palm", "tee", "loop", "raised"):
+        tool = ra.load("dough_scraper_" + grip, fidelity="L1")
+        room = generate(42, count=1, item_kinds=(tool,), fixtures={"store": "cutlery_feet_pullout"})
+        world = room.world()
+        before = room.interaction_points(world)
+        world.step({world.key("store.drawer", "effort"): 18}, steps=160)
+        points = room.interaction_points(world)
+        np.testing.assert_allclose(
+            points["store.floor"] - before["store.floor"], [0, -0.208, 0], atol=1e-7
+        )
+        span = np.linalg.norm(points["item_0.grip"] - points["item_0.tip"])
+        assert span == pytest.approx(np.linalg.norm(before["item_0.grip"] - before["item_0.tip"]))
+        spans.append(span)
+        assert next(t for t in room.tasks if t.component == "store.drawer").success(world)
+    assert np.ptp(spans) > 0.02

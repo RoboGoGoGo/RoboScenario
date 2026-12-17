@@ -120,9 +120,28 @@ view.update(world)
 
 Use `view.annotations(frame)` to read visible print regions. Match the returned `instance` to pixels in the mask. An annotation gives the source text of a visible panel even if some letters are occluded. The world positions from `room.interaction_points(world)` include hidden sites and use metres. Background objects keep their physics. Set `label_resolution=0` to omit all printing.
 
+### Test a different grip in the same scene
+
+Keep the blade fixed and change the grip. The drawer target follows the moving tray. Use explicit L1 models to keep compound contact on the tool. Check larger combinations against the available placement space.
+
+```python
+import roboassets as ra
+from roboscenario.asset_room import generate
+
+for grip in ("palm", "tee", "loop", "raised"):
+    tool = ra.load("dough_scraper_" + grip, fidelity="L1")
+    room = generate(42, count=1, item_kinds=(tool,), fixtures={"store": "cutlery_feet_pullout"})
+    world = room.world()
+    world.step({world.key("store.drawer", "effort"): 18}, steps=160)
+    points = room.interaction_points(world)
+    print(grip, points["item_0.grip"], points["item_0.tip"], points["store.floor"])
+```
+
+`ra.designs(component="dough_scraper")` lists all compatible grips. See the [illustrated component catalog](https://github.com/RoboGoGoGo/RoboAssets#swap-a-grip-while-keeping-the-same-working-end).
+
 ### Vary one product across sizes
 
-The optional `assets` install includes 2,821 catalog presets from 1,061 design definitions. To test size transfer, keep the seed and placement fixed and change the object in the same table slot. Each size has its own geometry and mass. The generator checks the selected size against the available space.
+The optional `assets` install includes 5,461 catalog presets from 1,061 base definitions and 2,640 modular assemblies. To test size transfer, keep the seed and placement fixed and change the object in the same table slot. Each size has its own geometry and mass. The generator checks the selected size against the available space.
 
 ```python
 import roboassets as ra
