@@ -53,11 +53,12 @@ skills. See the [mission](MISSION.md) and [roadmap](docs/roadmap.md).
 | Inspect tasks in an existing room | [Check a drawer in a furnished apartment](#use-a-furnished-room) | `assets` extra and a CPU |
 | Compare mobile robot commands | [Dock, wait or keep still](#compare-mobile-robot-commands) | `assets` extra and a CPU |
 | Check how braking affects a load | [Run the café experiment](#check-whether-the-café-load-shifts) | `assets` extra and a CPU |
+| Transfer an object with an imported arm | [Move a relay with the SCARA](#transfer-relays-with-the-scara) | `assets` extra and a CPU |
 | Collect matched RGB, depth, joint and contact trajectories | Panda package transfers | `panda` extra, CPU and built-in robot |
 | Change the geometry or grasp strategy | Mug and drawer experiments | `panda` extra and local LIBERO assets |
 | Generate and score candidate exercises | USD laundry curriculum | OpenUSD, NumPy and a prepared stage |
 
-The first five routes run on a CPU without a graphics driver, an external
+The first six routes run on a CPU without a graphics driver, an external
 simulator, room downloads or a trained model.
 
 ## Start the local viewer
@@ -181,6 +182,38 @@ This loads fixed-base joint dynamics. Contact geometry depends on the task.
 for the two parallel-jaw arms. It leaves the other links out of collision
 detection. The gantry has a suction tool and requires a different contact
 model.
+
+## Transfer relays with the SCARA
+
+RoboAssets supplies the SCARA, a work table and two 46 g relays. RoboScenario
+mounts the base on the tabletop and defines two target regions in metres.
+Each trial resets to the same full state. Select either relay and either
+destination, or ask the arm to hold still.
+
+```python
+from roboscenario.scara import RelayBench
+
+bench = RelayBench()
+print(bench.targets)
+result, trace = bench.execute("right-left")
+print(result)
+weak, _ = bench.execute("right-left", grip_n=0.05)
+print(weak)
+assert bench.execute("hold")[0]["passed"]
+```
+
+The scripted controller uses known poses, joint state and inverse dynamics.
+It applies six joint efforts at 250 Hz. RoboPhysics solves the arm and
+both free bodies together. The contact model samples the finger pads and
+table. Other links and self-collisions are outside this test.
+
+A transfer needs at least 100 ms of two-sided grip while the requested
+relay is 80 mm above its start. The other relay must stay within 2 mm of
+its start with no appreciable rotation. In the final 100 ms the selected
+relay must rest on the table within 15 mm of its target, clear of the
+gripper. The hold check covers the entire trajectory. Use
+`bench.execute("right-left", efforts=trace["effort"])` to supply the
+1,325 joint effort vectors directly.
 
 ## Compare mobile robot commands
 
