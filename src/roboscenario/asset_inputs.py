@@ -11,10 +11,10 @@ import roboassets as ra
 from roboassets.flooring import FLOORS
 from roboassets.model import frame
 from roboassets.robot_rooms import APPROACHES, ROOMS
-from roboassets.robots import CLEANING, DOCKS, SERVICE, wheel_angles
+from roboassets.robots import DOCKS, ROBOT_MODELS, wheel_angles
 from roboassets.solids import detailed
 
-MOBILE_ROBOTS = {**SERVICE, **CLEANING}
+MOBILE_ROBOTS = {key: d for key, d in ROBOT_MODELS.items() if {"drive", "dock"} <= set(d.actions)}
 
 
 def _read(archive, path, limit):

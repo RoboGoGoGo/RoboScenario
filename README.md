@@ -161,6 +161,27 @@ Keep the supplied instance names when passing a modified assembly. They
 identify the robot, station and payload in the RoboAssets approach records.
 An imported robot still needs a compatible controller and an outcome check.
 
+### Mount an articulated arm
+
+Use the joint tree from RoboAssets for a `scara_pick_robot`,
+`six_axis_robot` or `cartesian_gantry_robot`. The importer loads its
+URDF in memory, including estimated inertias, position limits, speed limits
+and effort limits. The mounting position is in metres and yaw is in radians.
+
+```python
+from roboscenario.asset_arm import fixed_arm
+
+arm = fixed_arm("scara_pick_robot", center=(0, 0, 0.76))
+print(arm.physics.joint_names, arm.coordinates("pick"))
+print(arm.points("pick")["left_contact"])
+```
+
+This loads fixed-base joint dynamics. Contact geometry depends on the task.
+`arm.finger_contacts()` supplies four spherical contact samples per pad
+for the two parallel-jaw arms. It leaves the other links out of collision
+detection. The gantry has a suction tool and requires a different contact
+model.
+
 ## Compare mobile robot commands
 
 RoboScenario turns each RoboAssets robot and dock pair into three tasks.
