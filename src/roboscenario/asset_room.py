@@ -1,5 +1,6 @@
 """Seeded metric rooms assembled from RoboAssets. The scene owns layout and tasks."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from itertools import combinations
 
@@ -114,7 +115,7 @@ def _architecture(w, d):
 def generate(
     seed=0, *, width=5.0, depth=4.0, count=6, table_height=0.76, fixtures=None, item_kinds=None
 ):
-    """Build a seeded room. Override named wall slots with complete RoboAssets objects.
+    """Build a seeded room. Override named wall slots with RoboAssets objects or catalog IDs.
 
     The fixed slot spacing and table grid constrain dimensions. Oversized
     objects and blocked joint travel are rejected during layout validation.
@@ -147,6 +148,15 @@ def generate(
         ("pantry", ra.storage(height=1.82, finish=OAK)),
     ]
     if fixtures is not None:
+        if not isinstance(fixtures, Mapping):
+            raise ValueError("Expected a mapping from wall slots to fixtures")
+        try:
+            fixtures = {
+                slot: ra.load(value) if isinstance(value, str) else value
+                for slot, value in fixtures.items()
+            }
+        except KeyError as exc:
+            raise ValueError(f"Unknown fixture in catalog: {exc}") from exc
         unknown = set(fixtures) - {name for name, _ in modules}
         if unknown or any(
             not isinstance(asset, ra.Asset) or asset.movable for asset in fixtures.values()
@@ -169,7 +179,9 @@ def generate(
         x = (slot % 4 - 1.5) * 0.33 + rng.uniform(-0.025, 0.025)
         y = (slot // 4 - 0.5) * 0.33 + rng.uniform(-0.02, 0.02)
         kind = kinds[int(rng.integers(len(kinds)))]
-        asset = ra.item(kind, finish=(RED, IVORY, TEAL)[n % 3])
+        asset = (
+            ra.item(kind, finish=(RED, IVORY, TEAL)[n % 3]) if item_kinds is None else ra.load(kind)
+        )
         items.append(
             table.on("top", f"item_{n}", asset, offset=(x, y), yaw=float(rng.uniform(-0.15, 0.15)))
         )

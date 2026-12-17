@@ -79,6 +79,19 @@ world.step({world.key("store.right_door", "effort"): 12}, steps=160)
 assert next(t for t in room.tasks if t.component == "store.right_door").success(world)
 ```
 
+Use IDs from the [RoboAssets catalog](https://github.com/RoboGoGoGo/RoboAssets/blob/main/docs/catalog.md) directly. Explicit item pools use the catalog finishes. The default pool retains its original color variation.
+
+```python
+from roboscenario.asset_room import generate
+
+room = generate(
+    7,
+    fixtures={"store": "split_locker", "linen": "parts_drawers"},
+    item_kinds=("apple", "tea_tin", "honey_jar", "soup_bowl"),
+)
+assert any(t.component == "store.door_1" for t in room.tasks)
+```
+
 Wall slots are `cold`, `bank`, `store`, `trays`, `linen` and `pantry`. A custom fixture can also be an `ra.assemble(...)` result. The generator retains the seed and checks each fixture's swept bounds. Oversized assets can exceed the wall spacing or overlap on the table grid. The default room keeps its original object pool and eleven joints.
 
 ## Generate robot tasks

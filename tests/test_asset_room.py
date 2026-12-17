@@ -91,3 +91,19 @@ def test_reject_invalid_customizations():
             generate(item_kinds=pool)
     with pytest.raises(ValueError, match="clearance|bounds"):
         generate(fixtures={"store": ra.sideboard(width=1.24)})
+
+
+def test_named_catalog_room():
+    import roboassets as ra
+
+    pool = ("apple", "tea_tin", "honey_jar", "soup_bowl")
+    fixtures = {"store": "split_locker", "linen": "parts_drawers"}
+    room = generate(7, fixtures=fixtures, item_kinds=pool)
+    assert all(p.asset == ra.load(p.asset.name) for p in room.objects)
+    assert {p.name: p.asset.name for p in room.furniture if p.name in fixtures} == fixtures
+    world = room.world()
+    world.step({world.key("store.door_1", "effort"): 15}, steps=180)
+    assert [t.component for t in room.tasks if t.success(world)] == ["store.door_1"]
+    for invalid in ({"store": "pear"}, {"store": "not_in_catalog"}, ["store"]):
+        with pytest.raises(ValueError, match="fixture"):
+            generate(7, fixtures=invalid)
