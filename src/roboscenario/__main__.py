@@ -51,6 +51,7 @@ def main(argv=None):
     sub.add_parser("curriculum", help="Generate task candidates, score episodes and plan practice")
     room = sub.add_parser("room", help="List RoboAssets layouts or inspect their task candidates")
     room.add_argument("environment", nargs="?", help="RoboAssets layout ID")
+    room.add_argument("--archive", type=Path, help="Read a local RoboAssets environments.zip file")
     room.add_argument("--payload-kg", type=float, help="Include lift goals up to this payload")
     room.add_argument("--probe", metavar="COMPONENT", help="Test a joint with direct effort")
     room.add_argument("--effort", type=float, help="Force in N or hinge torque in N m for --probe")
@@ -108,20 +109,19 @@ def main(argv=None):
         elif args.command == "room":
             from dataclasses import asdict
 
-            import roboassets as ra
-
+            from .asset_inputs import approaches, environment_names
             from .asset_room import from_environment
 
-            if not hasattr(ra, "ENVIRONMENTS"):
-                raise ValueError("Update RoboAssets with pip install -U '.[assets]'")
             if args.probe is None and (args.effort is not None or args.steps is not None):
                 raise ValueError("--effort and --steps require --probe")
             if args.environment is None:
                 if args.probe is not None or args.payload_kg is not None:
                     raise ValueError("Choose a RoboAssets environment first")
-                result = {"environments": ra.ENVIRONMENTS}
+                result = {"environments": environment_names(args.archive)}
             else:
-                layout = from_environment(args.environment, payload_kg=args.payload_kg)
+                layout = from_environment(
+                    args.environment, archive=args.archive, payload_kg=args.payload_kg
+                )
                 if args.probe is not None:
                     if args.effort is None:
                         raise ValueError("Specify --effort for a joint probe")
@@ -134,6 +134,14 @@ def main(argv=None):
                     result = {
                         "environment": layout.name,
                         "placements": len(layout.places),
+                        "approaches": [
+                            {
+                                "robot": unit.name,
+                                "dock": station.name,
+                                "payload": [p.name for p in items],
+                            }
+                            for unit, station, items in approaches(layout)
+                        ],
                         "payload_kg": args.payload_kg,
                         "candidates": [asdict(task) for task in layout.tasks],
                     }
@@ -142,8 +150,8 @@ def main(argv=None):
         print(json.dumps(result, indent=2, allow_nan=False))
         return 0
     except ModuleNotFoundError as error:
-        if error.name == "roboassets":
-            print("Install the room tools with pip install '.[assets]'", file=sys.stderr)
+        if error.name and error.name.split(".")[0] == "roboassets":
+            print("Install the room tools with pip install -U '.[assets]'", file=sys.stderr)
             return 2
         raise
     except (ValueError, TypeError, OSError, ImportError, KeyError) as error:

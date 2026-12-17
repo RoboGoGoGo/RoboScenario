@@ -123,19 +123,34 @@ class FurnishedRoom(_RoomViews):
         }
 
 
-def from_environment(name, *, payload_kg=None, center=(0, 0, 0), yaw=0.0):
-    """Use a furnished RoboAssets layout. Lift candidates require a payload limit."""
-    if name not in ra.ENVIRONMENTS:
-        raise ValueError(f"Unknown RoboAssets environment {name!r}")
+def from_environment(name, *, payload_kg=None, center=(0, 0, 0), yaw=0.0, archive=None):
+    """Use a RoboAssets layout from the installed catalog or an environments.zip file."""
+    from .asset_inputs import load_layout
+
+    places = load_layout(name, archive=archive, center=center, yaw=yaw)
+    return from_placements(name, places, payload_kg=payload_kg)
+
+
+def from_placements(name, places, *, payload_kg=None):
+    """Keep the supplied RoboAssets instances, including robots and independent payloads."""
+    places = tuple(places)
+    if not places or not all(isinstance(p, ra.Place) for p in places):
+        raise ValueError("Expected RoboAssets placements")
+    if len({p.name for p in places}) != len(places):
+        raise ValueError("Duplicate placement")
     if payload_kg is not None and (
         isinstance(payload_kg, bool) or not isfinite(payload_kg) or payload_kg <= 0
     ):
         raise ValueError("Expected a positive finite payload in kg")
-    places = ra.place_environment(name, center, yaw=yaw)
     tasks = []
     for place in places:
         tasks.extend(_joint_task(place, joint, "move") for joint in place.asset.joints)
-        if place.asset.movable and payload_kg is not None:
+        sites = {s.name for s in place.asset.sites}
+        if (
+            place.asset.movable
+            and payload_kg is not None
+            and not {"left_axle", "right_axle"} <= sites
+        ):
             # RoboAssets gives a free body one collision proxy carrying its mass.
             mass = next(part.mass for part in place.asset.parts if part.collision)
             if mass <= payload_kg:

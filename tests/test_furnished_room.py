@@ -8,6 +8,7 @@ from roboscenario.__main__ import main
 pytest.importorskip("roboassets")
 import roboassets as ra
 
+from roboscenario.asset_inputs import environment_names
 from roboscenario.asset_room import from_environment
 
 
@@ -47,7 +48,7 @@ def test_lift_threshold_follows_the_placed_body():
 
 def test_cli_lists_and_probes_from_matched_starts(capsys):
     assert main(["room"]) == 0
-    assert json.loads(capsys.readouterr().out)["environments"] == list(ra.ENVIRONMENTS)
+    assert json.loads(capsys.readouterr().out)["environments"] == list(environment_names())
     assert main(["room", "studio_apartment", "--payload-kg", "0.5"]) == 0
     inventory = json.loads(capsys.readouterr().out)
     assert inventory["placements"] == 30

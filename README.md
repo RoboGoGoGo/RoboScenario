@@ -4,8 +4,8 @@
 
 **Turn a scene and a robot into tasks you can run, score and replay.**
 [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) supplies reusable
-objects, mechanisms and room layouts. RoboScenario arranges the scene,
-pairs it with a supported robot and defines what counts as success.
+objects, mechanisms, robots and furnished rooms. RoboScenario imports the
+assembly, sets up each attempt and defines what counts as success.
 The same scene can support many instructions and starting states.
 
 In the example below, a scripted Panda arm tries different commands from
@@ -88,13 +88,22 @@ room and test one drawer from a checkout.
 ```sh
 python -m pip install -e '.[assets]'
 roboscenario room
+roboscenario room robot_cafe
+roboscenario room hotel_robot_lobby
 roboscenario room studio_apartment --payload-kg 0.5
 roboscenario room studio_apartment --probe night_drawers.drawer_0_1 --effort 20
 roboscenario room studio_lounge --probe low_credenza.drawer_0_1 --effort 20
 ```
 
+RoboAssets supplies robots and matched docks in `vacuum_apartment`,
+`robot_cafe`, `hybrid_meeting_room` and `hotel_robot_lobby`. Look under
+`approaches` for their instance names and any objects riding on the robot.
+The lobby has two independent pairs. The café keeps both cups and both
+food items as separate bodies. RoboScenario uses metres and radians.
+
 By default, each joint gets a goal of 80% travel. A payload limit adds
-10 cm lift goals for free objects within the limit. For the apartment,
+10 cm lift goals for free objects within the limit, excluding drive robots.
+For the studio apartment,
 0.5 kg adds the television remote alongside two drawers and a door.
 The heavier furniture stays in the simulation. A mass check alone cannot
 tell whether a robot can reach or grasp an object.
@@ -120,6 +129,35 @@ world = room.world()
 for task in room.tasks:
     print(task.component, task.description, task.success(world))
 ```
+
+### Import a RoboAssets assembly
+
+Use the installed catalog, pass placements directly or read a local copy of
+[environments.zip](https://github.com/RoboGoGoGo/RoboAssets/blob/d8c4cab1f5685067177b50afbceab9fdff3324ac/docs/environments.zip).
+The archive has its own list of rooms. RoboScenario reads the metric index
+and native GGG models inside it, including collision shapes and interaction
+points. The viewer meshes are unnecessary.
+
+```sh
+roboscenario room --archive environments.zip
+roboscenario room studio_apartment --archive environments.zip --payload-kg 0.5
+```
+
+```python
+from roboscenario.asset_inputs import approaches, load_layout, mobile_robot
+from roboscenario.asset_room import from_placements
+
+places = load_layout("robot_cafe")
+cafe = from_placements("robot_cafe", places)
+for robot, dock, cargo in approaches(cafe):
+    print(robot.name, dock.name, [item.name for item in cargo])
+
+vacuum = mobile_robot("vacuum_robot")  # Or pass an inline .ggg file or a RoboAssets Asset.
+```
+
+Keep the supplied instance names when passing a modified assembly. They
+identify the robot, station and payload in the RoboAssets approach records.
+An imported robot still needs a compatible controller and an outcome check.
 
 ## Generate a storage room
 
