@@ -4,8 +4,7 @@ from collections import defaultdict
 
 import numpy as np
 from roboassets.model import frame
-from roboassets.robots import ROBOT_MODELS
-from roboassets.robots.bodywork import rotation, skin
+from roboassets.robots.bodywork import casings, rotation, skin
 from roboassets.solids import body_frame
 
 from . import mobile, scara
@@ -24,8 +23,7 @@ def _matrix(transform):
 def _parts(place, rig=None):
     # As in RoboAssets.Visuals, draw angled skins and rounded shapes while keeping the
     # original collision model for simulation. Group by moving link, including arm links.
-    design = ROBOT_MODELS.get(place.asset.name)
-    panels = {p.name: p for p in design.members} if design else {}
+    panels = casings(place.asset.name)
     owners = {m: j.name for j in rig.joints for m in j.members} if rig else {}
     for part in place.asset.parts:
         if not part.visible:
@@ -35,8 +33,9 @@ def _parts(place, rig=None):
         local = frame(part.center)
         panel = skin(part, panels.get(part.name))
         if panel:
-            size, angles, bevel = panel
-            local[:3, :3] = rotation(angles)
+            size = panel.primitive()[1] if panel.kind == "cylinder" else panel.size
+            bevel = panel.edge
+            local[:3, :3] = rotation(panel.angles)
         elif part.round_axis:
             axis = "xyz".index(part.round_axis)
             size = (part.size[(axis + 1) % 3] / 2, part.size[axis])
@@ -48,6 +47,7 @@ def _parts(place, rig=None):
                 "size": list(size),
                 "bevel": bevel,
                 "profile": part.profile,
+                "ellipsoid": panel is not None and panel.kind == "ellipsoid",
                 "rgb": part.finish.rgb,
                 "pattern": part.finish.pattern,
                 "metal": part.finish.metal,

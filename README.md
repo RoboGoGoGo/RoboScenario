@@ -120,9 +120,9 @@ roboscenario room studio_lounge --probe low_credenza.drawer_0_1 --effort 20
 ```
 
 RoboAssets supplies robots and matched docks in `vacuum_apartment`,
-`robot_cafe`, `hybrid_meeting_room` and `hotel_robot_lobby`. Look under
+`robot_cafe`, `hybrid_meeting_room`, `hotel_robot_lobby` and `delivery_warehouse`. Look under
 `approaches` for their instance names and any objects riding on the robot.
-The lobby has two independent pairs. The café keeps both cups and both
+The warehouse has two independent pairs. The café keeps both cups and both
 food items as separate bodies. RoboScenario uses metres and radians.
 
 By default, each joint gets a goal of 80% travel. A payload limit adds
@@ -269,14 +269,14 @@ Run them from the same placement with independent wheel commands.
 ./roboscenario mobile replay runs/docking
 ```
 
-The four furnished rooms include five approaches. Expect 15 passing
-reference attempts and five intentional failures. Each failed approach
+The five rooms with chargers include six approaches. Expect 18 passing
+reference attempts and six intentional failures. Each failed approach
 stops 5 cm short of the requested dock. Use a fresh output directory
 for each collection. To select one robot, add
-`--room hotel_robot_lobby --robot floor_scrubber_robot` to `collect`.
+`--room delivery_warehouse --robot floor_scrubber_robot` to `collect`.
 
 `attempts.json` stores every initial placement and model hash, the wheel
-increments, robot positions and scores. Both lobby robots share one
+increments, robot positions and scores. Both warehouse robots share one
 recorded starting scene. Replay checks the file hash, rebuilds the rooms
 and compares all observations and outcomes. Archive runs need the same
 `--archive` input for collection and replay.
@@ -285,7 +285,7 @@ and compares all observations and outcomes. Archive runs need the same
 from roboscenario.asset_room import from_environment
 from roboscenario.mobile import GOALS, lanes
 
-room = from_environment("hotel_robot_lobby")
+room = from_environment("delivery_warehouse")
 for lane in lanes(room):
     for goal in GOALS:
         actions = lane.script(goal)

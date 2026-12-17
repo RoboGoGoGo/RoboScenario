@@ -109,6 +109,10 @@ def test_archive_keeps_the_exact_models_and_composes_poses(tmp_path, capsys):
     assert main(["room", "cafe", "--archive", str(path)]) == 0
     assert json.loads(capsys.readouterr().out)["placements"] == 2
     assert main(["room", "hotel_robot_lobby"]) == 0
+    assert [a["robot"] for a in json.loads(capsys.readouterr().out)["approaches"]] == [
+        "concierge_robot"
+    ]
+    assert main(["room", "delivery_warehouse"]) == 0
     result = json.loads(capsys.readouterr().out)
     assert result["approaches"][1] == {
         "robot": "floor_scrubber_robot",

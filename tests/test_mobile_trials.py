@@ -42,7 +42,7 @@ def test_cli_executes_one_supplied_action_sequence(tmp_path, capsys):
     controls = tmp_path / "input.json"
     controls.write_text("[[0,0], [0,0]]")
     out = str(tmp_path / "attempt")
-    assert main(["mobile", "list", "--room", "hotel_robot_lobby"]) == 0
+    assert main(["mobile", "list", "--room", "delivery_warehouse"]) == 0
     assert len(json.loads(capsys.readouterr().out)) == 2
     assert (
         main(

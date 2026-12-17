@@ -51,7 +51,25 @@ function meshes(groups) {
         return i;
       };
       const quad=(a,b,c,d)=>indices.push(a,b,c,a,c,d);
-      if (size.length===3) {
+      if (part.ellipsoid) {
+        // Scale the unit sphere in local coordinates. Normals use the
+        // inverse scale so flattened and tilted panels light correctly.
+        const radii=mul(size,.5), segments=32, rings=16;
+        let previous;
+        for(let j=0;j<=rings;j++) {
+          const lat=Math.PI*(j/rings-.5);
+          const current=[];
+          for(let i=0;i<=segments;i++) {
+            const angle=2*Math.PI*i/segments;
+            const dir=[Math.cos(lat)*Math.cos(angle),Math.cos(lat)*Math.sin(angle),Math.sin(lat)];
+            const position=dir.map((v,k)=>v*radii[k]);
+            const normal=unit(dir.map((v,k)=>v/radii[k]));
+            current.push(vertex(position,normal));
+            if(j && i) quad(previous[i-1],previous[i],current[i],current[i-1]);
+          }
+          previous=current;
+        }
+      } else if (size.length===3) {
         const half=mul(size,.5);
         const radius=Math.min(bevel,...half.map(v=>v*.999));
         const inner=half.map(v=>v-radius);

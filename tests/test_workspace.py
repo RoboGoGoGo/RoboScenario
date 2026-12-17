@@ -57,13 +57,24 @@ def test_cafe_uses_measured_outcomes_and_all_payloads():
 
 
 def test_distinct_robot_bindings_and_counterfactual_commands():
-    scene = describe("hotel_robot_lobby")
+    scene = describe("delivery_warehouse")
     waits = [t for t in scene["tasks"] if t["goal"] == "wait"]
     assert len(waits) == 2
     for task in waits:
         run = run_trial(scene["id"], task["id"], "dock")
         assert run["outcome"]["failure"] == "overshot_wait"
-        assert set(run["motion"]) == {task["subject"] + ".body"}
+        moving = {task["subject"], *task["payload"]}
+        assert set(run["motion"]) == {name + ".body" for name in moving}
+
+
+def test_room_uses_the_catalog_profiles_for_robots_and_furniture():
+    room = describe("studio_apartment")
+    robot = next(p for p in room["instances"] if p["model"] == "rg_mobile_duo")
+    assert any(len(p["size"]) == 2 for p in robot["links"]["body"])
+    entry = describe("apartment_entry")
+    plant = next(p for p in entry["instances"] if p["model"] == "potted_rubber_tree")
+    leaves = [p for p in plant["links"]["body"] if p["ellipsoid"]]
+    assert leaves and all(len(p["size"]) == 3 for p in leaves)
 
 
 def test_joint_motion_is_recorded_in_the_placed_coordinate_frame():
