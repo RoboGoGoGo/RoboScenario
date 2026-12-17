@@ -7,11 +7,11 @@ PAYLOAD_KG ?= 0.5
 
 help:
 	@printf '%s\n' \
-	    'make run         Start the local RoboPhysics task viewer on port $(PORT)' \
+	    'make run         Open the RoboScenario workspace on port $(PORT)' \
 	    'make foreground  Run the viewer in this terminal' \
 	    'make stop        Stop the managed viewer for this checkout' \
-	    'make setup       Prepare the CPU runtime and check the drawer task' \
-	    'make check       Check the simulation without opening a browser' \
+	    'make setup       Prepare the CPU runtime and room tools' \
+	    'make check       Check the scenario catalog without opening a browser' \
 	    'make describe    List tasks in ROOM=$(ROOM) with PAYLOAD_KG=$(PAYLOAD_KG)' \
 	    'make generate    Record a CPU task batch and replay it' \
 	    'make test        Run the local test suite' \

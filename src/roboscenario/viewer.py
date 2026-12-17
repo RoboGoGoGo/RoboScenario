@@ -1,11 +1,20 @@
-"""Run the pinned RoboPhysics task viewer on loopback with a managed process identity."""
+"""Serve the RoboScenario task workspace on loopback."""
 
 import http.client
 import json
 import os
 import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.resources import files
+from threading import Lock
 
-API_REVISION = "roboscenario-native-v2"
+API_REVISION = "roboscenario-workspace-v2"
+_STATIC = {
+    "/": ("index.html", "text/html"),
+    "/workspace.css": ("workspace.css", "text/css"),
+    "/workspace.js": ("workspace.js", "text/javascript"),
+    "/stage.js": ("stage.js", "text/javascript"),
+}
 
 
 def app_url(port):
@@ -27,14 +36,115 @@ def running_app(port):
     return None
 
 
-def make_server(port, workspace, server_instance=None):
-    from robophysics.viewer import _server
+def _encode(value):
+    return json.dumps(value, separators=(",", ":"), allow_nan=False).encode()
 
-    # The pinned renderer expects the numeric loopback address on both routes.
-    server = _server("drawer", None, 42, port)
-    address = f"127.0.0.1:{server.server_port}"
-    alias = f"localhost:{server.server_port}"
-    identity = json.dumps(
+
+def make_server(port, workspace, server_instance=None):
+    simulation = Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        def _local_request(self, *, post=False):
+            hosts = self.headers.get_all("Host", [])
+            if len(hosts) != 1 or hosts[0].lower() not in allowed:
+                return False
+            if post and self.headers.get_all("Origin", []) != ["http://" + hosts[0].lower()]:
+                return False
+            self.path = self.path.partition("?")[0]
+            return True
+
+        def _send(self, body, mime="application/json", status=200):
+            self.send_response(status)
+            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _error(self, status, message):
+            self._send(_encode({"error": message}), status=status)
+
+        def _missing_assets(self):
+            self._error(
+                503,
+                "Room tools are missing. Use make run from the RoboScenario checkout "
+                "or install the assets extra in your Python environment.",
+            )
+
+        def do_GET(self):
+            if not self._local_request():
+                return self.send_error(404)
+            if self.path == "/api/app":
+                return self._send(identity)
+            if self.path in _STATIC:
+                name, mime = _STATIC[self.path]
+                body = files("roboscenario.workspace_data").joinpath(name).read_bytes()
+                return self._send(body, mime)
+            if self.path == "/favicon.ico":
+                self.send_response(204)
+                return self.end_headers()
+            try:
+                if self.path == "/api/scenes":
+                    from .workspace import catalog
+
+                    return self._send(_encode(catalog()))
+                if self.path.startswith("/api/scenes/"):
+                    from .workspace import describe
+
+                    return self._send(_encode(describe(self.path.removeprefix("/api/scenes/"))))
+            except ModuleNotFoundError as exc:
+                if exc.name == "roboassets":
+                    return self._missing_assets()
+                raise
+            except ValueError:
+                return self._error(404, "Scene unavailable")
+            self.send_error(404)
+
+        def do_POST(self):
+            if (
+                not self._local_request(post=True)
+                or self.path != "/api/trials"
+                or self.headers.get_content_type() != "application/json"
+            ):
+                return self.send_error(403)
+            try:
+                lengths = self.headers.get_all("Content-Length", [])
+                if len(lengths) != 1 or "Transfer-Encoding" in self.headers:
+                    raise ValueError
+                size = int(lengths[0])
+                if not 0 < size <= 4096:
+                    raise ValueError
+                request = json.loads(self.rfile.read(size))
+                if not isinstance(request, dict):
+                    raise ValueError
+                if set(request) != {"scene", "task", "control"}:
+                    raise ValueError
+            except (TypeError, ValueError, RecursionError):
+                return self._error(400, "Invalid request")
+            if not simulation.acquire(blocking=False):
+                return self._error(409, "Another trial is running. Try again when it finishes.")
+            try:
+                from .workspace import run_trial
+
+                result = run_trial(**request)
+                body = _encode(result)
+            except ModuleNotFoundError as exc:
+                if exc.name == "roboassets":
+                    return self._missing_assets()
+                raise
+            except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
+                return self._error(400, "Could not run this scene with the selected controls.")
+            except (ArithmeticError, RuntimeError):
+                return self._error(500, "The simulation stopped before scoring the trial.")
+            finally:
+                simulation.release()
+            self._send(body)
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    allowed = {f"127.0.0.1:{server.server_port}", f"localhost:{server.server_port}"}
+    identity = _encode(
         {
             "product": "roboscenario",
             "api_revision": API_REVISION,
@@ -42,46 +152,14 @@ def make_server(port, workspace, server_instance=None):
             "server_pid": os.getpid(),
             "server_instance": server_instance,
         }
-    ).encode()
-
-    class Handler(server.RequestHandlerClass):
-        def _local_request(self, *, post=False):
-            # Check the original host and same-origin pair before mapping the
-            # localhost alias to the address expected by the upstream renderer.
-            hosts = self.headers.get_all("Host", [])
-            if len(hosts) != 1 or hosts[0].lower() not in (address, alias):
-                return False
-            if post:
-                if self.headers.get_all("Origin", []) != ["http://" + hosts[0].lower()]:
-                    return False
-                self.headers.replace_header("Origin", "http://" + address)
-            self.headers.replace_header("Host", address)
-            self.path = self.path.partition("?")[0]
-            return True
-
-        def do_GET(self):
-            if not self._local_request():
-                return self.send_error(404)
-            if self.path == "/api/app":
-                return self._send(identity, "application/json")
-            if self.path == "/favicon.ico":
-                self.send_response(204)
-                return self.end_headers()
-            return super().do_GET()
-
-        def do_POST(self):
-            if not self._local_request(post=True):
-                return self.send_error(403)
-            return super().do_POST()
-
-    server.RequestHandlerClass = Handler
+    )
     return server
 
 
 def serve(*, port, workspace, no_browser=False, server_instance=None):
     with make_server(port, workspace, server_instance) as server:
         url = app_url(server.server_port)
-        print(f"RoboScenario · RoboPhysics task viewer\n{url}", flush=True)
+        print(f"RoboScenario workspace\n{url}", flush=True)
         if not no_browser:
             webbrowser.open(url)
         try:

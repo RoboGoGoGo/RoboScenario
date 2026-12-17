@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RoboScenario · Workspace</title>
+  <link rel="stylesheet" href="/workspace.css">
+  <script type="module" src="/workspace.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <button class="icon menu" id="menu" aria-label="Browse scenes" aria-controls="library" aria-expanded="false" data-icon="menu"></button>
+    <a class="brand" href="/" aria-label="RoboScenario workspace">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <path fill="#10b7ac" d="M18 1 33 9.3 18 17.7 3 9.3Z"/>
+        <path fill="#027d78" d="M3 12.9 16.4 20.4V35L3 27.5Z"/>
+        <path fill="#064e50" d="M33 12.9 19.6 20.4V35L33 27.5Z"/>
+        <path fill="#fff" d="M18 7 22.4 9.4 18 11.9 13.6 9.4Z"/>
+      </svg>RoboScenario
+    </a>
+    <span class="separator"></span><span class="workspace-label">Workspace</span>
+    <div class="tools">
+      <span class="local" id="status"><i></i>Local</span>
+      <button class="history-toggle" id="history" aria-label="Trial history" aria-haspopup="dialog">
+        <span data-icon="history"></span><span class="history-text">Trial history</span><b id="count">0</b>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <div id="curtain" hidden></div>
+    <aside class="library" id="library" aria-label="Scene library">
+      <div class="library-heading">
+        <h2>Scenes <span id="scene-count"></span></h2>
+        <button id="close-library" class="icon menu" aria-label="Close scene library" data-icon="x"></button>
+      </div>
+      <label class="search">
+        <span data-icon="search"></span>
+        <input id="search" type="search" placeholder="Search scenes" aria-label="Search scenes" autocomplete="off">
+      </label>
+      <nav id="scenes" aria-label="Available scenes"></nav>
+    </aside>
+
+    <section class="center" aria-labelledby="scene-title">
+      <div class="stage" id="stage">
+        <div class="stage-heading">
+          <div><h1 id="scene-title">RoboScenario</h1><p id="summary">Loading scenes…</p></div>
+          <div class="views" role="group" aria-label="View controls">
+            <button class="icon" id="orbit" data-icon="cube" aria-pressed="true" aria-label="3D view" title="3D view"></button>
+            <button class="icon" id="top" data-icon="top" aria-pressed="false" aria-label="Top view" title="Top view"></button>
+            <button class="icon" id="focus" data-icon="focus" aria-pressed="false" aria-label="Focus on selection" title="Focus on selection"></button>
+            <span></span>
+            <button class="icon" id="reset" data-icon="reset" aria-label="Reset view" title="Reset view"></button>
+          </div>
+        </div>
+        <div id="world">
+          <canvas id="canvas" aria-label="Interactive scene. Drag to orbit, shift-drag to pan and scroll to zoom." tabindex="0"></canvas>
+          <svg id="path" aria-hidden="true"></svg>
+          <div id="markers" aria-hidden="true"></div>
+        </div>
+        <div class="stage-bottom">
+          <div class="hint"><span data-icon="mouse"></span><span id="hint">Drag to orbit · Shift-drag to pan · Scroll to zoom</span></div>
+          <div class="scale">
+            <button id="less" class="icon" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button>
+            <output id="zoom">100%</output>
+            <button id="more" class="icon" data-icon="plus" aria-label="Zoom in" title="Zoom in"></button>
+          </div>
+        </div>
+        <div id="message" role="status" hidden></div>
+      </div>
+      <div class="timeline" role="group" aria-label="Trial playback">
+        <button id="play" class="icon" aria-label="Play trial" data-icon="play" disabled></button>
+        <button id="rewind" class="icon" aria-label="First frame" data-icon="rewind" title="First frame" disabled></button>
+        <input type="range" id="seek" value="0" min="0" max="1" aria-label="Playback frame" disabled>
+        <output id="frame">No trial yet</output>
+        <button id="speed" aria-label="Playback speed" title="Change playback speed" disabled>1×</button>
+      </div>
+    </section>
+
+    <aside class="inspector" aria-label="Scene inspector">
+      <div class="tabs" role="group" aria-label="Inspector">
+        <button id="tasks-tab" aria-pressed="true">Tasks <span></span></button>
+        <button id="objects-tab" aria-pressed="false">Objects <span></span></button>
+      </div>
+      <div id="task-pane" hidden>
+        <div id="setup">
+          <label for="subject" id="subject-label">Robot or fixture</label>
+          <div class="select-wrap">
+            <span id="subject-icon" data-icon="robot"></span>
+            <select id="subject"></select><span data-icon="chevron"></span>
+          </div>
+          <h3>Task</h3>
+          <div id="tasks" role="group" aria-label="Task"></div>
+          <div class="rule">
+            <div class="rule-head"><h3>Success criteria</h3><span id="method"></span></div>
+            <p id="criteria"></p>
+            <dl id="details"></dl>
+          </div>
+          <div id="controls"></div>
+        </div>
+        <div class="action">
+          <div id="outcome" role="status" hidden></div>
+          <button id="run" class="primary" disabled><span data-icon="play"></span><span id="run-text">Run trial</span></button>
+        </div>
+      </div>
+      <div id="objects-pane" hidden>
+        <p id="inspect-note"></p>
+        <div id="objects"></div>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="trials" aria-labelledby="history-title">
+    <div class="dialog-title"><h2 id="history-title">Trial history</h2>
+      <button class="icon" id="close-history" data-icon="x" aria-label="Close history"></button></div>
+    <p>Trials stay in this tab until you reload. Download a trace to keep its outcome and playback poses.</p>
+    <div id="entries"></div>
+  </dialog>
+  <noscript>Enable JavaScript to inspect scenes and run trials.</noscript>
+</body>
+</html>

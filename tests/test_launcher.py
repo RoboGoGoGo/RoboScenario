@@ -14,7 +14,9 @@ def test_cli_setup_does_not_start_server_or_create_workspace(tmp_path, capsys):
     from roboscenario.__main__ import main
 
     assert main(["--workspace", str(tmp_path / "absent"), "--check"]) == 0
-    assert "8766" in capsys.readouterr().out
+    summary = json.loads(capsys.readouterr().out)
+    assert "8766" in summary["url"] and summary["scene"] == "robot_cafe"
+    assert summary["scenes"] >= 2 and summary["tasks"] >= 5
     assert not (tmp_path / "absent").exists()
 
 
@@ -53,21 +55,22 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         assert app is not None and app["server_instance"] == managed["instance"]
 
         url = f"http://127.0.0.1:{port}"
+        trial = {"scene": "robot_cafe", "task": "tray_service_robot.dock", "control": "reference"}
         request = Request(
-            url + "/run",
-            data=b'{"name":"drawer"}',
+            url + "/api/trials",
+            data=json.dumps(trial).encode(),
             headers={"Origin": url, "Content-Type": "application/json"},
         )
         with urlopen(request, timeout=10) as response:
-            assert len(json.load(response)["frames"]) > 1
+            assert json.load(response)["outcome"]["passed"]
 
-        def local_request(path, host, origin=None):
+        def local_request(path, host, origin=None, data=trial):
             conn = HTTPConnection("127.0.0.1", port, timeout=10)
             try:
                 headers = {"Host": host}
                 if origin:
                     headers.update({"Origin": origin, "Content-Type": "application/json"})
-                    conn.request("POST", path, b'{"name":"drawer"}', headers)
+                    conn.request("POST", path, json.dumps(data).encode(), headers)
                 else:
                     conn.request("GET", path, headers=headers)
                 response = conn.getresponse()
@@ -76,13 +79,38 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
                 conn.close()
 
         alias = f"localhost:{port}"
-        for route in ("/", "/?scene=drawer", "/api/app"):
+        for route in (
+            "/",
+            "/?scene=robot_cafe",
+            "/api/app",
+            "/workspace.css",
+            "/workspace.js",
+            "/stage.js",
+        ):
             assert local_request(route, alias)[0] == 200
+        page = local_request("/", alias)[1]
+        assert b"RoboScenario" in page and b"RoboPhysics" not in page and b"/physics" not in page
+        assert local_request("/physics", alias)[0] == 404
+        assert local_request("/run", alias, f"http://{alias}")[0] == 403
+        assert local_request("/api/scenes/unknown", alias)[0] == 404
+        assert local_request("/api/scenes/../../.git", alias)[0] == 404
+        assert json.loads(local_request("/api/scenes", alias)[1])[0]["id"] == "robot_cafe"
+        assert json.loads(local_request("/api/scenes/scara_relays", alias)[1])["tasks"]
         assert local_request("/favicon.ico", alias)[0] == 204
-        status, body = local_request("/run", alias, f"http://{alias}")
-        assert status == 200 and len(json.loads(body)["frames"]) > 1
-        assert local_request("/run", alias, url)[0] == 403
-        assert local_request("/run", alias, "https://example.org")[0] == 403
+        status, body = local_request(
+            "/api/trials", alias, f"http://{alias}", {**trial, "control": "short"}
+        )
+        assert status == 200 and not json.loads(body)["outcome"]["passed"]
+        for data in (
+            None,
+            {},
+            {**trial, "filename": "x"},
+            {**trial, "scene": "x" * 5000},
+            {**trial, "control": "?"},
+        ):
+            assert local_request("/api/trials", alias, f"http://{alias}", data)[0] == 400
+        assert local_request("/api/trials", alias, url)[0] == 403
+        assert local_request("/api/trials", alias, "https://example.org")[0] == 403
         assert local_request("/", f"localhost:{port + 1}")[0] == 404
         assert local_request("/", f"example.org:{port}")[0] == 404
         assert local_request("/missing", alias)[0] == 404

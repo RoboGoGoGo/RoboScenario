@@ -1,4 +1,4 @@
-"""Run the local task viewer or collect, score and replay robot attempts."""
+"""Open the RoboScenario workspace or collect, score and replay robot attempts."""
 
 import argparse
 import json
@@ -44,7 +44,7 @@ def main(argv=None):
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
     lifecycle = parser.add_mutually_exclusive_group()
     lifecycle.add_argument(
-        "--check", action="store_true", help="Show the workspace without starting a server"
+        "--check", action="store_true", help="Check the task catalog without starting a server"
     )
     lifecycle.add_argument(
         "--background", action="store_true", help="Open the app and return once it is listening"
@@ -85,16 +85,17 @@ def main(argv=None):
                 .resolve()
             )
             if args.check:
-                from robophysics import make
-
                 from .viewer import app_url
+                from .workspace import catalog, describe
 
-                env = make("drawer")
+                scenes = catalog()
+                initial = describe(scenes[0]["id"])
                 result = {
                     "workspace": str(workspace),
                     "url": app_url(args.port),
-                    "scene": "drawer",
-                    "dt": env.batch.world.dt,
+                    "scene": initial["id"],
+                    "scenes": len(scenes),
+                    "tasks": sum(scene["tasks"] for scene in scenes),
                 }
             elif args.background or args.stop:
                 from .server_control import start_background, stop_background

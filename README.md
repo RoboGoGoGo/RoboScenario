@@ -19,7 +19,7 @@ the red package on the table. These views were rendered from the recorded
 robot and package poses for layout 9250. The training images are 96 × 96.
 [Reproduce all 48 attempts across eight layouts](#one-layout-six-attempts).
 
-[Quickstart](#run-shared-robophysics-scenes) · [Custom controls](#supply-your-own-actions) · [Recordings](#read-a-recording) · [Panda](#collect-matched-panda-transfers) · [Mugs](#collect-and-replay-mug-transfers) · [Drawers](#collect-and-replay-drawer-interactions) · [Curriculum](#build-a-curriculum) · [Local viewer](#start-the-local-viewer)
+[Quickstart](#run-shared-robophysics-scenes) · [Custom controls](#supply-your-own-actions) · [Recordings](#read-a-recording) · [Panda](#collect-matched-panda-transfers) · [Mugs](#collect-and-replay-mug-transfers) · [Drawers](#collect-and-replay-drawer-interactions) · [Curriculum](#build-a-curriculum) · [Task workspace](#open-the-task-workspace)
 
 ## How RoboScenario manages tasks
 
@@ -61,25 +61,45 @@ skills. See the [mission](MISSION.md) and [roadmap](docs/roadmap.md).
 The first six routes run on a CPU without a graphics driver, an external
 simulator, room downloads or a trained model.
 
-## Start the local viewer
+## Open the task workspace
 
-From a checkout with Python 3.11 or 3.12 and Git, run the following commands
-in a terminal. The first launch prepares an isolated Python environment.
+Run these commands from a checkout with Python 3.11 or 3.12 and Git.
+The first launch prepares an isolated CPU environment with RoboAssets.
 
 ```sh
 make setup
 make run
 ```
 
-Open [the local viewer](http://127.0.0.1:8766/) or
-[localhost:8766](http://localhost:8766/) to try the drawer task.
-Change the controls and [record a replay](#collect-a-3d-viewer-run).
-Use `make run ARGS=--no-browser` on a headless host, `make foreground`
-for terminal logs and `make stop` for the background viewer.
-Set `PORT=8767` on each command to use a different port.
+Open [RoboScenario on localhost](http://localhost:8766/) or
+[127.0.0.1:8766](http://127.0.0.1:8766/). Use **Scenes** to choose an
+environment and **Objects** to inspect its parts. Drag to orbit, scroll
+to zoom, or choose the top view. Browsers without WebGL 2 use a plan view.
+The preview camera and task markers are for inspection only.
 
-The base runtime needs RoboPhysics and NumPy. The room tools add
-RoboAssets. The optional Panda controller adds Numba and SciPy.
+![RoboScenario showing the café approach, task controls and goal](docs/workspace.png)
+
+| Try this | What to check |
+| --- | --- |
+| [Robot café](http://localhost:8766/?scene=robot_cafe) | Run **Dock at station**. Repeat with **5 cm short**. The reference reaches both pads and the second attempt misses the 2 mm tolerance. This checks kinematic alignment. |
+| [SCARA relay bench](http://localhost:8766/?scene=scara_relays) | Compare 3 N and 0.05 N per jaw. Inspect the lift, transfer and release in the simulated trajectory. |
+| [Studio apartment](http://localhost:8766/?scene=studio_apartment) | Choose **Night drawers**, set the direct effort and compare the joint travel to its target. This probe tests the fixture without a robot. |
+
+Each run starts from the original placement. Scrub the timeline, change
+playback speed or reopen a result in **Trial history**. The interface
+slows short joint motions for inspection. A trace download saves the
+outcome and displayed poses. History lives in the current tab until
+reload. Use the CLI collectors below for full recording and verification.
+Rooms with no runnable task open directly in the object inspector.
+
+Use `make run ARGS=--no-browser` on a headless host, `make foreground`
+for terminal logs and `make stop` to stop the background workspace.
+Set `PORT=8767` on each command to use a different port. A new launcher
+reuses a compatible server or replaces an outdated one after checking
+the workspace, process ID and startup record.
+
+The base runtime needs RoboPhysics and NumPy. The workspace uses the
+`assets` extra. The optional Panda controller adds Numba and SciPy.
 To use an existing Python environment, set `PYTHON` to its interpreter
 with the desired packages installed.
 
@@ -618,22 +638,17 @@ CPU run produced 25 transitions per lane and one final success.
 A verified batch can include failed attempts. The replay checks whether
 the recorded actions reproduce the observations and scores.
 
-### Collect a 3D viewer run
+### Import recorded actions
 
-Choose `door`, `drawer` or `gripper` for a contact task. Open the gripper
-demo, select **Save actions** and place the downloaded `actions.json` in
-your working directory. Close the server with Ctrl+C. Run the collector
-on that action sequence with the same scene and seed.
+To reuse a control sequence from [RoboPhysics](https://github.com/RoboGoGoGo/RoboPhysics#interactive-3d-viewer),
+supply its `actions.json` for the same task and seed. For example, a
+gripper recording made with seed 42 needs one control vector per step.
+The collector infers the horizon from the JSON length.
 
 ```sh
-python -m robophysics.viewer gripper --seed 42
 python -m roboscenario physics collect runs/jaws --example gripper --worlds 1 --seed 42 --actions actions.json
 python -m roboscenario physics replay runs/jaws
 ```
-
-The viewer records one control vector per step. The collector infers the
-horizon from the JSON length. The original demo brings the pads to about
-2 N each. A zero drive leaves them open.
 
 ### Supply your own actions
 
@@ -739,7 +754,7 @@ channel units. These results apply to the tested scenes and settings.
 
 Use a checkout for the following collectors and experiment scripts.
 The `panda` extra adds compiled CPU kernels. Allow time for compilation
-on the first run. The task viewer is included with the base install.
+on the first run.
 
 ```sh
 git clone https://github.com/RoboGoGoGo/RoboScenario.git

@@ -9,6 +9,7 @@ from pathlib import Path
 
 def interpreter(root, command):
     extra = {
+        "workspace": "assets",
         "room": "assets",
         "mobile": "assets",
         "scara": "assets",
@@ -63,7 +64,8 @@ def main():
     command = args[0] if args else ""
     if args[:2] == ["mobile", "camera"]:
         command = "mobile-camera"
-    python = os.environ.get("PYTHON") or interpreter(root, command)
+    launching = not command or command.startswith("-")
+    python = os.environ.get("PYTHON") or interpreter(root, "workspace" if launching else command)
     if command in ("test", "lint"):
         os.chdir(root)
         if command == "test":
@@ -71,7 +73,7 @@ def main():
         paths = ["src", "tests", "scripts"]
         subprocess.run([python, "-m", "ruff", "check", *paths], check=True)
         os.execvp(python, [python, "-m", "ruff", "format", "--check", *paths])
-    if not command or command.startswith("-"):
+    if launching:
         args = ["--checkout", str(root), *args]
     os.execvp(python, [python, "-m", "roboscenario", *args])
 
