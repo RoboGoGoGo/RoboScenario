@@ -18,6 +18,10 @@ def main(argv=None):
         from .panda_physics import main as panda_main
 
         return panda_main(args_in[1:])
+    if args_in and args_in[0] == "vla":
+        from .panda_vla import main as vla_main
+
+        return vla_main(args_in[1:])
     if args_in and args_in[0] == "mobile":
         from .mobile_trials import main as mobile_main
 
@@ -56,6 +60,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("physics", help="Collect and replay RoboPhysics batches")
     sub.add_parser("panda", help="Collect and audit matched Panda transfers")
+    sub.add_parser("vla", help="Export and audit calibrated vision-language-action data")
     sub.add_parser("mobile", help="Run and replay matched kinematic docking tasks")
     sub.add_parser("scara", help="Collect and replay physical relay transfers")
     sub.add_parser("curriculum", help="Generate task candidates, score episodes and plan practice")

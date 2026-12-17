@@ -15,6 +15,7 @@ def interpreter(root, command):
         "scara": "assets",
         "mobile-camera": "asset-camera",
         "panda": "panda",
+        "vla": "panda",
         "curriculum": "usd",
         "test": "dev,assets,panda,images,usd",
         "lint": "dev",

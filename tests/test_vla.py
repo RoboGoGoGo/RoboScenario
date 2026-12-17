@@ -1,0 +1,171 @@
+"""Check data boundaries, calibration, split integrity and real Panda replay."""
+
+import json
+
+import numpy as np
+import pytest
+
+from roboscenario import panda_physics as panda
+from roboscenario import panda_vla, vla
+from roboscenario.__main__ import main
+from roboscenario.camera_rig import View, panda_views
+
+
+@pytest.fixture(scope="module")
+def paired(tmp_path_factory):
+    # The complete native trial uses the Panda extra. No renderer or GPU setup.
+    pytest.importorskip("numba")
+    root = tmp_path_factory.mktemp("paired")
+    source, dest = root / "source", root / "vla"
+    panda.collect(
+        source,
+        panda.plan(9250, 1, 1, revision=3),
+        96,
+        compliant_pads=True,
+        reserved_goal="green-orange",
+    )
+    assert main(["vla", "export", str(source), str(dest)]) == 0
+    return source, dest
+
+
+def test_verified_export_preserves_failures_and_measured_starts(paired):
+    source, dest = paired
+    report = panda_vla.audit(source, dest)
+    assert report == {
+        "episodes": 12,
+        "success": 10,
+        "failure": 2,
+        "views": ["front", "wrist"],
+        "frames_per_view": 12 * 93,
+        "training_episodes": 4,
+        "training_steps": 4 * 92,
+    }
+    doc = vla.manifest(dest)
+    records = doc["episodes"]
+    assert len({e["view_start"] for e in records.values()}) == 2
+    for key, row in records.items():
+        assert row["control"] == key.endswith("-weak")
+        assert row["status"] == ("failure" if row["control"] else "success")
+        assert (row["split"] == "test") == (
+            key.startswith("layout-9251-") or key.endswith("-green-orange")
+        )
+    name = "layout-9250-red-blue.npz"
+    with (
+        np.load(source / name) as raw,
+        np.load(dest / "trajectories" / name) as data,
+        np.load(dest / "evaluation" / name) as aux,
+    ):
+        assert set(data.files) == {"time", "action", "q", "v", "tcp", "rgb"}
+        assert set(aux.files) == {"instance", "depth_m", "camera_to_world_cv"}
+        np.testing.assert_array_equal(data["rgb"][:, 0], raw["rgb"])
+        np.testing.assert_array_equal(aux["depth_m"][:, 0], raw["depth"])
+        np.testing.assert_array_equal(aux["instance"][:, 0], raw["instance"])
+        assert data["rgb"].shape == (93, 2, 96, 96, 3)
+        poses = aux["camera_to_world_cv"]
+        assert poses.shape == (93, 2, 4, 4)
+        np.testing.assert_array_equal(poses[:, 0], np.broadcast_to(poses[0, 0], (93, 4, 4)))
+        assert np.ptp(poses[:, 1, 2, 3]) > 0.085
+        assert np.all(np.any(aux["instance"][:, 1] == 10, axis=(1, 2)))
+    with pytest.raises(FileExistsError, match="fresh"):
+        panda_vla.export(source, dest)
+
+
+def test_current_observation_action_alignment_and_padding(paired):
+    source, dest = paired
+    stream = vla.training_samples(dest, chunk_size=16)
+    for mode in ("red-blue", "red-orange", "green-blue", "still"):
+        name = f"layout-9250-{mode}.npz"
+        with np.load(source / name) as f:
+            raw = dict(f)
+        with np.load(dest / "trajectories" / name) as f:
+            wrist = f["rgb"][:, 1]
+        for t in range(panda.STEPS):
+            sample = next(stream)
+            assert set(sample) == {"inputs", "action", "action_mask"}
+            obs = sample["inputs"]
+            assert set(obs) == {"instruction", "rgb", "q", "v", "tcp"}
+            assert obs["instruction"] == panda.CHOICES[mode]
+            assert list(obs["rgb"]) == ["front", "wrist"]
+            np.testing.assert_array_equal(obs["rgb"]["front"], raw["rgb"][t])
+            np.testing.assert_array_equal(obs["rgb"]["wrist"], wrist[t])
+            for k in ("q", "v", "tcp"):
+                np.testing.assert_array_equal(obs[k], raw[k][t].astype(np.float32))
+            mask = sample["action_mask"]
+            target = raw["action"][t : t + 16].astype(np.float32)
+            np.testing.assert_array_equal(mask, np.arange(16) < len(target))
+            np.testing.assert_array_equal(sample["action"][mask], target)
+            assert not sample["action"][~mask].any()
+    assert next(stream, None) is None
+    first = next(vla.training_samples(dest, views=["wrist"]))
+    assert list(first["inputs"]["rgb"]) == ["wrist"]
+    assert first["action"].shape == (1, 4)
+    for kwargs in [{"views": []}, {"views": ["oracle"]}, {"views": ["wrist", "wrist"]}]:
+        with pytest.raises(ValueError, match="views"):
+            next(vla.training_samples(dest, **kwargs))
+
+
+def test_reject_changed_split_identity_views_and_archive(paired, tmp_path):
+    _, dest = paired
+    doc = vla.manifest(dest)
+    file = tmp_path / "manifest.json"
+    key = "layout-9250-green-orange"
+    for field, value in [
+        ("split", "train"),
+        ("layout_split", "test"),
+        ("control", True),
+        ("instruction", "Keep still."),
+        ("status", "failure"),
+        ("view_start", "0" * 64),
+    ]:
+        changed = json.loads(json.dumps(doc))
+        changed["episodes"][key][field] = value
+        file.write_text(json.dumps(changed))
+        with pytest.raises(ValueError):
+            next(vla.training_samples(tmp_path))
+    changed = json.loads(json.dumps(doc))
+    changed["cameras"][1]["K"][0][0] += 1
+    file.write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="calibration"):
+        vla.manifest(tmp_path)
+    file.write_text(json.dumps(doc))
+    (tmp_path / "trajectories").mkdir()
+    (tmp_path / "trajectories/layout-9250-red-blue.npz").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="checksum"):
+        next(vla.training_samples(tmp_path))
+
+
+def test_invalid_mount_before_export(paired, tmp_path):
+    source, _ = paired
+    with pytest.raises(ValueError, match="Unknown Panda"):
+        panda_vla.export(
+            source,
+            tmp_path / "bad",
+            views=[View("head", "object", (0, 0, 0), (1, 0, 0), (0, 0, 1), 60)],
+        )
+    assert not (tmp_path / "bad").exists()
+    with pytest.raises(ValueError, match="unique"):
+        panda_vla.export(source, tmp_path / "bad", views=[panda_views(96)[0]] * 2)
+    assert not (tmp_path / "bad").exists()
+
+
+def test_rehashed_changed_array_still_fails_reconstruction(tmp_path):
+    (tmp_path / "evaluation").mkdir()
+    data = {"camera_to_world_cv": np.eye(4)}
+    sha = panda_vla._store(tmp_path, "evaluation", "trial", data, None)
+    data["camera_to_world_cv"][0, 3] = 1
+    with pytest.raises(ValueError, match="replay mismatch"):
+        panda_vla._store(tmp_path, "evaluation", "trial", data, sha)
+
+
+def test_reject_incomplete_collection_and_invalid_chunk_sizes(tmp_path):
+    for n in [0, True, 1.5, panda.STEPS + 1]:
+        with pytest.raises(ValueError, match="chunk"):
+            next(vla.training_samples(tmp_path, chunk_size=n))
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "manifest.json").write_text(
+        json.dumps({"config": {"schema": panda.SCHEMA}, "episodes": {}})
+    )
+    with pytest.raises(ValueError, match="native Panda"):
+        panda_vla.export(source, tmp_path / "bad")
+    assert not (tmp_path / "bad").exists()
