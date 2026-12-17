@@ -186,7 +186,13 @@ def main(argv=None):
                 .resolve()
             )
             if args.check:
-                result = {"workspace": str(workspace), "url": f"http://127.0.0.1:{args.port}/"}
+                from robophysics import make
+
+                from .viewer import app_url
+
+                env = make("drawer")
+                result = {"workspace": str(workspace), "url": app_url(args.port),
+                          "scene": "drawer", "dt": env.batch.world.dt}
             elif args.background or args.stop:
                 from .server_control import start_background, stop_background
 
@@ -199,12 +205,11 @@ def main(argv=None):
                     no_browser=args.no_browser,
                 )
             else:
-                from .web import serve
+                from .viewer import serve
 
                 return serve(
                     port=args.port,
                     workspace=workspace,
-                    checkout=checkout,
                     no_browser=args.no_browser,
                     server_instance=args.server_instance,
                 )

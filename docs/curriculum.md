@@ -6,7 +6,7 @@ doesn't establish collision-free robot reach, contact reliability or learning pr
 
 ## Reproduce a laundry exercise
 
-Run from the module root. Start with the [Isaac rooms](../README.md). Use a Python
+Run from the module root. Supply a prepared USD stage. Use a Python
 installation with NumPy and OpenUSD (tested with usd-core 26.8). The local stage
 builder environment works for the examples below. A fresh checkout can use
 Python 3.11 or 3.12 with NumPy and usd-core installed. The CLI accepts PYTHON.
@@ -15,7 +15,7 @@ Python 3.11 or 3.12 with NumPy and usd-core installed. The CLI accepts PYTHON.
 export PYTHON=runs/usd-build/bin/python
 out=runs/curriculum
 mkdir -p "$out"
-./roboscenario curriculum build runs/isaac/laundry/room.usdc \
+./roboscenario curriculum build runs/usd/laundry/room.usdc \
   --room laundry --split development --robot examples/curriculum/robot.json \
   --seed 17 --level 2 -o "$out/laundry.json"
 for case in valid wrong outside held closed timeout error; do
@@ -74,7 +74,7 @@ default dynamics. Validate it against another view and physical measurements
 before incorporating it into a scene. Adding `track_m` to a prim annotation
 also records a motion proposal without modifying the source.
 
-For a calibrated [RGB-D capture](room-reconstruction.md) in the same world
+For a calibrated [RGB-D capture](../src/roboscenario/room_rgbd_capture.py) in the same world
 frame, run the following using Python 3.11+ with NumPy.
 
 ```bash
@@ -96,17 +96,8 @@ Level zero uses authored mass or half travel. Higher levels use seeded
 increments. Each generated task includes the observation allowlist, reset,
 600-action budget and evaluator version.
 
-With an Isaac Sim installation, check drive response without clicking sliders.
-
-```bash
-"$ISAAC_HOME/python.sh" isaac/trial.py runs/curriculum/laundry.json washer_door runs/curriculum/drive.json
-./roboscenario curriculum score runs/curriculum/laundry.json runs/curriculum/drive.json
-```
-
-The headless diagnostic measures relative body transforms in USD on each
-Kit update and requires physics transform writeback. A direct drive is a
-simulator check. Robot transfer requires a controller and an instrumented
-environment. Use `curriculum.tasks.execute(task, env, policy)` with a fresh
+A direct joint drive checks motion in simulation. Robot transfer requires
+a controller and an instrumented environment. Use `curriculum.tasks.execute(task, env, policy)` with a fresh
 stage for each reset. The trusted adapter implements the following methods.
 
 * `reset(task)` restores the source, calls `curriculum.stage.configure(stage, package, task)`
@@ -162,7 +153,7 @@ All initial joint positions were within 0.001 of zero in their native units.
 | Bedroom | 7 | 12 | 8 | 20 / 32 |
 | Laundry | 11 | 8 | 5 | 18 / 30 |
 
-Run `python -m pytest -q tests/test_curriculum.py tests/test_isaac_launch.py`
+Run `python -m pytest -q tests/test_curriculum.py`
 with the project on PYTHONPATH. Set USD_PYTHON if the OpenUSD interpreter
 is elsewhere. Stage tests skip if assets or OpenUSD are absent.
 

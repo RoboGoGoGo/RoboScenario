@@ -34,23 +34,17 @@ and camera configuration. The current Panda collector uses the model in
 RoboPhysics. A robot description alone cannot establish that its controller
 can reach the handle or operate the drawer.
 
-## Why would someone with Isaac Sim and NuRec use RoboScenario?
+## Why a task needs more than a room
 
-A reconstructed laundry room gives a team a place to run a robot. Someone still has to decide what the robot can interact with, which jobs make sense, how to tell when a job is done, and which conditions expose a weakness. Doing that by hand for every new room limits the number and diversity of environments a team can study.
+A reconstructed laundry room gives a team a place to run a robot. Someone
+still has to decide what the robot can interact with, which jobs make sense,
+how to tell when a job is done and which conditions expose a weakness.
+RoboScenario should automate that work. Measure progress by the human
+effort per valid task in a previously unseen environment.
 
-**RoboScenario should automate that work.** A useful output is a collection of tasks another team can execute, score and reproduce using the same scene and robot. Our measure of progress is how much of that collection we can generate correctly from a previously unseen environment with less human effort.
-
-| Reuse existing tools for | Build in RoboScenario |
-|---|---|
-| Reconstructed geometry, object identities and estimated motion | Match available objects and parts to task roles, flag missing evidence and check reachability |
-| Scene geometry, collision data and simulator joint primitives | Check proposed grasps, path clearance and motion limits for the selected robot |
-| Physics, rendering and sensors in Isaac Sim | Generate tasks with initial conditions, required capabilities, goals and failure criteria |
-| Simulator controls for changing a scene | Select physically plausible variations that test specific skills |
-| Runtime observations and episode logs | Define reproducible benchmarks and propose new exercises from observed failures |
-
-Isaac Sim is the execution target for the reconstructed USD rooms. The
-matched Panda experiments run in RoboPhysics. Check each controller,
-sensor and scoring rule in its own runtime before comparing outcomes.
+Our primary execution path uses RoboPhysics. A prepared USD stage can
+supply offline task candidates. Qualify controller actions, observations
+and physical measurements before counting any candidate as a demonstration.
 
 ## What a scan of a laundry room should become
 

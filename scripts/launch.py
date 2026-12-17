@@ -15,15 +15,20 @@ def main():
     from roboscenario.runtime import local_sources, refresh_sources, source_signature
 
     # Keep the physics command separate from an existing web application install.
-    standalone = sys.argv[1:2] in (["physics"], ["panda"])
-    environment = root / ("runs/launcher/physics" if standalone else ".venv-launcher")
+    command_name = sys.argv[1] if len(sys.argv) > 1 else ""
+    standalone = command_name.startswith("-") or command_name in (
+        "", "physics", "panda", "room", "curriculum"
+    )
+    extra = {"panda": "panda", "room": "assets"}.get(command_name)
+    profile = f"[{extra}]" if extra else ""
+    environment = root / (f"runs/launcher/{extra or 'physics'}" if standalone else ".venv-launcher")
     python = environment / "bin/python"
     cache = root / "runs/launcher"
     cache.mkdir(parents=True, exist_ok=True)
     signature = hashlib.sha256((root / "pyproject.toml").read_bytes())
     signature.update(Path(__file__).read_bytes())
     overrides, sources = ([], []) if standalone else local_sources(root, cache)
-    profile = "" if standalone else "[app]"
+    profile = profile if standalone else "[app]"
     signature.update(profile.encode())
     signature.update(source_signature(sources).encode())
     marker = environment / ".roboscenario-installed"
@@ -46,7 +51,7 @@ def main():
             log_path = cache / "install.log"
             with log_path.open("w") as log:
                 if standalone:
-                    command = [str(python), "-m", "pip", "install", "--editable", str(root)]
+                    command = [str(python), "-m", "pip", "install", "--editable", str(root) + profile]
                 else:
                     subprocess.run(
                         [str(python), "-m", "pip", "install", "uv>=0.13,<0.14"],

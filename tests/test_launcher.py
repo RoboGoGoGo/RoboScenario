@@ -71,7 +71,7 @@ def test_shared_asset_edits_invalidate_local_dependency_copies(tmp_path):
 
 
 def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
-    from roboscenario.web import running_app
+    from roboscenario.viewer import running_app
 
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))

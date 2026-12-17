@@ -2,16 +2,14 @@
 # One checkout command: isolated setup, then open the local workspace.
 set -euo pipefail
 scenario_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-# The checkout launches Isaac directly. Historical dataset tools stay separate.
-case "${1:-}" in
-  curriculum) shift; export PYTHONPATH="$scenario_root/src${PYTHONPATH:+:$PYTHONPATH}"; exec "${PYTHON:-python3}" -m roboscenario.curriculum "$@" ;;
-  ""|--no-browser) exec "$scenario_root/isaac/run.sh" foreground ;;
-  --background) exec "$scenario_root/isaac/run.sh" run ;;
-  --stop) exec "$scenario_root/isaac/run.sh" stop ;;
-  --check) exec "$scenario_root/isaac/run.sh" check ;;
-esac
+# Explicit interpreters use their installed dependencies. Start directly
+# from this checkout so a stale editable install cannot shadow its CLI.
+export PYTHONPATH="$scenario_root/src${PYTHONPATH:+:$PYTHONPATH}"
 if [[ -n "${PYTHON:-}" ]]; then
-  exec "$PYTHON" "$scenario_root/scripts/launch.py" "$@"
+  if [[ $# == 0 || "$1" == --* ]]; then
+    exec "$PYTHON" -m roboscenario --checkout "$scenario_root" "$@"
+  fi
+  exec "$PYTHON" -m roboscenario "$@"
 fi
 for scenario_python in python3.12 python3.11 "$scenario_root/.venv-launcher/bin/python" "$scenario_root/../robogogogo/.venv-launcher/bin/python" python3; do
   if command -v "$scenario_python" >/dev/null 2>&1 && "$scenario_python" -c 'import sys; raise SystemExit(not ((3,11) <= sys.version_info[:2] < (3,13)))' 2>/dev/null; then

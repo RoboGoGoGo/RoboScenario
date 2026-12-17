@@ -18,19 +18,8 @@ Use the existing rooms as regression cases. The [storage room](../README.md#gene
 checks task generation and joint motion. The [Panda trials](../README.md#one-layout-six-attempts)
 check matched starts, physical outcomes and replay in RoboPhysics. The next
 step is to verify robot actions on generated tasks, including a command
-to keep still from the same starting state. Validate the reconstructed
-USD rooms separately in Isaac Sim.
-
-## What to keep and what to change
-
-| Starting point | Proposed change |
-|---|---|
-| [Reconstruction and localization](room-reconstruction.md) and [RGB-D capture](../src/roboscenario/room_rgbd_capture.py) | Accept externally reconstructed scenes with units, coordinate frames, source evidence and uncertainty. Make reconstruction optional. |
-| [USD builder](../isaac/build.py) and [stage checks](../isaac/check.py) | Preserve object identities and map functional parts to USD prims. Add runtime contact, reachability and motion checks alongside the offline checks. |
-| [Component contracts](platform-models.md) | Reuse versioned asset, robot, task, program and binding definitions. Bind a task role such as source container to an instance in the current scene. |
-| [Household task list](../src/roboscenario/household_tasks.py) | Generalize rules tied to named rooms and props into reusable task templates selected by available actions and robot capabilities. |
-| [Prior robot trials](robot-household-tasks.md) | Reuse physical outcome criteria where applicable. Revalidate each evaluator in Isaac Sim and preserve failures and invalid runs separately. |
-| [Isaac launcher](../isaac/start.py) | Keep the viewport for inspecting predictions and replaying failures. Add a repeatable execution path that does not require clicking joint sliders. |
+to keep still from the same starting state. Use RoboAssets placements and
+robot descriptions as inputs, and RoboPhysics for execution.
 
 ## Delivery order
 
@@ -38,7 +27,9 @@ USD rooms separately in Isaac Sim.
 
 Obtain a permitted real capture and a reconstructed scene. Keep a second physical room unseen for evaluation. Record how long an experienced person takes to identify the objects, specify feasible tasks and author their scores. Use the authored laundry room to test software while collecting the real input.
 
-Verify Isaac Sim startup, reset, sensor observations and a robot action on the GPU host. Save the scene version, robot, controller, observation configuration and run logs. The six converted USD stages have passed offline checks. Live simulation and robot control remain unverified.
+Verify reset, sensor observations and a robot action in RoboPhysics.
+Save the scene version, robot, controller, observation configuration and
+run logs. Keep candidate generation separate from verified execution.
 
 **Exit test** — Another person can reproduce a baseline trial, inspect the initial and final state, and account for every manual correction. Label any hand-authored steps.
 

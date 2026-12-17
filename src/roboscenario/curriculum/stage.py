@@ -1,4 +1,4 @@
-"""Session-only USD changes and measured joint position for Isaac smoke trials."""
+"""Session-only USD changes and measured joint position for offline task checks."""
 
 import math
 

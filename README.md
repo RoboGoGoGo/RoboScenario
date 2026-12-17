@@ -19,7 +19,7 @@ the red package on the table. These views were rendered from the recorded
 robot and package poses for layout 9250. The training images are 96 × 96.
 [Reproduce all 48 attempts across eight layouts](#one-layout-six-attempts).
 
-[Quickstart](#run-shared-robophysics-scenes) · [Custom controls](#supply-your-own-actions) · [Recordings](#read-a-recording) · [Panda](#collect-matched-panda-transfers) · [Mugs](#collect-and-replay-mug-transfers) · [Drawers](#collect-and-replay-drawer-interactions) · [Curriculum](#build-a-curriculum) · [Isaac Sim](#start-on-the-gpu-server)
+[Quickstart](#run-shared-robophysics-scenes) · [Custom controls](#supply-your-own-actions) · [Recordings](#read-a-recording) · [Panda](#collect-matched-panda-transfers) · [Mugs](#collect-and-replay-mug-transfers) · [Drawers](#collect-and-replay-drawer-interactions) · [Curriculum](#build-a-curriculum) · [Local viewer](#start-the-local-viewer)
 
 ## How RoboScenario manages tasks
 
@@ -54,10 +54,30 @@ skills. See the [mission](MISSION.md) and [roadmap](docs/roadmap.md).
 | Collect matched RGB, depth, joint and contact trajectories | Panda package transfers | `panda` extra, CPU and built-in robot |
 | Change the geometry or grasp strategy | Mug and drawer experiments | `panda` extra and local LIBERO assets |
 | Generate and score candidate exercises | USD laundry curriculum | OpenUSD, NumPy and a prepared stage |
-| Explore a household room interactively | Isaac Sim and WebRTC | Prepared USD assets and a compatible GPU host |
 
 The first three routes run on a CPU without a graphics driver, an external
 simulator, room downloads or a trained model.
+
+## Start the local viewer
+
+From a checkout with Python 3.11 or 3.12 and Git, run the following commands
+in a terminal. The first launch prepares an isolated Python environment.
+
+```sh
+make setup
+make run
+```
+
+Open [the local viewer](http://127.0.0.1:8766/) to try the drawer task.
+Change the controls and [record a replay](#collect-a-3d-viewer-run).
+Use `make run ARGS=--no-browser` on a headless host, `make foreground`
+for terminal logs and `make stop` for the background viewer.
+Set `PORT=8767` on each command to use a different port.
+
+The base runtime needs RoboPhysics and NumPy. The room tools add
+RoboAssets. The optional Panda controller adds Numba and SciPy.
+To use an existing Python environment, set `PYTHON` to its interpreter
+with the desired packages installed.
 
 ## Use a furnished room
 
@@ -692,13 +712,13 @@ missing from every version. Keep held-out rooms outside curriculum selection.
 
 Use a prepared laundry stage and a Python environment with NumPy and
 OpenUSD. The following offline test uses synthetic observations. It
-tests the scoring rules without requiring a live Isaac Sim session.
+tests the scoring rules without running a simulator.
 
 ```sh
 export PYTHON=runs/usd-build/bin/python
 out=runs/curriculum
 mkdir -p "$out"
-./roboscenario curriculum build runs/isaac/laundry/room.usdc \
+./roboscenario curriculum build runs/usd/laundry/room.usdc \
   --room laundry --split development --robot examples/curriculum/robot.json \
   --seed 17 --level 2 -o "$out/laundry.json"
 for case in valid wrong outside held closed timeout error; do
@@ -715,116 +735,19 @@ still held, closed access and timeout each score as a failure. The error
 fixture produces an invalid trial. The next plan retains the successful
 condition and proposes mass variations after the drop outside.
 
-## Current implementation
+## Recover earlier experiments
 
-The room viewer is a separate workflow from the data collectors above.
-It requires generated assets outside Git. Check [assets and recovery](#assets-and-recovery)
-before installing the GPU runtime.
-
-The checkout targets NVIDIA Isaac Sim 6.0.1. One server process opens
-a USD room and streams the Isaac viewport over WebRTC. Choose the living room,
-bedroom or laundry, each with or without the mobile manipulator.
-
-## Start on the GPU server
-
-For Linux x86-64 servers with limited system disk space, use NVIDIA’s
-[standalone release](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/download.html).
-After accepting the [NVIDIA terms](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/common/NVIDIA_Omniverse_License_Agreement.html),
-run from the RoboScenario checkout.
+The [archived checkout](https://github.com/RoboGoGoGo/RoboScenario/tree/1df2c4c9cc49bb542f69e0b0442953cc75b3a0e3)
+preserves the earlier room servers, conversion tools and experiment
+instructions. Open it separately to reproduce an old experiment.
 
 ```sh
-ISAAC_RUNTIME=standalone ACCEPT_EULA=Y make foreground
+git worktree add --detach ../RoboScenario-archive archive/2026-12-17/pre-native-cleanup
 ```
 
-This downloads the official ZIP into `~/.local/share/roboscenario`, verifies
-NVIDIA’s published checksum, extracts it there and starts WebRTC streaming.
-Rerun to resume an interrupted download. Ctrl+C stops the foreground process.
-For a background service, export `ISAAC_RUNTIME=standalone` and use
-`make run` and `make stop` with a user systemd session.
-Use `ISAAC_HOME` for an existing installation. Keep streaming ports private.
-The standalone launcher advertises the configured IP to WebRTC. Configure the
-host firewall separately to restrict incoming connections.
-
-### Docker option
-
-For Ubuntu hosts using Docker with native CDI, run `bash isaac/setup-gpu.sh`
-from this module if the NVIDIA Container Toolkit is missing. This uses sudo
-for package installation and CDI refresh. It tests the cached image without
-downloading another image or restarting Docker.
-
-The default Docker mode requires space on the container storage volume and
-NVIDIA Container Toolkit. From the module directory, review the
-[NVIDIA terms](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/common/NVIDIA_Omniverse_License_Agreement.html)
-and [container instructions](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/install_container.html).
-Only set `ACCEPT_EULA=Y` if you accept those terms.
-
-```sh
-make setup
-make check
-ACCEPT_EULA=Y make run ROOM=living-room
-docker logs -f roboscenario-isaac
-```
-
-Docker background launches also start the [NVIDIA web viewer](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/install_container.html).
-Open http://127.0.0.1:8766 in Chrome or Edge on the server. The first launch
-builds a separate viewer image from NVIDIA’s versioned Dockerfile and requires
-internet access. With Isaac already running, use `make web` in this module to
-attach the viewer. Use `make web-stop` to stop only the viewer or `WEB=0`
-to skip it on launch. The viewer uses the same IP as the Isaac container.
-For another computer, launch Isaac with `ISAAC_STREAM_IP` set to the server's
-trusted LAN IPv4 address and use the printed URL. Keep HTTP and streaming
-ports private. The browser shows the Isaac viewport and its room controls.
-
-For an offline preview with the archived render folders present, run
-`python3 isaac/preview.py` and open `runs/room-preview.html` locally.
-
-Alternatively, connect the [Isaac Sim WebRTC client](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/manual_livestream_clients.html)
-to 127.0.0.1 on the server. For a client on a trusted LAN, pass
-`ISAAC_STREAM_IP=<server-LAN-address>` to `make run`. Isaac uses Docker host networking for WebRTC.
-The advertised IP does not restrict listening interfaces. Limit TCP 49100 and
-UDP 47998 to trusted clients with the host firewall. The viewer publishes HTTP
-on the advertised address. Forwarding only port 8766 over SSH or VS Code
-loads the page but leaves the signaling and media connections unavailable.
-Use a trusted LAN or VPN and open only one viewer tab. After upgrading from
-bridge networking, recreate the containers with `make stop` followed by
-`ACCEPT_EULA=Y make run`. The launcher waits up to five minutes for a startup
-message before launching the viewer. For a longer first load, check
-`docker logs -f roboscenario-isaac` and retry `make web` once loaded.
-Use `make foreground` for attached logs and `make stop` to stop the container.
-Stop the archived app first if it still occupies port 8766.
-
-Choose a room in the RoboScenario panel, select a camera, then use the joint
-sliders. Targets are relative to the saved pose. Use `ROOM=bedroom-robot` or
-`ROOM=laundry-robot` to start in those rooms with the rover.
-
-## Migration status
-
-The six local stages in `runs/isaac/` passed OpenUSD 26.8 checks for source
-identity, geometry transforms, camera positions, physics descriptors, joint
-alignment, mesh indices and asset references. Isaac Sim startup, rendering,
-streaming, collisions, manipulation and performance still need a GPU host test.
-The launcher requests GPU PhysX. No other simulator runs alongside it.
-
-Cloth and the phone cord retain their initial visual shapes only. Rigid contacts
-use USD shapes and convex hulls. Materials, lighting and drives are approximations.
-Appliance interlocks, powered drums, autonomous robot controllers and the old
-object action menus have not been ported. Do not use these stages as equivalent
-research fixtures without testing them.
-
-## Assets and recovery
-
-The generated USD stages and textures stay outside Git. Copy the whole
-`runs/isaac/` directory when moving the checkout. On the prepared source
-workstation, `make isaac-build` regenerates the stages with the existing
-MuJoCo environments and assets once. `make isaac-validate` reruns the offline
-checks against the local snapshots. Neither builder is needed to stream rooms.
-
-The prior source is tagged `archive/2026-12-12/pre-isaac-sim`. To see its
-instructions, run `git show archive/2026-12-12/pre-isaac-sim:README.md`.
-During migration, `make stop` checks the previous managed server on port 8766
-first. A verified previous server can be stopped without Docker. If it is
-already gone, the command checks this checkout’s Isaac container. Existing recordings, batch commands
-and source assets remain available for reproducibility.
+Local recordings, generated stages and installed environments stay in
+their original directories. Copy the inputs you need to the separate
+checkout before running archived scripts.
 
 ## Test the collectors
 

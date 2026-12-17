@@ -10,7 +10,7 @@ import sys
 import time
 from uuid import uuid4
 
-from .web import API_REVISION, app_url, running_app
+from .viewer import API_REVISION, app_url, running_app
 
 
 def _matches(app, workspace):
@@ -29,9 +29,9 @@ def _show_app(app, url, workspace, log, *, started, no_browser):
     if app.get("server_instance") and log.is_file():
         print(f"Server log: {log}", flush=True)
     if not no_browser:
-        from robogogogo.workbench.workflows.__main__ import open_browser_url
+        import webbrowser
 
-        open_browser_url(url)
+        webbrowser.open(url)
     return 0
 
 
@@ -56,7 +56,6 @@ def start_background(*, port, workspace, checkout=None, no_browser=False, timeou
     log = workspace / f"server-{port}.log"
     workspace.mkdir(parents=True, exist_ok=True)
     # Concurrent launch commands for the same workspace share the startup result.
-    # The server's existing workspace lease still governs actual jobs.
     with (workspace / ".server-launch.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         app = running_app(port)
