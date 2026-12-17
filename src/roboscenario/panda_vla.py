@@ -230,7 +230,12 @@ def main(argv=None):
         ("replay-policy", "Re-simulate a policy run and check every channel and outcome"),
     ):
         child = sub.add_parser(name, help=help_text)
-        child.add_argument("source", type=Path, help="Panda package, mug or drawer collection")
+        child.add_argument(
+            "source",
+            type=Path,
+            nargs="?" if name == "replay-policy" else None,
+            help="Panda package, mug or drawer collection. Omit for Python path runs.",
+        )
         child.add_argument(
             "--asset", type=Path, help="Original turbosquid_objects directory or white_cabinet.xml"
         )

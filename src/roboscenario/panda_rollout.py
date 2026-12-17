@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import panda_drawer, panda_mug, panda_vla, vla, vla_libero
+from . import panda_drawer, panda_mug, panda_paths, panda_vla, vla, vla_libero
 from . import panda_physics as panda
 from .camera_rig import PandaRig
 from .panda_scene import _commands, _Recording
@@ -28,11 +28,22 @@ def _selection(doc, split):
     rows = {
         key: row
         for key, row in doc["episodes"].items()
-        if row["layout_split"] == split and row["split"] == split and not row["control"]
+        if row["layout_split"] == split
+        and row["split"] == split
+        and not row["control"]
+        # More teacher paths must not change the weight of a test instruction.
+        and row.get("path_index", 0) == 0
     }
     if not rows:
         raise ValueError(f"No {split} layouts in this collection")
     return rows
+
+
+def _indices(doc, views):
+    # A deliberate state-and-language baseline can request zero image inputs.
+    if isinstance(views, (tuple, list)) and not views:
+        return {}
+    return vla._indices(doc, views)
 
 
 def _header(doc, dataset_hash, name, checkpoint_sha256, split, views, replan_every):
@@ -49,7 +60,7 @@ def _header(doc, dataset_hash, name, checkpoint_sha256, split, views, replan_eve
         "checkpoint_sha256": checkpoint_sha256,
         "task": doc["schedule"].get("task", "transfer"),
         "split": split,
-        "views": list(vla._indices(doc, views)),
+        "views": list(_indices(doc, views)),
         "replan_every": replan_every,
     }
 
@@ -142,6 +153,22 @@ class _Trial(NamedTuple):
 
 
 def _setup(job):
+    if job.config.get("format") == vla.PATH_FORMAT:
+        scene = panda_paths._scene(job.config, job.case, job.asset)
+        if scene._start_hash() != job.identity["start"]:
+            raise ValueError(f"{job.key} physical start differs from path recording")
+        recording = scene._recording
+        recording.indices = job.indices
+        case = {"layout": scene._scene}
+    else:
+        recording = _setup_collection(job)
+        case = job.case
+    if panda_vla._view_start(recording.first_frame) != job.identity["view_start"]:
+        raise ValueError(f"{job.key} camera start differs from export")
+    return recording, case
+
+
+def _setup_collection(job):
     cfg, case, task = job.config, job.case, job.header["task"]
     targets = None
     if task == "transfer":
@@ -161,10 +188,7 @@ def _setup(job):
     if _start(obs, camera, task) != job.identity["start"]:
         raise ValueError(f"{job.key} physical start differs from collection")
     rig = PandaRig(env, targets, cfg["camera"]["size"], job.rig)
-    recording = _Recording(env, rig, obs, job.identity["instruction"], job.indices)
-    if panda_vla._view_start(recording.first_frame) != job.identity["view_start"]:
-        raise ValueError(f"{job.key} camera start differs from export")
-    return recording
+    return _Recording(env, rig, obs, job.identity["instruction"], job.indices)
 
 
 def _actions(value, count):
@@ -177,7 +201,7 @@ def _actions(value, count):
 
 
 def _execute(job):
-    recording = _setup(job)
+    recording, case = _setup(job)
     interval = job.header["replan_every"]
     if job.factory is None:
         stored = vla._archive(job.path, "traces", job.key, job.expected["sha256"])
@@ -194,7 +218,7 @@ def _execute(job):
     trace = recording.trace()
     task, goal = job.header["task"], job.identity["goal"]
     if task == "transfer":
-        metrics = panda.measure(trace, job.case["layout"], goal, recording.env.floor)
+        metrics = panda.measure(trace, case["layout"], goal, recording.env.floor)
     else:
         module = panda_drawer if task == "drawer" else panda_mug
         metrics = module.score(trace, goal)
@@ -229,12 +253,18 @@ def _trials(jobs, workers):
         yield from pool.map(_trial, jobs)
 
 
-def _process(source, dataset, path, doc, header, *, factory, asset, workers, previous):
-    if type(workers) is not int or workers < 1:
-        raise ValueError("Expected a positive worker count")
-    if previous is None and path.exists():
-        raise FileExistsError(f"Choose a fresh rollout directory: {path}")
-    rows = _selection(doc, header["split"])
+def _prepare(source, dataset, doc, header, rows, asset):
+    if doc["format"] == vla.PATH_FORMAT:
+        if source is not None:
+            raise ValueError("Python path datasets need no separate source collection")
+        config = json.loads(local_file(dataset, "plan.json").read_bytes())
+        panda_paths._check_asset(config, asset)
+        return config, {
+            k: ({"layout_seed": r["layout_seed"], "goal": r["goal"]}, asset)
+            for k, r in rows.items()
+        }
+    if source is None:
+        raise ValueError("Provide the original Panda collection before the VLA dataset")
     raw = local_file(source, "manifest.json").read_bytes()
     if sha256(raw).hexdigest() != header["source_sha256"]:
         raise ValueError("Source manifest changed")
@@ -251,9 +281,8 @@ def _process(source, dataset, path, doc, header, *, factory, asset, workers, pre
         supported, files, planned = vla_libero.prepare(src, asset)
         if supported != schedule:
             raise ValueError("Different LIBERO layouts")
-    indices, rig = vla._indices(doc, header["views"]), vla._views(doc)
     config = {k: v for k, v in cfg.items() if k != "cases"}
-    jobs = []
+    cases = {}
     for key, row in rows.items():
         original = src["episodes"][key]
         if any(
@@ -265,11 +294,26 @@ def _process(source, dataset, path, doc, header, *, factory, asset, workers, pre
         else:
             case = planned[key][0]
             file = files if task == "drawer" else files[case["mesh"]]
+        cases[key] = (case, file)
+    return config, cases
+
+
+def _process(source, dataset, path, doc, header, *, factory, asset, workers, previous):
+    if type(workers) is not int or workers < 1:
+        raise ValueError("Expected a positive worker count")
+    if previous is None and path.exists():
+        raise FileExistsError(f"Choose a fresh rollout directory: {path}")
+    rows = _selection(doc, header["split"])
+    config, cases = _prepare(source, dataset, doc, header, rows, asset)
+    indices, rig = _indices(doc, header["views"]), vla._views(doc)
+    jobs = []
+    for key, row in rows.items():
+        case, file = cases[key]
         jobs.append(
             _Trial(
                 path,
                 key,
-                _identity(row, schedule["reserved_goal"]),
+                _identity(row, doc["schedule"]["reserved_goal"]),
                 config,
                 case,
                 file,
@@ -288,11 +332,16 @@ def _process(source, dataset, path, doc, header, *, factory, asset, workers, pre
         run["episodes"][key] = result
         if previous is None:
             panda.atomic_json(path / "progress.json", run)
-    if task != "transfer":
-        vla_libero.check_assets(cfg, asset)
-    for root, key in ((source, "source_sha256"), (dataset, "dataset_sha256")):
-        if panda.digest(local_file(root, "manifest.json")) != header[key]:
-            raise ValueError(f"{key} changed during rollout")
+    if source is None:
+        panda_paths._check_plan(dataset, doc)
+        panda_paths._check_asset(config, asset)
+    else:
+        if header["task"] != "transfer":
+            vla_libero.check_assets(config, asset)
+        if panda.digest(local_file(source, "manifest.json")) != header["source_sha256"]:
+            raise ValueError("Source changed during rollout")
+    if panda.digest(local_file(dataset, "manifest.json")) != header["dataset_sha256"]:
+        raise ValueError("Dataset changed during rollout")
     if previous is None:
         (path / "progress.json").replace(path / "manifest.json")
     return summary(run)
@@ -301,7 +350,7 @@ def _process(source, dataset, path, doc, header, *, factory, asset, workers, pre
 def evaluate(
     source,
     dataset,
-    path,
+    path=None,
     *,
     factory,
     name,
@@ -317,7 +366,10 @@ def evaluate(
     It returns an absolute XYZ and signed force vector or a [steps,4] chunk.
     Execute replan_every controls per observation, truncated at the episode end.
     Parallel workers require a picklable factory. Use a fresh output directory.
+    For a Python path dataset, call evaluate(dataset, output, ...).
     """
+    if path is None:
+        source, dataset, path = None, source, dataset
     if not callable(factory):
         raise ValueError("Expected a policy factory")
     doc, dataset_hash = vla._manifest(dataset)
@@ -335,8 +387,10 @@ def evaluate(
     )
 
 
-def replay(source, dataset, path, *, asset=None, workers=1, factory=None):
+def replay(source, dataset, path=None, *, asset=None, workers=1, factory=None):
     """Re-simulate and check all traces. Pass a factory to also verify policy inference."""
+    if path is None:
+        source, dataset, path = None, source, dataset
     doc, dataset_hash = vla._manifest(dataset)
     previous = _manifest(path, doc, dataset_hash)
     if summary(previous)["error"]:

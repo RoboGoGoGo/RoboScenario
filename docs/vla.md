@@ -410,6 +410,19 @@ measurements without loading model code, use
 for LIBERO geometry. This verifies execution. The Python `factory=`
 option also checks that policy inference reproduces those actions.
 
+For a self-contained Python path dataset the source argument goes
+away. Use `evaluate(dataset, run, factory=hold_factory, name="Hold")`,
+`replay(dataset, run)` or `./roboscenario vla replay-policy DATASET RUN`.
+The evaluator tests each distinct layout and instruction once, even
+if the controller collected many paths for it. It runs 92 controls at
+25 Hz independently of each teacher's duration. This avoids revealing
+the teacher's stopping time. The first sampled path identifies the
+common reset. No demonstration controls enter the policy.
+
+For a comparison without image input, pass `views=[]` to `evaluate`.
+The policy receives an empty RGB dictionary plus the instruction and
+robot state. The trace retains all cameras for inspection and replay.
+
 ## Try another placement
 
 Use `make vla VLA_RIG=/absolute/path/to/views.json` for a fresh collection.

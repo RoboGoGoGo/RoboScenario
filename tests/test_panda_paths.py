@@ -6,7 +6,7 @@ from hashlib import sha256
 import numpy as np
 import pytest
 
-from roboscenario import PandaScene, audit_paths, generate_paths, vla
+from roboscenario import PandaScene, audit_paths, generate_paths, panda_rollout, vla
 from roboscenario.__main__ import main
 from roboscenario.vla_review import review
 
@@ -134,3 +134,47 @@ def test_invalid_schedule_fails_before_collection(tmp_path):
         with pytest.raises(ValueError):
             generate_paths(dest, **config)
         assert not dest.exists()
+
+
+def test_program_path_evaluation_does_not_duplicate_teachers_or_copy_their_duration(tmp_path):
+    dataset = tmp_path / "paths"
+    run = tmp_path / "policy"
+
+    def short_stop(scene, seed):
+        scene.hold(steps=6 + seed)
+
+    report = generate_paths(
+        dataset,
+        seed=6012,
+        goals=["green-orange", "still"],
+        paths=3,
+        reserved_goal="green-orange",
+        train=0,
+        test=1,
+        program=short_stop,
+    )
+    assert report["episodes"] == 4 and report["failure"] == 3
+    seen = []
+
+    def factory():
+        def predict(obs):
+            assert obs["rgb"] == {}
+            seen.append(obs["instruction"])
+            return np.tile(np.r_[obs["tcp"], 0], (92, 1))
+
+        return predict
+
+    result = panda_rollout.evaluate(
+        dataset, run, factory=factory, name="State only", views=[], replan_every=92
+    )
+    assert len(seen) == 2 and result["episodes"] == 2 and result["error"] == 0
+    assert result["groups"]["reserved"]["failure"] == 1
+    assert result["groups"]["hold"]["success"] == 1
+    assert main(["vla", "replay-policy", str(dataset), str(run)]) == 0
+    with np.load(run / "traces" / "layout-6012-still-p0.npz") as trace:
+        assert trace["action"].shape == (92, 4)
+        assert trace["rgb"].shape == (93, 2, 96, 96, 3)
+    with pytest.raises(ValueError, match="separate source"):
+        panda_rollout.evaluate(
+            dataset, dataset, tmp_path / "other", factory=factory, name="Bad source"
+        )
