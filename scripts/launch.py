@@ -10,6 +10,7 @@ from pathlib import Path
 def interpreter(root, command):
     extra = {
         "room": "assets",
+        "mobile": "assets",
         "panda": "panda",
         "curriculum": "usd",
         "test": "dev,assets,panda,images,usd",

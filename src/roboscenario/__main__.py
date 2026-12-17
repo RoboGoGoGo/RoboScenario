@@ -18,6 +18,10 @@ def main(argv=None):
         from .panda_physics import main as panda_main
 
         return panda_main(args_in[1:])
+    if args_in and args_in[0] == "mobile":
+        from .mobile_trials import main as mobile_main
+
+        return mobile_main(args_in[1:])
     if args_in and args_in[0] == "curriculum":
         from .curriculum.__main__ import main as curriculum_main
 
@@ -48,6 +52,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("physics", help="Collect and replay RoboPhysics batches")
     sub.add_parser("panda", help="Collect and audit matched Panda transfers")
+    sub.add_parser("mobile", help="Run and replay matched kinematic docking tasks")
     sub.add_parser("curriculum", help="Generate task candidates, score episodes and plan practice")
     room = sub.add_parser("room", help="List RoboAssets layouts or inspect their task candidates")
     room.add_argument("environment", nargs="?", help="RoboAssets layout ID")

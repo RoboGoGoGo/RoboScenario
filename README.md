@@ -165,6 +165,24 @@ An imported robot still needs a compatible controller and an outcome check.
 RoboScenario turns each RoboAssets robot and dock pair into three tasks.
 Run them from the same placement with independent wheel commands.
 
+```sh
+./roboscenario mobile list
+./roboscenario mobile collect runs/docking
+./roboscenario mobile replay runs/docking
+```
+
+The four furnished rooms include five approaches. Expect 15 passing
+reference attempts and five intentional failures. Each failed approach
+stops 5 cm short of the requested dock. Use a fresh output directory
+for each collection. To select one robot, add
+`--room hotel_robot_lobby --robot floor_scrubber_robot` to `collect`.
+
+`attempts.json` stores every initial placement and model hash, the wheel
+increments, robot positions and scores. Both lobby robots share one
+recorded starting scene. Replay checks the file hash, rebuilds the rooms
+and compares all observations and outcomes. Archive runs need the same
+`--archive` input for collection and replay.
+
 ```python
 from roboscenario.asset_room import from_environment
 from roboscenario.mobile import GOALS, lanes
@@ -188,6 +206,13 @@ to `lane.execute`. This first test covers straight approaches, so each pair
 must be equal. Negative angles back the robot toward its station. The
 reference controller uses the known distance and wheel geometry. Leaving
 the checked lane fails the attempt, even if the robot returns.
+
+```sh
+printf '[[0, 0], [0, 0]]\n' > hold.json
+./roboscenario mobile collect runs/hold --room vacuum_apartment \
+  --robot vacuum_robot --goal hold --actions hold.json
+./roboscenario mobile replay runs/hold
+```
 
 This is a **kinematic check**. RoboScenario checks the swept bounds of
 individual parts against the room and assumes the payload stays in place
