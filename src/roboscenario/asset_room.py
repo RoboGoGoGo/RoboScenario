@@ -85,8 +85,8 @@ class FurnishedRoom(_RoomViews):
     def world(self, *, dt=0.002, **options):
         return ra.make_world(self.places, dt=dt, **options)
 
-    def probe(self, component, *, effort, steps=150):
-        """Compare a direct joint effort to zero effort from the same physical state."""
+    def probe(self, component, *, effort, steps=150, record=False):
+        """Compare to zero effort. Optionally retain the driven joint at every physics tick."""
         task = next((t for t in self.tasks if t.component == component and t.field == "q"), None)
         if task is None:
             raise ValueError(f"Expected a joint component in {self.name}, got {component!r}")
@@ -106,8 +106,14 @@ class FurnishedRoom(_RoomViews):
         world.reset()
         if world.state_dict() != start:
             raise ValueError("Probe reset did not restore the starting state")
-        driven = world.step({action: effort}, steps=steps)[position]
-        return {
+        if record:
+            trace = [start["state"][position]]
+            for _ in range(steps):
+                trace.append(world.step({action: effort})[position])
+            driven = trace[-1]
+        else:
+            driven = world.step({action: effort}, steps=steps)[position]
+        result = {
             "environment": self.name,
             "method": "direct_joint_effort",
             "model": world.model_id,
@@ -121,6 +127,9 @@ class FurnishedRoom(_RoomViews):
             "driven_q": driven,
             "passed": rest < task.goal and task.success(world),
         }
+        if record:
+            result.update(dt_s=world.dt, q=trace)
+        return result
 
 
 def from_environment(name, *, payload_kg=None, center=(0, 0, 0), yaw=0.0, archive=None):
