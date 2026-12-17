@@ -249,14 +249,28 @@ def test_component_transfer_and_moving_storage_site():
     assert np.ptp(spans) > 0.02
 
 
-def test_appliance_action_in_room():
-    import roboassets as ra
+def test_appliance_action_in_room(tmp_path):
+    from roboassets import ggg
+
+    dest = tmp_path / "catalog"
+    ggg.build_catalog(
+        dest,
+        [
+            ("home/fan", ggg.recipe(reference="cooling_fan")),
+            ("home/filter", ggg.recipe(reference="air_purifier")),
+            ("home/prop", ggg.recipe(design="cooling_fan")),
+        ],
+    )
+    with ggg.Catalog(dest) as library:
+        (key,) = library.search("cool air", interaction="turn")
+        assert key == "home/fan"
+        fan = library[key]
 
     room = generate(
         42,
         count=1,
         item_kinds=("custard_flan",),
-        fixtures={"store": ra.reference("cooling_fan")},
+        fixtures={"store": fan},
     )
     world = room.world()
     power = world.key("store.control", "effort")

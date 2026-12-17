@@ -175,13 +175,26 @@ print(state[world.key("cold.inside", "temperature")])
 
 `detail_near` selects eligible cylindrical and multi-part box items by distance in metres from a named item's initial placement. The selected cup has an open interior. Distant items retain fast proxies. Selection happens once when building the room, so contact geometry and center of mass stay fixed throughout an episode. Lift thresholds use the actual initial center of mass. Pass a free `ra.Asset` in `item_kinds` to preserve a specific L0 or L1 model, including fitted mass and friction. Use the dedicated RoboAssets solvers for L3 materials.
 
-To operate an appliance in the same room, supply its functional reference. The example turns on a fan, adjusts its dial, and reads airflow in m³/s and target temperature in kelvin.
+To operate an appliance, resolve a [GGG catalog](https://github.com/RoboGoGoGo/RoboAssets/blob/main/docs/ggg.md) entry before building the room. The index distinguishes an adjustable fan from a rigid prop and a fixed-speed device. The selected asset remains usable after closing the catalog. The example turns on a fan, adjusts its dial, and reads airflow in m³/s and target temperature in kelvin.
 
 ```python
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from roboassets import ggg
 from roboscenario.asset_room import generate
-import roboassets as ra
-room = generate(42, count=1, item_kinds=("custard_flan",),
-                fixtures={"store": ra.reference("cooling_fan")})
+
+with TemporaryDirectory() as tmp:
+    dest = Path(tmp) / "catalog"
+    ggg.build_catalog(dest, [
+        ("home/fan", ggg.recipe(reference="cooling_fan")),
+        ("home/filter", ggg.recipe(reference="air_purifier")),
+        ("home/prop", ggg.recipe(design="cooling_fan")),
+    ])
+    with ggg.Catalog(dest) as library:
+        key = next(library.search("cool air", interaction="turn"))
+        fan = library[key]
+
+room = generate(42, count=1, item_kinds=("custard_flan",), fixtures={"store": fan})
 world = room.world()
 power = world.key("store.control", "effort")
 dial = world.key("store.dial", "effort")
