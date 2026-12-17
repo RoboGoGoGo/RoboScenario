@@ -126,7 +126,12 @@ def _check_schedule(doc):
 
 def manifest(path):
     """Inspect metadata and outcomes. Use training_samples() for policy inputs."""
-    doc = json.loads(local_file(path, "manifest.json").read_bytes())
+    return _manifest(path)[0]
+
+
+def _manifest(path):
+    raw = local_file(path, "manifest.json").read_bytes()
+    doc = json.loads(raw)
     if (
         not isinstance(doc, dict)
         or doc.get("format") != FORMAT
@@ -137,7 +142,7 @@ def manifest(path):
         raise ValueError("Unsupported VLA recording")
     _views(doc)
     _check_schedule(doc)
-    return doc
+    return doc, sha256(raw).hexdigest()
 
 
 def _eligible(row):
@@ -189,33 +194,126 @@ def _trajectory(path, key, row, size, views):
     return data
 
 
-def training_samples(path, *, chunk_size=1, views=None):
-    """Yield only successful training commands with current inputs and masked action targets.
-
-    Each step starts one chunk. Zero padding has a false mask and must be
-    excluded from the loss. Never cross a reset or emit a terminal observation.
-    """
-    if type(chunk_size) is not int or not 1 <= chunk_size <= panda.STEPS:
-        raise ValueError(f"Choose an action chunk size from 1 to {panda.STEPS}")
-    path = Path(path)
-    doc = manifest(path)
+def _indices(doc, views):
     names = [d["mount"]["name"] for d in doc["cameras"]]
     selected = names if views is None else list(views)
     if not selected or len(set(selected)) != len(selected) or set(selected) - set(names):
         raise ValueError(f"Choose unique views from {names}")
-    indices = {name: names.index(name) for name in selected}
-    for key, row in doc["episodes"].items():
-        if not _eligible(row):
-            continue
-        data = _trajectory(path, key, row, doc["size"], len(names))
-        for t in range(panda.STEPS):
-            inputs = {k: data[k][t].astype(np.float32) for k in PROPRIO}
-            inputs["instruction"] = row["instruction"]
-            inputs["rgb"] = {name: data["rgb"][t, i].copy() for name, i in indices.items()}
-            n = min(chunk_size, panda.STEPS - t)
-            targets = np.zeros((chunk_size, 4), dtype=np.float32)
-            targets[:n] = data["action"][t : t + n]
-            yield {"inputs": inputs, "action": targets, "action_mask": np.arange(chunk_size) < n}
+    return {name: names.index(name) for name in selected}
+
+
+def _inputs(data, rgb, instruction, indices):
+    """Return isolated arrays with the same types offline and during control."""
+    return {
+        "instruction": instruction,
+        "rgb": {name: rgb[i].copy() for name, i in indices.items()},
+        **{key: np.array(data[key], dtype=np.float32, copy=True) for key in PROPRIO},
+    }
+
+
+def _check_chunk(chunk_size):
+    if type(chunk_size) is not int or not 1 <= chunk_size <= panda.STEPS:
+        raise ValueError(f"Choose an action chunk size from 1 to {panda.STEPS}")
+
+
+class TrainingSet:
+    """Index unique, compatible training demonstrations across Panda recordings.
+
+    Indexing reads one trajectory and returns its pre-action inputs and action
+    sequence. No episode identity, outcomes, masks or future terminal image
+    are supplied to a model. Use samples() for individual causal observations.
+    """
+
+    def __init__(self, paths, *, views=None):
+        paths = [paths] if isinstance(paths, (str, Path)) else list(paths)
+        if not paths:
+            raise ValueError("Choose at least one VLA dataset")
+        selected = None if views is None else tuple(views)
+        self._episodes = []
+        self._sources = []
+        self.cameras = None
+        layouts, starts, reserved = set(), set(), {}
+        for path in map(Path, paths):
+            path = path.resolve()
+            doc, digest = _manifest(path)
+            task = doc["schedule"].get("task", "transfer")
+            rows = doc["episodes"]
+            indices = _indices(doc, selected)
+            cameras = [doc["cameras"][i] for i in indices.values()]
+            if self.cameras is not None and self.cameras != cameras:
+                raise ValueError(
+                    "Match selected camera mounts, order and resolution across datasets"
+                )
+            self.cameras = cameras
+            # Include held-out layouts in the overlap check. Re-rendering the
+            # same case can change image hashes without changing the task.
+            cases = {(task, row["case"]) for row in rows.values()}
+            hashes = {row["start"] for row in rows.values()}
+            if cases & layouts or hashes & starts:
+                raise ValueError("Repeated layouts or physical starts across VLA datasets")
+            layouts.update(cases)
+            starts.update(hashes)
+            goal = doc["schedule"]["reserved_goal"]
+            if reserved.setdefault(task, goal) != goal:
+                raise ValueError("Conflicting reserved goals across VLA datasets")
+            included = []
+            for key, row in rows.items():
+                if _eligible(row):
+                    self._episodes.append((path, key, row, len(doc["cameras"]), indices))
+                    included.append(key)
+            self._sources.append({"task": task, "manifest_sha256": digest, "episodes": included})
+
+    def __len__(self):
+        return len(self._episodes)
+
+    def summary(self):
+        """Return training membership for provenance, separate from model inputs."""
+        return {
+            "format": "roboscenario.panda-training/1",
+            "sources": self._sources,
+            "cameras": self.cameras,
+            "control_hz": panda.CONTROL_HZ,
+            "training_episodes": len(self),
+            "training_steps": len(self) * panda.STEPS,
+        }
+
+    def _load(self, index):
+        path, key, row, count, indices = self._episodes[index]
+        data = _trajectory(path, key, row, self.cameras[0]["width"], count)
+        return data, row["instruction"], indices
+
+    def __getitem__(self, index):
+        data, instruction, indices = self._load(index)
+        state = {k: data[k][:-1] for k in PROPRIO}
+        inputs = _inputs(state, data["rgb"][:-1].swapaxes(0, 1), instruction, indices)
+        return {"inputs": inputs, "action": data["action"].astype(np.float32)}
+
+    def samples(self, *, chunk_size=1):
+        """Yield a single current observation and a masked chunk, never across resets."""
+        _check_chunk(chunk_size)
+        for i in range(len(self)):
+            data, instruction, indices = self._load(i)
+            for t in range(panda.STEPS):
+                state = {k: data[k][t] for k in PROPRIO}
+                inputs = _inputs(state, data["rgb"][t], instruction, indices)
+                n = min(chunk_size, panda.STEPS - t)
+                targets = np.zeros((chunk_size, 4), dtype=np.float32)
+                targets[:n] = data["action"][t : t + n]
+                yield {
+                    "inputs": inputs,
+                    "action": targets,
+                    "action_mask": np.arange(chunk_size) < n,
+                }
+
+
+def training_samples(path, *, chunk_size=1, views=None):
+    """Read one recording or several compatible recordings in the supplied order.
+
+    Each step starts one chunk. Zero padding has a false mask and must be
+    excluded from the loss. Never cross a reset or emit a terminal observation.
+    """
+    _check_chunk(chunk_size)
+    yield from TrainingSet(path, views=views).samples(chunk_size=chunk_size)
 
 
 def _visible(ids, package, destination, fingers, minimum, *, name="package"):

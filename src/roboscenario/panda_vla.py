@@ -206,6 +206,9 @@ def main(argv=None):
     coverage = sub.add_parser("coverage", help="Measure camera visibility on training movements")
     coverage.add_argument("dataset", type=Path)
     coverage.add_argument("--min-pixels", type=int, default=8)
+    mix = sub.add_parser("mix", help="Check combined training membership, calibration and files")
+    mix.add_argument("datasets", type=Path, nargs="+")
+    mix.add_argument("--views", nargs="+", help="Camera names in input order")
     for name, help_text in (
         ("export", "Replay Panda trials and write synchronized camera and action data"),
         ("audit", "Replay the source and regenerate all views for comparison"),
@@ -225,6 +228,11 @@ def main(argv=None):
     try:
         if args.command == "coverage":
             result = vla.coverage(args.dataset, min_pixels=args.min_pixels)
+        elif args.command == "mix":
+            dataset = vla.TrainingSet(args.datasets, views=args.views)
+            for _ in dataset:
+                pass  # Read and verify every selected trajectory without retaining it.
+            result = dataset.summary()
         elif args.command == "export":
             views = None
             if args.rig is not None:

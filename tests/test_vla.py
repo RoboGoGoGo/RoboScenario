@@ -104,6 +104,70 @@ def test_current_observation_action_alignment_and_padding(paired):
             next(vla.training_samples(dest, **kwargs))
 
 
+def test_training_membership_and_aligned_sequences(paired, capsys):
+    _, dest = paired
+    with pytest.raises(ValueError, match="at least one"):
+        vla.TrainingSet([])
+    with pytest.raises(ValueError, match="Repeated"):
+        vla.TrainingSet([dest, dest])
+    selected = vla.TrainingSet([dest], views=["wrist", "front"])
+    assert len(selected) == 4
+    assert selected.summary()["training_steps"] == 368
+    assert selected.summary()["sources"][0]["episodes"] == [
+        "layout-9250-" + name for name in ("red-blue", "red-orange", "green-blue", "still")
+    ]
+    sample = next(selected.samples(chunk_size=12))
+    episode = selected[0]
+    assert set(episode) == {"inputs", "action"}
+    obs = episode["inputs"]
+    assert set(obs) == set(vla.CONTRACT["inputs"])
+    assert list(obs["rgb"]) == ["wrist", "front"]
+    assert obs["rgb"]["front"].shape == (panda.STEPS, 96, 96, 3)
+    np.testing.assert_array_equal(episode["action"][:12], sample["action"])
+    np.testing.assert_array_equal(obs["rgb"]["wrist"][0], sample["inputs"]["rgb"]["wrist"])
+    for field, dim in vla.PROPRIO.items():
+        assert obs[field].shape == (panda.STEPS, dim)
+        np.testing.assert_array_equal(obs[field][0], sample["inputs"][field])
+    assert main(["vla", "mix", str(dest), "--views", "wrist", "front"]) == 0
+    assert json.loads(capsys.readouterr().out) == selected.summary()
+
+
+def test_mix_rejects_held_out_overlap_and_incompatible_rigs(paired, tmp_path):
+    _, dest = paired
+    doc = vla.manifest(dest)
+    other = tmp_path / "manifest.json"
+    doc["cameras"].reverse()
+    other.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="camera"):
+        vla.TrainingSet([dest, tmp_path])
+    with pytest.raises(ValueError, match="Repeated"):
+        vla.TrainingSet([dest, tmp_path], views=["front"])
+    # This set starts on what was the prior set's test layout.
+    doc["cameras"].reverse()
+    for n in (1, 2):
+        doc["schedule"]["seed"] = 9250 + n
+        shifted = {}
+        for key, row in doc["episodes"].items():
+            base = int(key.split("-")[1])
+            new = f"layout-{base + n}"
+            shifted[new + key[len("layout-9250") :]] = {
+                **row,
+                "case": new,
+                "start": f"{base + n:064x}",
+            }
+        other.write_text(json.dumps({**doc, "episodes": shifted}))
+        if n == 1:
+            with pytest.raises(ValueError, match="Repeated"):
+                vla.TrainingSet([dest, tmp_path])
+    assert len(vla.TrainingSet([dest, tmp_path])) == 8
+    doc["schedule"]["reserved_goal"] = None
+    for row in shifted.values():
+        row["split"] = row["layout_split"]
+    other.write_text(json.dumps({**doc, "episodes": shifted}))
+    with pytest.raises(ValueError, match="reserved"):
+        vla.TrainingSet([dest, tmp_path])
+
+
 def test_reject_changed_split_identity_views_and_archive(paired, tmp_path):
     _, dest = paired
     doc = vla.manifest(dest)

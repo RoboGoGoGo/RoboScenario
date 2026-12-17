@@ -211,6 +211,37 @@ The 4 × 4 matrix maps metric camera coordinates into world coordinates.
 Depth and instance zero denote background. Teacher geometry, masks, forces,
 outcomes, camera poses and future observations stay outside learner inputs.
 
+### Train on multiple tasks
+
+Use the same resolution and camera mounts across collections. Run
+`./roboscenario vla mix` on their export directories to check every eligible
+trajectory and print the manifest hashes and exact training membership.
+This check needs neither the original meshes nor the evaluation files.
+For example, with 96 × 96 collections in the following directories, run
+
+```sh
+./roboscenario vla mix runs/packages runs/mugs runs/drawers --views front wrist
+```
+
+```python
+from roboscenario.vla import TrainingSet
+
+data = TrainingSet(["runs/packages", "runs/mugs", "runs/drawers"], views=["front", "wrist"])
+print(data.summary()["training_steps"])
+first = data[0]
+print(first["inputs"]["rgb"]["front"].shape, first["action"].shape)
+sample = next(data.samples(chunk_size=16))
+```
+
+Each index loads one successful demonstration with 92 pre-action observations
+and 92 commands. For a causal policy use `samples()`, or slice the inputs up
+to the current step before predicting. Keep the full sequence for action
+targets. The training set checks all splits for duplicate layouts, repeated
+starts and conflicting reserved goals before yielding any samples. This
+also prevents counting two camera exports of one physical trial twice.
+Only the selected views have to match, in the supplied order. A checkpoint
+can store `data.summary()` to record exactly which demonstrations it saw.
+
 ## Try another placement
 
 Use `make vla VLA_RIG=/absolute/path/to/views.json` for a fresh collection.
