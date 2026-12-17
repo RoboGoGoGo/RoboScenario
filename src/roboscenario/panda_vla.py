@@ -220,6 +220,9 @@ def main(argv=None):
     mix.add_argument("--views", nargs="+", help="Camera names in input order")
     paths = sub.add_parser("audit-paths", help="Re-simulate a Python-generated VLA path dataset")
     paths.add_argument("dataset", type=Path)
+    paths.add_argument(
+        "--asset", type=Path, help="Local turbosquid_objects directory or white_cabinet.xml"
+    )
     paths.add_argument("--workers", type=int, default=1)
     for name, help_text in (
         ("export", "Replay Panda trials and write synchronized camera and action data"),
@@ -246,7 +249,7 @@ def main(argv=None):
         elif args.command == "audit-paths":
             from .panda_paths import audit_paths
 
-            result = audit_paths(args.dataset, workers=args.workers)
+            result = audit_paths(args.dataset, workers=args.workers, asset=args.asset)
         elif args.command == "mix":
             dataset = vla.TrainingSet(args.datasets, views=args.views)
             for _ in dataset:

@@ -48,9 +48,10 @@ function dot(name) {
   mark.style.background = color[name];
   return mark;
 }
+const isHold = (row) => row.goal === "still" || row.goal === "hold";
 function label(row) {
   const badge = node("span", "", "choice");
-  if (row.goal === "still" || row.goal === "hold") {
+  if (isHold(row)) {
     badge.append(node("span", "Ⅱ", "still-mark"), "Keep still");
   } else if (catalog.task !== "transfer") {
     badge.append(methods[row.goal]);
@@ -71,18 +72,14 @@ function buttons() {
   $("layout").value = row.case;
   const all = Object.entries(catalog.episodes).filter(([, e]) => e.case === row.case);
   const paths = new Map(
-    all
-      .filter(([, e]) => e.goal !== "still" && e.path_seed != null)
-      .map(([, e]) => [e.path_index, e.path_seed]),
+    all.filter(([, e]) => !isHold(e) && e.path_seed != null).map(([, e]) => [e.path_index, e.path_seed]),
   );
   const route = $("route");
-  const routeIndex = row.goal === "still" ? Number(route.value) : row.path_index;
+  const routeIndex = isHold(row) ? Number(route.value) : row.path_index;
   route.hidden = paths.size < 2;
   route.replaceChildren(...Array.from(paths, ([i, seed]) => new Option(`Path ${i + 1} · Seed ${seed}`, i)));
   if (paths.has(routeIndex)) route.value = String(routeIndex);
-  const cases = all.filter(
-    ([, e]) => route.hidden || e.goal === "still" || e.path_index === Number(route.value),
-  );
+  const cases = all.filter(([, e]) => route.hidden || isHold(e) || e.path_index === Number(route.value));
   text("attempt-total", all.length);
   text("start", row.start.slice(0, 10));
   $("start").title = row.start;
@@ -319,7 +316,7 @@ function plots() {
   pair(stats, "Tool travel", mm(distance));
   pair(stats, "Controls", run.action.length);
   const row = catalog.episodes[key];
-  if (row.path_seed != null && row.goal !== "still") pair(stats, "Path seed", row.path_seed);
+  if (row.path_seed != null && !isHold(row)) pair(stats, "Path seed", row.path_seed);
   const link = $("download-path");
   link.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(run.action) + "\n");
   link.download = key + "-actions.json";
@@ -480,13 +477,13 @@ $("layout").onchange = $("route").onchange = (e) => {
   const current = catalog.episodes[key];
   const item = Object.entries(catalog.episodes).find(([, row]) => {
     if (row.case !== $("layout").value) return false;
-    if (current.goal === "still" && e.target === $("route")) {
-      return row.goal !== "still" && row.path_index === Number($("route").value);
+    if (isHold(current) && e.target === $("route")) {
+      return !isHold(row) && row.path_index === Number($("route").value);
     }
     return (
       row.goal === current.goal &&
       row.control === current.control &&
-      ($("route").hidden || row.goal === "still" || row.path_index === Number($("route").value))
+      ($("route").hidden || isHold(row) || row.path_index === Number($("route").value))
     );
   });
   if (item) loadEpisode(item[0], frame);

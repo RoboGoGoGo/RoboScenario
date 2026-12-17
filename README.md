@@ -87,6 +87,11 @@ Only successful training commands outside the reserved pairing become
 demonstrations. See [path recordings and replay](docs/vla.md#generate-paths-in-python)
 for custom durations, failure handling and resume.
 
+Use the same Python calls for local LIBERO geometry. Select
+`PandaScene(task="mug", asset=objects)` with the `turbosquid_objects`
+directory or `PandaScene(task="drawer", asset=xml)` with `white_cabinet.xml`.
+Pass the same `task` and `asset` to `generate_paths`.
+
 ## How RoboScenario manages tasks
 
 An **asset** defines how a drawer can move. A **scenario** places the

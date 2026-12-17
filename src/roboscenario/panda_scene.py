@@ -1,10 +1,61 @@
 """Program a Panda directly, with a synchronized recording of the entire attempt."""
 
+from hashlib import sha256
+from pathlib import Path
+
 import numpy as np
 
+from . import panda_drawer as drawer
+from . import panda_mug as mug
 from . import panda_physics as panda
 from . import vla
 from .camera_rig import PandaRig, panda_views
+from .room_rgbd_capture import local_file
+
+_GOALS = {
+    "transfer": panda.CHOICES,
+    "mug": {name: mug.COMMANDS[name] for name in ("rim", "hold")},
+    "drawer": {name: drawer.COMMANDS[name] for name in ("close", "hold")},
+}
+
+
+def _mesh(seed, mesh):
+    return mesh if mesh is not None else tuple(mug.GRASPS)[seed % len(mug.GRASPS)]
+
+
+def _geometry(task, asset, mesh, cabinet):
+    if task not in _GOALS:
+        raise ValueError(f"Choose a task from {tuple(_GOALS)}")
+    if mesh is not None and (task != "mug" or mesh not in mug.GRASPS):
+        raise ValueError(f"Choose a mug mesh from {tuple(mug.GRASPS)}")
+    if cabinet is not None and (task != "drawer" or type(cabinet) is not bool):
+        raise ValueError("Only the drawer can include a cabinet")
+    if task == "transfer":
+        if asset is not None:
+            raise ValueError("The package bench uses built-in geometry")
+        return {}
+    if asset is None:
+        raise ValueError("Supply the local white_cabinet.xml or turbosquid_objects as asset")
+    if task == "drawer":
+        return {
+            "cabinet": True if cabinet is None else cabinet,
+            "xml_sha256": panda.digest(Path(asset)),
+        }
+    names = [mesh] if mesh is not None else list(mug.GRASPS)
+    hashes = {n: panda.digest(local_file(asset, f"{n}/{n}_col.obj")) for n in names}
+    return {"mesh": mesh, "assets": hashes}
+
+
+def _drawer_path(start, target, seed):
+    rng = np.random.default_rng(seed)
+    travel = int(rng.integers(27, 31))
+    release = travel + 2
+    commands = np.tile(np.r_[start, 0.0], (panda.STEPS, 1))
+    u = np.minimum(1, np.arange(1, release + 1) / travel)[:, None]
+    commands[:release, :3] += (target - start) * u
+    commands[:release, 1] += np.sin(np.pi * u[:, 0]) * rng.uniform(-0.004, 0.004)
+    commands[release : release + 14] = segment(target, start, steps=14, grip=0)
+    return commands
 
 
 def _seed(value):
@@ -103,12 +154,24 @@ class _Recording:
 
 
 class PandaScene:
-    """A resettable two-package bench. Step the actuators at 25 Hz in world metres."""
+    """Drive a package transfer, mug transfer or drawer closure at 25 Hz in world metres."""
 
     control_hz = panda.CONTROL_HZ
     goals = tuple(panda.CHOICES)
 
-    def __init__(self, *, seed=0, goal="red-blue", size=96, views=None, physics_hz=500):
+    def __init__(
+        self,
+        *,
+        seed=0,
+        goal=None,
+        task="transfer",
+        asset=None,
+        mesh=None,
+        cabinet=None,
+        size=96,
+        views=None,
+        physics_hz=500,
+    ):
         if type(physics_hz) is not int or physics_hz not in panda.PHYSICS_HZ:
             raise ValueError(f"Choose a physics rate from {panda.PHYSICS_HZ}")
         if type(size) is not int or not 32 <= size <= 512:
@@ -116,8 +179,13 @@ class PandaScene:
         self.physics_hz = physics_hz
         self.size = size
         self.views = tuple(views) if views is not None else panda_views(size)
-        self._env = panda._robot(panda.PAD_MODEL, physics_hz // self.control_hz)
-        self.reset(seed=seed, goal=goal)
+        self.task = task
+        self._asset = Path(asset).resolve() if asset is not None else None
+        self._geometry = _geometry(task, self._asset, mesh, cabinet)
+        self.goals = tuple(_GOALS[task])
+        if task == "transfer":
+            self._env = panda._robot(panda.PAD_MODEL, physics_hz // self.control_hz)
+        self.reset(seed=seed, goal=self.goals[0] if goal is None else goal)
 
     @property
     def seed(self):
@@ -129,7 +197,7 @@ class PandaScene:
 
     @property
     def instruction(self):
-        return panda.CHOICES[self.goal]
+        return _GOALS[self.task][self.goal]
 
     @property
     def steps(self):
@@ -141,10 +209,23 @@ class PandaScene:
         goal = self.goal if goal is None else goal
         if goal not in self.goals:
             raise ValueError(f"Choose a goal from {self.goals}")
-        self._seed, self._goal = seed, goal
-        self._scene = panda.layout(seed, revision=3)
-        obs = panda.reset(self._env, self._scene)
-        rig = PandaRig(self._env, self._scene["targets"], self.size, self.views)
+        if self.task == "drawer":
+            case = next(drawer._plan(seed, 1, 1))
+            env, _, obs = drawer.setup(
+                self._asset, case, self.physics_hz, cabinet=self._geometry["cabinet"]
+            )
+        elif self.task == "mug":
+            case = next(mug.plan(seed, 1, 1))
+            name = _mesh(seed, self._geometry["mesh"])
+            case["mesh"] = name
+            file = local_file(self._asset, f"{name}/{name}_col.obj")
+            env, _, obs = mug.setup(file, case, self.physics_hz)
+        else:
+            case = panda.layout(seed, revision=3)
+            env = self._env
+            obs = panda.reset(env, case)
+        rig = PandaRig(env, case.get("targets"), self.size, self.views)
+        self._seed, self._goal, self._scene, self._env = seed, goal, case, env
         indices = {v.name: i for i, v in enumerate(self.views)}
         self._recording = _Recording(self._env, rig, obs, self.instruction, indices)
         return self.observe()
@@ -175,19 +256,41 @@ class PandaScene:
         return self.follow(segment(point, point, steps=steps, grip=grip))
 
     def teacher_points(self):
-        """Initial package and destination centers. Privileged input for scripted generation."""
-        if self.goal == "still":
-            raise ValueError("A hold instruction has no package or destination")
+        """Privileged pick and place centers, rim and destination, or start and push target."""
+        if self.goal in ("still", "hold"):
+            raise ValueError("A hold instruction has no motion targets")
+        if self.task == "mug":
+            center = self._recording.history[0]["object"]
+            site = mug.GRASPS[self._scene["mesh"]]["rim"]
+            pick = center + site - self._env.payload.solid.center
+            return pick, pick + [0, 0.09, 0]
+        if self.task == "drawer":
+            start = self._recording.history[0]["tcp"].copy()
+            return start, drawer._commands(self._scene, "close", start)[29, :3].copy()
         _, item, target = panda.selection(self._scene, self.goal)
         z = self._env.floor + item["half_extents"][2]
         return np.r_[item["xy"], z], np.r_[self._scene["targets"][target], z]
+
+    def reference_path(self):
+        """Return the original task teacher's absolute controls from this reset."""
+        obs = self._recording.history[0]
+        if self.task == "transfer":
+            return panda.teacher(self._scene, self.goal, obs, self._env.floor)
+        if self.task == "drawer":
+            return drawer._commands(self._scene, self.goal, obs["tcp"])
+        point = None if self.goal == "hold" else self.teacher_points()[0]
+        return mug.commands(point, obs["tcp"], self.goal)
 
     def sample_path(self, seed, *, grip=None):
         """Return an editable [92,4] teacher path without changing the simulation."""
         _seed(seed)
         start = self._recording.history[0]["tcp"]
-        if self.goal == "still":
-            return np.tile(np.r_[start, 0.0], (panda.STEPS, 1))
+        if self.goal in ("still", "hold"):
+            return self.reference_path()
+        if self.task == "drawer":
+            if grip is not None:
+                raise ValueError("Drawer paths push without closing the gripper")
+            return _drawer_path(*self.teacher_points(), seed)
         return _sample(start, *self.teacher_points(), seed, grip)
 
     def trace(self):
@@ -196,9 +299,29 @@ class PandaScene:
 
     def score(self):
         """Measure what happened, independently of how the path was made."""
+        self._check_length()
+        return self._score(self.trace())
+
+    def _start_hash(self):
+        state = self._recording.history[0]
+        if self.task == "transfer":
+            keys = (*panda.OBS, *panda.BODY_SHAPES)
+        else:
+            keys = sorted(state.keys() - self._recording.first_frame.keys())
+        return sha256(b"".join(np.asarray(state[k]).tobytes() for k in keys)).hexdigest()
+
+    def _check_length(self):
+        if self.task == "mug" and self.steps < 58:
+            raise ValueError("Collect at least 58 controls to check the mug lift")
         if self.steps < 6:
             raise ValueError("Collect at least six controls to check settling")
-        return panda.measure(self.trace(), self._scene, self.goal, self._env.floor)
+
+    def _score(self, trace):
+        if self.task == "mug":
+            return mug.score(trace, self.goal)
+        if self.task == "drawer":
+            return drawer.score(trace, self.goal)
+        return panda.measure(trace, self._scene, self.goal, self._env.floor)
 
     def save(self, directory, *, split="train"):
         """Write this attempt as a standalone, replayable VLA dataset."""

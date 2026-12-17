@@ -10,7 +10,7 @@ from pathlib import Path
 from . import panda_physics as panda
 from . import panda_vla, vla
 from .camera_rig import panda_views
-from .panda_scene import PandaScene, _seed
+from .panda_scene import _GOALS, PandaScene, _geometry, _mesh, _seed
 from .room_rgbd_capture import local_file
 
 _SPLITS = ("train", "development", "test")
@@ -25,9 +25,10 @@ def _groups(schedule, count):
     if first is not None:
         _seed(first)
     reserved = schedule["reserved_goal"]
+    task = schedule["task"]
     if (
-        schedule.get("task") != "transfer"
-        or schedule["revision"] != 3
+        task not in _GOALS
+        or schedule["revision"] != (3 if task == "transfer" else 1)
         or set(sizes) != set(_SPLITS)
         or any(type(v) is not int or v < 0 for v in sizes.values())
         or not sum(sizes.values())
@@ -37,8 +38,11 @@ def _groups(schedule, count):
         or not isinstance(goals, list)
         or not goals
         or len(set(goals)) != len(goals)
-        or any(goal not in panda.CHOICES for goal in goals)
-        or (reserved is not None and (reserved == "still" or reserved not in goals))
+        or any(goal not in _GOALS[task] for goal in goals)
+        or (
+            reserved is not None
+            and (task != "transfer" or reserved == "still" or reserved not in goals)
+        )
         or type(sampling["physics_hz"]) is not int
         or sampling["physics_hz"] not in panda.PHYSICS_HZ
         or not isinstance(sampling["program"], str)
@@ -46,7 +50,7 @@ def _groups(schedule, count):
     ):
         raise ValueError("Invalid Panda path schedule, goals or split")
     # A hold has no route to vary. Never inflate the data with identical holds.
-    per_layout = sum(1 if g == "still" else paths for g in goals)
+    per_layout = sum(1 if g in ("still", "hold") else paths for g in goals)
     if count is not None and sum(sizes.values()) * per_layout != count:
         raise ValueError("Incomplete Panda path schedule")
     index = 0
@@ -55,14 +59,19 @@ def _groups(schedule, count):
             case = f"layout-{seed + index}"
             group = {}
             for goal in goals:
-                for j in range(1 if goal == "still" else paths):
+                for j in range(1 if goal in ("still", "hold") else paths):
                     group[f"{case}-{goal}-p{j}"] = {
                         "case": case,
                         "layout_seed": seed + index,
                         "layout_split": split,
                         "split": "test" if goal == reserved else split,
                         "goal": goal,
-                        "instruction": panda.CHOICES[goal],
+                        "instruction": _GOALS[task][goal],
+                        **(
+                            {"mesh": _mesh(seed + index, sampling["geometry"]["mesh"])}
+                            if task == "mug"
+                            else {}
+                        ),
                         "control": False,
                         "path_index": j,
                         "path_seed": None if first is None else first + index * paths + j,
@@ -71,10 +80,12 @@ def _groups(schedule, count):
             index += 1
 
 
-def _plan(seed, sizes, goals, paths, path_seed, reserved, program, size, views, physics_hz):
+def _plan(
+    seed, sizes, goals, paths, path_seed, reserved, program, size, views, physics_hz, task, geometry
+):
     schedule = {
-        "task": "transfer",
-        "revision": 3,
+        "task": task,
+        "revision": 3 if task == "transfer" else 1,
         "seed": seed,
         "layouts": sizes,
         "reserved_goal": reserved,
@@ -84,6 +95,7 @@ def _plan(seed, sizes, goals, paths, path_seed, reserved, program, size, views, 
             "path_seed": path_seed,
             "program": program,
             "physics_hz": physics_hz,
+            **({"geometry": geometry} if geometry else {}),
         },
     }
     next(_groups(schedule, None))
@@ -108,6 +120,15 @@ def _check_plan(directory, doc):
         k: v for k, v in doc.items() if k not in {"episodes", "source_sha256"}
     }:
         raise ValueError("Path generation plan changed")
+
+
+def _check_asset(plan, asset):
+    expected = plan["schedule"]["sampling"].get("geometry", {})
+    actual = _geometry(
+        plan["schedule"]["task"], asset, expected.get("mesh"), expected.get("cabinet")
+    )
+    if expected != actual:
+        raise ValueError("LIBERO asset differs from the path generation plan")
 
 
 def _open(directory, plan, resume=False):
@@ -139,14 +160,12 @@ def _store(path, folder, key, arrays, previous):
 
 
 def _record(scene, path, key, identity, expected=None):
-    if scene.steps < 6:
-        raise ValueError("Collect at least six controls to check settling")
+    scene._check_length()
     if (scene.goal, scene.seed) != (identity["goal"], identity["layout_seed"]):
         raise ValueError("A program cannot change its assigned goal or layout")
     trace = scene.trace()
-    metrics = panda.measure(trace, scene._scene, scene.goal, scene._env.floor)
-    physical = (*panda.OBS, *panda.BODY_SHAPES)
-    start = sha256(b"".join(trace[k][0].tobytes() for k in physical)).hexdigest()
+    metrics = scene._score(trace)
+    start = scene._start_hash()
     inputs = {k: trace.pop(k) for k in ("time", "action", "rgb", *vla.PROPRIO)}
     result = {
         **identity,
@@ -179,8 +198,7 @@ def _publish(path, doc):
 def _save(scene, directory, split):
     if split not in _SPLITS:
         raise ValueError("Use train, development or test")
-    if scene.steps < 6:
-        raise ValueError("Collect at least six controls to check settling")
+    scene._check_length()
     plan = _plan(
         scene.seed,
         {s: int(s == split) for s in _SPLITS},
@@ -192,7 +210,10 @@ def _save(scene, directory, split):
         scene.size,
         scene.views,
         scene.physics_hz,
+        scene.task,
+        scene._geometry,
     )
+    _check_asset(plan, scene._asset)
     path, doc = _open(directory, plan)
     key, identity = next(iter(next(_groups(plan["schedule"], 1)).items()))
     doc["episodes"][key] = _record(scene, path, key, identity)
@@ -203,16 +224,29 @@ def _sample(scene, seed):
     scene.follow(scene.sample_path(seed))
 
 
+def _scene(plan, identity, asset):
+    sampling = plan["schedule"]["sampling"]
+    geometry = sampling.get("geometry", {})
+    scene = PandaScene(
+        seed=identity["layout_seed"],
+        goal=identity["goal"],
+        task=plan["schedule"]["task"],
+        asset=asset,
+        mesh=geometry.get("mesh"),
+        cabinet=geometry.get("cabinet"),
+        size=plan["size"],
+        views=vla._views(plan),
+        physics_hz=sampling["physics_hz"],
+    )
+    if scene._geometry != geometry:
+        raise ValueError("Changed path geometry")
+    return scene
+
+
 def _job(job):
-    path, plan, key, identity, program, expected = job
+    path, plan, key, identity, program, expected, asset = job
     try:
-        scene = PandaScene(
-            seed=identity["layout_seed"],
-            goal=identity["goal"],
-            size=plan["size"],
-            views=vla._views(plan),
-            physics_hz=plan["schedule"]["sampling"]["physics_hz"],
-        )
+        scene = _scene(plan, identity, asset)
         if expected is None:
             program(scene, identity["path_seed"])
         else:
@@ -251,7 +285,11 @@ def generate_paths(
     train=1,
     development=0,
     test=0,
-    goals=PandaScene.goals,
+    task="transfer",
+    asset=None,
+    mesh=None,
+    cabinet=None,
+    goals=None,
     paths=2,
     path_seed=0,
     reserved_goal=None,
@@ -265,7 +303,7 @@ def generate_paths(
 ):
     """Execute program(scene, path_seed) once per planned path from a fresh reset.
 
-    With no program, execute the seeded pick-and-place sampler. Each outcome
+    With no program, execute the task's seeded path sampler. Each outcome
     is independently measured. A failed grip stays in the dataset. A program
     or simulation exception leaves progress.json and blocks publication.
     """
@@ -276,6 +314,9 @@ def generate_paths(
     _seed(path_seed)
     if type(workers) is not int or workers < 1:
         raise ValueError("Expected a positive worker count")
+    geometry = _geometry(task, asset, mesh, cabinet)
+    if goals is None:
+        goals = _GOALS[task]
     if isinstance(goals, str):
         goals = [goals]
     sizes = {"train": train, "development": development, "test": test}
@@ -290,11 +331,13 @@ def generate_paths(
         size,
         panda_views(size) if views is None else views,
         physics_hz,
+        task,
+        geometry,
     )
     path, doc = _open(directory, plan, resume)
     progress = path / "progress.json"
     if (path / "manifest.json").exists():
-        return audit_paths(path, workers=workers)
+        return audit_paths(path, workers=workers, asset=asset)
     previous = {}
     if progress.exists():
         partial = json.loads(local_file(path, "progress.json").read_bytes())
@@ -307,7 +350,7 @@ def generate_paths(
             old = previous.get(key)
             if old is not None and old["status"] == "error":
                 old = None
-            jobs.append((path, plan, key, identity, program, old))
+            jobs.append((path, plan, key, identity, program, old, asset))
     errors = []
     for key, row in _jobs(jobs, workers):
         doc["episodes"][key] = row
@@ -319,22 +362,25 @@ def generate_paths(
         raise RuntimeError(
             f"{len(errors)} path errors, first at {errors[0]} ({first}). See {progress}"
         )
+    _check_asset(plan, asset)
     return _publish(path, doc)
 
 
-def audit_paths(directory, *, workers=1):
+def audit_paths(directory, *, workers=1, asset=None):
     """Reconstruct all physics and views from the stored controls without running user code."""
     path = Path(directory)
     doc = vla.manifest(path)
     if doc["format"] != vla.PATH_FORMAT:
         raise ValueError("Expected a dataset from PandaScene.save or generate_paths")
     plan = json.loads(local_file(path, "plan.json").read_bytes())
+    _check_asset(plan, asset)
     jobs = [
-        (path, plan, key, identity, None, doc["episodes"][key])
+        (path, plan, key, identity, None, doc["episodes"][key], asset)
         for group in _groups(doc["schedule"], len(doc["episodes"]))
         for key, identity in group.items()
     ]
     for _ in _jobs(jobs, workers):
         pass
     _check_plan(path, doc)
+    _check_asset(plan, asset)
     return vla.summary(doc)

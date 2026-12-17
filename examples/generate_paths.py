@@ -9,7 +9,7 @@ from roboscenario.vla import TrainingSet
 
 def drive(scene, seed):
     """Each call starts with a fresh robot and the assigned scene.goal."""
-    if scene.goal == "still":
+    if scene.goal in ("still", "hold"):
         scene.hold(steps=92)
         return
     commands = scene.sample_path(seed)
@@ -20,7 +20,11 @@ def drive(scene, seed):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path, nargs="?", default=Path("runs/workspace/vla/paths"))
+    parser.add_argument("directory", type=Path, nargs="?")
+    parser.add_argument("--task", choices=["transfer", "mug", "drawer"], default="transfer")
+    parser.add_argument(
+        "--asset", type=Path, help="Local turbosquid_objects directory or white_cabinet.xml"
+    )
     parser.add_argument("--seed", type=int, default=6200)
     parser.add_argument("--train", type=int, default=2)
     parser.add_argument("--development", type=int, default=0)
@@ -29,24 +33,27 @@ def main():
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    directory = args.directory or Path("runs/workspace/vla") / f"generated-{args.task}"
     summary = generate_paths(
-        args.directory,
+        directory,
         program=drive,
+        task=args.task,
+        asset=args.asset,
         seed=args.seed,
         train=args.train,
         development=args.development,
         test=args.test,
         paths=args.paths,
-        reserved_goal="green-orange",
+        reserved_goal="green-orange" if args.task == "transfer" else None,
         workers=args.workers,
         resume=args.resume,
     )
     print("Generated", summary, flush=True)
-    checked = audit_paths(args.directory, workers=args.workers)
+    checked = audit_paths(directory, workers=args.workers, asset=args.asset)
     if checked != summary:
         raise RuntimeError("Replay produced different results")
-    print("Replayed all attempts in", args.directory.resolve())
-    data = TrainingSet(args.directory)
+    print("Replayed all attempts in", directory.resolve())
+    data = TrainingSet(directory)
     if len(data):
         first = next(data.samples(chunk_size=16))
         print("Instruction", first["inputs"]["instruction"])

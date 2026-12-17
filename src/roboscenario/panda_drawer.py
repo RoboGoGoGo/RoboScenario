@@ -59,7 +59,7 @@ def score(trace, mode):
     }
 
 
-def setup(xml, case, hz):
+def setup(xml, case, hz, *, cabinet=False):
     """Build the same articulated drawer for collection and state-based camera replay."""
     from robophysics.fixture_xml import load_fixture
     from robophysics.panda import Panda
@@ -68,7 +68,14 @@ def setup(xml, case, hz):
     f = load_fixture(xml, "top_level", origin=case["origin"], yaw=-np.pi / 2, q=case["q"])
     if f.pivot is not None or not np.allclose(f.axis, [1, 0, 0]):
         raise ValueError("Expected the cabinet top drawer sliding along local y")
+    scene = None
+    if cabinet:
+        from robophysics.fixture_xml import load_fixed_body
+        from robophysics.scene import StaticScene
+
+        scene = StaticScene(load_fixed_body(xml, "base", origin=case["origin"], yaw=-np.pi / 2))
     env = Panda(
+        scene=scene,
         fixtures=[f],
         dt=1 / hz,
         substeps=hz // 25,

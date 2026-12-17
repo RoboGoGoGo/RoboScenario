@@ -76,7 +76,8 @@ path tests a weak grip. Physical failures remain available for review.
 The reader excludes them from positive demonstrations. Use `scene.step`
 to choose controls online, `scene.move_to` for smooth XYZ waypoints or
 `scene.follow` for a precomputed array. A path needs six or more controls
-so the scorer can check settling. A completed interactive run can be
+so the scorer can check settling. Mug recordings need 58 controls to
+cover the original lift check at frames 42 through 57. A completed interactive run can be
 saved separately with `scene.save(folder, split="train")`.
 
 The layout seed advances once per layout, first for train, then development
@@ -205,6 +206,36 @@ while keeping the other settings and physical attempts unchanged.
 
 If you have local LIBERO assets, set `LIBERO_ASSETS` to the absolute path
 of the directory containing `turbosquid_objects` and `articulated_objects`.
+Run the same Python controller on each task from the RoboScenario checkout.
+
+```sh
+./roboscenario python examples/generate_paths.py --task mug --train 3 --test 3 \
+  --asset "$LIBERO_ASSETS/turbosquid_objects" --workers 2
+./roboscenario python examples/generate_paths.py --task drawer \
+  --asset "$LIBERO_ASSETS/articulated_objects/white_cabinet.xml" --workers 2
+```
+
+`PandaScene` and `generate_paths` accept the same `task=` and `asset=`.
+Pass `asset=` to `audit_paths` or `--asset` to `vla audit-paths`.
+The plan records the hashes of the required files. Replay checks the
+hashes before executing controls. The dataset contains no asset paths.
+
+| Task | Goals | What `sample_path` varies |
+| --- | --- | --- |
+| `transfer` | Four color pairs and `still` | Approach, carry, clearance and grip |
+| `mug` | `rim`, `hold` | Approach, clearance, carry and grip on a mesh-specific rim |
+| `drawer` | `close`, `hold` | Push duration and lateral approach, with a controlled return |
+
+`scene.reference_path()` gives the original scripted teacher commands.
+For mugs the Python API counts layouts across all shapes, cycling by seed.
+Set `mesh=` to `porcelain_mug`, `red_coffee_mug` or `white_yellow_mug` to
+fix the shape. For drawers it loads the nine fixed box colliders of
+the LIBERO cabinet base along with the top slider. A fixed reference
+matters because two open drawers can have the same visible position
+and different closed positions. Use `cabinet=False` to isolate the slider.
+
+### Original matched control collections
+
 From the parent repository run the following commands.
 
 ```sh
@@ -218,8 +249,8 @@ make roboscenario/vla VLA_TASK=drawer VLA_WORKERS=3 \
 
 These runs use local collision geometry in RoboPhysics. They do not run
 the LIBERO benchmark. Mugs use three collision meshes and a shared red
-material. The drawer experiment imports only the moving top drawer. A
-cabinet shell could occlude the fixed camera. For the mug collector, one
+material. The original drawer collector imports only the moving top
+drawer to preserve its recorded scenes. For the original mug collector, one
 requested training layout generates one layout **per mesh**. Each split
 uses distinct initial states. The same three shapes occur in both splits.
 

@@ -45,13 +45,15 @@ def _views(metadata):
 
 
 def _contract(schedule):
+    task = schedule.get("task", "transfer")
     if "sampling" in schedule:
         return {
             **CONTRACT,
             "steps": "episode.steps",
-            "teacher": "Scripted access to initial package geometry and target positions",
+            "teacher": vla_libero.TEACHER.get(
+                task, "Scripted access to initial package geometry and target positions"
+            ),
         }
-    task = schedule.get("task", "transfer")
     if task == "transfer":
         return CONTRACT
     if task not in vla_libero.TEACHER:
@@ -111,7 +113,13 @@ def _check_schedule(doc):
                 not isinstance(row, dict)
                 or any(row.get(k) != v for k, v in identity.items())
                 or row.get("control") is not identity["control"]
-                or (sampled and (type(row.get("steps")) is not int or row["steps"] < 6))
+                or (
+                    sampled
+                    and (
+                        type(row.get("steps")) is not int
+                        or row["steps"] < (58 if schedule["task"] == "mug" else 6)
+                    )
+                )
                 or (not sampled and "steps" in row)
                 or row.get("status") not in {"success", "failure"}
                 or (transfer and row["control"] and row["status"] != "failure")
