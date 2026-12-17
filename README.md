@@ -220,6 +220,44 @@ on its carrier. RoboAssets computes poses from wheel rotation without slip.
 These results measure alignment only. They provide no evidence about
 motor forces, electrical charging or payload stability.
 
+### Check whether the café load shifts
+
+The loaded café task adds four independent rigid bodies. Two approaches
+start from the same full payload state, reach the same dock and peak at
+0.871 m/s. One brakes for a second and the other brakes for 60 ms.
+
+```python
+from roboscenario.asset_room import from_environment
+from roboscenario.mobile import lanes
+from roboscenario.tray import TrayExperiment
+
+experiment = TrayExperiment(next(lanes(from_environment("robot_cafe"))))
+for abrupt in (False, True):
+    wheels = experiment.script("dock", abrupt=abrupt)
+    trial = experiment.execute("dock", wheels)
+    print(trial["alignment_passed"], trial["passed"], trial["failure"])
+    for name, item in trial["payload"]["items"].items():
+        print(name, round(item["peak_shift_m"] * 1000, 2), "mm")
+```
+
+| Braking time | Largest shift at 100 Hz | Largest shift at 200 Hz | Alignment | Loaded task |
+| --- | ---: | ---: | --- | --- |
+| 1 s | 0.11 mm | 0.05 mm | Pass | Pass |
+| 60 ms | 43.2 mm | 45.4 mm | Pass | Fail |
+
+The task allows each item to shift at most 20 mm and tilt at most 5°.
+Each must have upward support during the final 50 ms and finish moving
+at most 20 mm/s relative to the carrier. These are task settings for
+this experiment. Pass `hz=200` to `TrayExperiment` to halve the timestep.
+
+RoboAssets provides the carrier geometry, masses and friction estimates.
+The base follows the prescribed straight path. RoboPhysics computes
+contact and gravity in a frame translating with the base, applying
+`-mass × base_acceleration` to each item. The test isolates the tray and
+its load. It leaves out other room contacts, wheel traction and motor
+limits. The abrupt brake is a stress test. Its feasibility on a real
+robot remains unknown.
+
 ## Generate a storage room
 
 ![Six storage units, a table and loose objects after two simulated joint commands](docs/asset-room.png)
