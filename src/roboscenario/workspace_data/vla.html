@@ -52,6 +52,7 @@
           </div>
           <div id="camera-views"></div>
           <div id="player">
+            <section id="visibility" aria-label="Camera visibility during training actions" hidden></section>
             <div class="between"><b id="time"></b><span id="frame"></span></div>
             <input id="scrub" type="range" value="0" min="0" aria-label="Observation frame">
             <div class="between">
@@ -90,7 +91,8 @@
           <section id="camera-info" hidden>
             <h2>Camera poses</h2>
             <div id="calibration"></div>
-            <p>Positions are measured in world coordinates. Camera axes point right, down and forward.</p>
+            <p>Positions and viewing directions use world coordinates.</p>
+            <a id="download-rig" download>Download camera rig</a>
           </section>
         </aside>
       </div>

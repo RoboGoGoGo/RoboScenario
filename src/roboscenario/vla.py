@@ -238,6 +238,38 @@ def _visible(ids, package, destination, fingers, minimum, *, name="package"):
     return counts
 
 
+def _movement(row):
+    return _eligible(row) and row["goal"] not in {"still", "hold"}
+
+
+def _visibility(doc, key, ids, minimum, fingers=None):
+    """Use only training movements and exclude the actionless terminal frame."""
+    row = doc["episodes"][key]
+    if not _movement(row):
+        return None
+    if ids.dtype != np.uint16 or ids.shape != (
+        panda.STEPS + 1,
+        len(doc["cameras"]),
+        doc["size"],
+        doc["size"],
+    ):
+        raise ValueError(f"{key} invalid instance stream")
+    if fingers is None:
+        fingers = _finger_labels()
+    task = doc["schedule"].get("task", "transfer")
+    if task == "transfer":
+        package = 11 if row["goal"].startswith("green-") else 10
+        destination = 2 if row["goal"].endswith("blue") else 3
+        return _visible(ids[:-1], package, destination, fingers, minimum)
+    label = 200 if task == "drawer" else 10
+    return _visible(ids[:-1], label, None, fingers, minimum, name=task)
+
+
+def _finger_labels():
+    env = panda._robot(None, panda.PHYSICS_HZ[0] // panda.CONTROL_HZ)
+    return [100 + i for i in env.fingers]
+
+
 def coverage(path, *, min_pixels=8):
     """Count visible objects in pre-action frames of eligible training movements.
 
@@ -249,28 +281,14 @@ def coverage(path, *, min_pixels=8):
     doc = manifest(path)
     task = doc["schedule"].get("task", "transfer")
     names = [d["mount"]["name"] for d in doc["cameras"]]
-    fingers = [100 + i for i in panda._robot(None, panda.PHYSICS_HZ[0] // panda.CONTROL_HZ).fingers]
+    fingers = _finger_labels()
     counts = {}
     total = 0
     for key, row in doc["episodes"].items():
-        if not _eligible(row) or row["goal"] in {"still", "hold"}:
+        if not _movement(row):
             continue
         data = _archive(path, "evaluation", key, row["evaluation_sha256"])
-        ids = data["instance"]
-        if ids.dtype != np.uint16 or ids.shape != (
-            panda.STEPS + 1,
-            len(names),
-            doc["size"],
-            doc["size"],
-        ):
-            raise ValueError(f"{key} invalid instance stream")
-        if task == "transfer":
-            package = 11 if row["goal"].startswith("green-") else 10
-            destination = 2 if row["goal"].endswith("blue") else 3
-            masks = _visible(ids[:-1], package, destination, fingers, min_pixels)
-        else:
-            label = 200 if task == "drawer" else 10
-            masks = _visible(ids[:-1], label, None, fingers, min_pixels, name=task)
+        masks = _visibility(doc, key, data["instance"], min_pixels, fingers)
         for tag, visible in masks.items():
             counts[tag] = counts.get(tag, 0) + visible.sum(axis=0)
         total += panda.STEPS

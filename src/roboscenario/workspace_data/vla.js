@@ -138,6 +138,10 @@ function buttons() {
   );
 }
 function cameras() {
+  const rig = catalog.cameras.map(({ mount }) => mount);
+  $("download-rig").href =
+    "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(rig, null, 2) + "\n");
+  $("download-rig").download = dir + "-rig.json";
   $("camera-views").replaceChildren();
   $("calibration").replaceChildren();
   for (const [i, { width, height, mount, K }] of catalog.cameras.entries()) {
@@ -159,9 +163,64 @@ function cameras() {
     pair(details, "Focal length", K[0][0].toFixed(1) + " px");
     const xyz = node("span", "", "pose");
     xyz.id = "pose" + i;
-    lens.append(node("h3", title(mount.name)), details, node("p", "World XYZ (m)"), xyz);
+    const axis = node("span", "", "pose");
+    axis.id = "axis" + i;
+    lens.append(
+      node("h3", title(mount.name)),
+      details,
+      node("p", "World XYZ (m)"),
+      xyz,
+      node("p", "Viewing direction"),
+      axis,
+    );
     $("calibration").append(lens);
   }
+}
+function visibility() {
+  const list = $("visibility");
+  list.replaceChildren();
+  list.hidden = $("camera-info").hidden || !run.visibility;
+  if (!run.visibility) return;
+  const { object, minimum, seen } = run.visibility;
+  const heading = node("div", "", "between");
+  heading.append(node("h3", title(object) + " and both fingers"), node("span", minimum + " px per part"));
+  list.append(heading);
+  for (const [i, lens] of catalog.cameras.entries()) {
+    const name = title(lens.mount.name);
+    const mask = seen.map((step) => step[i]);
+    const gaps = [];
+    const bar = node("div", "", "bar");
+    bar.id = "coverage" + i;
+    for (const [t, visible] of mask.entries()) {
+      const tick = node("i", "", visible ? "visible" : "low");
+      if (!visible && (!t || mask[t - 1])) gaps.push(t);
+      bar.append(tick);
+    }
+    const count = mask.filter(Boolean).length;
+    const track = node("div", "", "track");
+    const report = node("span", count + " / " + mask.length, "score");
+    report.setAttribute("aria-label", count + " of " + mask.length + " frames above threshold");
+    track.append(node("strong", name), bar, report);
+    if (gaps.length) {
+      const jump = node("button", "Next gap");
+      jump.setAttribute("aria-label", "Jump to the next low-visibility interval for " + name);
+      jump.title = "Intervals start at frame " + gaps.join(", ");
+      jump.onclick = () => seek(gaps.find((t) => t > frame) ?? gaps[0]);
+      track.append(jump);
+    } else track.append(node("span", "All visible", "all-visible"));
+    list.append(track);
+  }
+  list.append(
+    node("p", "Amber marks an action frame below the visibility threshold. Counts use evaluation masks."),
+  );
+}
+function panel(name) {
+  for (const item of ["action", "camera"]) {
+    $(item + "-tab").setAttribute("aria-pressed", name === item);
+    $(item + "-info").hidden = name !== item;
+  }
+  $("visibility").hidden = name !== "camera" || !run?.visibility;
+  if (run) history.replaceState(null, "", link());
 }
 function show(t) {
   frame = Math.min(run.time.length - 1, Math.max(0, t));
@@ -194,17 +253,24 @@ function show(t) {
     const img = $("view" + i);
     img.src = img.parentElement.href = source;
     img.parentElement.download = key + "-" + catalog.cameras[i].mount.name + "-" + frame + ".png";
-    text(
-      "pose" + i,
-      run.camera_to_world_cv[frame][i]
+    const matrix = run.camera_to_world_cv[frame][i];
+    const xyz = (col) =>
+      matrix
         .slice(0, 3)
-        .map((row) => row[3].toFixed(3))
-        .join("   "),
-    );
+        .map((row) => (Math.abs(row[col]) < 0.0005 ? 0 : row[col]).toFixed(3))
+        .join("   ");
+    text("pose" + i, xyz(3));
+    text("axis" + i, xyz(2));
+    const bar = $("coverage" + i);
+    if (bar) {
+      bar.querySelector(".current")?.classList.remove("current");
+      bar.children[frame]?.classList.add("current");
+    }
   }
 }
 function link() {
   const query = new URLSearchParams({ dataset: dir, episode: key, frame });
+  if (!$("camera-info").hidden) query.set("panel", "camera");
   return location.origin + "/vla?" + query;
 }
 function stop() {
@@ -254,6 +320,7 @@ async function loadEpisode(id, t = 0) {
     const loaded = await get("/" + dir + "/" + key);
     if (epoch !== generation) return;
     run = loaded;
+    visibility();
     $("scrub").max = run.action.length;
     seek(t);
     $("player").inert = false;
@@ -308,13 +375,9 @@ $("play").onclick = play;
 $("previous").onclick = () => seek(frame - 1);
 $("next").onclick = () => seek(frame + 1);
 for (const name of ["action", "camera"]) {
-  $(name + "-tab").onclick = () => {
-    for (const item of ["action", "camera"]) {
-      $(item + "-tab").setAttribute("aria-pressed", name === item);
-      $(item + "-info").hidden = name !== item;
-    }
-  };
+  $(name + "-tab").onclick = () => panel(name);
 }
+if (params.get("panel") === "camera") panel("camera");
 $("share").onclick = async () => {
   if (!run) return;
   stop();

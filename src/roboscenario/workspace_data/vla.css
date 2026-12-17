@@ -615,3 +615,101 @@
     display: none;
   }
 }
+
+#download-rig {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+#visibility {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+#visibility .between {
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+#visibility h3 {
+  color: #192430;
+  font-size: 13px;
+}
+#visibility .track {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 56px 75px;
+  align-items: center;
+  gap: 10px;
+  min-height: 27px;
+}
+#visibility strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#visibility .bar {
+  display: flex;
+  height: 8px;
+  background: #e38136;
+  border-radius: 3px;
+}
+#visibility .bar i {
+  flex: 1;
+}
+#visibility .bar i:first-child {
+  border-radius: 3px 0 0 3px;
+}
+#visibility .bar i:last-child {
+  border-radius: 0 3px 3px 0;
+}
+#visibility .visible {
+  background: #0d9890;
+}
+#visibility .current {
+  position: relative;
+}
+#visibility .current::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  width: 3px;
+  height: 14px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: #102139;
+  box-shadow: 0 0 0 1px white;
+}
+#visibility button {
+  color: var(--accent);
+  white-space: nowrap;
+  padding: 5px 1px;
+  font-size: 12px;
+}
+#visibility .score,
+#visibility .all-visible {
+  text-align: center;
+}
+#visibility .all-visible {
+  color: var(--muted);
+}
+#visibility p {
+  font-size: 12px;
+  margin-top: 6px;
+}
+@media (max-width: 480px) {
+  #visibility .track {
+    gap: 5px;
+    grid-template-columns: 49px minmax(0, 1fr) 50px 63px;
+  }
+  #visibility,
+  #visibility p,
+  #visibility button {
+    font-size: 11px;
+  }
+  #visibility h3 {
+    font-size: 12px;
+  }
+}

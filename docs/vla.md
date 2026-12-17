@@ -94,6 +94,24 @@ A camera can show a label without resolving a grasp. Test front-only,
 wrist-only and paired policies on the same physical splits before drawing
 conclusions about learning or transfer.
 
+### Find a gap in the camera view
+
+![Camera directions and the missed finger during a package transfer](vla-cameras.png)
+
+Open **Cameras** on a successful training movement. The bar under each
+view compares the requested object and both fingers on the same frame.
+Teal means all three labels cover at least eight pixels each. Amber means
+one or more labels fall below that threshold. **Next gap** jumps to the
+start of the next amber interval and wraps back to the first. In layout
+9400, red to blue, the fixed view drops below the threshold for one
+finger at frames 57 through 67. The wrist view stays clear.
+
+The bars omit the terminal frame, keep-still requests, controls, failed
+attempts and reserved trials. **Copy frame link** preserves the active
+tab. **Download camera rig** saves the ordered camera definitions as JSON.
+Use that file with `--rig` to reproduce the images or adjust one mount
+while keeping the other settings and physical attempts unchanged.
+
 ## Use the same cameras on mugs and drawers
 
 If you have local LIBERO assets, set `LIBERO_ASSETS` to the absolute path

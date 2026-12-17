@@ -203,7 +203,7 @@ def audit(source, path, *, workers=1, asset=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="roboscenario vla", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    coverage = sub.add_parser("coverage", help="Measure camera visibility on training transfers")
+    coverage = sub.add_parser("coverage", help="Measure camera visibility on training movements")
     coverage.add_argument("dataset", type=Path)
     coverage.add_argument("--min-pixels", type=int, default=8)
     for name, help_text in (

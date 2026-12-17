@@ -46,6 +46,21 @@ def _available(root):
     )
 
 
+def _visibility(doc, key, ids, minimum=8):
+    """The camera comparison is separate from learner RGB and never combines views."""
+    masks = vla._visibility(doc, key, ids, minimum)
+    if masks is None:
+        return None
+    name = doc["schedule"].get("task", "package")
+    if name == "transfer":
+        name = "package"
+    return {
+        "object": name,
+        "minimum": minimum,
+        "seen": masks[name + "_and_fingers"][:, :-1].tolist(),
+    }
+
+
 def review(workspace, path):
     """Resolve dataset names and episode IDs via the local catalog only."""
     root = Path(workspace) / "vla"
@@ -73,6 +88,7 @@ def review(workspace, path):
     trace = vla._trajectory(folder, key, row, doc["size"], len(doc["cameras"]))
     aux = vla._archive(folder, "evaluation", key, row["evaluation_sha256"])
     return {
+        "visibility": _visibility(doc, key, aux["instance"]),
         "time": trace["time"].tolist(),
         "action": trace["action"].tolist(),
         "tcp": trace["tcp"].tolist(),
