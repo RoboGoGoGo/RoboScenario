@@ -140,18 +140,29 @@ class RelayBench:
                 yield start + (end - start) * fraction, (end - start) * rate, grasp
             start = end
 
-    def _script(self, goal, grip_n):
+    def _script(self, goal, grip_n, trace=None):
         """Privileged feedback using joint state, mass matrix and gravity compensation."""
         model = self.arm.physics
-        for ref, rate, grasp in self._setpoints(goal):
-            obs = self.world.observe()
-            q, v = obs["arm.q"], obs["arm.v"]
+        for step, (ref, rate, grasp) in enumerate(self._setpoints(goal)):
+            if trace is None:
+                obs = self.world.observe()
+                q, v = obs["arm.q"], obs["arm.v"]
+            else:
+                q, v = trace["q"][step], trace["v"][step]
             mass, bias, _, _ = dynamics(model.arm, q, v)
             gain = 85.0
             effort = bias + mass @ (gain**2 * (ref - q) + 2 * gain * (rate - v))
             if grasp:
                 effort[self.jaws] = np.minimum(effort[self.jaws], grip_n)
             yield np.clip(effort, -model.effort, model.effort)
+
+    def check_script(self, goal, grip_n, trace):
+        """Recompute teacher actions from the states preceding each recorded effort."""
+        if isinstance(grip_n, bool) or not 0 <= grip_n <= min(self.arm.physics.effort[self.jaws]):
+            raise ValueError("Invalid scripted grip")
+        expected = np.stack(list(self._script(goal, grip_n, trace)))
+        if not np.array_equal(expected, trace["effort"]):
+            raise ValueError("Recorded efforts differ from the declared controller")
 
     def execute(self, goal, *, grip_n=None, efforts=None):
         """Reset, execute once and return the outcome and synchronized state/action arrays."""

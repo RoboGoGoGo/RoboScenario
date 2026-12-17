@@ -191,6 +191,28 @@ mounts the base on the tabletop and defines two target regions in metres.
 Each trial resets to the same full state. Select either relay and either
 destination, or ask the arm to hold still.
 
+```sh
+./roboscenario scara collect runs/relays
+./roboscenario scara replay runs/relays
+```
+
+Expect five passes and one intentional failure. Each of the four
+transfers uses a 3 N closing limit per jaw. The hold also passes. Repeating
+the left-to-left transfer at 0.05 N per jaw leaves the relay on the table.
+The replay checks all six attempts, including the failed grasp.
+
+Use a fresh directory for each recording. `manifest.json` stores the
+robot description hash, starting state, joint order, targets, instructions
+and scores. Each numbered `.npz` stores the applied efforts, joint states,
+relay motion and contact forces. Replay runs the saved efforts through
+the simulator and compares every state and score. Use the same simulation
+environment for exact comparisons.
+
+For a single command add `--goal right-left` to `collect`. To change its
+controller add `--grip-n 1` or provide `--efforts actions.npy` with a
+1,325 × 6 array in the recorded joint order. In Python, use the same
+bench to compare attempts directly.
+
 ```python
 from roboscenario.scara import RelayBench
 

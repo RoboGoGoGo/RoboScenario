@@ -11,6 +11,7 @@ def interpreter(root, command):
     extra = {
         "room": "assets",
         "mobile": "assets",
+        "scara": "assets",
         "mobile-camera": "asset-camera",
         "panda": "panda",
         "curriculum": "usd",
