@@ -1,0 +1,318 @@
+// Inspect recorded camera frames, never resimulate from browser controls.
+const $ = (id) => document.getElementById(id);
+const text = (id, value) => {
+  $(id).textContent = value;
+};
+const node = (tag, content, cls = "") =>
+  Object.assign(document.createElement(tag), { textContent: content, className: cls });
+const title = (s) => s.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+const mm = (x) => (x * 1000).toFixed(1) + " mm";
+const color = { red: "#dc3454", green: "#13a671", orange: "#ed741c", blue: "#2466cb" };
+let catalog,
+  dir,
+  key,
+  run,
+  frame = 0,
+  playing = false,
+  raf,
+  generation = 0;
+const params = new URLSearchParams(location.search);
+const get = async (path) => {
+  const response = await fetch("/api/vla" + path);
+  if (!response.ok)
+    throw Error("The dataset is unavailable or has changed. Check it with the VLA audit command.");
+  return response.json();
+};
+function message(error) {
+  $("empty").hidden = false;
+  $("review").hidden = true;
+  if (error) {
+    text("empty-title", "Could not open the recording");
+    text("notice", error.message);
+  }
+}
+function pair(list, k, v) {
+  list.append(node("dt", k), node("dd", v));
+}
+function dot(name) {
+  const mark = node("i", "", "mark");
+  mark.style.background = color[name];
+  return mark;
+}
+function label(row) {
+  const badge = node("span", "", "choice");
+  if (row.goal === "still") {
+    badge.append(node("span", "Ⅱ", "still-mark"), "Keep still");
+  } else {
+    const [target, object] = row.goal.split("-").reverse();
+    badge.append(
+      dot(object || "red"),
+      title(object || "Package"),
+      node("span", "→", "arrow"),
+      dot(target),
+      title(target),
+    );
+  }
+  return badge;
+}
+function buttons() {
+  const row = catalog.episodes[key];
+  $("layout").value = row.case;
+  const cases = Object.entries(catalog.episodes).filter(([, e]) => e.case === row.case);
+  text("attempt-total", cases.length);
+  text("start", row.start.slice(0, 10));
+  $("start").title = row.start;
+  $("attempts").replaceChildren(
+    ...cases.map(([id, e]) => {
+      const b = node("button", "");
+      b.setAttribute("aria-pressed", id === key);
+      b.dataset.episode = id;
+      const badge = e.control ? "Weak grip" : e.status === "failure" ? "Failed" : title(e.split);
+      b.append(
+        label(e),
+        node("span", badge, e.control ? "failed weak" : e.status === "failure" ? "failed" : "partition"),
+      );
+      b.title = e.instruction + " · " + badge;
+      b.onclick = () => loadEpisode(id, frame);
+      return b;
+    }),
+  );
+  text("instruction", row.instruction);
+  text("split", row.training ? "Training" : row.control ? "Weak grip" : title(row.split));
+  $("split").className = "pill " + (row.training ? "ok" : row.control ? "bad" : "");
+  const result = row.measurements;
+  text("verdict", title(row.status));
+  $("verdict").className = "pill " + (row.status === "success" ? "ok" : "bad");
+  const metrics = $("metrics");
+  metrics.replaceChildren();
+  if (row.goal === "still") {
+    pair(metrics, "Package motion", mm(result.object_motion_m));
+  } else {
+    pair(metrics, "Peak lift", mm(result.peak_lift_m));
+    pair(metrics, "Final target error", mm(result.target_error_m));
+  }
+  if (result.unrequested_motion_m != null) pair(metrics, "Other motion", mm(result.unrequested_motion_m));
+  text(
+    "eligibility",
+    row.training
+      ? "Included in training."
+      : row.control
+        ? "Weak grip control. Excluded from training."
+        : row.status === "failure"
+          ? "Unsuccessful attempt. Excluded from training."
+          : row.goal === catalog.reserved
+            ? "Reserved pairing. Excluded on every layout."
+            : title(row.split) + " layout. Excluded from training.",
+  );
+}
+function cameras() {
+  $("camera-views").replaceChildren();
+  $("calibration").replaceChildren();
+  for (const [i, { width, height, mount, K }] of catalog.cameras.entries()) {
+    const figure = node("figure", ""),
+      caption = node("figcaption", "");
+    const link = node("a", ""),
+      image = node("img", "");
+    image.id = "view" + i;
+    image.alt = title(mount.name) + " camera";
+    link.title = "Download this RGB frame";
+    link.append(image);
+    caption.append(node("strong", title(mount.name)), node("span", width + " × " + height));
+    figure.append(caption, link);
+    $("camera-views").append(figure);
+    const lens = node("section", "");
+    const details = node("dl", "");
+    pair(details, "Parent", mount.parent);
+    pair(details, "Vertical FOV", mount.fovy_deg + "°");
+    pair(details, "Focal length", K[0][0].toFixed(1) + " px");
+    const xyz = node("span", "", "pose");
+    xyz.id = "pose" + i;
+    lens.append(node("h3", title(mount.name)), details, node("p", "World XYZ (m)"), xyz);
+    $("calibration").append(lens);
+  }
+}
+function show(t) {
+  frame = Math.min(run.time.length - 1, Math.max(0, t));
+  $("scrub").value = frame;
+  $("previous").disabled = frame === 0;
+  $("next").disabled = frame === run.action.length;
+  text("time", run.time[frame].toFixed(2) + " s / " + run.time.at(-1).toFixed(2) + " s");
+  text("frame", "Frame " + frame + " / " + run.action.length);
+  const action = run.action[frame];
+  text("action-title", action ? "Command " + frame + " → " + (frame + 1) : "Final observation");
+  $("coordinates").replaceChildren(
+    ...run.tcp[frame].map((v, i) => {
+      const tr = node("tr", "");
+      tr.append(node("th", "XYZ"[i]), node("td", mm(v)), node("td", action ? mm(action[i]) : "—"));
+      return tr;
+    }),
+  );
+  text("grip", action ? action[3].toFixed(1) + " N" : "—");
+  text(
+    "action-help",
+    !action
+      ? "Episode complete. No further action."
+      : action[3] > 0
+        ? "Positive force closes the fingers."
+        : action[3] < 0
+          ? "Negative force opens the fingers."
+          : "No closing force commanded.",
+  );
+  for (const [i, source] of run.images[frame].entries()) {
+    const img = $("view" + i);
+    img.src = img.parentElement.href = source;
+    img.parentElement.download = key + "-" + catalog.cameras[i].mount.name + "-" + frame + ".png";
+    text(
+      "pose" + i,
+      run.camera_to_world_cv[frame][i]
+        .slice(0, 3)
+        .map((row) => row[3].toFixed(3))
+        .join("   "),
+    );
+  }
+}
+function link() {
+  const query = new URLSearchParams({ dataset: dir, episode: key, frame });
+  return location.origin + "/vla?" + query;
+}
+function stop() {
+  playing = false;
+  cancelAnimationFrame(raf);
+  $("play").querySelector("path").setAttribute("d", "M6 4v16l13-8Z");
+  $("play").setAttribute("aria-label", "Play");
+  $("play").title = "Play";
+  if (run) history.replaceState(null, "", link());
+}
+function seek(t) {
+  show(t);
+  stop();
+}
+function play() {
+  if (playing) {
+    stop();
+    return;
+  }
+  if (frame === run.action.length) show(0);
+  $("play").querySelector("path").setAttribute("d", "M5 5h5v14H5zm9 0h5v14h-5Z");
+  $("play").setAttribute("aria-label", "Pause");
+  $("play").title = "Pause";
+  playing = true;
+  let time = performance.now();
+  const tick = (now) => {
+    const step = 1000 / (catalog.hz * Number($("speed").value));
+    const n = Math.floor((now - time) / step);
+    if (n > 0) {
+      show(frame + n);
+      time += n * step;
+    }
+    if (frame === run.action.length) stop();
+    else raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+}
+async function loadEpisode(id, t = 0) {
+  const epoch = ++generation;
+  stop();
+  run = null;
+  key = id;
+  $("player").inert = true;
+  $("loading").hidden = false;
+  buttons();
+  try {
+    const loaded = await get("/" + dir + "/" + key);
+    if (epoch !== generation) return;
+    run = loaded;
+    $("scrub").max = run.action.length;
+    seek(t);
+    $("player").inert = false;
+    $("loading").hidden = true;
+  } catch (error) {
+    if (epoch === generation) message(error);
+  }
+}
+async function loadDataset(name, id, t = 0) {
+  const epoch = ++generation;
+  stop();
+  run = null;
+  dir = name;
+  $("dataset").value = name;
+  $("review").inert = true;
+  try {
+    const data = await get("/" + name);
+    if (epoch !== generation) return;
+    catalog = data;
+    const { episodes, training_episodes, training_steps, failure } = catalog.summary;
+    text(
+      "summary",
+      `${episodes} attempts · ${failure} failed · ${training_episodes} training episodes · ${training_steps.toLocaleString("en-US")} action steps for training`,
+    );
+    text("rate", catalog.hz + " Hz");
+    const layouts = new Map(Object.values(catalog.episodes).map((e) => [e.case, e.layout_split]));
+    $("layout").replaceChildren(
+      ...Array.from(layouts, ([k, split]) => new Option("Layout " + k.slice(7) + " · " + title(split), k)),
+    );
+    $("review").hidden = false;
+    $("review").inert = false;
+    cameras();
+    if (id && !Object.hasOwn(catalog.episodes, id))
+      throw Error("This episode is missing. Open VLA recordings to choose a new attempt.");
+    await loadEpisode(id || Object.keys(catalog.episodes)[0], t);
+  } catch (error) {
+    if (epoch === generation) message(error);
+  }
+}
+$("refresh").onclick = () => location.reload();
+$("dataset").onchange = (e) => loadDataset(e.target.value);
+$("layout").onchange = (e) => {
+  const current = catalog.episodes[key];
+  const item = Object.entries(catalog.episodes).find(
+    ([, row]) =>
+      row.case === e.target.value && row.goal === current.goal && row.control === current.control,
+  );
+  if (item) loadEpisode(item[0], frame);
+};
+$("scrub").oninput = (e) => seek(+e.target.value);
+$("play").onclick = play;
+$("previous").onclick = () => seek(frame - 1);
+$("next").onclick = () => seek(frame + 1);
+for (const name of ["action", "camera"]) {
+  $(name + "-tab").onclick = () => {
+    for (const item of ["action", "camera"]) {
+      $(item + "-tab").setAttribute("aria-pressed", name === item);
+      $(item + "-info").hidden = name !== item;
+    }
+  };
+}
+$("share").onclick = async () => {
+  if (!run) return;
+  stop();
+  try {
+    await navigator.clipboard.writeText(link());
+    text("share", "Link copied");
+  } catch {
+    text("share", "Copy the address bar");
+  }
+  setTimeout(() => text("share", "Copy frame link"), 2200);
+};
+document.addEventListener("keydown", (e) => {
+  if (!run || e.target.closest("select,input,button,a") || e.metaKey || e.altKey || e.ctrlKey) return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    play();
+  }
+  if (e.code === "ArrowLeft") seek(frame - 1);
+  if (e.code === "ArrowRight") seek(frame + 1);
+});
+try {
+  const names = await get("");
+  if (names.length) {
+    $("dataset").replaceChildren(...names.map((n) => new Option(n, n)));
+    const wanted = params.get("dataset");
+    const t = Number(params.get("frame"));
+    if (wanted && !names.includes(wanted))
+      throw Error("This dataset is missing. Open VLA recordings to choose a local export.");
+    await loadDataset(wanted || names[0], params.get("episode"), Number.isInteger(t) ? t : 0);
+  } else message();
+} catch (error) {
+  message(error);
+}

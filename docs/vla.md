@@ -6,6 +6,16 @@ from the same physical start, replays each attempt and records two
 calibrated views. It needs the Panda extra. The checkout launcher prepares
 it on first use.
 
+![Front and wrist images with the next control and measured outcome](vla-recordings.png)
+
+Run `make run` and open [VLA recordings](http://localhost:8766/vla). The
+workspace lists local exports under `runs/workspace/vla/<run>`. Select a
+layout and scrub to frame 30. Switch between the first transfer and **Weak
+grip**. Both have the same instruction and starting state. Compare the
+closing force and the measured lift. Select **Cameras** to see how the
+wrist moves relative to the fixed camera. Click an image for its original
+RGB frame. A copied frame link works on a host with the same local dataset.
+
 ## Which project owns the camera?
 
 | Choice | Owner |
@@ -45,7 +55,9 @@ make vla VLA_WORKERS=4 ARGS="--seed 9400 --train 4 --development 4 --test 4"
 The command prints two new directories. The source lives in
 `runs/vla-source/<run>` and the VLA export in `runs/workspace/vla/<run>`.
 For an existing [native Panda collection](../README.md#collect-matched-panda-transfers),
-use the individual steps below. Choose a fresh destination.
+use the individual steps below. Choose a fresh destination. To include
+this export in the browser, replace `runs/paired` throughout with
+`runs/workspace/vla/paired` and refresh the page.
 
 ```sh
 ./roboscenario vla export runs/choice runs/paired --workers 2

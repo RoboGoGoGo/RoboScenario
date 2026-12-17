@@ -8,9 +8,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v2"
+API_REVISION = "roboscenario-workspace-v3"
 _STATIC = {
     "/": ("index.html", "text/html"),
+    "/vla": ("vla.html", "text/html"),
+    "/vla.js": ("vla.js", "text/javascript"),
+    "/vla.css": ("vla.css", "text/css"),
     "/workspace.css": ("workspace.css", "text/css"),
     "/workspace.js": ("workspace.js", "text/javascript"),
     "/stage.js": ("stage.js", "text/javascript"),
@@ -85,6 +88,16 @@ def make_server(port, workspace, server_instance=None):
             if self.path == "/favicon.ico":
                 self.send_response(204)
                 return self.end_headers()
+            if self.path == "/api/vla" or self.path.startswith("/api/vla/"):
+                from .vla_review import review
+
+                try:
+                    data = _encode(review(workspace, self.path))
+                except (KeyError, OSError, TypeError, ValueError, OverflowError, RecursionError):
+                    return self._error(
+                        404, "Recording unavailable or inconsistent. Check the export."
+                    )
+                return self._send(data)
             try:
                 if self.path == "/api/scenes":
                     from .workspace import catalog

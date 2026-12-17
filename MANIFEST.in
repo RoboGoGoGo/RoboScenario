@@ -6,3 +6,4 @@ include docs/physics.md docs/curriculum.md docs/roadmap.md
 include docs/asset-camera.jpg docs/asset-room.png docs/matched-trials.gif
 include docs/cafe-room.png docs/cafe-gentle.png docs/cafe-abrupt.png
 include docs/workspace.png
+include docs/vla.md docs/vla-recordings.png

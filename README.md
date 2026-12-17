@@ -843,7 +843,9 @@ robot state and control targets from the same Panda attempts. Replay
 checks the source dynamics and each camera stream. The training reader
 excludes weak grips, failures, development layouts and reserved commands.
 
-See [VLA data and camera placement](docs/vla.md) for the split, the camera
+Open [VLA recordings](http://localhost:8766/vla) in the running workspace
+to compare matched attempts at the same frame. See
+[VLA data and camera placement](docs/vla.md) for the split, the camera
 mounts, measured visibility and a Python example that reads action chunks.
 
 ### Collect matched Panda transfers

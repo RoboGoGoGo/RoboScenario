@@ -43,6 +43,9 @@ h3, #subject-label { display: block; font-size: 13px; font-weight: 620; letter-s
 .brand svg { width: 31px; height: 31px }
 .separator, .views > span { height: 19px; width: 1px; background: #dce2e6 }
 .workspace-label { font-weight: 500; color: var(--muted); font-size: 13px }
+.vla-link { display: flex; align-items: center; height: 100%; color: var(--muted); font-size: 13px; font-weight: 550; white-space: nowrap }
+.vla-link:hover, .vla-link[aria-current], .mast a.workspace-label:hover { color: var(--accent) }
+.vla-link[aria-current] { box-shadow: inset 0 -2px var(--accent) }
 .tools { margin-left: auto; gap: 16px; font-size: 13px; white-space: nowrap }
 .local { gap: 8px; color: var(--muted); font-size: 12px }
 .local i { width: 7px; height: 7px; background: #16a77b; border-radius: 50%; box-shadow: 0 0 0 3px #e6f8f0 }
@@ -244,6 +247,17 @@ dialog p { margin: 5px 0 15px }
   .rule { margin: 16px 0 }
 }
 @media (max-width: 540px) {
+  .vla-link { font-size: 12px }
+  .mast { gap: 6px }
+  .history-toggle { gap: 4px; padding-inline: 4px }
+  .mast .menu { width: 26px }
+}
+@media (max-width: 386px) {
+  .mast .brand { font-size: 15px; gap: 4px }
+  .mast .brand svg { width: 23px }
+  .history-toggle b { display: none }
+  .mast .vla-link { margin-left: auto; font-size: 11.5px }
+  .mast .tools { margin-left: 0 }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important }
