@@ -176,3 +176,64 @@ def training_samples(path, *, chunk_size=1, views=None):
             targets = np.zeros((chunk_size, 4), dtype=np.float32)
             targets[:n] = data["action"][t : t + n]
             yield {"inputs": inputs, "action": targets, "action_mask": np.arange(chunk_size) < n}
+
+
+def _visible(ids, package, destination, fingers, minimum):
+    """Frame-by-view masks plus one column for coverage across all views."""
+
+    def seen(label):
+        visible = np.count_nonzero(ids == label, axis=(-1, -2)) >= minimum
+        return np.column_stack((visible, visible.any(axis=1)))
+
+    payload, target = seen(package), seen(destination)
+    pads = seen(fingers[0]) & seen(fingers[1])
+    return {
+        "package": payload,
+        "destination": target,
+        "both_fingers": pads,
+        "package_and_fingers": payload & pads,
+        "package_and_destination": payload & target,
+    }
+
+
+def coverage(path, *, min_pixels=8):
+    """Count visible objects in pre-action frames of eligible training transfers.
+
+    Uses evaluator IDs only. A union can see the package in one camera and the
+    destination in another. This is an occlusion diagnostic, not a policy score.
+    """
+    if type(min_pixels) is not int or min_pixels < 1:
+        raise ValueError("Choose a positive pixel count")
+    doc = manifest(path)
+    names = [d["mount"]["name"] for d in doc["cameras"]]
+    fingers = [100 + i for i in panda._robot(None, panda.PHYSICS_HZ[0] // panda.CONTROL_HZ).fingers]
+    counts = {}
+    total = 0
+    for key, row in doc["episodes"].items():
+        if not _eligible(row) or row["goal"] == "still":
+            continue
+        data = _archive(path, "evaluation", key, row["evaluation_sha256"])
+        ids = data["instance"]
+        if ids.dtype != np.uint16 or ids.shape != (
+            panda.STEPS + 1,
+            len(names),
+            doc["size"],
+            doc["size"],
+        ):
+            raise ValueError(f"{key} invalid instance stream")
+        package = 11 if row["goal"].startswith("green-") else 10
+        destination = 2 if row["goal"].endswith("blue") else 3
+        masks = _visible(ids[:-1], package, destination, fingers, min_pixels)
+        for tag, visible in masks.items():
+            counts[tag] = counts.get(tag, 0) + visible.sum(axis=0)
+        total += panda.STEPS
+
+    def column(index):
+        return {tag: int(count[index]) for tag, count in counts.items()}
+
+    return {
+        "min_pixels": min_pixels,
+        "training_transfer_steps": total,
+        "views": {name: column(i) for i, name in enumerate(names)},
+        "union": column(-1),
+    }

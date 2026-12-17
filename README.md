@@ -836,6 +836,16 @@ demonstrations for every command. For larger studies, multiples of four
 layouts per split balance left/right placement. Set both options before
 collection and keep them unchanged on resume.
 
+### Generate vision-language-action data
+
+Run `make vla` to collect paired front and wrist images, instructions,
+robot state and control targets from the same Panda attempts. Replay
+checks the source dynamics and each camera stream. The training reader
+excludes weak grips, failures, development layouts and reserved commands.
+
+See [VLA data and camera placement](docs/vla.md) for the split, the camera
+mounts, measured visibility and a Python example that reads action chunks.
+
 ### Collect matched Panda transfers
 
 Use Python 3.12. RoboPhysics provides the built-in arm, CPU dynamics and

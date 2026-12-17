@@ -161,6 +161,9 @@ def audit(source, path, *, workers=1):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="roboscenario vla", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+    coverage = sub.add_parser("coverage", help="Measure camera visibility on training transfers")
+    coverage.add_argument("dataset", type=Path)
+    coverage.add_argument("--min-pixels", type=int, default=8)
     for name, help_text in (
         ("export", "Replay Panda transfers and write synchronized camera and action data"),
         ("audit", "Replay the source and regenerate all views for comparison"),
@@ -175,7 +178,9 @@ def main(argv=None):
             child.add_argument("--rig", type=Path, help="JSON list of camera mounts in view order")
     args = parser.parse_args(argv)
     try:
-        if args.command == "export":
+        if args.command == "coverage":
+            result = vla.coverage(args.dataset, min_pixels=args.min_pixels)
+        elif args.command == "export":
             views = None
             if args.rig is not None:
                 views = [View(**item) for item in json.loads(args.rig.read_text())]

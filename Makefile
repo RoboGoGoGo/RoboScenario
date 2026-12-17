@@ -3,7 +3,8 @@ PORT ?= 8766
 ARGS ?=
 ROOM ?= studio_apartment
 PAYLOAD_KG ?= 0.5
-.PHONY: help roboscenario run foreground stop setup check describe generate test lint
+VLA_WORKERS ?= 2
+.PHONY: help roboscenario run foreground stop setup check describe generate vla test lint
 
 help:
 	@printf '%s\n' \
@@ -14,6 +15,7 @@ help:
 	    'make check       Check the scenario catalog without opening a browser' \
 	    'make describe    List tasks in ROOM=$(ROOM) with PAYLOAD_KG=$(PAYLOAD_KG)' \
 	    'make generate    Record a CPU task batch and replay it' \
+	    'make vla         Collect matched Panda attempts and verify front and wrist observations' \
 	    'make test        Run the local test suite' \
 	    'make lint        Check Python formatting and lint'
 
@@ -32,6 +34,16 @@ generate:
 	    ./roboscenario physics collect "$$out" $(ARGS); \
 	    ./roboscenario physics replay "$$out"; \
 	    printf 'Saved %s\n' "$$out"
+vla:
+	@set -e; export OPENBLAS_NUM_THREADS=1; name=panda-$$(date -u +%Y%m%dT%H%M%S)-$$$$; \
+	    raw=runs/vla-source/$$name; out=runs/workspace/vla/$$name; \
+	    printf 'Collecting Panda trials in %s\n' "$$raw"; \
+	    ./roboscenario panda collect "$$raw" --two-packages --compliant-pads \
+	        --seed 9250 --train 1 --development 1 --test 1 --size 128 \
+	        --reserve-goal green-orange --workers "$(VLA_WORKERS)" $(ARGS); \
+	    ./roboscenario vla export "$$raw" "$$out" --workers "$(VLA_WORKERS)"; \
+	    ./roboscenario vla audit "$$raw" "$$out" --workers "$(VLA_WORKERS)"; \
+	    printf 'Verified VLA dataset in %s\n' "$$out"
 test:
 	@PYTHON="$(or $(TEST_PYTHON),$(PYTHON))" ./roboscenario test $(ARGS)
 lint:

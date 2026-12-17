@@ -169,3 +169,26 @@ def test_reject_incomplete_collection_and_invalid_chunk_sizes(tmp_path):
     with pytest.raises(ValueError, match="native Panda"):
         panda_vla.export(source, tmp_path / "bad")
     assert not (tmp_path / "bad").exists()
+
+
+def test_visibility_uses_a_pixel_threshold_and_independent_view_union():
+    ids = np.array(
+        [[[[10, 10, 113, 113]], [[3, 3, 115, 115]]], [[[10, 10, 3, 3]], [[115, 113, 113, 0]]]],
+        np.uint16,
+    )
+    seen = vla._visible(ids, 10, 3, (113, 115), 2)
+    np.testing.assert_array_equal(seen["package_and_destination"], [[0, 0, 1], [1, 0, 1]])
+    np.testing.assert_array_equal(seen["both_fingers"], [[0, 0, 1], [0, 0, 0]])
+    with pytest.raises(ValueError, match="positive"):
+        vla.coverage("unused", min_pixels=0)
+
+
+def test_coverage_excludes_terminal_frames_hold_controls_and_reserved_trials(paired):
+    _, dest = paired
+    result = vla.coverage(dest, min_pixels=1)
+    assert result["training_transfer_steps"] == 3 * panda.STEPS
+    assert result["views"]["wrist"]["package_and_fingers"] == 3 * panda.STEPS
+    assert result["union"]["package_and_destination"] == 3 * panda.STEPS
+    for view in result["views"].values():
+        for k, n in view.items():
+            assert 0 <= n <= result["union"][k] <= result["training_transfer_steps"]
