@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from roboscenario import panda_physics as panda
-from roboscenario import panda_vla, vla
+from roboscenario import panda_rollout, panda_vla, vla
 from roboscenario.__main__ import main
 from roboscenario.camera_rig import View, panda_views
 
@@ -26,6 +26,71 @@ def paired(tmp_path_factory):
     )
     assert main(["vla", "export", str(source), str(dest)]) == 0
     return source, dest
+
+
+def test_independent_control_and_command_replay(paired, tmp_path):
+    source, dest = paired
+    path = tmp_path / "hold"
+    observed = []
+
+    def factory():
+        calls = []
+        observed.append(calls)
+
+        def policy(obs):
+            assert set(obs) == set(vla.CONTRACT["inputs"])
+            assert list(obs["rgb"]) == ["wrist"]
+            assert obs["q"].dtype == np.float32
+            calls.append(obs["instruction"])
+            obs["q"].fill(np.nan)
+            obs["rgb"]["wrist"].fill(0)
+            return np.tile(np.r_[obs["tcp"], 0], (16, 1))
+
+        return policy
+
+    options = dict(factory=factory, name="Fixed hand", views=["wrist"], replan_every=16)
+    with pytest.raises(ValueError, match="No development"):
+        panda_rollout.evaluate(source, dest, path, split="development", **options)
+    result = panda_rollout.evaluate(source, dest, path, **options)
+    assert result["success"] == 1 and result["failure"] == 4 and result["error"] == 0
+    assert result["groups"]["hold"]["success"] == 1
+    assert result["groups"]["reserved"]["failure"] == 1
+    assert len(observed) == 5 and all(len(calls) == 6 for calls in observed)
+    assert {calls[0] for calls in observed} == set(panda.CHOICES.values())
+    run = panda_rollout.manifest(dest, path)
+    assert all(k.startswith("layout-9251-") for k in run["episodes"])
+    with pytest.raises(FileExistsError, match="fresh"):
+        panda_rollout.evaluate(source, dest, path, **options)
+    assert main(["vla", "replay-policy", str(source), str(dest), str(path)]) == 0
+    assert panda_rollout.replay(source, dest, path, factory=factory) == result
+    key = next(iter(run["episodes"]))
+    file = path / "traces" / f"{key}.npz"
+    with np.load(file, allow_pickle=False) as data:
+        assert data["rgb"].shape == (93, 2, 96, 96, 3)
+        assert data["rgb"][:, 1].any() and np.isfinite(data["q"]).all()
+    file.write_bytes(file.read_bytes() + b"!")
+    with pytest.raises(ValueError, match="checksum"):
+        panda_rollout.replay(source, dest, path)
+    run["episodes"].pop(key)
+    (path / "manifest.json").write_text(json.dumps(run))
+    with pytest.raises(ValueError, match="dataset or split"):
+        panda_rollout.manifest(dest, path)
+
+
+def test_invalid_policy_results_count_as_errors(paired, tmp_path):
+    source, dest = paired
+
+    def factory():
+        return lambda obs: np.full(4, np.nan)
+
+    path = tmp_path / "errors"
+    result = panda_rollout.evaluate(source, dest, path, name="Bad action", factory=factory)
+    assert result["error"] == 5 and result["failure"] == result["success"] == 0
+    assert all(
+        "finite" in r["error"] for r in panda_rollout.manifest(dest, path)["episodes"].values()
+    )
+    with pytest.raises(ValueError, match="errors"):
+        panda_rollout.replay(source, dest, path)
 
 
 def test_verified_export_preserves_failures_and_measured_starts(paired):

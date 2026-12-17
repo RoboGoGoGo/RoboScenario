@@ -65,6 +65,10 @@ def _libero_trials(jobs, workers):
         yield from pool.map(_libero_episode, jobs)
 
 
+def _view_start(frame):
+    return digest(b"".join(frame[k].tobytes() for k in sorted(frame))).hexdigest()
+
+
 def _render(env, targets, row, recording):
     source, path, key, size, views, expected = recording
     data = vla._archive(source, ".", key, row["sha256"])
@@ -83,7 +87,7 @@ def _render(env, targets, row, recording):
             for k, source_key in (("rgb", "rgb"), ("depth_m", "depth"), ("instance", "instance")):
                 if not np.array_equal(streams[k][:, i], data[source_key]):
                     raise ValueError(f"{key} front {k} differs from recorded observation")
-    start = digest(b"".join(streams[k][0].tobytes() for k in sorted(streams))).hexdigest()
+    start = _view_start(frames[0])
     trajectory = {k: data[k] for k in ("time", "action", *vla.PROPRIO)}
     trajectory["rgb"] = streams.pop("rgb")
     return key, {
@@ -212,6 +216,7 @@ def main(argv=None):
     for name, help_text in (
         ("export", "Replay Panda trials and write synchronized camera and action data"),
         ("audit", "Replay the source and regenerate all views for comparison"),
+        ("replay-policy", "Re-simulate a policy run and check every channel and outcome"),
     ):
         child = sub.add_parser(name, help=help_text)
         child.add_argument("source", type=Path, help="Panda package, mug or drawer collection")
@@ -224,6 +229,8 @@ def main(argv=None):
         )
         if name == "export":
             child.add_argument("--rig", type=Path, help="JSON list of camera mounts in view order")
+        if name == "replay-policy":
+            child.add_argument("run", type=Path, help="Completed rollout directory")
     args = parser.parse_args(argv)
     try:
         if args.command == "coverage":
@@ -239,6 +246,12 @@ def main(argv=None):
                 views = [View(**item) for item in json.loads(args.rig.read_text())]
             result = export(
                 args.source, args.dataset, views=views, workers=args.workers, asset=args.asset
+            )
+        elif args.command == "replay-policy":
+            from .panda_rollout import replay
+
+            result = replay(
+                args.source, args.dataset, args.run, workers=args.workers, asset=args.asset
             )
         else:
             result = audit(args.source, args.dataset, workers=args.workers, asset=args.asset)

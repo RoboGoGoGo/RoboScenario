@@ -242,6 +242,54 @@ also prevents counting two camera exports of one physical trial twice.
 Only the selected views have to match, in the supplied order. A checkpoint
 can store `data.summary()` to record exactly which demonstrations it saw.
 
+## Test a policy on the same starts
+
+Run a separate simulation for each requested action. This example keeps
+the hand still so that only the hold checks should pass. Replace
+`hold_factory` with a constructor for your policy. It is called once per
+instruction so recurrent state cannot cross resets.
+
+```python
+import numpy as np
+from roboscenario.panda_rollout import evaluate, replay
+
+def hold_factory():
+    return lambda observation: np.r_[observation["tcp"], 0.]
+
+source = "runs/vla-source/packages"
+dataset = "runs/workspace/vla/packages"
+run = "runs/workspace/policies/hold-packages"
+result = evaluate(source, dataset, run, factory=hold_factory, name="Hold",
+                  views=["front", "wrist"], split="test")
+print(result)
+assert result == replay(source, dataset, run, factory=hold_factory)
+```
+
+Use your collection and export directories. Supply the same `asset=`
+as for export on mug and drawer trials. The policy sees fresh copies of
+the instruction, selected RGB frames, `q`, `v` and `tcp` at each query.
+Return one control or a chunk with shape `[steps, 4]`. With
+`replan_every=8` the simulator executes the first eight controls and
+asks again. With `replan_every=92` it executes a single open-loop plan.
+Pass the model file's `checkpoint_sha256` to identify a particular fit.
+Use a picklable factory and a main guard for `workers` greater than one.
+
+The requested split must match both the layout and command. Test scores
+therefore exclude reserved combinations on familiar layouts. The report
+separates familiar movements, reserved combinations and hold requests.
+All non-control commands count, even if the original teacher failed. The
+evaluator verifies the reset and both camera starts before inference.
+It scores the new motion with the same task checks used for collection.
+It records inference and simulation errors separately, with no success
+credit. The full traces contain privileged evaluation channels and stay
+outside the training export.
+
+To verify the recorded actions, states, efforts, all camera streams and
+measurements without loading model code, use
+`./roboscenario vla replay-policy SOURCE DATASET RUN`. Pass `--asset`
+for LIBERO geometry. This verifies execution. The Python `factory=`
+option also checks that policy inference reproduces those actions.
+
 ## Try another placement
 
 Use `make vla VLA_RIG=/absolute/path/to/views.json` for a fresh collection.

@@ -6,7 +6,15 @@ from hashlib import sha256
 import numpy as np
 import pytest
 
-from roboscenario import panda_drawer, panda_mug, panda_physics, panda_vla, vla, vla_libero
+from roboscenario import (
+    panda_drawer,
+    panda_mug,
+    panda_physics,
+    panda_rollout,
+    panda_vla,
+    vla,
+    vla_libero,
+)
 from roboscenario.vla_review import review
 
 
@@ -131,6 +139,13 @@ def test_replay_drawer_uses_recorded_fixture_position_and_excludes_controls(tmp_
             assert np.any(aux["instance"][:, 0] == 200)
         page = review(tmp_path, "/api/vla/drawer/" + key)
         assert len(page["images"]) == 93 and len(page["images"][0]) == 2
+    run = tmp_path / "hold"
+    result = panda_rollout.evaluate(
+        source, dest, run, asset=xml, name="Hold", factory=lambda: lambda obs: np.r_[obs["tcp"], 0]
+    )
+    assert result["episodes"] == 2 and result["groups"]["hold"]["success"] == 1
+    assert result["groups"]["movement"]["failure"] == 1
+    assert panda_rollout.replay(source, dest, run, asset=xml) == result
     original = xml.read_bytes()
     xml.write_bytes(original + b"\n")
     with pytest.raises(ValueError, match="differs"):
