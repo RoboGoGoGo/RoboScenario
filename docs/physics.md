@@ -34,7 +34,7 @@ python -m roboscenario physics replay runs/station
 ```
 
 Edit the exported JSON to change the scene, control rate, camera views or
-sensor target. The [scene specification](https://github.com/RoboGoGoGo/RoboPhysics/blob/9819a9eb9e9be878c2f99042e6eaf8ae0605a5cd/docs/tasks.md)
+sensor target. The [scene specification](https://github.com/RoboGoGoGo/RoboPhysics/blob/c10d4e3b5346e1987b6cb0596111ee5219a8a290/docs/tasks.md)
 covers the powered tap and user-defined assemblies with a bounded URDF robot,
 spherical contacts, named objects, friction and joint controls. RoboGoGoGo
 records one episode with RGB and sensor observations in a workbench ZIP.

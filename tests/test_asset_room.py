@@ -107,3 +107,35 @@ def test_named_catalog_room():
     for invalid in ({"store": "pear"}, {"store": "not_in_catalog"}, ["store"]):
         with pytest.raises(ValueError, match="fixture"):
             generate(7, fixtures=invalid)
+
+
+def test_local_collision_detail_and_functional_fixture():
+    import roboassets as ra
+
+    options = dict(
+        count=3, fixtures={"cold": ra.load("refrigerator", fidelity="L2")}, item_kinds=("cup",)
+    )
+    room = generate(42, **options, detail_near=("item_0", 0.20))
+    assert [p.asset.fidelity for p in room.objects] == ["L1", "L0", "L0"]
+    assert [p.center for p in room.objects] == [p.center for p in generate(42, **options).objects]
+    world = room.world(fixture_contacts=True)
+    before = world.observe()
+    goal = next(t for t in room.tasks if t.name == "lift_item_0")
+    assert goal.goal == pytest.approx(before[world.key("item_0.body", "position")][2] + 0.10)
+    temp = world.key("cold.inside", "temperature")
+    assert world.step(steps=2)[temp] < before[temp]
+    world.reset()
+    assert world.observe()[temp] == before[temp]
+
+
+def test_explicit_models_and_bad_detail_options():
+    import roboassets as ra
+
+    model = ra.load("tumbler", fidelity="L1")
+    assert generate(6, count=1, item_kinds=(model,)).objects[0].asset is model
+    for arg in ("item_0", ("unknown", 1), ("item_0", -1)):
+        with pytest.raises(ValueError, match="detail_near"):
+            generate(6, detail_near=arg)
+    for model in (ra.load("napkin", fidelity="L3"), ra.load("oven")):
+        with pytest.raises(ValueError, match="item kinds"):
+            generate(6, item_kinds=(model,))

@@ -94,6 +94,25 @@ assert any(t.component == "store.door_1" for t in room.tasks)
 
 Wall slots are `cold`, `bank`, `store`, `trays`, `linen` and `pantry`. A custom fixture can also be an `ra.assemble(...)` result. The generator retains the seed and checks each fixture's swept bounds. Oversized assets can exceed the wall spacing or overlap on the table grid. The default room keeps its original object pool and eleven joints.
 
+### Choose detail around a manipulation target
+
+```python
+import roboassets as ra
+from roboscenario.asset_room import generate
+
+room = generate(
+    42, count=3,
+    fixtures={"cold": ra.load("refrigerator", fidelity="L2")},
+    item_kinds=("cup",),
+    detail_near=("item_0", 0.20),
+)
+world = room.world(fixture_contacts=True)
+state = world.step(steps=2)
+print(state[world.key("cold.inside", "temperature")])
+```
+
+`detail_near` selects cylindrical items by distance in metres from a named item's initial placement. The selected cup has an open interior. Distant items retain fast proxies. Selection happens once when building the room, so contact geometry and center of mass stay fixed throughout an episode. Lift thresholds use the actual initial center of mass. Pass a free `ra.Asset` in `item_kinds` to preserve a specific L0 or L1 model, including fitted mass and friction. Use the dedicated RoboAssets solvers for L3 materials.
+
 ## Generate robot tasks
 
 ### Run shared RoboPhysics scenes

@@ -1,12 +1,13 @@
 """Seeded metric rooms assembled from RoboAssets. The scene owns layout and tasks."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations
 
 import numpy as np
 import roboassets as ra
 from roboassets.catalog import INK, IVORY, OAK, RED, STEEL, STONE, TEAL
+from roboassets.solids import body_frame, detailed
 
 
 @dataclass(frozen=True)
@@ -113,12 +114,22 @@ def _architecture(w, d):
 
 
 def generate(
-    seed=0, *, width=5.0, depth=4.0, count=6, table_height=0.76, fixtures=None, item_kinds=None
+    seed=0,
+    *,
+    width=5.0,
+    depth=4.0,
+    count=6,
+    table_height=0.76,
+    fixtures=None,
+    item_kinds=None,
+    detail_near=None,
 ):
     """Build a seeded room. Override named wall slots with RoboAssets objects or catalog IDs.
 
     The fixed slot spacing and table grid constrain dimensions. Oversized
     objects and blocked joint travel are rejected during layout validation.
+    Pass detail_near=(item_name, radius_m) for local cylindrical collision
+    detail at creation. Explicit assets retain their selected representation.
     """
     if (
         type(seed) is not int
@@ -133,7 +144,12 @@ def generate(
         if item_kinds is None
         else tuple(item_kinds)
     )
-    if not kinds or any(k not in ra.ITEM_KINDS for k in kinds):
+    if not kinds or any(
+        not (k.movable and k.fidelity in ("L0", "L1"))
+        if isinstance(k, ra.Asset)
+        else k not in ra.ITEM_KINDS
+        for k in kinds
+    ):
         raise ValueError("Choose one or more known RoboAssets item kinds")
     rng = np.random.default_rng(seed)
     wall = depth / 2 - 0.34
@@ -175,16 +191,35 @@ def generate(
     )
     furniture.append(table)
     items = []
+    eligible = set()
     for n, slot in enumerate(rng.permutation(8)[:count]):
         x = (slot % 4 - 1.5) * 0.33 + rng.uniform(-0.025, 0.025)
         y = (slot // 4 - 0.5) * 0.33 + rng.uniform(-0.02, 0.02)
         kind = kinds[int(rng.integers(len(kinds)))]
-        asset = (
-            ra.item(kind, finish=(RED, IVORY, TEAL)[n % 3]) if item_kinds is None else ra.load(kind)
-        )
+        if isinstance(kind, ra.Asset):
+            asset = kind
+        else:
+            asset = (
+                ra.item(kind, finish=(RED, IVORY, TEAL)[n % 3])
+                if item_kinds is None
+                else ra.load(kind)
+            )
+            if len(next(p for p in asset.parts if p.collision).size) == 2:
+                eligible.add(n)
         items.append(
             table.on("top", f"item_{n}", asset, offset=(x, y), yaw=float(rng.uniform(-0.15, 0.15)))
         )
+    if detail_near is not None:
+        if not isinstance(detail_near, tuple) or len(detail_near) != 2:
+            raise ValueError("Expected detail_near=(item name, radius in metres)")
+        name, radius = detail_near
+        target = next((p for p in items if p.name == name), None)
+        if target is None or not isinstance(radius, (int, float)) or not 0 <= radius < np.inf:
+            raise ValueError("Invalid detail_near target or radius")
+        for i in sorted(eligible):
+            obj = items[i]
+            if np.linalg.norm(np.subtract(obj.center, target.center)) <= radius:
+                items[i] = replace(obj, asset=detailed(obj.asset))
     tasks = []
     for p in furniture:
         for j in p.asset.joints:
@@ -198,13 +233,13 @@ def generate(
                 )
             )
     for obj in items:
-        body = next(p for p in obj.asset.parts if p.collision)
+        local, _ = body_frame(obj.asset)
         tasks.append(
             Task(
                 f"lift_{obj.name}",
                 f"{obj.name}.body",
                 "position",
-                obj.center[2] + body.center[2] + 0.10,
+                float((obj.root @ local)[2, 3]) + 0.10,
                 f"Raise {obj.name} by at least 10 cm",
             )
         )
