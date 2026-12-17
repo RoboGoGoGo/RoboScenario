@@ -2,9 +2,11 @@
 
 import argparse
 import json
+import os
 from collections import Counter
 from hashlib import sha256 as digest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import NamedTuple
 
 import numpy as np
@@ -34,8 +36,11 @@ def _store(path, folder, key, arrays, expected):
                 raise ValueError(f"{key} {folder}/{name} replay mismatch")
         return expected
     file = path / folder / (key + ".npz")
-    with file.open("xb") as stream:
-        np.savez_compressed(stream, **arrays)
+    # A stopped writer must never leave a truncated archive under a final name.
+    with TemporaryDirectory(dir=file.parent) as tmp:
+        staged = Path(tmp) / "recording.npz"
+        np.savez_compressed(staged, **arrays)
+        os.link(staged, file)
     return sha256(file)
 
 
@@ -213,6 +218,9 @@ def main(argv=None):
     mix = sub.add_parser("mix", help="Check combined training membership, calibration and files")
     mix.add_argument("datasets", type=Path, nargs="+")
     mix.add_argument("--views", nargs="+", help="Camera names in input order")
+    paths = sub.add_parser("audit-paths", help="Re-simulate a Python-generated VLA path dataset")
+    paths.add_argument("dataset", type=Path)
+    paths.add_argument("--workers", type=int, default=1)
     for name, help_text in (
         ("export", "Replay Panda trials and write synchronized camera and action data"),
         ("audit", "Replay the source and regenerate all views for comparison"),
@@ -235,6 +243,10 @@ def main(argv=None):
     try:
         if args.command == "coverage":
             result = vla.coverage(args.dataset, min_pixels=args.min_pixels)
+        elif args.command == "audit-paths":
+            from .panda_paths import audit_paths
+
+            result = audit_paths(args.dataset, workers=args.workers)
         elif args.command == "mix":
             dataset = vla.TrainingSet(args.datasets, views=args.views)
             for _ in dataset:

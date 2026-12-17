@@ -199,3 +199,9 @@ class PandaScene:
         if self.steps < 6:
             raise ValueError("Collect at least six controls to check settling")
         return panda.measure(self.trace(), self._scene, self.goal, self._env.floor)
+
+    def save(self, directory, *, split="train"):
+        """Write this attempt as a standalone, replayable VLA dataset."""
+        from .panda_paths import _save
+
+        return _save(self, directory, split)

@@ -60,6 +60,33 @@ from `move_to` and `hold`. Change the goal with `scene.reset(goal="red-orange")`
 or use `scene.sample_path(4, grip=0.5)` to test a weak grasp from the
 same start. See `PandaScene.goals` for all supported instructions.
 
+### Generate synthetic data
+
+Save a completed attempt with `scene.save("runs/workspace/vla/one")`
+before resetting. For a batch, run
+`./roboscenario python examples/generate_paths.py --workers 2` or call
+the same API from your own code.
+
+```python
+from roboscenario import generate_paths, audit_paths
+from roboscenario.vla import TrainingSet
+
+folder = "runs/workspace/vla/routes"
+report = generate_paths(folder, seed=6200, train=2, test=1, paths=2,
+                        reserved_goal="green-orange")
+print(report)
+assert audit_paths(folder) == report
+batch = next(TrainingSet(folder).samples(chunk_size=16))
+print(batch["inputs"]["instruction"], batch["action"].shape)
+```
+
+Edit `drive(scene, seed)` in [generate_paths.py](examples/generate_paths.py)
+to supply your own controller. Each layout gets two routes for each of
+four transfer instructions and one hold. The example records 27 attempts.
+Only successful training commands outside the reserved pairing become
+demonstrations. See [path recordings and replay](docs/vla.md#generate-paths-in-python)
+for custom durations, failure handling and resume.
+
 ## How RoboScenario manages tasks
 
 An **asset** defines how a drawer can move. A **scenario** places the

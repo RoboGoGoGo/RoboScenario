@@ -2,13 +2,17 @@
 
 __version__ = "0.1.0"
 
-__all__ = ["PandaScene", "segment"]
+__all__ = ["PandaScene", "audit_paths", "generate_paths", "segment"]
 
 
 def __getattr__(name):
     """Keep the Panda runtime out of unrelated CLI and room workflows."""
-    if name in __all__:
+    if name in ("PandaScene", "segment"):
         from . import panda_scene
 
         return getattr(panda_scene, name)
+    if name in ("generate_paths", "audit_paths"):
+        from . import panda_paths
+
+        return getattr(panda_paths, name)
     raise AttributeError(name)

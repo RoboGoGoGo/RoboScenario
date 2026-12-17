@@ -1,0 +1,136 @@
+"""Replay synthetic paths, including short attempts, failures and restarts."""
+
+import json
+from hashlib import sha256
+
+import numpy as np
+import pytest
+
+from roboscenario import PandaScene, audit_paths, generate_paths, vla
+from roboscenario.__main__ import main
+from roboscenario.vla_review import review
+
+pytest.importorskip("numba")
+
+
+def test_save_live_attempt_and_read_masked_short_chunk(tmp_path):
+    scene = PandaScene(seed=5111, goal="still")
+    path = tmp_path / "vla" / "hold"
+    with pytest.raises(ValueError, match="six"):
+        scene.save(path)
+    assert not path.exists()
+    scene.hold(steps=7)
+    result = scene.save(path)
+    assert result["training_steps"] == 7 and result["frames_per_view"] == 8
+    assert audit_paths(path) == result
+    with pytest.raises(FileExistsError, match="fresh"):
+        scene.save(path)
+    doc = vla.manifest(path)
+    key = next(iter(doc["episodes"]))
+    assert doc["episodes"][key]["path_seed"] is None
+    assert len(review(tmp_path, "/api/vla/hold/" + key)["images"]) == 8
+    samples = list(vla.training_samples(path, chunk_size=10))
+    assert len(samples) == 7 and samples[-1]["action_mask"].sum() == 1
+    assert not samples[-1]["action"][1:].any()
+    assert samples[-1]["inputs"]["instruction"] == "Keep still."
+    offline = vla.TrainingSet(path)
+    assert offline.summary()["training_steps"] == 7
+    np.testing.assert_array_equal(
+        offline[0]["inputs"]["tcp"], scene.trace()["tcp"][:-1].astype("f")
+    )
+
+
+def _vary(scene, seed):
+    if scene.goal == "still":
+        scene.hold(steps=11)
+    else:
+        scene.follow(scene.sample_path(seed, grip=0.5 if seed % 2 else 12))
+
+
+def test_matched_paths_and_reserved_goal(tmp_path):
+    path = tmp_path / "vla" / "program"
+    result = generate_paths(
+        path,
+        seed=5112,
+        goals=["red-blue", "green-orange", "still"],
+        paths=2,
+        path_seed=4,
+        reserved_goal="green-orange",
+        program=_vary,
+        workers=2,
+    )
+    assert result["episodes"] == 5 and result["failure"] == 2
+    assert result["training_episodes"] == 2 and result["training_steps"] == 103
+    assert not (path / "progress.json").exists()
+    assert main(["vla", "audit-paths", str(path)]) == 0
+    doc = vla.manifest(path)
+    rows = doc["episodes"]
+    assert len({row["start"] for row in rows.values()}) == 1
+    assert len({row["view_start"] for row in rows.values()}) == 1
+    assert len({row["sha256"] for row in rows.values()}) == 5
+    assert all(row["split"] == "test" for row in rows.values() if row["goal"] == "green-orange")
+    assert vla.coverage(path)["training_transfer_steps"] == 92
+    train = vla.TrainingSet(path)
+    assert train.summary()["sources"][0]["episodes"] == [
+        "layout-5112-red-blue-p0",
+        "layout-5112-still-p0",
+    ]
+    assert [len(e["action"]) for e in train] == [92, 11]
+    assert all(set(e) == {"inputs", "action"} for e in train)
+    key = "layout-5112-red-blue-p1"
+    file = path / "evaluation" / (key + ".npz")
+    with np.load(file) as data:
+        trace = dict(data)
+    trace["body_position"][50, 0, 0] += 0.01
+    np.savez_compressed(file, **trace)
+    rows[key]["evaluation_sha256"] = sha256(file.read_bytes()).hexdigest()
+    (path / "manifest.json").write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="body_position replay mismatch"):
+        audit_paths(path)
+
+
+def test_resume_rechecks_completed_records_and_retries_errors(tmp_path):
+    path = tmp_path / "interrupted"
+    calls = []
+
+    def program(scene, seed):
+        calls.append(seed)
+        if calls == [0, 1]:
+            raise ValueError("incomplete")
+        scene.hold(steps=8 + seed)
+
+    config = dict(seed=5222, train=1, test=1, goals="still", program=program, paths=1)
+    with pytest.raises(RuntimeError, match="incomplete"):
+        generate_paths(path, **config)
+    assert not (path / "manifest.json").exists()
+    rows = json.loads((path / "progress.json").read_text())["episodes"]
+    assert [r["status"] for r in rows.values()] == ["success", "error"]
+    with pytest.raises(ValueError, match="same path generation plan"):
+        generate_paths(path, resume=True, **{**config, "seed": 5000})
+    result = generate_paths(path, resume=True, **config)
+    assert calls == [0, 1, 1]
+    assert result["success"] == 2 and result["training_steps"] == 8
+    assert generate_paths(path, resume=True, **config) == result
+    assert calls == [0, 1, 1]
+    manifest = path / "manifest.json"
+    doc = json.loads(manifest.read_text())
+    doc["episodes"]["layout-5223-still-p0"]["path_seed"] = 20
+    manifest.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="identity"):
+        vla.manifest(path)
+
+
+def test_invalid_schedule_fails_before_collection(tmp_path):
+    dest = tmp_path / "invalid"
+    for config in (
+        dict(goals=["red-blue"] * 2),
+        dict(goals="unknown"),
+        dict(test=-1),
+        dict(paths=0),
+        dict(workers=0),
+        dict(reserved_goal="still"),
+        dict(views=[]),
+    ):
+        with pytest.raises(ValueError):
+            generate_paths(dest, **config)
+        assert not dest.exists()

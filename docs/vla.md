@@ -16,6 +16,74 @@ closing force and the measured lift. Select **Cameras** to see how the
 wrist moves relative to the fixed camera. Click an image for its original
 RGB frame. A copied frame link works on a host with the same local dataset.
 
+## Generate paths in Python
+
+From a checkout, run the [editable script](../examples/generate_paths.py).
+
+```sh
+./roboscenario python examples/generate_paths.py runs/workspace/vla/routes --workers 2
+./roboscenario vla audit-paths runs/workspace/vla/routes --workers 2
+```
+
+The script checks its own output. Run the second command to verify an
+existing recording without importing or executing the original script.
+The simulator repeats the saved commands and checks each state, effort,
+image, calibration matrix and measurement against the archive.
+
+You can also collect directly from a notebook or a Python program.
+
+```python
+from roboscenario import generate_paths
+
+def drive(scene, seed):
+    if scene.goal == "still":
+        scene.hold(steps=40)
+        return
+    path = scene.sample_path(seed)
+    if seed % 3 == 2:
+        path[path[:, 3] > 0, 3] = 0.5
+    scene.follow(path)
+
+stats = generate_paths("runs/workspace/vla/force-study", seed=8000,
+                       train=4, development=1, test=2, paths=3,
+                       goals=["red-blue", "green-blue", "still"], program=drive)
+print(stats)
+```
+
+The program runs from a fresh reset for each attempt. Here the third
+path tests a weak grip. Physical failures remain available for review.
+The reader excludes them from positive demonstrations. Use `scene.step`
+to choose controls online, `scene.move_to` for smooth XYZ waypoints or
+`scene.follow` for a precomputed array. A path needs six or more controls
+so the scorer can check settling. A completed interactive run can be
+saved separately with `scene.save(folder, split="train")`.
+
+The layout seed advances once per layout, first for train, then development
+and finally test. The path seeds start at `path_seed` (default zero) and
+advance by `paths` per layout. All transfer instructions on that layout
+use the same sequence of path seeds. A hold runs once. Use `views=` to
+supply a sequence of camera mounts. The default is front and wrist at
+96 × 96 pixels, 25 Hz control and 500 Hz physics.
+
+RoboScenario writes `plan.json` before executing the first command.
+`trajectories/` contains time, RGB, joint positions and velocities, tool
+position and action. `evaluation/` holds depth, instance masks, camera
+poses, executed efforts and physical object states. The resulting
+`roboscenario.panda-paths/1` manifest records the actual control count
+per attempt. `TrainingSet` and the workspace accept these recordings
+alongside the fixed-duration VLA exports. Each attempt has one extra
+observation after the final action.
+
+Use a fresh directory or pass `resume=True` with an identical plan.
+After an interruption or a Python exception, inspect `progress.json`.
+The run becomes visible in the workspace once every attempt has a
+physical result. Resume replays completed paths and retries missing or
+errored attempts. A script can set `program_id` to identify a version
+including any external controller settings. By default the writer records
+the callable name and a digest of its source when available. For multiple
+workers use a top-level function and guard the call with
+`if __name__ == "__main__":`.
+
 ## Which project owns the camera?
 
 | Choice | Owner |

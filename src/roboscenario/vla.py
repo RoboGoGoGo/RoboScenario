@@ -14,6 +14,7 @@ from .camera_rig import View
 from .room_rgbd_capture import local_file
 
 FORMAT = "roboscenario.panda-vla/1"
+PATH_FORMAT = "roboscenario.panda-paths/1"
 PROPRIO = {"q": 9, "v": 9, "tcp": 3}
 CONTRACT = {
     "robot": "Panda",
@@ -44,6 +45,12 @@ def _views(metadata):
 
 
 def _contract(schedule):
+    if "sampling" in schedule:
+        return {
+            **CONTRACT,
+            "steps": "episode.steps",
+            "teacher": "Scripted access to initial package geometry and target positions",
+        }
     task = schedule.get("task", "transfer")
     if task == "transfer":
         return CONTRACT
@@ -57,9 +64,14 @@ def _groups(schedule, count):
     if (
         set(sizes) != {"train", "development", "test"}
         or any(type(n) is not int or n < 0 for n in sizes.values())
-        or sum(sizes.values()) > count
+        or not 1 <= sum(sizes.values()) <= count
     ):
         raise ValueError("Incomplete VLA schedule")
+    if "sampling" in schedule:
+        from .panda_paths import _groups as path_groups
+
+        yield from path_groups(schedule, count)
+        return
     task = schedule.get("task", "transfer")
     if task != "transfer":
         for case in vla_libero.cases(schedule):
@@ -89,6 +101,7 @@ def _check_schedule(doc):
     """Rebuild command identities and reserved combinations independently of outcomes."""
     schedule, episodes = doc["schedule"], doc["episodes"]
     transfer = schedule.get("task", "transfer") == "transfer"
+    sampled = "sampling" in schedule
     starts, seen = set(), set()
     for entries in _groups(schedule, len(episodes)):
         group = set()
@@ -98,6 +111,8 @@ def _check_schedule(doc):
                 not isinstance(row, dict)
                 or any(row.get(k) != v for k, v in identity.items())
                 or row.get("control") is not identity["control"]
+                or (sampled and (type(row.get("steps")) is not int or row["steps"] < 6))
+                or (not sampled and "steps" in row)
                 or row.get("status") not in {"success", "failure"}
                 or (transfer and row["control"] and row["status"] != "failure")
                 or row["measurements"]["success"] is not (row["status"] == "success")
@@ -134,14 +149,18 @@ def _manifest(path):
     doc = json.loads(raw)
     if (
         not isinstance(doc, dict)
-        or doc.get("format") != FORMAT
         or not isinstance(doc.get("schedule"), dict)
+        or doc.get("format") != (PATH_FORMAT if "sampling" in doc["schedule"] else FORMAT)
         or not isinstance(doc.get("episodes"), dict)
         or doc.get("contract") != _contract(doc["schedule"])
     ):
         raise ValueError("Unsupported VLA recording")
     _views(doc)
     _check_schedule(doc)
+    if doc["format"] == PATH_FORMAT:
+        from .panda_paths import _check_plan
+
+        _check_plan(path, doc)
     return doc, sha256(raw).hexdigest()
 
 
@@ -157,9 +176,9 @@ def summary(doc):
         "success": sum(row["status"] == "success" for row in rows),
         "failure": sum(row["status"] == "failure" for row in rows),
         "views": [d["mount"]["name"] for d in doc["cameras"]],
-        "frames_per_view": (panda.STEPS + 1) * len(rows),
+        "frames_per_view": sum(r.get("steps", panda.STEPS) + 1 for r in rows),
         "training_episodes": train,
-        "training_steps": train * panda.STEPS,
+        "training_steps": sum(r.get("steps", panda.STEPS) for r in rows if _eligible(r)),
     }
 
 
@@ -174,7 +193,7 @@ def _archive(path, folder, key, checksum):
 
 def _trajectory(path, key, row, size, views):
     data = _archive(path, "trajectories", key, row["trajectory_sha256"])
-    steps = panda.STEPS
+    steps = row.get("steps", panda.STEPS)
     if (
         set(data) != {"rgb", "time", "action", *PROPRIO}
         or data["rgb"].shape != (steps + 1, views, size, size, 3)
@@ -230,6 +249,7 @@ class TrainingSet:
             raise ValueError("Choose at least one VLA dataset")
         selected = None if views is None else tuple(views)
         self._episodes = []
+        self._steps = 0
         self._sources = []
         self.cameras = None
         layouts, starts, reserved = set(), set(), {}
@@ -260,6 +280,7 @@ class TrainingSet:
             for key, row in rows.items():
                 if _eligible(row):
                     self._episodes.append((path, key, row, len(doc["cameras"]), indices))
+                    self._steps += row.get("steps", panda.STEPS)
                     included.append(key)
             self._sources.append({"task": task, "manifest_sha256": digest, "episodes": included})
 
@@ -274,7 +295,7 @@ class TrainingSet:
             "cameras": self.cameras,
             "control_hz": panda.CONTROL_HZ,
             "training_episodes": len(self),
-            "training_steps": len(self) * panda.STEPS,
+            "training_steps": self._steps,
         }
 
     def _load(self, index):
@@ -293,10 +314,11 @@ class TrainingSet:
         _check_chunk(chunk_size)
         for i in range(len(self)):
             data, instruction, indices = self._load(i)
-            for t in range(panda.STEPS):
+            steps = len(data["action"])
+            for t in range(steps):
                 state = {k: data[k][t] for k in PROPRIO}
                 inputs = _inputs(state, data["rgb"][t], instruction, indices)
-                n = min(chunk_size, panda.STEPS - t)
+                n = min(chunk_size, steps - t)
                 targets = np.zeros((chunk_size, 4), dtype=np.float32)
                 targets[:n] = data["action"][t : t + n]
                 yield {
@@ -346,7 +368,7 @@ def _visibility(doc, key, ids, minimum, fingers=None):
     if not _movement(row):
         return None
     if ids.dtype != np.uint16 or ids.shape != (
-        panda.STEPS + 1,
+        row.get("steps", panda.STEPS) + 1,
         len(doc["cameras"]),
         doc["size"],
         doc["size"],
@@ -389,7 +411,7 @@ def coverage(path, *, min_pixels=8):
         masks = _visibility(doc, key, data["instance"], min_pixels, fingers)
         for tag, visible in masks.items():
             counts[tag] = counts.get(tag, 0) + visible.sum(axis=0)
-        total += panda.STEPS
+        total += row.get("steps", panda.STEPS)
 
     def column(index):
         return {tag: int(count[index]) for tag, count in counts.items()}
