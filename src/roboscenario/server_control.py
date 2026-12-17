@@ -60,6 +60,21 @@ def start_background(*, port, workspace, checkout=None, no_browser=False, timeou
         fcntl.flock(lock, fcntl.LOCK_EX)
         app = running_app(port)
         started = False
+        if (
+            _matches(app, workspace)
+            and app.get("server_instance")
+            and app.get("api_revision") != API_REVISION
+        ):
+            # A checkout update can leave the previous process serving its old UI.
+            # Only replace that particular managed process, never a foreground viewer.
+            previous = app
+            stop_background(port=port, workspace=workspace, expected=previous)
+            deadline = time.monotonic() + min(5, timeout)
+            while app == previous:
+                if time.monotonic() >= deadline:
+                    raise ValueError(f"Previous RoboScenario server still listening on {port}.")
+                time.sleep(0.1)
+                app = running_app(port)
         if not _matches(app, workspace):
             if app is not None:
                 raise ValueError(f"Port {port} is in use by another RoboScenario workspace.")
@@ -127,7 +142,7 @@ def start_background(*, port, workspace, checkout=None, no_browser=False, timeou
     return _show_app(app, url, workspace, log, started=started, no_browser=no_browser)
 
 
-def stop_background(*, port, workspace):
+def stop_background(*, port, workspace, expected=None):
     """Signal only a server authenticated by its local startup record and live identity."""
     record = _state_file(workspace, port)
     try:
@@ -138,6 +153,7 @@ def stop_background(*, port, workspace):
     app = running_app(port)
     if (
         not _matches(app, workspace)
+        or (expected is not None and app != expected)
         or type(pid) is not int
         or pid <= 1
         or not instance
