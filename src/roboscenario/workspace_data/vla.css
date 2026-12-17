@@ -75,9 +75,14 @@
 .cases .between {
   margin: 0 4px 15px;
 }
-#layout {
+#selection {
+  display: grid;
+  gap: 8px;
   width: 100%;
   margin-bottom: 16px;
+}
+#selection select {
+  width: 100%;
 }
 #attempt-total {
   padding: 2px 7px;
@@ -486,7 +491,7 @@
   .compare {
     display: none;
   }
-  #layout {
+  #selection {
     margin: 0;
     width: 200px;
     flex: none;
@@ -533,7 +538,7 @@
     gap: 10px;
     flex-wrap: wrap;
   }
-  #layout {
+  #selection {
     width: 100%;
   }
   #attempts {
@@ -581,6 +586,9 @@
   #attempts button {
     min-height: 33px;
     justify-content: center;
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 2px;
   }
   .review {
     width: 93%;
@@ -616,12 +624,84 @@
   }
 }
 
+@media (max-width: 410px) {
+  #attempts:has(.failed:not(.weak)) .failed {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+#download-path,
 #download-rig {
   display: inline-block;
   margin-top: 12px;
   color: var(--accent);
   font-size: 13px;
   font-weight: 600;
+}
+#plots svg {
+  width: 100%;
+  display: block;
+  border-radius: 6px;
+  background-color: #f6f9fa;
+  background-image:
+    linear-gradient(#e7edef 1px, transparent 1px), linear-gradient(90deg, #e7edef 1px, transparent 1px);
+  background-size: 22px 22px;
+  margin: 6px 0 14px;
+}
+#plots .between,
+#lines {
+  font-size: 12px;
+  color: var(--muted);
+}
+#plots h3 {
+  color: #253546;
+  font-size: 13px;
+}
+#plots polyline,
+#plots .ruler {
+  stroke: #007c74;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+#plots .ruler {
+  stroke: #778a97;
+  stroke-width: 1;
+}
+#plots text {
+  font-size: 10px;
+  fill: #546878;
+}
+#plots polyline.target {
+  stroke: #cf761d;
+  stroke-width: 1.7;
+  stroke-dasharray: 4 4;
+}
+#plots circle {
+  stroke: white;
+  stroke-width: 1.4;
+  fill: #007c74;
+}
+#plots circle.target {
+  fill: #cf761d;
+}
+#lines {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 15px;
+}
+#lines span::before {
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px;
+  margin-right: 5px;
+  border-top: 2px solid #007c74;
+  content: "";
+}
+#lines span + span::before {
+  border-top: 2px dashed #cf761d;
 }
 #visibility {
   margin-bottom: 14px;

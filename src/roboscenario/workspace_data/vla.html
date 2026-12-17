@@ -37,7 +37,10 @@
       <div class="panels">
         <aside class="panel cases">
           <div class="between"><h2>Matched attempts</h2><span id="attempt-total"></span></div>
-          <select id="layout" aria-label="Choose a layout"></select>
+          <div id="selection">
+            <select id="layout" aria-label="Choose a layout"></select>
+            <select id="route" aria-label="Choose a sampled path" hidden></select>
+          </div>
           <div id="attempts"></div>
           <div class="compare">
             <h3>Same starting state</h3>
@@ -72,6 +75,7 @@
         <aside class="panel info">
           <div class="switches">
             <button aria-pressed="true" id="action-tab">Action</button>
+            <button aria-pressed="false" id="path-tab">Path</button>
             <button aria-pressed="false" id="camera-tab">Cameras</button>
           </div>
           <section id="action-info">
@@ -87,6 +91,14 @@
               <dl id="metrics"></dl>
               <p id="eligibility"></p>
             </div>
+          </section>
+          <section id="path-info" hidden>
+            <h2>Tool path</h2>
+            <div id="lines"><span>Measured</span><span>Target</span></div>
+            <div id="plots"></div>
+            <dl id="path-stats"></dl>
+            <a id="download-path" download>Download commands</a>
+            <p>Each row contains world XYZ in metres and force per finger in newtons.</p>
           </section>
           <section id="camera-info" hidden>
             <h2>Camera poses</h2>

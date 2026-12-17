@@ -30,6 +30,27 @@ existing recording without importing or executing the original script.
 The simulator repeats the saved commands and checks each state, effort,
 image, calibration matrix and measurement against the archive.
 
+In the [workspace](http://localhost:8766/vla), select a dataset, layout
+and path seed. Open **Path** to compare the measured tool path with
+the target above the table and through time. Scrubbing moves the dots
+in both plots. **Download commands** saves the full list of actions
+as JSON. For the default script's first red-to-blue path you can run
+the downloaded file again in Python.
+
+```python
+import json
+from pathlib import Path
+from roboscenario import PandaScene
+
+scene = PandaScene(seed=6200, goal="red-blue")
+commands = json.loads(Path("layout-6200-red-blue-p0-actions.json").read_text())
+scene.follow(commands)
+print(scene.score())
+```
+
+Match the original layout, goal and physics settings to reproduce an
+attempt. Changing a seed or command gives a new physical experiment.
+
 You can also collect directly from a notebook or a Python program.
 
 ```python

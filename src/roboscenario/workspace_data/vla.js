@@ -69,8 +69,21 @@ function label(row) {
 function buttons() {
   const row = catalog.episodes[key];
   $("layout").value = row.case;
-  const cases = Object.entries(catalog.episodes).filter(([, e]) => e.case === row.case);
-  text("attempt-total", cases.length);
+  const all = Object.entries(catalog.episodes).filter(([, e]) => e.case === row.case);
+  const paths = new Map(
+    all
+      .filter(([, e]) => e.goal !== "still" && e.path_seed != null)
+      .map(([, e]) => [e.path_index, e.path_seed]),
+  );
+  const route = $("route");
+  const routeIndex = row.goal === "still" ? Number(route.value) : row.path_index;
+  route.hidden = paths.size < 2;
+  route.replaceChildren(...Array.from(paths, ([i, seed]) => new Option(`Path ${i + 1} · Seed ${seed}`, i)));
+  if (paths.has(routeIndex)) route.value = String(routeIndex);
+  const cases = all.filter(
+    ([, e]) => route.hidden || e.goal === "still" || e.path_index === Number(route.value),
+  );
+  text("attempt-total", all.length);
   text("start", row.start.slice(0, 10));
   $("start").title = row.start;
   $("attempts").replaceChildren(
@@ -100,8 +113,18 @@ function buttons() {
     }),
   );
   text("instruction", row.instruction);
-  text("split", row.training ? "Training" : row.control ? controlName(row) : title(row.split));
-  $("split").className = "pill " + (row.training ? "ok" : row.control ? "bad" : "");
+  text(
+    "split",
+    row.training
+      ? "Training"
+      : row.control
+        ? controlName(row)
+        : row.status === "failure"
+          ? "Failed"
+          : title(row.split),
+  );
+  $("split").className =
+    "pill " + (row.training ? "ok" : row.control || row.status === "failure" ? "bad" : "");
   const result = row.measurements;
   text("verdict", title(row.status));
   $("verdict").className = "pill " + (row.status === "success" ? "ok" : "bad");
@@ -214,8 +237,95 @@ function visibility() {
     node("p", "Amber marks an action frame below the visibility threshold. Counts use evaluation masks."),
   );
 }
+let plotCursors = [];
+function plots() {
+  plotCursors = [];
+  const container = $("plots");
+  container.replaceChildren();
+  const xy = (p) => p.slice(0, 2).map((n) => n * 1000);
+  const z = (p, t) => [t, p[2] * 1000];
+  const chart = (name, project, isTop) => {
+    const measured = run.tcp.map(project);
+    const targets = run.action.map(project);
+    const lo = [Infinity, Infinity],
+      hi = [-Infinity, -Infinity];
+    for (const point of [...measured, ...targets]) {
+      point.forEach((a, i) => {
+        lo[i] = Math.min(a, lo[i]);
+        hi[i] = Math.max(a, hi[i]);
+      });
+    }
+    const h = isTop ? 132 : 84;
+    const sx = 200 / Math.max(hi[0] - lo[0], 1);
+    const sy = (h - 24) / Math.max(hi[1] - lo[1], 10);
+    const scale = Math.min(sx, sy, 2);
+    const x = (a) => 110 + (a - (lo[0] + hi[0]) / 2) * (isTop ? scale : sx);
+    const y = (a) => h / 2 - (a - (lo[1] + hi[1]) / 2) * (isTop ? scale : sy);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", `0 0 220 ${h}`);
+    svg.setAttribute("aria-label", name);
+    svg.setAttribute("role", "img");
+    function add(tag, attrs) {
+      const el = document.createElementNS(svg.namespaceURI, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      svg.append(el);
+      return el;
+    }
+    const header = node("div", "", "between");
+    header.append(
+      node("h3", name),
+      node("span", isTop ? "X →   Y ↑" : Math.round(lo[1]) + "–" + Math.round(hi[1]) + " mm"),
+    );
+    container.append(header, svg);
+    if (isTop) {
+      add("path", { d: `M10 120v3h${50 * scale}v-3`, class: "ruler" });
+      add("text", { x: 10, y: 116 }).textContent = "50 mm";
+    } else {
+      const line = add("line", { y1: 0, y2: h, class: "ruler" });
+      plotCursors.push((t) => {
+        line.setAttribute("x1", x(t));
+        line.setAttribute("x2", x(t));
+      });
+    }
+    for (const [points, style] of [
+      [measured, "measured"],
+      [targets, "target"],
+    ]) {
+      add("polyline", {
+        points: points.map(([a, b]) => x(a) + "," + y(b)).join(" "),
+        class: style,
+      });
+    }
+    for (const [points, style] of [
+      [targets, "target"],
+      [measured, "measured"],
+    ]) {
+      const cursor = add("circle", { r: 4, class: style });
+      plotCursors.push((t) => {
+        cursor.setAttribute("visibility", points[t] ? "visible" : "hidden");
+        if (!points[t]) return;
+        cursor.setAttribute("cx", x(points[t][0]));
+        cursor.setAttribute("cy", y(points[t][1]));
+      });
+    }
+  };
+  chart("Top view", xy, true);
+  chart("Height over time", z, false);
+  const stats = $("path-stats");
+  stats.replaceChildren();
+  const distance = run.tcp
+    .slice(1)
+    .reduce((acc, p, i) => acc + Math.hypot(...p.map((v, j) => v - run.tcp[i][j])), 0);
+  pair(stats, "Tool travel", mm(distance));
+  pair(stats, "Controls", run.action.length);
+  const row = catalog.episodes[key];
+  if (row.path_seed != null && row.goal !== "still") pair(stats, "Path seed", row.path_seed);
+  const link = $("download-path");
+  link.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(run.action) + "\n");
+  link.download = key + "-actions.json";
+}
 function panel(name) {
-  for (const item of ["action", "camera"]) {
+  for (const item of ["action", "path", "camera"]) {
     $(item + "-tab").setAttribute("aria-pressed", name === item);
     $(item + "-info").hidden = name !== item;
   }
@@ -230,6 +340,7 @@ function show(t) {
   text("time", run.time[frame].toFixed(2) + " s / " + run.time.at(-1).toFixed(2) + " s");
   text("frame", "Frame " + frame + " / " + run.action.length);
   const action = run.action[frame];
+  for (const update of plotCursors) update(frame);
   text("action-title", action ? "Command " + frame + " → " + (frame + 1) : "Final observation");
   $("coordinates").replaceChildren(
     ...run.tcp[frame].map((v, i) => {
@@ -271,6 +382,7 @@ function show(t) {
 function link() {
   const query = new URLSearchParams({ dataset: dir, episode: key, frame });
   if (!$("camera-info").hidden) query.set("panel", "camera");
+  if (!$("path-info").hidden) query.set("panel", "path");
   return location.origin + "/vla?" + query;
 }
 function stop() {
@@ -321,6 +433,7 @@ async function loadEpisode(id, t = 0) {
     if (epoch !== generation) return;
     run = loaded;
     visibility();
+    plots();
     $("scrub").max = run.action.length;
     seek(t);
     $("player").inert = false;
@@ -363,21 +476,29 @@ async function loadDataset(name, id, t = 0) {
 }
 $("refresh").onclick = () => location.reload();
 $("dataset").onchange = (e) => loadDataset(e.target.value);
-$("layout").onchange = (e) => {
+$("layout").onchange = $("route").onchange = (e) => {
   const current = catalog.episodes[key];
-  const item = Object.entries(catalog.episodes).find(
-    ([, row]) => row.case === e.target.value && row.goal === current.goal && row.control === current.control,
-  );
+  const item = Object.entries(catalog.episodes).find(([, row]) => {
+    if (row.case !== $("layout").value) return false;
+    if (current.goal === "still" && e.target === $("route")) {
+      return row.goal !== "still" && row.path_index === Number($("route").value);
+    }
+    return (
+      row.goal === current.goal &&
+      row.control === current.control &&
+      ($("route").hidden || row.goal === "still" || row.path_index === Number($("route").value))
+    );
+  });
   if (item) loadEpisode(item[0], frame);
 };
 $("scrub").oninput = (e) => seek(+e.target.value);
 $("play").onclick = play;
 $("previous").onclick = () => seek(frame - 1);
 $("next").onclick = () => seek(frame + 1);
-for (const name of ["action", "camera"]) {
+for (const name of ["action", "path", "camera"]) {
   $(name + "-tab").onclick = () => panel(name);
 }
-if (params.get("panel") === "camera") panel("camera");
+if (["path", "camera"].includes(params.get("panel"))) panel(params.get("panel"));
 $("share").onclick = async () => {
   if (!run) return;
   stop();
