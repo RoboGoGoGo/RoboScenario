@@ -1,10 +1,38 @@
 # RoboScenario mission
 
-**Give RoboScenario an unfamiliar real-world environment, and it produces executable, measurable robot tasks with progressively challenging variations.**
+**Turn a scene and a robot into tasks that can be run, scored and replayed.**
 
 Our research goal is to turn the physical world into a curriculum for robot intelligence. We want a robotics team to scan a workplace or home, find out what its robot can do there, and use each failure to design a better next exercise.
 
-This is the direction of the project. Today we have three authored rooms, reconstruction experiments, and a set of manually specified robot trials. Automatically generating a curriculum from an unfamiliar room remains an open research problem.
+Today we can [generate a storage room and its goals](README.md#generate-a-storage-room),
+[run and replay matched Panda trials](README.md#one-layout-six-attempts)
+and [propose new exercises from recorded failures](docs/curriculum.md).
+These are separate workflows. Automatically turning an unfamiliar room
+into a verified training curriculum remains a research goal.
+
+## What belongs in each project
+
+| Project | Responsibility | Drawer example |
+| --- | --- | --- |
+| [RoboVision](https://github.com/RoboGoGoGo/RoboVision) | Estimate objects, placements and motion from images or video when available | Estimate the path of a handle during opening |
+| [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) | Describe reusable objects, mechanisms and furnished layouts | Define the cabinet, handle, slide axis and travel limit |
+| RoboScenario | Select and place instances, configure a supported robot and cameras, define tasks and score trials | Start with the drawer closed and require at least 80% travel |
+| [RoboPhysics](https://github.com/RoboGoGoGo/RoboPhysics) | Simulate motion, contact and sensor observations | Compute how the drawer moves under force |
+| [RoboPolicy](https://github.com/RoboGoGoGo/RoboPolicy) | Learn a controller from eligible examples and run it on observations | Choose arm actions given the image and instruction |
+
+Keep a reusable room's walls, doors, furnishings and default layout in
+RoboAssets. Several tasks can share that room and benefit from the same
+correction to a cabinet hinge. RoboScenario selects a particular cabinet,
+places the robot and chooses a starting state. Moving the cabinet farther
+away for a reach test changes the exercise without changing the room for
+every other task.
+
+The same principle applies to robots. We propose keeping reusable robot
+descriptions in RoboAssets, including links, joint limits, grippers and
+sensor mounts. A scenario chooses a particular robot, base pose, controller
+and camera configuration. The current Panda collector uses the model in
+RoboPhysics. A robot description alone cannot establish that its controller
+can reach the handle or operate the drawer.
 
 ## Why would someone with Isaac Sim and NuRec use RoboScenario?
 
@@ -14,13 +42,15 @@ A reconstructed laundry room gives a team a place to run a robot. Someone still 
 
 | Reuse existing tools for | Build in RoboScenario |
 |---|---|
-| Reconstruction from NuRec or another capture pipeline | Identify objects, their parts, spatial relationships and possible actions |
-| Scene geometry, collision data and simulator joint primitives | Infer which parts move, where a robot can grasp them and what constrains their motion |
+| Reconstructed geometry, object identities and estimated motion | Match available objects and parts to task roles, flag missing evidence and check reachability |
+| Scene geometry, collision data and simulator joint primitives | Check proposed grasps, path clearance and motion limits for the selected robot |
 | Physics, rendering and sensors in Isaac Sim | Generate tasks with initial conditions, required capabilities, goals and failure criteria |
 | Simulator controls for changing a scene | Select physically plausible variations that test specific skills |
 | Runtime observations and episode logs | Define reproducible benchmarks and propose new exercises from observed failures |
 
-Isaac Sim is our first execution target. Keep task meaning and scoring independent of simulator-specific paths so the same task can be tested on other supported simulators later. Invest in simulator integration when it enables a task, a measurement or a reproducible experiment.
+Isaac Sim is the execution target for the reconstructed USD rooms. The
+matched Panda experiments run in RoboPhysics. Check each controller,
+sensor and scoring rule in its own runtime before comparing outcomes.
 
 ## What a scan of a laundry room should become
 
@@ -35,20 +65,23 @@ Imagine a user supplies a scan of a laundry room we have never seen. They want t
 
 The long-term aim is thousands of useful variations. Count how many distinct skills and failure conditions they cover, how many actually run and how many survive independent checks.
 
-## How the projects work together
+## From a room to training data
 
 ```text
-Real room → NuRec or another capture tool → reconstructed scene
+Reusable layout or reconstructed scene + robot and sensors
     ↓
-RoboScenario generates tasks, variations and scoring rules
+RoboScenario defines tasks, starting states, variations and scoring rules
     ↓
-RoboGoGoGo runs the robot in Isaac Sim and records outcomes
-    ├── Development failures → RoboScenario generates the next exercises
-    ├── Training experience → RoboPolicy trains or adapts the policy
-    └── Reserved trials → RoboGoGoGo reports independent results
+Run the controller, record observations and actions, check physical outcomes
+    ├── Development failures → propose the next exercises
+    ├── Verified demonstrations → train or adapt a policy
+    └── Reserved trials → measure transfer and retention
 ```
 
-RoboScenario owns the questions and the criteria for answering them. RoboGoGoGo owns execution, replay and independent evaluation. RoboPolicy owns training and policy releases. Keep reserved evaluation cases separate from the feedback used to generate training exercises.
+RoboScenario can collect and replay supported trials directly. In the
+workbench, RoboGoGoGo runs policies and records outcomes for independent
+evaluation. Reserve cases before training. Keep their results out of
+practice selection and separate failed attempts from simulator errors.
 
 ## How we will know it works
 

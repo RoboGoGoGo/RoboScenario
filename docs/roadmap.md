@@ -6,11 +6,20 @@ The [first offline implementation](curriculum.md) covers scene inventory,
 panel motion proposals, candidate generation, replay scoring and experiment
 planning. The exit tests below still require physical and learning evidence.
 
-## Change the unit of work
+## From reusable rooms to verified tasks
 
-Today our entry point opens an authored room. The proposed workflow starts with a reconstructed environment and a robot's capabilities. It ends with a reusable scenario package containing the scene reference, functional objects, tasks, variations, scoring rules and replayable results.
+Start with a room from RoboAssets or a reconstructed scene. Keep a reference
+to the original room and record the changes made for each exercise. The
+scenario should specify the selected robot, sensors, controller, initial
+state, instruction, action budget and success checks. Preserve the recorded
+attempts so another team can replay the results.
 
-Keep the existing rooms as regression cases. Pause work on additional hand-built rooms, custom renderers and a second runtime. Use Isaac Sim for execution and accept scene inputs from NuRec or other tools. Keep the first implementation in this repository.
+Use the existing rooms as regression cases. The [storage room](../README.md#generate-a-storage-room)
+checks task generation and joint motion. The [Panda trials](../README.md#one-layout-six-attempts)
+check matched starts, physical outcomes and replay in RoboPhysics. The next
+step is to verify robot actions on generated tasks, including a command
+to keep still from the same starting state. Validate the reconstructed
+USD rooms separately in Isaac Sim.
 
 ## What to keep and what to change
 

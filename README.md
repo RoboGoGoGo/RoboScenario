@@ -1,9 +1,15 @@
 # RoboScenario
 
-**Generate robot tasks, record matched attempts and replay their physical outcomes.**
-RoboScenario varies objects, layouts and instructions while keeping the
-initial conditions available for comparison. Each trial records what the
-robot saw, what it did and whether the task's physical criteria were met.
+## Project target
+
+**Turn a scene and a robot into tasks you can run, score and replay.**
+[RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) supplies reusable
+objects, mechanisms and room layouts. RoboScenario arranges the scene,
+pairs it with a supported robot and defines what counts as success.
+The same scene can support many instructions and starting states.
+
+In the example below, a scripted Panda arm tries different commands from
+the same recorded start in [RoboPhysics](https://github.com/RoboGoGoGo/RoboPhysics).
 
 ![Three simulated attempts from the same starting state. Red goes to blue, green goes to orange, and a weak grip misses the transfer.](docs/matched-trials.gif)
 
@@ -11,9 +17,33 @@ robot saw, what it did and whether the task's physical criteria were met.
 different packages and destinations. In the third, a weaker grip leaves
 the red package on the table. These views were rendered from the recorded
 robot and package poses for layout 9250. The training images are 96 × 96.
-[Reproduce the collection](#one-layout-six-attempts).
+[Reproduce all 48 attempts across eight layouts](#one-layout-six-attempts).
 
 [Quickstart](#run-shared-robophysics-scenes) · [Custom controls](#supply-your-own-actions) · [Recordings](#read-a-recording) · [Panda](#collect-matched-panda-transfers) · [Mugs](#collect-and-replay-mug-transfers) · [Drawers](#collect-and-replay-drawer-interactions) · [Curriculum](#build-a-curriculum) · [Isaac Sim](#start-on-the-gpu-server)
+
+## How RoboScenario manages tasks
+
+An **asset** defines how a drawer can move. A **scenario** places the
+cabinet, robot and cameras. A **task** says which drawer to open and
+how far. An **episode** records one attempt at that task.
+
+| Step | What RoboScenario does | Example |
+| --- | --- | --- |
+| Build the scene | Place objects and check clearance and support | [Generate a storage room](#generate-a-storage-room) with a three-drawer cabinet |
+| Define the task | Give a specific part a named goal and a measurable success rule | `open_bank_drawer_1` passes at 80% of that drawer's travel |
+| Set up attempts | Choose a supported robot, controller and camera, then restore the starting state for each command | Ask the [Panda](#one-layout-six-attempts) to move red to blue, move green to orange or keep still |
+| Record and score | Save observations and actions. Check the physical outcome independently of the controller | A weak grip leaves the package on the table. Keep the failure for diagnosis |
+| Plan practice | Use development failures to propose variations and keep test cases separate | [Vary item mass after a drop](#try-the-laundry-evaluator) or [reserve a package and target pairing](#reserve-layouts-and-objectdestination-pairs) |
+
+These examples use separate workflows. The storage room test moves joints
+directly. The Panda collector runs a robot in a prepared scene. A new asset
+still needs a compatible controller and a test of reach and grasp.
+See [where assets, robots and tasks fit](MISSION.md#what-belongs-in-each-project).
+
+**Research goal.** Start from a scan of an unfamiliar workspace, generate
+tasks with less manual work and use failures to choose what to practice
+next. Measure whether the robot improves on new layouts and retains earlier
+skills. See the [mission](MISSION.md) and [roadmap](docs/roadmap.md).
 
 ## Choose an experiment
 
@@ -26,10 +56,7 @@ robot and package poses for layout 9250. The training images are 96 × 96.
 | Explore a household room interactively | Isaac Sim and WebRTC | Prepared USD assets and a compatible GPU host |
 
 The first two routes work headlessly without a graphics driver, Isaac
-Sim, room downloads or a trained model. The longer-term aim is to use
-observed failures to decide what a robot should practice next. The
-[mission](MISSION.md) and [roadmap](docs/roadmap.md) describe the research
-questions that remain open.
+Sim, room downloads or a trained model.
 
 ## Generate a storage room
 
@@ -54,9 +81,13 @@ from roboscenario.asset_room import generate
 
 room = generate(42, count=4)
 world = room.world(iterations=16)
-goal = next(t for t in room.tasks if t.component == "bank.drawer_1")
+goal = next(t for t in room.tasks if t.name == "open_bank_drawer_1")
+print(goal.description)
+assert not goal.success(world)
 world.step({world.key(goal.component, "effort"): 25}, steps=80)
 assert goal.success(world)
+world.reset()
+assert not goal.success(world)
 ```
 
 Opening goals require 80% of joint travel. Lift goals require 10 cm of vertical displacement. Use `generate(42, table_height=0.95)` to change the working height in metres. RoboAssets places each object on the tabletop and the lift threshold follows its starting position. Each reads simulated state and can be checked independently. The example applies efforts directly to fixtures. It does not evaluate robot reach or grasp success. [The layout tests](tests/test_asset_room.py) check 100 seeds, invalid placements and task reset.
