@@ -16,10 +16,13 @@ attempts so another team can replay the results.
 
 Use the existing rooms as regression cases. The [storage room](../README.md#generate-a-storage-room)
 checks task generation and joint motion. The [Panda trials](../README.md#one-layout-six-attempts)
-check matched starts, physical outcomes and replay in RoboPhysics. The next
-step is to verify robot actions on generated tasks, including a command
-to keep still from the same starting state. Use RoboAssets placements and
-robot descriptions as inputs, and RoboPhysics for execution.
+check matched starts, physical outcomes and replay in RoboPhysics. The
+[café trials](../README.md#check-whether-the-café-load-shifts) add an
+imported robot, two braking profiles and a stationary control. Their
+[camera export](../README.md#export-synchronized-café-cameras) pairs
+the recorded motion with RGB and depth. The base path is prescribed.
+Verifying a controller that drives the base through wheel contact and
+reacts to its observations remains an execution milestone.
 
 ## Delivery order
 

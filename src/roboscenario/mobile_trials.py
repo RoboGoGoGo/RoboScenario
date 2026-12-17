@@ -195,12 +195,15 @@ def main(argv=None):
     show = sub.add_parser("list", help="Show validated straight approaches")
     run = sub.add_parser("collect", help="Record matched attempts or one supplied wheel sequence")
     check = sub.add_parser("replay", help="Verify a saved recording")
+    camera = sub.add_parser("camera", help="Render RGB-D from verified loaded trials")
+    camera.add_argument("path", type=Path)
+    camera.add_argument("output", type=Path)
     for cmd in (show, run):
         cmd.add_argument("--room", help="RoboAssets environment ID")
         cmd.add_argument("--robot", help="Robot instance ID")
     for cmd in (run, check):
         cmd.add_argument("path", type=Path)
-    for cmd in (show, run, check):
+    for cmd in (show, run, check, camera):
         cmd.add_argument("--archive", type=Path, help="Local RoboAssets environments.zip")
     controls = run.add_mutually_exclusive_group()
     controls.add_argument("--steps", type=int, help="Increments per kinematic attempt (default 80)")
@@ -216,6 +219,10 @@ def main(argv=None):
     try:
         if args.command == "list":
             result = [_actors(lane) for lane in _lanes(args.room, args.robot, args.archive)]
+        elif args.command == "camera":
+            from .mobile_camera import capture
+
+            result = capture(args.path, args.output, archive=args.archive)
         elif args.command == "collect":
             actions = json.loads(args.actions.read_bytes()) if args.actions else None
             if args.actions and actions is None:
@@ -233,7 +240,8 @@ def main(argv=None):
         else:
             result = {**replay(args.path, archive=args.archive), "verified": True}
     except ImportError as exc:
-        print(f"Install the room tools with pip install '.[assets]'. {exc}", file=sys.stderr)
+        extra = "asset-camera" if args.command == "camera" else "assets"
+        print(f"Install the room tools with pip install '.[{extra}]'. {exc}", file=sys.stderr)
         return 2
     except (OSError, ValueError, TypeError, KeyError, ArithmeticError, RuntimeError) as exc:
         print(f"roboscenario mobile: {exc}", file=sys.stderr)

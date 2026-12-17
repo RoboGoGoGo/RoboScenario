@@ -11,6 +11,7 @@ def interpreter(root, command):
     extra = {
         "room": "assets",
         "mobile": "assets",
+        "mobile-camera": "asset-camera",
         "panda": "panda",
         "curriculum": "usd",
         "test": "dev,assets,panda,images,usd",
@@ -59,6 +60,8 @@ def main():
     root = Path(__file__).resolve().parents[1]
     args = sys.argv[1:]
     command = args[0] if args else ""
+    if args[:2] == ["mobile", "camera"]:
+        command = "mobile-camera"
     python = os.environ.get("PYTHON") or interpreter(root, command)
     if command in ("test", "lint"):
         os.chdir(root)

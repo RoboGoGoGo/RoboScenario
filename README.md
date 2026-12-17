@@ -52,11 +52,12 @@ skills. See the [mission](MISSION.md) and [roadmap](docs/roadmap.md).
 | Compare actions in many small scenes | Push a ball or operate a powered tap | Python 3.11 or 3.12, Git and a CPU |
 | Inspect tasks in an existing room | [Check a drawer in a furnished apartment](#use-a-furnished-room) | `assets` extra and a CPU |
 | Compare mobile robot commands | [Dock, wait or keep still](#compare-mobile-robot-commands) | `assets` extra and a CPU |
+| Check how braking affects a load | [Run the café experiment](#check-whether-the-café-load-shifts) | `assets` extra and a CPU |
 | Collect matched RGB, depth, joint and contact trajectories | Panda package transfers | `panda` extra, CPU and built-in robot |
 | Change the geometry or grasp strategy | Mug and drawer experiments | `panda` extra and local LIBERO assets |
 | Generate and score candidate exercises | USD laundry curriculum | OpenUSD, NumPy and a prepared stage |
 
-The first four routes run on a CPU without a graphics driver, an external
+The first five routes run on a CPU without a graphics driver, an external
 simulator, room downloads or a trained model.
 
 ## Start the local viewer
@@ -222,6 +223,10 @@ motor forces, electrical charging or payload stability.
 
 ### Check whether the café load shifts
 
+| Café at the start | After gentle braking | After abrupt braking |
+| --- | --- | --- |
+| ![A loaded tray robot in the café facing away from its dock](docs/cafe-room.png) | ![The two cups remain near the middle of the tray](docs/cafe-gentle.png) | ![Both cups have shifted toward the rear of the tray](docs/cafe-abrupt.png) |
+
 The loaded café task adds four independent rigid bodies. Two approaches
 start from the same full payload state, reach the same dock and peak at
 0.871 m/s. One brakes for a second and the other brakes for 60 ms.
@@ -273,6 +278,34 @@ contact and gravity in a frame translating with the base, applying
 its load. It leaves out other room contacts, wheel traction and motor
 limits. The abrupt brake is a stress test. Its feasibility on a real
 robot remains unknown.
+
+### Export synchronized café cameras
+
+The optional `asset-camera` extra builds RoboGraphics with Rust and
+requires a supported graphics adapter. Render the recording above with
+the following checkout command.
+
+```sh
+./roboscenario mobile camera runs/cafe runs/cafe-views
+```
+
+The exporter verifies the source recording, then renders a fixed room
+camera and a second camera that follows the upper tray. Both are external
+views. The four reference trials give 176 paired samples at 10 Hz, including
+the initial and final states. Each sample contains two 320 × 200 views.
+
+- `observations/000/00000.npz` contains `rgb`, axial `depth_m` with NaN
+  for missing pixels, and wheel increments since the previous image.
+  The first image has no previous controls.
+- `evaluation/000/00000.npz` stores the matching instance masks. Use these
+  for evaluation. Keep them and the source scores outside policy inputs.
+- `manifest.json` maps frames to source ticks, commands, camera calibrations,
+  hashes and instance names. Camera axes point right, down and forward.
+
+The café images above are frames from the simulated trials, rendered
+with [RoboGraphics](https://github.com/RoboGoGoGo/RoboGraphics) from
+[RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) models by the
+RoboGoGoGo contributors. See [content licensing](LICENSING.md).
 
 ## Generate a storage room
 

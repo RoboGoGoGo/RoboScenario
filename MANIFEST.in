@@ -3,3 +3,4 @@ include scripts/launch.py
 recursive-include examples *.py *.json
 include docs/physics.md docs/curriculum.md docs/roadmap.md
 include docs/asset-camera.jpg docs/asset-room.png docs/matched-trials.gif
+include docs/cafe-room.png docs/cafe-gentle.png docs/cafe-abrupt.png
