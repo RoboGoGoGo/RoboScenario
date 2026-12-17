@@ -61,20 +61,45 @@ def layout(seed, *, revision=2):
     return scene
 
 
-def plan(seed, train, test, *, revision=2):
-    if seed < 0 or min(train, test) < 1:
-        raise ValueError("Choose a nonnegative seed and positive split sizes")
+def plan(seed, train, test, *, revision=2, development=0):
+    """Reserve disjoint layout ranges before any teacher or policy rollout."""
+    if (
+        any(type(n) is not int for n in (seed, train, development, test))
+        or min(seed, development) < 0
+        or min(train, test) < 1
+        or revision not in (1, 2, 3)
+    ):
+        raise ValueError("Expected nonnegative seed/development and positive train/test sizes")
     cases = []
-    for i in range(train + test):
+    for i in range(train + development + test):
+        split = "train" if i < train else "development" if i < train + development else "test"
         cases.append(
             {
                 "id": f"layout-{seed + i}",
                 "seed": seed + i,
-                "split": "train" if i < train else "test",
+                "split": split,
                 "layout": layout(seed + i, revision=revision),
             }
         )
     return cases
+
+
+def _check_schedule(cases, revision, reserved_goal):
+    if reserved_goal is not None and (
+        revision != 3 or reserved_goal not in CHOICES or reserved_goal == "still"
+    ):
+        raise ValueError("Reserve one object-destination pair in a two-package collection")
+    counts = {s: sum(c["split"] == s for c in cases) for s in ("train", "development", "test")}
+    if not counts["train"] or not counts["test"]:
+        raise ValueError("Missing split")
+    if cases != plan(cases[0]["seed"], revision=revision, **counts):
+        raise ValueError("Case schedule or physical split changed")
+    return counts
+
+
+def episode_split(case, goal, reserved_goal):
+    """A reserved pair stays out of training and development on every layout."""
+    return "test" if goal == reserved_goal else case["split"]
 
 
 def reset(env, scene):
@@ -399,6 +424,7 @@ def collect(
     physics_hz=500,
     finite_pads=False,
     link_collisions=False,
+    reserved_goal=None,
 ):
     if finite_pads and compliant_pads:
         raise ValueError("Choose one pad model")
@@ -414,6 +440,7 @@ def collect(
         raise ValueError("Expected distinct scheduled layout IDs")
 
     revision = 3 if "green" in cases[0]["layout"] else 2
+    counts = _check_schedule(cases, revision, reserved_goal)
     goals = CHOICES if revision == 3 else GOALS
     weak = next(iter(goals))
     path.mkdir(parents=True, exist_ok=True)
@@ -434,6 +461,10 @@ def collect(
         "teacher_inputs": ["object start", "target positions", "package geometry"],
         "policy_inputs": ["rgb", "q", "v", "tcp", "instruction"],
     }
+    if counts["development"] or reserved_goal is not None:
+        config["split_sizes"] = counts
+    if reserved_goal is not None:
+        config["reserved_goal"] = reserved_goal
     if compliant_pads:
         config["pad_compliance"] = PAD_MODEL
     if finite_pads:
@@ -471,7 +502,7 @@ def collect(
                 "goal": label,
                 "instruction": goals[label],
                 "control": goal == "weak",
-                "split": case["split"],
+                "split": episode_split(case, label, reserved_goal),
             }
             jobs.append((target, case["layout"], entry))
     for key, entry in rendered_trials(
@@ -568,13 +599,11 @@ def audit(path, *, replay=False, workers=1):
     ):
         raise ValueError("Unsupported episode contract")
     cases = cfg["cases"]
-    if not cases or {c["split"] for c in cases} != {"train", "test"}:
-        raise ValueError("Missing split")
-    count = sum(c["split"] == "train" for c in cases)
-    if revision not in (1, 2, 3) or cases != plan(
-        cases[0]["seed"], count, len(cases) - count, revision=revision
-    ):
-        raise ValueError("Case schedule or physical split changed")
+    reserved_goal = cfg.get("reserved_goal")
+    sizes = _check_schedule(cases, revision, reserved_goal)
+    if "split_sizes" in cfg or sizes["development"] or reserved_goal is not None:
+        if cfg.get("split_sizes") != sizes:
+            raise ValueError("Declared split sizes differ from schedule")
     jobs = []
     counts = {"success": 0, "failure": 0, "error": 0}
     expected = set()
@@ -585,16 +614,20 @@ def audit(path, *, replay=False, workers=1):
         for name in (*goals, "weak"):
             key = f"{case['id']}-{name}"
             expected.add(key)
+            if key not in records:
+                raise ValueError(f"Incomplete batch, missing {key}")
             meta = records[key]
             label = next(iter(goals)) if name == "weak" else name
             if (
                 meta["goal"] != label
-                or meta["split"] != case["split"]
+                or meta["split"] != episode_split(case, label, reserved_goal)
                 or meta["case"] != case["id"]
                 or meta["control"] != (name == "weak")
                 or meta["instruction"] != goals[label]
             ):
                 raise ValueError(f"{key} inconsistent episode identity")
+            if meta["status"] not in counts:
+                raise ValueError(f"{key} invalid episode status")
             counts[meta["status"]] += 1
             if meta["status"] == "error":
                 continue
@@ -674,7 +707,9 @@ def audit(path, *, replay=False, workers=1):
                 raise ValueError(f"{key} negative control unexpectedly succeeded")
             if replay:
                 jobs.append((file, meta["sha256"], scene))
-        if len(group) != 1 or starts.intersection(group):
+        # A layout with only simulator errors has no start to compare. Report
+        # it as an incomplete batch after checking the remaining identities.
+        if len(group) > 1 or starts.intersection(group):
             raise ValueError("Expected a distinct matched start per layout")
         starts.update(group)
     if expected != set(records) or counts["error"] or len(starts) != len(cfg["cases"]):
@@ -697,6 +732,14 @@ def main(argv=None):
     parser.add_argument("command", choices=("collect", "audit"))
     parser.add_argument("path", type=Path)
     parser.add_argument("--train", type=int, default=6)
+    parser.add_argument(
+        "--development", type=int, default=0, help="Additional layouts for feedback"
+    )
+    parser.add_argument(
+        "--reserve-goal",
+        choices=sorted(CHOICES.keys() - {"still"}),
+        help="Exclude this package and destination pair from fitting and feedback on every layout",
+    )
     parser.add_argument("--test", type=int, default=2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--size", type=int, default=128, choices=(96, 128, 160, 224))
@@ -716,13 +759,20 @@ def main(argv=None):
     if args.command == "collect":
         collect(
             args.path,
-            plan(args.seed, args.train, args.test, revision=3 if args.two_packages else 2),
+            plan(
+                args.seed,
+                args.train,
+                args.test,
+                development=args.development,
+                revision=3 if args.two_packages else 2,
+            ),
             args.size,
             resume=args.resume,
             workers=args.workers,
             compliant_pads=args.compliant_pads,
             finite_pads=args.finite_pads,
             link_collisions=args.link_collisions,
+            reserved_goal=args.reserve_goal,
             physics_hz=args.physics_hz,
         )
     workers = args.replay_workers

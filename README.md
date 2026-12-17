@@ -438,6 +438,32 @@ its inputs. [RoboPolicy](https://github.com/RoboGoGoGo/RoboPolicy) fits a
 trajectory policy to these demonstrations and evaluates it against a
 per-instruction baseline on the reserved layouts.
 
+### Reserve layouts and object–destination pairs
+
+Use a development split to decide what to practice before measuring performance
+on fresh layouts. To test an unseen combination, reserve a transfer such as
+green to orange across every layout.
+
+```sh
+roboscenario panda collect runs/split --two-packages --compliant-pads --size 96 \
+  --seed 18000 --train 1 --development 1 --test 1 --reserve-goal green-orange --workers 4
+roboscenario panda audit runs/split --replay --replay-workers 4
+```
+
+The example schedules 18 separate attempts. The simulator resets once per
+attempt. Layout 18000 is for training, 18001 for development and 18002 for
+testing. The reserved pair always has episode split `test`, including on the
+first two layouts. Use the **episode split** to filter demonstrations and
+feedback. Use the **layout split** to distinguish a new pairing on a familiar
+layout from a pairing on a new layout. Keep weak controls and failed attempts
+out of imitation data. Score policy attempts separately from the teacher.
+
+Withholding a pair requires a learner that supports
+unseen combinations. The standard all-command training recipe above expects
+demonstrations for every command. For larger studies, multiples of four
+layouts per split balance left/right placement. Set both options before
+collection and keep them unchanged on resume.
+
 ### Collect matched Panda transfers
 
 Use Python 3.12. RoboPhysics provides the built-in arm, CPU dynamics and

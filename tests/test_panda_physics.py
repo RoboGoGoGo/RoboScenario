@@ -218,3 +218,61 @@ def test_finite_patch_contract(tmp_path, monkeypatch):
     path.write_text(json.dumps(doc))
     with pytest.raises(ValueError, match="contract"):
         audit(tmp_path)
+
+
+def test_three_way_layouts_and_reserved_pair(tmp_path, monkeypatch):
+    import json
+
+    from roboscenario import panda_physics as panda
+
+    cases = plan(800, 1, 1, revision=3, development=2)
+    assert [c["split"] for c in cases] == ["train", "development", "development", "test"]
+    assert [c["seed"] for c in cases] == [800, 801, 802, 803]
+    assert plan(800, 2, 2) == plan(800, 2, 2, development=0)
+
+    def capture(function, jobs, *args, **kwargs):
+        for path, _, entry in jobs:
+            yield path.stem, dict(entry, status="error", error="test fixture")
+
+    monkeypatch.setattr(panda, "rendered_trials", capture)
+    panda.collect(tmp_path, cases, 96, reserved_goal="red-blue")
+    manifest = tmp_path / "manifest.json"
+    doc = json.loads(manifest.read_text())
+    assert doc["config"]["split_sizes"] == {"train": 1, "development": 2, "test": 1}
+    assert len(doc["episodes"]) == 24
+    for key, row in doc["episodes"].items():
+        if key.endswith(("-weak", "-red-blue")) or row["case"] == "layout-803":
+            assert row["split"] == "test"
+        elif row["case"] == "layout-800":
+            assert row["split"] == "train"
+        else:
+            assert row["split"] == "development"
+    with pytest.raises(ValueError, match="identical"):
+        panda.collect(tmp_path, cases, 96, resume=True, reserved_goal="red-orange")
+    with pytest.raises(ValueError, match="Incomplete batch"):
+        audit(tmp_path)
+    doc["episodes"]["layout-801-red-blue"]["split"] = "development"
+    manifest.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="inconsistent episode"):
+        audit(tmp_path)
+    doc["config"]["cases"][1]["split"] = "train"
+    manifest.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="split sizes"):
+        audit(tmp_path)
+
+
+def test_reject_invalid_splits_before_creating_output(tmp_path):
+    from roboscenario.panda_physics import collect
+
+    dest = tmp_path / "episodes"
+    for development in (-1, True, 0.5):
+        with pytest.raises(ValueError):
+            plan(1, 1, 1, development=development)
+    for revision, goal in [(2, "red-blue"), (3, "still"), (3, "green-purple")]:
+        with pytest.raises(ValueError, match="pair"):
+            collect(dest, plan(2, 1, 1, revision=revision), 96, reserved_goal=goal)
+    cases = plan(3, 1, 1, development=1)
+    cases[1], cases[2] = cases[2], cases[1]
+    with pytest.raises(ValueError, match="schedule"):
+        collect(dest, cases, 96)
+    assert not dest.exists()
