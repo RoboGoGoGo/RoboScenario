@@ -59,7 +59,7 @@ world.step({world.key(goal.component, "effort"): 25}, steps=80)
 assert goal.success(world)
 ```
 
-Opening goals require 80% of joint travel. Lift goals require 10 cm of vertical displacement. Each reads simulated state and can be checked independently. The example applies efforts directly to fixtures. It does not evaluate robot reach or grasp success. [The layout tests](tests/test_asset_room.py) check 100 seeds, invalid placements and task reset.
+Opening goals require 80% of joint travel. Lift goals require 10 cm of vertical displacement. Use `generate(42, table_height=0.95)` to change the working height in metres. RoboAssets places each object on the tabletop and the lift threshold follows its starting position. Each reads simulated state and can be checked independently. The example applies efforts directly to fixtures. It does not evaluate robot reach or grasp success. [The layout tests](tests/test_asset_room.py) check 100 seeds, invalid placements and task reset.
 
 ## Generate robot tasks
 

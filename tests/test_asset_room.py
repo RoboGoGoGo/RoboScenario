@@ -45,3 +45,21 @@ def test_simulated_goal_and_reset():
     w.reset()
     assert not task.success(w)
     np.testing.assert_array_equal(w.observe()[payload], initial[payload])
+
+
+@pytest.mark.parametrize("height", [0.45, 0.95, 1.2])
+def test_placements_and_lift_thresholds_follow_the_table(height):
+    room = generate(8, count=4, table_height=height)
+    world = room.world()
+    initial = world.observe()
+    for obj in room.objects:
+        assert obj.bounds[0, 2] == pytest.approx(height)
+        goal = next(t for t in room.tasks if t.name == f"lift_{obj.name}")
+        z = initial[world.key(goal.component, goal.field)][2]
+        assert goal.goal == pytest.approx(z + 0.10)
+        assert not goal.success(world)
+
+
+def test_table_leaves_lift_clearance():
+    with pytest.raises(ValueError, match="lift goal"):
+        generate(8, table_height=2.75)

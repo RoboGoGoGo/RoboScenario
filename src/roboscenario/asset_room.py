@@ -84,6 +84,8 @@ class Room:
         supports = [p.bounds for p in self.furniture]
         for obj in self.objects:
             box = obj.bounds
+            if box[1, 2] + 0.10 > 2.8:
+                raise ValueError("Insufficient room height for the lift goal")
             if not obj.asset.movable or not any(
                 abs(box[0, 2] - b[1, 2]) < 1e-7
                 and (box[0, :2] >= b[0, :2] + 0.015).all()
@@ -129,7 +131,7 @@ def _architecture(w, d):
     return ra.Place("room", ra.Asset("shell", parts))
 
 
-def generate(seed=0, *, width=5.0, depth=4.0, count=6):
+def generate(seed=0, *, width=5.0, depth=4.0, count=6, table_height=0.76):
     """Build a wall of mixed storage, a table, supported objects and named tasks."""
     if (
         type(seed) is not int
@@ -157,17 +159,21 @@ def generate(seed=0, *, width=5.0, depth=4.0, count=6):
         for x, (name, asset) in zip(xs, modules, strict=True)
     ]
     table = ra.Place(
-        "table", ra.table(width=1.5, depth=0.76), (float(rng.uniform(-0.42, 0.42)), -0.42, 0)
+        "table",
+        ra.table(width=1.5, depth=0.76, height=table_height),
+        (float(rng.uniform(-0.42, 0.42)), -0.42, 0),
     )
     furniture.append(table)
     items = []
     kinds = ("carton", "bottle", "cup", "can", "fruit", "plate")
     for n, slot in enumerate(rng.permutation(8)[:count]):
-        x = table.center[0] + (slot % 4 - 1.5) * 0.33 + rng.uniform(-0.025, 0.025)
-        y = table.center[1] + (slot // 4 - 0.5) * 0.33 + rng.uniform(-0.02, 0.02)
+        x = (slot % 4 - 1.5) * 0.33 + rng.uniform(-0.025, 0.025)
+        y = (slot // 4 - 0.5) * 0.33 + rng.uniform(-0.02, 0.02)
         kind = kinds[int(rng.integers(len(kinds)))]
         asset = ra.item(kind, finish=(RED, IVORY, TEAL)[n % 3])
-        items.append(ra.Place(f"item_{n}", asset, (x, y, 0.76), float(rng.uniform(-0.15, 0.15))))
+        items.append(
+            table.on("top", f"item_{n}", asset, offset=(x, y), yaw=float(rng.uniform(-0.15, 0.15)))
+        )
     tasks = []
     for p in furniture:
         for j in p.asset.joints:
@@ -187,7 +193,7 @@ def generate(seed=0, *, width=5.0, depth=4.0, count=6):
                 f"lift_{obj.name}",
                 f"{obj.name}.body",
                 "position",
-                0.86 + body.center[2],
+                obj.center[2] + body.center[2] + 0.10,
                 f"Raise {obj.name} by at least 10 cm",
             )
         )
