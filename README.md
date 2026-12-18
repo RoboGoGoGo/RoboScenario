@@ -102,6 +102,10 @@ Use the same Python calls for local LIBERO geometry. Select
 directory or `PandaScene(task="drawer", asset=xml)` with `white_cabinet.xml`.
 Pass the same `task` and `asset` to `generate_paths`.
 
+The [sampled path study](docs/path-study.md) shows how to train a
+small controller with RoboPolicy and test it on held-out starts. It
+includes camera comparisons, failed attempts and reproducible commands.
+
 ## How RoboScenario manages tasks
 
 An **asset** defines how a drawer can move. A **scenario** places the

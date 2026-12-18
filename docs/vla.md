@@ -425,6 +425,10 @@ can store `data.summary()` to record exactly which demonstrations it saw.
 
 ## Test a policy on the same starts
 
+For a worked example, see the [sampled path study](path-study.md).
+It fits a controller on the generated trajectories and compares camera
+inputs on held-out layouts.
+
 Run a separate simulation for each requested action. This example keeps
 the hand still so that only the hold checks should pass. Replace
 `hold_factory` with a constructor for your policy. It is called once per

@@ -1,0 +1,383 @@
+{
+  "protocol": {
+    "resolution": 96,
+    "cameras": ["front", "wrist"],
+    "control_hz": 25,
+    "physics_hz": 500,
+    "package": {
+      "seed": 32000,
+      "train": 64,
+      "development": 8,
+      "test": 12,
+      "reserve_goal": "green-orange",
+      "two_packages": true,
+      "compliant_pads": true
+    },
+    "mug": {"seed": 33000, "train": 24, "test": 4, "per_mesh": true},
+    "drawer": {"seed": 34000, "train": 36, "test": 12},
+    "evaluation": "All non-control commands on test layouts only. Count movement by family, reserved pairs, and hold separately. Never fit or tune on these layouts or the reserved pair."
+  },
+  "implementation": {
+    "roboscenario": "3793286",
+    "robophysics": "3a13e51",
+    "robopolicy": "15b5de1",
+    "path_diversity": "813fe2c"
+  },
+  "datasets": {
+    "learn-cabinet": {
+      "sha256": "eba6cac03e5bba3802225633223a87fdd223877c268afa37ba3de7338b820477",
+      "episodes": 96,
+      "success": 96,
+      "failure": 0,
+      "training_episodes": 72,
+      "training_steps": 6624
+    },
+    "learn-drawer": {
+      "sha256": "4c9bf47f2b2636af4a89790a900d71f51cca1c4b7e6bfb1c65aaa44fff53e370",
+      "episodes": 144,
+      "success": 96,
+      "failure": 48,
+      "training_episodes": 72,
+      "training_steps": 6624
+    },
+    "learn-mug": {
+      "sha256": "1fb68dfc018637f4496c4373e67e26c6f027e29319318a47085242271a6723ca",
+      "episodes": 336,
+      "success": 168,
+      "failure": 168,
+      "training_episodes": 144,
+      "training_steps": 13248
+    },
+    "learn-package": {
+      "sha256": "d8da3823d3e4e0814129c1ed1a2e41b85319593d93e4ff8c744f8feb2702a7f8",
+      "episodes": 504,
+      "success": 420,
+      "failure": 84,
+      "training_episodes": 256,
+      "training_steps": 23552
+    },
+    "sampled-drawer": {
+      "sha256": "a133e7b11129e697bd48e96aa87a51f5addbea5070ff5804df454ead1fa34b5f",
+      "episodes": 144,
+      "success": 144,
+      "failure": 0,
+      "training_episodes": 108,
+      "training_steps": 9936,
+      "comparisons": 36,
+      "duplicates": 0,
+      "peak_separation_mm": {"min": 0.0197, "median": 2.3175, "max": 5.8955},
+      "geometry": {"cabinet": true, "xml_sha256": "b8ebf670ad0d5533d9fedbfdd7909d263792fc6725d4ca5d4df987660cee264a"}
+    },
+    "sampled-mug": {
+      "sha256": "7956ba444c7d1b4cf187a0d380a32b6067b4f9149d9726a658cc8be9d8536994",
+      "episodes": 252,
+      "success": 252,
+      "failure": 0,
+      "training_episodes": 216,
+      "training_steps": 19872,
+      "comparisons": 72,
+      "duplicates": 0,
+      "peak_separation_mm": {"min": 3.948, "median": 17.1727, "max": 32.0982},
+      "geometry": {
+        "mesh": null,
+        "assets": {
+          "porcelain_mug": "b8de36f067acf1f26dc2a830bf9354ad2dbc725432fa1a8b185b577427a804e3",
+          "red_coffee_mug": "2f0d04528792b77d8c572fe3dd27e3b2727d5d3c6660f7b7282a54290947db30",
+          "white_yellow_mug": "f91a9058f4a6e781b902f326037525831d18c488437389e2aa1cf43f0bacf89d"
+        }
+      }
+    },
+    "sampled-transfer": {
+      "sha256": "22601028dcbf8da5c7077a2c835f0048c6d03b81083ec3d1eebba5a397133c20",
+      "episodes": 756,
+      "success": 756,
+      "failure": 0,
+      "training_episodes": 448,
+      "training_steps": 41216,
+      "comparisons": 192,
+      "duplicates": 0,
+      "peak_separation_mm": {"min": 5.2411, "median": 17.0933, "max": 35.5739}
+    }
+  },
+  "controllers": {
+    "reference-paired": {
+      "checkpoint_sha256": "12781bdffa29ade5fd3897632573fc3d6a076b29ab1f39c54ab0b28ee7bbe0e4",
+      "training_episodes": 472,
+      "training_steps": 43424,
+      "datasets": ["learn-package", "learn-mug", "learn-drawer"],
+      "views": ["front", "wrist"],
+      "runs": {
+        "transfer": {
+          "manifest_sha256": "d21df48505cc1cb646269aaa504982793ed7a911847794cef6cb6144b8e9fd96",
+          "success": 60,
+          "failure": 0,
+          "error": 0,
+          "passed_and_total": {
+            "red-blue": [12, 12],
+            "red-orange": [12, 12],
+            "green-blue": [12, 12],
+            "green-orange": [12, 12],
+            "still": [12, 12]
+          },
+          "failed_layouts": {}
+        },
+        "mug": {
+          "manifest_sha256": "4b550b769777c8d7a0e4e49e4987fb9b6a6a5cc27f8a662ae301b0e765e3c722",
+          "success": 24,
+          "failure": 0,
+          "error": 0,
+          "passed_and_total": {"rim": [12, 12], "hold": [12, 12]},
+          "failed_layouts": {}
+        },
+        "drawer": {
+          "manifest_sha256": "b183cc54fb72163dff9ec0c53d85aa9a794f32a6a1852d9da9dceac285249fe0",
+          "success": 20,
+          "failure": 4,
+          "error": 0,
+          "passed_and_total": {"close": [8, 12], "hold": [12, 12]},
+          "failed_layouts": {"close": [34039, 34044, 34045, 34047]},
+          "unchanged_commands_in_other_geometry": {"close_passed": 7, "failed_layouts": [34039, 34041, 34044, 34045, 34047]}
+        }
+      }
+    },
+    "reference-blind": {
+      "checkpoint_sha256": "6499452e0545fac8dfd5caa05e8bea7c23816e0b6c82dee4aa24f59a2ddf9580",
+      "training_episodes": 472,
+      "training_steps": 43424,
+      "datasets": ["learn-package", "learn-mug", "learn-drawer"],
+      "views": [],
+      "runs": {
+        "transfer": {
+          "manifest_sha256": "13b6b9a9802d21f8c020755dc713d882be14a2a3d3ac1732763bcb296ad3ea39",
+          "success": 12,
+          "failure": 48,
+          "error": 0,
+          "passed_and_total": {
+            "red-blue": [0, 12],
+            "red-orange": [0, 12],
+            "green-blue": [0, 12],
+            "green-orange": [0, 12],
+            "still": [12, 12]
+          },
+          "failed_layouts": {
+            "red-blue": [32072, 32073, 32074, 32075, 32076, 32077, 32078, 32079, 32080, 32081, 32082, 32083],
+            "red-orange": [32072, 32073, 32074, 32075, 32076, 32077, 32078, 32079, 32080, 32081, 32082, 32083],
+            "green-blue": [32072, 32073, 32074, 32075, 32076, 32077, 32078, 32079, 32080, 32081, 32082, 32083],
+            "green-orange": [32072, 32073, 32074, 32075, 32076, 32077, 32078, 32079, 32080, 32081, 32082, 32083]
+          }
+        },
+        "mug": {
+          "manifest_sha256": "7e4caf7977a8af2f86771b49fbfc892194d02144224df3fb339430c8533d962a",
+          "success": 16,
+          "failure": 8,
+          "error": 0,
+          "passed_and_total": {"rim": [4, 12], "hold": [12, 12]},
+          "failed_layouts": {"rim": [33072, 33073, 33075, 33076, 33077, 33078, 33080, 33083]}
+        },
+        "drawer": {
+          "manifest_sha256": "c26d0d662baa98c00f5703732e26850ddaa68c2ee0f46797a97a4dbdfc76a3ea",
+          "success": 16,
+          "failure": 8,
+          "error": 0,
+          "passed_and_total": {"close": [4, 12], "hold": [12, 12]},
+          "failed_layouts": {"close": [34036, 34037, 34039, 34040, 34042, 34043, 34045, 34046]},
+          "unchanged_commands_in_other_geometry": {"close_passed": 3, "failed_layouts": [34036, 34037, 34038, 34039, 34040, 34042, 34043, 34045, 34046]}
+        }
+      }
+    },
+    "reference-front": {
+      "checkpoint_sha256": "6d5dc6f062cc533b44b98379d434fb89fd1dbe2ae3573467abba10e1a5e351b2",
+      "training_episodes": 472,
+      "training_steps": 43424,
+      "datasets": ["learn-package", "learn-mug", "learn-drawer"],
+      "views": ["front"],
+      "runs": {
+        "transfer": {
+          "manifest_sha256": "01207c41e9d76c5299f75825da3b2263ec0ee7babe6325e02db06e7bb83a65d4",
+          "success": 60,
+          "failure": 0,
+          "error": 0,
+          "passed_and_total": {
+            "red-blue": [12, 12],
+            "red-orange": [12, 12],
+            "green-blue": [12, 12],
+            "green-orange": [12, 12],
+            "still": [12, 12]
+          },
+          "failed_layouts": {}
+        },
+        "mug": {
+          "manifest_sha256": "d10cd87785cd01c54fc7b10dbc50767207050d4343fc6ed0bb794a49427f9d43",
+          "success": 24,
+          "failure": 0,
+          "error": 0,
+          "passed_and_total": {"rim": [12, 12], "hold": [12, 12]},
+          "failed_layouts": {}
+        },
+        "drawer": {
+          "manifest_sha256": "63d68aa68c1d0ac0af836b555112caf79373e60a8efef8a4b1170308febb54d9",
+          "success": 20,
+          "failure": 4,
+          "error": 0,
+          "passed_and_total": {"close": [8, 12], "hold": [12, 12]},
+          "failed_layouts": {"close": [34037, 34039, 34045, 34047]},
+          "unchanged_commands_in_other_geometry": {"close_passed": 7, "failed_layouts": [34036, 34037, 34039, 34045, 34047]}
+        }
+      }
+    },
+    "reference-wrist": {
+      "checkpoint_sha256": "66edb26e57715b376ad94ef4bb7ca0cb65bb1d2152205fe9fdd7c0666bb7d6ee",
+      "training_episodes": 472,
+      "training_steps": 43424,
+      "datasets": ["learn-package", "learn-mug", "learn-drawer"],
+      "views": ["wrist"],
+      "runs": {
+        "transfer": {
+          "manifest_sha256": "9046136f69a281a18fae181d58909ee717e17b7272f71bd550eb1aedddef3409",
+          "success": 59,
+          "failure": 1,
+          "error": 0,
+          "passed_and_total": {
+            "red-blue": [12, 12],
+            "red-orange": [12, 12],
+            "green-blue": [12, 12],
+            "green-orange": [11, 12],
+            "still": [12, 12]
+          },
+          "failed_layouts": {"green-orange": [32080]}
+        },
+        "mug": {
+          "manifest_sha256": "52eb8df475a920d0320d17cf697d416160a8f0f5c818708c5c00614d7e366a01",
+          "success": 24,
+          "failure": 0,
+          "error": 0,
+          "passed_and_total": {"rim": [12, 12], "hold": [12, 12]},
+          "failed_layouts": {}
+        },
+        "drawer": {
+          "manifest_sha256": "81f9b7b12f5493e2b2702d74f9c7ffd8b6023dc1c3ce98d40401897f04c913c0",
+          "success": 20,
+          "failure": 4,
+          "error": 0,
+          "passed_and_total": {"close": [8, 12], "hold": [12, 12]},
+          "failed_layouts": {"close": [34039, 34041, 34044, 34045]},
+          "unchanged_commands_in_other_geometry": {"close_passed": 7, "failed_layouts": [34039, 34041, 34044, 34045, 34046]}
+        }
+      }
+    },
+    "cabinet-paired": {
+      "checkpoint_sha256": "17d3cde99e70c66a3dbac0b1c9931a627a5db44d59a27645ac7d671366ccbbc9",
+      "training_episodes": 472,
+      "training_steps": 43424,
+      "datasets": ["learn-package", "learn-mug", "learn-cabinet"],
+      "views": ["front", "wrist"],
+      "runs": {
+        "drawer": {
+          "manifest_sha256": "d3f3382468d564b3e94360f2fe16cb31e2d637af7da400511f165ee34482ffaa",
+          "success": 24,
+          "failure": 0,
+          "error": 0,
+          "passed_and_total": {"close": [12, 12], "hold": [12, 12]},
+          "failed_layouts": {},
+          "unchanged_commands_in_other_geometry": {"close_passed": 12, "failed_layouts": []}
+        }
+      }
+    },
+    "cabinet-blind": {
+      "checkpoint_sha256": "6bcf52681cc2efbc81859d4729b2964875b69941283a62c9bd4d07a3f78cd9a3",
+      "training_episodes": 472,
+      "training_steps": 43424,
+      "datasets": ["learn-package", "learn-mug", "learn-cabinet"],
+      "views": [],
+      "runs": {
+        "drawer": {
+          "manifest_sha256": "ba2388070b8f08f45e055becc39cb4909a0e006a763f50fdc3d614337755a265",
+          "success": 15,
+          "failure": 9,
+          "error": 0,
+          "passed_and_total": {"close": [3, 12], "hold": [12, 12]},
+          "failed_layouts": {"close": [34036, 34037, 34038, 34039, 34040, 34042, 34043, 34045, 34046]},
+          "unchanged_commands_in_other_geometry": {"close_passed": 4, "failed_layouts": [34036, 34037, 34039, 34040, 34042, 34043, 34045, 34046]}
+        }
+      }
+    },
+    "cabinet-front": {
+      "checkpoint_sha256": "cc8857da73eeabe37872932e8581b97c4e69d163188a09a3fc31569c7797cc9c",
+      "training_episodes": 472,
+      "training_steps": 43424,
+      "datasets": ["learn-package", "learn-mug", "learn-cabinet"],
+      "views": ["front"],
+      "runs": {
+        "drawer": {
+          "manifest_sha256": "955ab54f9bb87205bcef08499969cd0921892501536a78c456496d2fd19f0360",
+          "success": 24,
+          "failure": 0,
+          "error": 0,
+          "passed_and_total": {"close": [12, 12], "hold": [12, 12]},
+          "failed_layouts": {},
+          "unchanged_commands_in_other_geometry": {"close_passed": 12, "failed_layouts": []}
+        }
+      }
+    },
+    "cabinet-wrist": {
+      "checkpoint_sha256": "b1239a0f5a919819701f85967516c7e6987a1561519393099f0809de9bea85ac",
+      "training_episodes": 472,
+      "training_steps": 43424,
+      "datasets": ["learn-package", "learn-mug", "learn-cabinet"],
+      "views": ["wrist"],
+      "runs": {
+        "drawer": {
+          "manifest_sha256": "e9a5cb1d77eac2fe8aa505ed6f9deaca3055fd18fdc8652556d0fd831e47c8ad",
+          "success": 19,
+          "failure": 5,
+          "error": 0,
+          "passed_and_total": {"close": [7, 12], "hold": [12, 12]},
+          "failed_layouts": {"close": [34039, 34041, 34044, 34045, 34046]},
+          "unchanged_commands_in_other_geometry": {"close_passed": 8, "failed_layouts": [34039, 34041, 34044, 34045]}
+        }
+      }
+    },
+    "sampled-paired": {
+      "checkpoint_sha256": "1c593fb273e1158a40277892e9bb9db82acc1e1599b7d1d60e572a459acb1a3d",
+      "training_episodes": 772,
+      "training_steps": 71024,
+      "datasets": ["sampled-transfer", "sampled-mug", "sampled-drawer"],
+      "views": ["front", "wrist"],
+      "runs": {
+        "transfer": {
+          "manifest_sha256": "99e790746a9dd0a3ad6fb09165fb94e18bcd886f50c3454c5450ed2892290f84",
+          "success": 60,
+          "failure": 0,
+          "error": 0,
+          "passed_and_total": {
+            "red-blue": [12, 12],
+            "red-orange": [12, 12],
+            "green-blue": [12, 12],
+            "green-orange": [12, 12],
+            "still": [12, 12]
+          },
+          "failed_layouts": {}
+        },
+        "mug": {
+          "manifest_sha256": "d6670c901bd16a20cb7afb3e987ae0ee313649858f2bf18cd4d8ddf7457b785e",
+          "success": 23,
+          "failure": 1,
+          "error": 0,
+          "passed_and_total": {"rim": [11, 12], "hold": [12, 12]},
+          "failed_layouts": {"rim": [33082]}
+        },
+        "drawer": {
+          "manifest_sha256": "082373f571afc24bc1b0cecf8833de58d2c179b51e3443a7146d0539dcf23c21",
+          "success": 24,
+          "failure": 0,
+          "error": 0,
+          "passed_and_total": {"close": [12, 12], "hold": [12, 12]},
+          "failed_layouts": {}
+        }
+      }
+    }
+  },
+  "matched_starts": {"sampled-transfer": 84, "sampled-mug": 84, "learn-cabinet": 48, "sampled-drawer": 48},
+  "drawer_identical_teacher_actions_and_proprioception": 96,
+  "verified_policy_trials": {"success": 544, "failure": 92, "error": 0, "episodes": 636}
+}
