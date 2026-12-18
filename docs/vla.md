@@ -70,6 +70,13 @@ print(scene.score())
 scene.save("runs/workspace/vla/edited-grip")
 ```
 
+To start with a frame you can see, pause a Python recording in the
+workspace and select **Path → Download Python at frame …**. Run
+`./roboscenario python /path/to/download.py` from the checkout. The
+script points to the local recording and selected controller. Set
+`LIBERO_ASSETS` for mugs and drawers. If your workspace is elsewhere,
+edit `workspace` in the script. The script writes nothing by default.
+
 The simulator resets with the stored rig, layout and goal and replays
 the first 16 commands. It checks the observations, efforts and physical
 states through frame 16 before returning. The first remaining command

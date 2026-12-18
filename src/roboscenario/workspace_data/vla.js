@@ -326,6 +326,54 @@ function plots() {
   link.download = downloadStem() + "-actions.json";
 }
 const downloadStem = () => (controller ? controller + "-" + key : key);
+function pythonPath() {
+  // Only the Python path format contains a complete reset plan in the export.
+  const enabled = recording.episodes[key].path_index != null;
+  $("python-path").hidden = !enabled;
+  if (!enabled) return;
+  const asset = {
+    mug: "turbosquid_objects",
+    drawer: "articulated_objects/white_cabinet.xml",
+  }[catalog.task];
+  const quote = JSON.stringify;
+  const script = [
+    '"""Run with ./roboscenario python FILE.py from your RoboScenario checkout."""',
+    "",
+    ...(asset ? ["import os"] : []),
+    "from pathlib import Path",
+    "",
+    "from roboscenario import load_path",
+    "",
+    'workspace = Path("runs/workspace")',
+    "scene, remaining = load_path(",
+    '    workspace / "vla" / ' + quote(dir) + ",",
+    "    " + quote(key) + ",",
+    "    frame=" + frame + ",",
+    ...(asset ? ['    asset=Path(os.environ["LIBERO_ASSETS"]) / ' + quote(asset) + ","] : []),
+    ...(controller ? ['    policy=workspace / "policies" / ' + quote(controller) + ","] : []),
+    ")",
+    "print(scene.instruction, scene.steps)",
+    "",
+    "# Edit the remaining XYZ targets (m) and per-finger force (N) here.",
+    "observation = scene.observe()",
+    "for action in remaining:",
+    "    observation = scene.step(action)",
+    "print(scene.score())",
+    "",
+    "# To save the modified run, choose a fresh directory and uncomment.",
+    '# scene.save(workspace / "vla" / "edited-path")',
+    "",
+  ].join("\n");
+  const a = $("download-python");
+  a.href = "data:text/plain;charset=utf-8," + encodeURIComponent(script);
+  a.download = downloadStem() + "-frame-" + frame + ".py";
+  a.textContent = "Download Python at frame " + frame;
+  text(
+    "python-note",
+    "Uses this local recording. " +
+      (asset ? "Set LIBERO_ASSETS before running." : "Edit the script to try another motion."),
+  );
+}
 function panel(name) {
   for (const item of ["action", "path", "camera"]) {
     $(item + "-tab").setAttribute("aria-pressed", name === item);
@@ -336,6 +384,7 @@ function panel(name) {
 }
 function show(t) {
   frame = Math.min(run.time.length - 1, Math.max(0, t));
+  pythonPath();
   $("scrub").value = frame;
   $("previous").disabled = frame === 0;
   $("next").disabled = frame === run.action.length;

@@ -670,6 +670,7 @@
 }
 
 #download-path,
+#download-python,
 #download-rig {
   display: inline-block;
   margin-top: 12px;
