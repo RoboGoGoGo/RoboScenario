@@ -229,6 +229,64 @@ def _indices(doc, views):
     return {name: names.index(name) for name in selected}
 
 
+def _spatial_path(tcp):
+    """Interpolate the measured tool position at equal fractions of its travel."""
+    points = np.asarray(tcp, dtype=np.float64)
+    distances = np.linalg.norm(np.diff(points, axis=0), axis=1)
+    arc = np.r_[0.0, distances.cumsum()]
+    keep = np.r_[True, np.diff(arc) > 0]
+    query = np.linspace(0.0, arc[-1], 101)
+    return np.column_stack([np.interp(query, arc[keep], axis[keep]) for axis in points.T])
+
+
+def path_diversity(path):
+    """Compare successful training routes within each matched start and goal.
+
+    Measure the peak XYZ separation from the first eligible route at equal
+    fractions of distance traveled. A pause on the same curve adds no distance.
+    Ignore holds and never read the trajectories of reserved or failed attempts.
+    """
+    doc, digest = _manifest(path)
+    if doc["format"] != PATH_FORMAT:
+        raise ValueError("Expected a dataset from PandaScene.save or generate_paths")
+    gaps = []
+    groups = motions = duplicates = 0
+    repeated = set()
+    for layout in _groups(doc["schedule"], len(doc["episodes"])):
+        baselines = {}
+        for key in layout:
+            row = doc["episodes"][key]
+            goal = row["goal"]
+            if not _eligible(row) or goal in {"still", "hold"}:
+                continue
+            data = _trajectory(path, key, row, doc["size"], len(doc["cameras"]))
+            commands = sha256(data["action"].tobytes()).hexdigest()
+            if commands != row["sha256"]:
+                raise ValueError(f"{key} path controls changed")
+            curve = _spatial_path(data["tcp"])
+            motions += 1
+            if goal not in baselines:
+                groups += 1
+                baselines[goal] = (curve, {commands})
+                continue
+            first, seen = baselines[goal]
+            repeated.add((row["case"], goal))
+            duplicates += int(commands in seen)
+            seen.add(commands)
+            gaps.append(float(np.linalg.norm(curve - first, axis=1).max() * 1000))
+    return {
+        "manifest_sha256": digest,
+        "training_movements": motions,
+        "layout_goals": groups,
+        "repeated_layout_goals": len(repeated),
+        "duplicate_control_sequences": duplicates,
+        "comparisons": len(gaps),
+        "peak_separation_mm": (
+            {"min": min(gaps), "median": float(np.median(gaps)), "max": max(gaps)} if gaps else None
+        ),
+    }
+
+
 def _inputs(data, rgb, instruction, indices):
     """Return isolated arrays with the same types offline and during control."""
     return {

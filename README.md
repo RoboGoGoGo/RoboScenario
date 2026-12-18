@@ -87,6 +87,11 @@ Only successful training commands outside the reserved pairing become
 demonstrations. See [path recordings and replay](docs/vla.md#generate-paths-in-python)
 for custom durations, failure handling and resume.
 
+Check how much the measured tool paths vary from the same starting
+state with `./roboscenario vla diversity runs/workspace/vla/routes`.
+The [route comparison](docs/vla.md#check-whether-the-sampled-routes-differ)
+also detects repeated commands.
+
 Use the same Python calls for local LIBERO geometry. Select
 `PandaScene(task="mug", asset=objects)` with the `turbosquid_objects`
 directory or `PandaScene(task="drawer", asset=xml)` with `white_cabinet.xml`.

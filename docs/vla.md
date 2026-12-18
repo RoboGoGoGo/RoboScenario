@@ -106,6 +106,25 @@ the callable name and a digest of its source when available. For multiple
 workers use a top-level function and guard the call with
 `if __name__ == "__main__":`.
 
+### Check whether the sampled routes differ
+
+Run `./roboscenario vla diversity runs/workspace/vla/force-study` or
+call `roboscenario.vla.path_diversity(folder)`. This reads the measured
+tool positions for successful training movements. It excludes holds,
+reserved combinations, other splits and failures. Use `audit_paths` first
+to reproduce the simulation and scores.
+
+Each layout and goal has a separate baseline, the first successful
+training path in sampling order. Each additional route contributes one
+comparison. The report counts exact repeats of any earlier control
+sequence in the group. It also reports the peak distance between the
+measured tool paths at 101 equal fractions of their respective travel.
+For example, adding a pause on an unchanged curve leaves the geometric
+separation at zero, even if the command sequences differ. The minimum,
+median and maximum are in millimetres. With no comparable pair the
+result is `null`. This checks spatial variation. It cannot establish
+that the variation improves learning.
+
 ## Which project owns the camera?
 
 | Choice | Owner |

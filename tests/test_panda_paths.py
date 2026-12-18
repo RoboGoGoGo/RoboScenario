@@ -70,6 +70,9 @@ def test_matched_paths_and_reserved_goal(tmp_path):
     assert len({row["sha256"] for row in rows.values()}) == 5
     assert all(row["split"] == "test" for row in rows.values() if row["goal"] == "green-orange")
     assert vla.coverage(path)["training_transfer_steps"] == 92
+    spread = vla.path_diversity(path)
+    assert spread["training_movements"] == 1
+    assert spread["comparisons"] == 0 and spread["peak_separation_mm"] is None
     train = vla.TrainingSet(path)
     assert train.summary()["sources"][0]["episodes"] == [
         "layout-5112-red-blue-p0",
@@ -87,6 +90,34 @@ def test_matched_paths_and_reserved_goal(tmp_path):
     (path / "manifest.json").write_text(json.dumps(doc))
     with pytest.raises(ValueError, match="body_position replay mismatch"):
         audit_paths(path)
+
+
+def test_path_diversity_ignores_pauses_and_counts_duplicate_programs(tmp_path, capsys):
+    short = [[0, 0, 0], [0.5, 0, 0], [0.5, 0.5, 0]]
+    paused = [short[0]] * 6 + [[0.4, 0, 0]] + short[1:] + [short[-1]]
+    np.testing.assert_allclose(vla._spatial_path(short), vla._spatial_path(paused), atol=1e-12)
+    assert not vla._spatial_path([short[0]] * 9).any()
+
+    def repeat_first_path(scene, seed):
+        scene.follow(scene.sample_path(max(0, seed - 1)))
+
+    path = tmp_path / "routes"
+    summary = generate_paths(
+        path, seed=5112, goals="red-blue", paths=3, program=repeat_first_path, size=32
+    )
+    assert summary["success"] == 3
+    assert main(["vla", "diversity", str(path)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["training_movements"] == 3
+    assert result["layout_goals"] == result["repeated_layout_goals"] == 1
+    assert result["duplicate_control_sequences"] == 1
+    assert result["comparisons"] == 2
+    assert result["peak_separation_mm"]["min"] == 0
+    assert result["peak_separation_mm"]["max"] > 1
+    file = path / "trajectories" / "layout-5112-red-blue-p1.npz"
+    file.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        vla.path_diversity(path)
 
 
 def test_resume_rechecks_completed_records_and_retries_errors(tmp_path):

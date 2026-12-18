@@ -215,6 +215,10 @@ def main(argv=None):
     coverage = sub.add_parser("coverage", help="Measure camera visibility on training movements")
     coverage.add_argument("dataset", type=Path)
     coverage.add_argument("--min-pixels", type=int, default=8)
+    diversity = sub.add_parser(
+        "diversity", help="Compare measured paths on matched training starts"
+    )
+    diversity.add_argument("dataset", type=Path)
     mix = sub.add_parser("mix", help="Check combined training membership, calibration and files")
     mix.add_argument("datasets", type=Path, nargs="+")
     mix.add_argument("--views", nargs="+", help="Camera names in input order")
@@ -251,6 +255,8 @@ def main(argv=None):
     try:
         if args.command == "coverage":
             result = vla.coverage(args.dataset, min_pixels=args.min_pixels)
+        elif args.command == "diversity":
+            result = vla.path_diversity(args.dataset)
         elif args.command == "audit-paths":
             from .panda_paths import audit_paths
 
