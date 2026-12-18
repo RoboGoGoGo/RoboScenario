@@ -7,3 +7,4 @@ include docs/asset-camera.jpg docs/asset-room.png docs/matched-trials.gif
 include docs/cafe-room.png docs/cafe-gentle.png docs/cafe-abrupt.png
 include docs/workspace.png
 include docs/vla.md docs/vla-recordings.png docs/vla-cameras.png
+include docs/path-study.md docs/path-study.json
