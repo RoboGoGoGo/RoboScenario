@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v7"
+API_REVISION = "roboscenario-workspace-v8"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/vla": ("vla.html", "text/html"),

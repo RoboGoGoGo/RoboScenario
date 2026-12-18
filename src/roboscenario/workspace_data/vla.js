@@ -17,7 +17,9 @@ const methods = {
   overtravel: "Overtravel",
 };
 const controlName = (row) => (catalog.task === "transfer" ? "Weak grip" : methods[row.goal]);
-let catalog,
+let recording,
+  catalog,
+  controller = "",
   dir,
   key,
   run,
@@ -146,15 +148,17 @@ function buttons() {
   if (result.unrequested_motion_m != null) pair(metrics, "Other motion", mm(result.unrequested_motion_m));
   text(
     "eligibility",
-    row.training
-      ? "Included in training."
-      : row.control
-        ? controlName(row) + " control. Excluded from training."
-        : row.status === "failure"
-          ? "Unsuccessful attempt. Excluded from training."
-          : row.goal === catalog.reserved
-            ? "Reserved pairing. Excluded on every layout."
-            : title(row.split) + " layout. Excluded from training.",
+    controller
+      ? title(row.layout_split) + " policy rollout. Excluded from training."
+      : row.training
+        ? "Included in training."
+        : row.control
+          ? controlName(row) + " control. Excluded from training."
+          : row.status === "failure"
+            ? "Unsuccessful attempt. Excluded from training."
+            : row.goal === catalog.reserved
+              ? "Reserved pairing. Excluded on every layout."
+              : title(row.split) + " layout. Excluded from training.",
   );
 }
 function cameras() {
@@ -319,8 +323,9 @@ function plots() {
   if (row.path_seed != null && !isHold(row)) pair(stats, "Path seed", row.path_seed);
   const link = $("download-path");
   link.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(run.action) + "\n");
-  link.download = key + "-actions.json";
+  link.download = downloadStem() + "-actions.json";
 }
+const downloadStem = () => (controller ? controller + "-" + key : key);
 function panel(name) {
   for (const item of ["action", "path", "camera"]) {
     $(item + "-tab").setAttribute("aria-pressed", name === item);
@@ -360,7 +365,7 @@ function show(t) {
   for (const [i, source] of run.images[frame].entries()) {
     const img = $("view" + i);
     img.src = img.parentElement.href = source;
-    img.parentElement.download = key + "-" + catalog.cameras[i].mount.name + "-" + frame + ".png";
+    img.parentElement.download = downloadStem() + "-" + catalog.cameras[i].mount.name + "-" + frame + ".png";
     const matrix = run.camera_to_world_cv[frame][i];
     const xyz = (col) =>
       matrix
@@ -378,6 +383,7 @@ function show(t) {
 }
 function link() {
   const query = new URLSearchParams({ dataset: dir, episode: key, frame });
+  if (controller) query.set("policy", controller);
   if (!$("camera-info").hidden) query.set("panel", "camera");
   if (!$("path-info").hidden) query.set("panel", "path");
   return location.origin + "/vla?" + query;
@@ -426,7 +432,8 @@ async function loadEpisode(id, t = 0) {
   $("loading").hidden = false;
   buttons();
   try {
-    const loaded = await get("/" + dir + "/" + key);
+    const prefix = controller ? "policy/" + controller + "/" : "";
+    const loaded = await get("/" + dir + "/" + prefix + key);
     if (epoch !== generation) return;
     run = loaded;
     visibility();
@@ -439,7 +446,40 @@ async function loadEpisode(id, t = 0) {
     if (epoch === generation) message(error);
   }
 }
-async function loadDataset(name, id, t = 0) {
+function selectController(name, id, t) {
+  stop();
+  run = null;
+  controller = name;
+  $("controller").value = controller;
+  const policy = controller ? recording.policies[controller] : null;
+  catalog = policy ? { ...recording, episodes: policy.episodes } : recording;
+  if (policy) {
+    const { success, episodes, failure, error, split } = policy.summary;
+    const sensors = policy.views.map(title).join(" + ") || "No RGB input";
+    const interval = policy.replan_every;
+    text(
+      "summary",
+      `${title(split)} · ${success}/${episodes} passed · ${failure} failed · ${error} errors · ${sensors} · ${interval} control${interval === 1 ? "" : "s"} per plan`,
+    );
+  } else {
+    const { episodes, training_episodes, training_steps, failure } = catalog.summary;
+    text(
+      "summary",
+      `${episodes} attempts · ${failure} failed · ${training_episodes} training episodes · ${training_steps.toLocaleString("en-US")} action steps for training`,
+    );
+  }
+  const layouts = new Map(Object.values(catalog.episodes).map((e) => [e.case, e.layout_split]));
+  $("layout").replaceChildren(
+    ...Array.from(
+      layouts,
+      ([k, split]) => new Option("Layout " + k.replace(/^layout-/, "") + " · " + title(split), k),
+    ),
+  );
+  if (id && !Object.hasOwn(catalog.episodes, id))
+    throw Error("This episode is missing. Open VLA recordings to choose a new attempt.");
+  return loadEpisode(id || Object.keys(catalog.episodes)[0], t);
+}
+async function loadDataset(name, id, t = 0, selected = "") {
   const epoch = ++generation;
   stop();
   run = null;
@@ -449,30 +489,45 @@ async function loadDataset(name, id, t = 0) {
   try {
     const data = await get("/" + name);
     if (epoch !== generation) return;
-    catalog = data;
-    text("task-title", tasks[catalog.task]);
-    const { episodes, training_episodes, training_steps, failure } = catalog.summary;
-    text(
-      "summary",
-      `${episodes} attempts · ${failure} failed · ${training_episodes} training episodes · ${training_steps.toLocaleString("en-US")} action steps for training`,
+    recording = data;
+    const policies = Object.entries(recording.policies);
+    $("controller-label").hidden = !policies.length;
+    $("controller").replaceChildren(
+      new Option("Recorded paths", ""),
+      ...policies.map(([value, policy]) => {
+        const option = new Option(policy.summary.policy, value);
+        option.title = value;
+        option.disabled = !Object.keys(policy.episodes).length;
+        return option;
+      }),
     );
-    text("rate", catalog.hz + " Hz");
-    const layouts = new Map(Object.values(catalog.episodes).map((e) => [e.case, e.layout_split]));
-    $("layout").replaceChildren(
-      ...Array.from(layouts, ([k, split]) => new Option("Layout " + k.slice(7) + " · " + title(split), k)),
-    );
+    if (
+      selected &&
+      (!Object.hasOwn(recording.policies, selected) ||
+        !Object.keys(recording.policies[selected].episodes).length)
+    )
+      throw Error("This policy has no playable run for this dataset.");
+    text("task-title", tasks[recording.task]);
+    text("rate", recording.hz + " Hz");
     $("review").hidden = false;
     $("review").inert = false;
+    catalog = recording;
     cameras();
-    if (id && !Object.hasOwn(catalog.episodes, id))
-      throw Error("This episode is missing. Open VLA recordings to choose a new attempt.");
-    await loadEpisode(id || Object.keys(catalog.episodes)[0], t);
+    await selectController(selected, id, t);
   } catch (error) {
     if (epoch === generation) message(error);
   }
 }
 $("refresh").onclick = () => location.reload();
 $("dataset").onchange = (e) => loadDataset(e.target.value);
+$("controller").onchange = (e) => {
+  const name = e.target.value;
+  const rows = name ? recording.policies[name].episodes : recording.episodes;
+  const current = catalog.episodes[key];
+  const matching = Object.entries(rows).filter(([, row]) => row.goal === current.goal);
+  const same = matching.find(([, row]) => row.case === current.case);
+  selectController(name, Object.hasOwn(rows, key) ? key : (same ?? matching[0])?.[0], frame);
+};
 $("layout").onchange = $("route").onchange = (e) => {
   const current = catalog.episodes[key];
   const item = Object.entries(catalog.episodes).find(([, row]) => {
@@ -487,6 +542,12 @@ $("layout").onchange = $("route").onchange = (e) => {
     );
   });
   if (item) loadEpisode(item[0], frame);
+  else if (controller) {
+    const fallback = Object.keys(catalog.episodes).find(
+      (id) => catalog.episodes[id].case === $("layout").value,
+    );
+    if (fallback) loadEpisode(fallback, frame);
+  }
 };
 $("scrub").oninput = (e) => seek(+e.target.value);
 $("play").onclick = play;
@@ -524,7 +585,12 @@ try {
     const t = Number(params.get("frame"));
     if (wanted && !names.includes(wanted))
       throw Error("This dataset is missing. Open VLA recordings to choose a local export.");
-    await loadDataset(wanted || names[0], params.get("episode"), Number.isInteger(t) ? t : 0);
+    await loadDataset(
+      wanted || names[0],
+      params.get("episode"),
+      Number.isInteger(t) ? t : 0,
+      params.get("policy") || "",
+    );
   } else message();
 } catch (error) {
   message(error);

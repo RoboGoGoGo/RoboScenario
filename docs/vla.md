@@ -423,6 +423,17 @@ For a comparison without image input, pass `views=[]` to `evaluate`.
 The policy receives an empty RGB dictionary plus the instruction and
 robot state. The trace retains all cameras for inspection and replay.
 
+Open **VLA recordings** at `/vla` to compare controllers. Put each run in
+`runs/workspace/policies/<name>` and its dataset in `runs/workspace/vla/<dataset>`.
+The **Controller** menu lists runs matching the dataset digest and reset
+identities. Pick a test layout, pause and switch between **Recorded paths**
+and a policy. The viewer keeps the instruction and frame when available.
+If you start from a training layout it selects a layout the policy ran.
+Check the layout and start ID before comparing. The summary reports the
+images given to the policy, even if more cameras recorded the trial.
+Errors count toward the total and have no playable trace. **Copy frame link**
+includes the policy run. **Path** downloads that controller's commands.
+
 ## Try another placement
 
 Use `make vla VLA_RIG=/absolute/path/to/views.json` for a fresh collection.

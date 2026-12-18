@@ -137,8 +137,8 @@ def test_invalid_schedule_fails_before_collection(tmp_path):
 
 
 def test_program_path_evaluation_does_not_duplicate_teachers_or_copy_their_duration(tmp_path):
-    dataset = tmp_path / "paths"
-    run = tmp_path / "policy"
+    dataset = tmp_path / "vla" / "paths"
+    run = tmp_path / "policies" / "policy"
 
     def short_stop(scene, seed):
         scene.hold(steps=6 + seed)
@@ -178,3 +178,32 @@ def test_program_path_evaluation_does_not_duplicate_teachers_or_copy_their_durat
         panda_rollout.evaluate(
             dataset, dataset, tmp_path / "other", factory=factory, name="Bad source"
         )
+
+    # The viewer matches the dataset and every reset. It must never silently
+    # substitute a teacher path, even for identical instructions.
+    (run.parent / "link").symlink_to(run, target_is_directory=True)
+    other = run.parent / "different"
+    other.mkdir()
+    meta = json.loads((run / "manifest.json").read_text())
+    (other / "manifest.json").write_text(json.dumps({**meta, "dataset_sha256": "0" * 64}))
+    url = "/api/vla/paths"
+    runs = review(tmp_path, url)["policies"]
+    assert list(runs) == ["policy"]
+    assert runs["policy"]["summary"] == result and runs["policy"]["views"] == []
+    key = "layout-6012-green-orange-p0"
+    row = runs["policy"]["episodes"][key]
+    assert row["status"] == "failure" and not row["training"]
+    assert row["measurements"] == meta["episodes"][key]["measurements"]
+    for name in ["link", "different", "..", "missing"]:
+        with pytest.raises(ValueError):
+            review(tmp_path, f"{url}/policy/{name}/{key}")
+    trace_url = f"{url}/policy/policy/{key}"
+    with pytest.raises(ValueError, match="Missing policy trace"):
+        review(tmp_path, trace_url[:-1] + "1")
+    policy = review(tmp_path, trace_url)
+    assert policy["visibility"] is None
+    assert len(policy["action"]) == 92 and len(policy["images"]) == 93
+    assert len(review(tmp_path, f"{url}/{key}")["action"]) == 6
+    (run / "traces" / (key + ".npz")).write_bytes(b"changed")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        review(tmp_path, trace_url)

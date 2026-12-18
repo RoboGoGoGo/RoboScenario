@@ -32,7 +32,10 @@
     <div id="review" hidden>
       <header class="overview">
         <div><h1 id="task-title">Panda recordings</h1><p id="summary"></p></div>
-        <label>Dataset<select id="dataset" aria-label="Dataset"></select></label>
+        <div id="sources">
+          <label>Dataset<select id="dataset" aria-label="Dataset"></select></label>
+          <label id="controller-label" hidden>Controller<select id="controller" aria-label="Controller"></select></label>
+        </div>
       </header>
       <div class="panels">
         <aside class="panel cases">

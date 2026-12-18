@@ -26,6 +26,23 @@
 }
 .overview {
   padding: 31px 0 24px;
+  flex-wrap: wrap;
+}
+#sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-width: 100%;
+}
+#sources label {
+  min-width: 0;
+}
+#sources select {
+  min-width: 0;
+  max-width: min(250px, 54vw);
+}
+#controller-label[hidden] {
+  display: none;
 }
 .review h1 {
   font-size: clamp(25px, 2.4vw, 32px);
@@ -557,6 +574,18 @@
   }
 }
 @media (max-width: 630px) {
+  #sources {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  #sources label {
+    display: grid;
+    grid-template-columns: 73px minmax(0, 1fr);
+  }
+  #sources select {
+    max-width: 100%;
+  }
   .overview {
     flex-direction: column;
     align-items: stretch;
@@ -569,10 +598,6 @@
   .overview label {
     font-size: 12px;
     gap: 9px;
-  }
-  #dataset {
-    flex: 1;
-    max-width: none;
   }
   .cases {
     padding: 11px;
@@ -628,6 +653,19 @@
   #attempts:has(.failed:not(.weak)) .failed {
     width: 100%;
     text-align: center;
+  }
+}
+@media (max-width: 365px) {
+  #attempts button {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .choice {
+    gap: 3px;
+  }
+  .mark {
+    width: 8px;
+    height: 8px;
   }
 }
 
