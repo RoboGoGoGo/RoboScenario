@@ -92,6 +92,11 @@ state with `./roboscenario vla diversity runs/workspace/vla/routes`.
 The [route comparison](docs/vla.md#check-whether-the-sampled-routes-differ)
 also detects repeated commands.
 
+To [continue from a recorded frame](docs/vla.md#continue-from-a-recorded-frame),
+use `scene, remaining = load_path(folder, "layout-6200-red-blue-p0", frame=16)`
+after importing `load_path` from `roboscenario`. Edit the remaining commands,
+then run `scene.follow(remaining)` and `scene.score()`.
+
 Use the same Python calls for local LIBERO geometry. Select
 `PandaScene(task="mug", asset=objects)` with the `turbosquid_objects`
 directory or `PandaScene(task="drawer", asset=xml)` with `white_cabinet.xml`.

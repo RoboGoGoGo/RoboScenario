@@ -2,7 +2,7 @@
 
 __version__ = "0.1.0"
 
-__all__ = ["PandaScene", "audit_paths", "generate_paths", "segment"]
+__all__ = ["PandaScene", "audit_paths", "generate_paths", "load_path", "segment"]
 
 
 def __getattr__(name):
@@ -11,7 +11,7 @@ def __getattr__(name):
         from . import panda_scene
 
         return getattr(panda_scene, name)
-    if name in ("generate_paths", "audit_paths"):
+    if name in ("generate_paths", "audit_paths", "load_path"):
         from . import panda_paths
 
         return getattr(panda_paths, name)

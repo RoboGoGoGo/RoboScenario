@@ -182,6 +182,8 @@ class PandaScene:
         self.task = task
         self._asset = Path(asset).resolve() if asset is not None else None
         self._geometry = _geometry(task, self._asset, mesh, cabinet)
+        self._layout_splits = {}
+        self._reserved_goal = None
         self.goals = tuple(_GOALS[task])
         if task == "transfer":
             self._env = panda._robot(panda.PAD_MODEL, physics_hz // self.control_hz)
@@ -323,8 +325,8 @@ class PandaScene:
             return drawer.score(trace, self.goal)
         return panda.measure(trace, self._scene, self.goal, self._env.floor)
 
-    def save(self, directory, *, split="train"):
-        """Write this attempt as a standalone, replayable VLA dataset."""
+    def save(self, directory, *, split=None):
+        """Write a standalone dataset. A loaded path retains its original split by default."""
         from .panda_paths import _save
 
         return _save(self, directory, split)

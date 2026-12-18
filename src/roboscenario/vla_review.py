@@ -9,7 +9,6 @@ from pathlib import Path
 import numpy as np
 
 from . import panda_rollout, vla
-from .panda_physics import STEPS
 
 
 def _png(rgb):
@@ -102,22 +101,7 @@ def _policies(root, doc, digest):
 def _policy_trace(root, name, key, doc, digest):
     if name not in _available(root):
         raise ValueError("Unknown policy run")
-    run = panda_rollout._manifest(root / name, doc, digest)
-    row = run["episodes"].get(key)
-    if row is None or row["status"] == "error":
-        raise ValueError("Missing policy trace")
-    trace = vla._archive(root / name, "traces", key, row["sha256"])
-    size, n = doc["size"], len(doc["cameras"])
-    if (
-        trace["rgb"].shape != (STEPS + 1, n, size, size, 3)
-        or trace["rgb"].dtype != np.uint8
-        or trace["time"].shape != (STEPS + 1,)
-        or trace["action"].shape != (STEPS, 4)
-        or trace["tcp"].shape != (STEPS + 1, 3)
-        or trace["camera_to_world_cv"].shape != (STEPS + 1, n, 4, 4)
-    ):
-        raise ValueError("Invalid policy trace")
-    return trace
+    return panda_rollout._trace(root / name, key, doc, digest)
 
 
 def review(workspace, path):

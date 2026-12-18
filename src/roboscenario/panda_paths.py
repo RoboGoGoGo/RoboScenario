@@ -7,10 +7,12 @@ from hashlib import sha256
 from multiprocessing import get_context
 from pathlib import Path
 
+import numpy as np
+
 from . import panda_physics as panda
 from . import panda_vla, vla
 from .camera_rig import panda_views
-from .panda_scene import _GOALS, PandaScene, _geometry, _mesh, _seed
+from .panda_scene import _GOALS, PandaScene, _commands, _geometry, _mesh, _seed
 from .room_rgbd_capture import local_file
 
 _SPLITS = ("train", "development", "test")
@@ -196,8 +198,15 @@ def _publish(path, doc):
 
 
 def _save(scene, directory, split):
+    original = scene._layout_splits.get(scene.seed, "train")
+    if scene.goal == scene._reserved_goal:
+        original = "test"
+    if split is None:
+        split = original
     if split not in _SPLITS:
         raise ValueError("Use train, development or test")
+    if _SPLITS.index(split) < _SPLITS.index(original):
+        raise ValueError(f"A held-out {original} path cannot be saved as {split}")
     scene._check_length()
     plan = _plan(
         scene.seed,
@@ -241,6 +250,55 @@ def _scene(plan, identity, asset):
     if scene._geometry != geometry:
         raise ValueError("Changed path geometry")
     return scene
+
+
+def load_path(directory, episode, *, frame=0, asset=None, policy=None):
+    """Restore a Python path at an observation and return (live scene, remaining controls).
+
+    Rebuild the simulation by executing the recorded prefix, without importing
+    the controller. Frame t precedes action t. The returned commands are an
+    editable copy. Supply a policy run directory to branch from its motion.
+    """
+    doc, digest = vla._manifest(directory)
+    if doc["format"] != vla.PATH_FORMAT:
+        raise ValueError("Expected a dataset from PandaScene.save or generate_paths")
+    if episode not in doc["episodes"]:
+        raise ValueError("Unknown path episode")
+    row = doc["episodes"][episode]
+    if policy is None:
+        trace = vla._trajectory(directory, episode, row, doc["size"], len(doc["cameras"]))
+        if sha256(trace["action"].tobytes()).hexdigest() != row["sha256"]:
+            raise ValueError(f"{episode} path controls changed")
+        extra = vla._archive(directory, "evaluation", episode, row["evaluation_sha256"])
+        if trace.keys() & extra.keys():
+            raise ValueError("Overlapping evaluation and trajectory channels")
+        trace.update(extra)
+    else:
+        from . import panda_rollout
+
+        trace = panda_rollout._trace(policy, episode, doc, digest)
+    commands = _commands(trace["action"])
+    if type(frame) is not int or not 0 <= frame <= len(commands):
+        raise ValueError(f"Choose a frame from 0 to {len(commands)}")
+    _check_asset(doc, asset)
+    scene = _scene(doc, row, asset)
+    recording = scene._recording
+    if (
+        scene._start_hash() != row["start"]
+        or panda_vla._view_start(recording.first_frame) != row["view_start"]
+    ):
+        raise ValueError(f"{episode} recording start differs")
+    if frame:
+        scene.follow(commands[:frame])
+    for name in recording.history[0]:
+        actual = np.stack([obs[name] for obs in recording.history])
+        if name not in trace or not np.array_equal(actual, trace[name][: frame + 1]):
+            raise ValueError(f"{episode} {name} replay mismatch")
+    if frame and not np.array_equal(recording.efforts, trace["effort"][:frame]):
+        raise ValueError(f"{episode} effort replay mismatch")
+    scene._layout_splits = {r["layout_seed"]: r["layout_split"] for r in doc["episodes"].values()}
+    scene._reserved_goal = doc["schedule"]["reserved_goal"]
+    return scene, commands[frame:].copy()
 
 
 def _job(job):

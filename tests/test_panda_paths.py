@@ -6,7 +6,7 @@ from hashlib import sha256
 import numpy as np
 import pytest
 
-from roboscenario import PandaScene, audit_paths, generate_paths, panda_rollout, vla
+from roboscenario import PandaScene, audit_paths, generate_paths, load_path, panda_rollout, vla
 from roboscenario.__main__ import main
 from roboscenario.vla_review import review
 
@@ -29,6 +29,16 @@ def test_save_live_attempt_and_read_masked_short_chunk(tmp_path):
     key = next(iter(doc["episodes"]))
     assert doc["episodes"][key]["path_seed"] is None
     assert len(review(tmp_path, "/api/vla/hold/" + key)["images"]) == 8
+    initial, commands = load_path(path, key)
+    assert initial.steps == 0 and commands.shape == (7, 4)
+    finished, commands = load_path(path, key, frame=7)
+    assert finished.steps == 7 and commands.shape == (0, 4)
+    assert finished.score() == scene.score()
+    for frame in (-1, True, 8):
+        with pytest.raises(ValueError, match="frame"):
+            load_path(path, key, frame=frame)
+    with pytest.raises(ValueError, match="Unknown path"):
+        load_path(path, "../other")
     samples = list(vla.training_samples(path, chunk_size=10))
     assert len(samples) == 7 and samples[-1]["action_mask"].sum() == 1
     assert not samples[-1]["action"][1:].any()
@@ -80,6 +90,22 @@ def test_matched_paths_and_reserved_goal(tmp_path):
     ]
     assert [len(e["action"]) for e in train] == [92, 11]
     assert all(set(e) == {"inputs", "action"} for e in train)
+    # Stop before the weak grip, keeping the actions that led to that observation.
+    key = "layout-5112-red-blue-p1"
+    scene, rest = load_path(path, key, frame=16)
+    assert scene.steps == 16 and rest.shape == (76, 4)
+    assert rest[0, 3] == 0.5
+    rest[rest[:, 3] > 0, 3] = 12
+    scene.follow(rest)
+    assert scene.score()["success"]
+    branch = tmp_path / "branch"
+    assert scene.save(branch)["training_steps"] == 92
+    assert audit_paths(branch)["success"] == 1
+    assert load_path(path, key, frame=16)[1][0, 3] == 0.5
+    scene.reset(goal="green-orange")
+    scene.hold(steps=10)
+    with pytest.raises(ValueError, match="held-out"):
+        scene.save(tmp_path / "leak", split="train")
     key = "layout-5112-red-blue-p1"
     file = path / "evaluation" / (key + ".npz")
     with np.load(file) as data:
@@ -90,6 +116,8 @@ def test_matched_paths_and_reserved_goal(tmp_path):
     (path / "manifest.json").write_text(json.dumps(doc))
     with pytest.raises(ValueError, match="body_position replay mismatch"):
         audit_paths(path)
+    with pytest.raises(ValueError, match="body_position replay mismatch"):
+        load_path(path, key, frame=50)
 
 
 def test_path_diversity_ignores_pauses_and_counts_duplicate_programs(tmp_path, capsys):
@@ -235,6 +263,15 @@ def test_program_path_evaluation_does_not_duplicate_teachers_or_copy_their_durat
     assert policy["visibility"] is None
     assert len(policy["action"]) == 92 and len(policy["images"]) == 93
     assert len(review(tmp_path, f"{url}/{key}")["action"]) == 6
+    branch, tail = load_path(dataset, key, frame=40, policy=run)
+    assert branch.steps == 40 and tail.shape == (52, 4)
+    branch.follow(tail)
+    assert branch.score() == row["measurements"]
+    with pytest.raises(ValueError, match="held-out"):
+        branch.save(tmp_path / "leak", split="development")
+    saved = tmp_path / "saved"
+    branch.save(saved)
+    assert vla.manifest(saved)["schedule"]["layouts"]["test"] == 1
     (run / "traces" / (key + ".npz")).write_bytes(b"changed")
     with pytest.raises(ValueError, match="checksum mismatch"):
         review(tmp_path, trace_url)

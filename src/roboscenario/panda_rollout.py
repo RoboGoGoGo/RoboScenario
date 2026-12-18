@@ -130,6 +130,26 @@ def manifest(dataset, path):
     return _manifest(path, *vla._manifest(dataset))
 
 
+def _trace(path, key, doc, digest):
+    """Check the run and load one archived controller trace for playback."""
+    run = _manifest(path, doc, digest)
+    row = run["episodes"].get(key)
+    if row is None or row["status"] == "error":
+        raise ValueError("Missing policy trace")
+    trace = vla._archive(path, "traces", key, row["sha256"])
+    size, n = doc["size"], len(doc["cameras"])
+    if (
+        trace["rgb"].shape != (panda.STEPS + 1, n, size, size, 3)
+        or trace["rgb"].dtype != np.uint8
+        or trace["time"].shape != (panda.STEPS + 1,)
+        or trace["action"].shape != (panda.STEPS, 4)
+        or trace["tcp"].shape != (panda.STEPS + 1, 3)
+        or trace["camera_to_world_cv"].shape != (panda.STEPS + 1, n, 4, 4)
+    ):
+        raise ValueError("Invalid policy trace")
+    return trace
+
+
 def _start(obs, camera, task):
     image = camera.capture(obs)
     initial = {**obs, "rgb": image.rgb, "depth": image.depth, "instance": image.instance}

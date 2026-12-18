@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from roboscenario import PandaScene, audit_paths, generate_paths, panda_drawer, vla
+from roboscenario import PandaScene, audit_paths, generate_paths, load_path, panda_drawer, vla
 from roboscenario.camera_rig import PandaRig
 
 pytest.importorskip("numba")
@@ -55,7 +55,13 @@ def test_replay_with_cabinet_and_check_asset(xml, tmp_path):
     assert result["success"] == 1
     assert audit_paths(folder, asset=xml) == result
     assert vla.manifest(folder)["schedule"]["sampling"]["geometry"]["cabinet"]
+    scene2, commands = load_path(folder, "layout-34000-hold-p0", frame=7, asset=xml)
+    assert scene2.task == "drawer" and scene2.steps == 7
+    scene2.follow(commands)
+    assert scene2.score() == scene.score()
     xml.write_bytes(xml.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="differs"):
+        load_path(folder, "layout-34000-hold-p0", asset=xml)
     with pytest.raises(ValueError, match="differs"):
         audit_paths(folder, asset=xml)
     with pytest.raises(ValueError, match="differs"):

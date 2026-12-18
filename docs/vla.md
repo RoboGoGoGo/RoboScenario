@@ -51,6 +51,41 @@ print(scene.score())
 Match the original layout, goal and physics settings to reproduce an
 attempt. Changing a seed or command gives a new physical experiment.
 
+### Continue from a recorded frame
+
+Use `load_path` with a dataset from `generate_paths` or `scene.save`.
+The episode ID and frame are in the workspace URL. This example changes
+the grip just before the fingers close.
+
+```python
+from roboscenario import load_path
+
+scene, remaining = load_path("runs/workspace/vla/routes",
+                             "layout-6200-red-blue-p0", frame=16)
+print(scene.instruction, scene.steps)
+remaining[remaining[:, 3] > 0, 3] = 0.5
+for action in remaining:
+    observation = scene.step(action)
+print(scene.score())
+scene.save("runs/workspace/vla/edited-grip")
+```
+
+The simulator resets with the stored rig, layout and goal and replays
+the first 16 commands. It checks the observations, efforts and physical
+states through frame 16 before returning. The first remaining command
+is action 16. At the last frame the returned array has zero rows. The
+saved attempt includes the original prefix and your new motion.
+Editing the returned controls leaves the old recording untouched.
+
+Pass `asset=` for a mug or drawer. Pass `policy="runs/workspace/policies/<run>"`
+to continue from a recorded controller's actions on the same dataset.
+No controller or model code is required. The returned controls are for
+editing demonstrations and inspections. Keep them out of learner inputs.
+Held-out layouts and reserved goals retain their exclusions when saving.
+Use `audit_paths` to check an entire dataset independently.
+
+### Generate a batch with your own controller
+
 You can also collect directly from a notebook or a Python program.
 
 ```python
