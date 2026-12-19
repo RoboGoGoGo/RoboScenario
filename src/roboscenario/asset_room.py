@@ -299,8 +299,9 @@ def generate(
         if not isinstance(fixtures, Mapping):
             raise ValueError("Expected a mapping from wall slots to fixtures")
         try:
+            load_fixture = getattr(ra, "simulation_asset", ra.load)
             fixtures = {
-                slot: ra.load(value) if isinstance(value, str) else value
+                slot: load_fixture(value) if isinstance(value, str) else value
                 for slot, value in fixtures.items()
             }
         except KeyError as exc:

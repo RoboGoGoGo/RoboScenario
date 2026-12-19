@@ -268,6 +268,36 @@ Keep the supplied instance names when passing a modified assembly. They
 identify the robot, station and payload in the RoboAssets approach records.
 An imported robot still needs a compatible controller and an outcome check.
 
+### Save a room with its physical properties
+
+Use a RoboAssets checkout that provides `simulation_asset` and `save_layout`.
+For sibling checkouts, run the following from the RoboScenario directory
+in your Python environment to use the local source versions.
+
+```sh
+export PYTHONPATH="$PWD/src:$PWD/../roboassets/src:$PWD/../robophysics:${PYTHONPATH}"
+```
+
+```python
+import roboassets as ra
+from roboscenario.asset_room import from_environment
+
+places = ra.place_environment("robot_cafe")
+ra.save_layout("cafe.zip", "robot_cafe", places)  # creates a new file
+room = from_environment("robot_cafe", archive="cafe.zip")
+espresso = next(p for p in room.places if p.name == "espresso_machine")
+assert espresso.asset.drive.kind == "pump"
+world = room.world()
+```
+
+Each placement keeps its mass, friction, collision geometry, joints and any
+embedded springs or powered drive. The loader checks the recorded SHA-256
+digest before using each definition. Copies with different calibrations can
+share a catalog ID. Each instance starts with independent RoboPhysics state.
+Existing archives without digests still load their original models.
+For generated rooms, a fixture ID selects its functional model when available.
+Passing an explicit `ra.Asset` preserves your choice of detail and calibration.
+
 ### Mount an articulated arm
 
 Use the joint tree from RoboAssets for a `scara_pick_robot`,

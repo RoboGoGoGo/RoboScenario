@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from hashlib import sha256
 from math import pi
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
@@ -76,6 +77,7 @@ def load_layout(name, *, archive=None, center=(0, 0, 0), yaw=0.0):
             rows = _index(source).get(name)
             if not isinstance(rows, list) or not rows:
                 raise ValueError(f"No placements for environment {name!r}")
+            paths = set(source.namelist())
             models = {}
             places = []
             names = set()
@@ -88,12 +90,26 @@ def load_layout(name, *, archive=None, center=(0, 0, 0), yaw=0.0):
                 key = row["asset"]
                 if not isinstance(key, str) or not key.isidentifier():
                     raise ValueError("Expected a native asset ID")
-                if key not in models:
-                    model = ra.ggg.loads(_read(source, f"objects/{key}.ggg", 16 << 20))
+                digest = row.get("sha256")
+                if "sha256" in row and (
+                    not isinstance(digest, str)
+                    or len(digest) != 64
+                    or any(c not in "0123456789abcdef" for c in digest)
+                ):
+                    raise ValueError("Invalid native asset digest")
+                identity = key, digest
+                if identity not in models:
+                    path = f"objects/{key}.ggg"
+                    if digest and path not in paths:
+                        path = f"objects/{key}/{digest}.ggg"
+                    data = _read(source, path, 16 << 20)
+                    if digest and sha256(data).hexdigest() != digest:
+                        raise ValueError(f"Layout definition mismatch for {key}")
+                    model = ra.ggg.loads(data)
                     if model.name != key:
                         raise ValueError(f"Layout references {key} but the asset is {model.name}")
-                    models[key] = model
-                local = ra.Place(row["name"], models[key], row["center"], row["yaw"])
+                    models[identity] = model
+                local = ra.Place(row["name"], models[identity], row["center"], row["yaw"])
                 xyz = (root @ np.r_[local.center, 1])[:3]
                 places.append(ra.Place(local.name, local.asset, xyz, yaw + local.yaw))
     except (BadZipFile, KeyError, TypeError, OverflowError) as exc:
