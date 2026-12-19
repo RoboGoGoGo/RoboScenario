@@ -9,6 +9,7 @@ import roboassets as ra
 from roboassets import robots
 from robophysics.contact import Sphere
 from robophysics.urdf import Robot, load_urdf
+from robophysics.world import World
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,55 @@ class MountedArm:
                 local = np.subtract(pad.center, joint.origin) + pad.half * (0, y, z)
                 probes.append(Sphere(index, tuple(local), radius, friction=pad.friction))
         return tuple(probes)
+
+    def connect(self, places, *, pose=None, dt=0.002, iterations=12):
+        """Replace the rest assembly with one dynamic arm and its jaw contacts."""
+        places = tuple(places)
+        if [p for p in places if p.name == self.base.name] != [self.base]:
+            raise ValueError("Expected exactly one matching arm placement")
+        model = self.physics
+        world = ra.make_world(
+            [p for p in places if p.name != self.base.name],
+            arm=model.arm,
+            q=None if pose is None else self.coordinates(pose),
+            spheres=self.finger_contacts(),
+            limits=model.limits,
+            speed_limits=model.speed,
+            frictionloss=model.frictionloss,
+            dt=dt,
+            iterations=iterations,
+        )
+        return ArmSession(self, world)
+
+
+@dataclass(frozen=True)
+class ArmSession:
+    """One fixed arm and its surrounding assets in a shared RoboPhysics world."""
+
+    arm: MountedArm
+    world: World
+
+    def step(self, efforts):
+        """Apply one tick of named joint efforts in N or N m. Omitted joints get zero."""
+        model = self.arm.physics
+        if not isinstance(efforts, dict) or efforts.keys() - set(model.joint_names):
+            raise ValueError("Expected named robot joints")
+        values = [efforts.get(name, 0) for name in model.joint_names]
+        if any(
+            isinstance(x, (bool, np.bool_))
+            or not isinstance(x, (float, int, np.integer, np.floating))
+            or not -limit <= x <= limit
+            for x, limit in zip(values, model.effort, strict=True)
+        ):
+            raise ValueError("Expected finite joint efforts within the robot limits")
+        return self.world.step({"arm.effort": np.asarray(values, dtype=float)})
+
+    def points(self):
+        """Return world-space robot interaction sites at the current simulated pose."""
+        q = self.world.observe()["arm.q"]
+        # The solver allows roundoff at a stop. Asset transforms check strict bounds.
+        q = np.clip(q, *self.arm.physics.limits.T)
+        return self.arm.points(dict(zip(self.arm.physics.joint_names, q, strict=True)))
 
 
 def fixed_arm(name, *, center=(0, 0, 0), yaw=0.0):

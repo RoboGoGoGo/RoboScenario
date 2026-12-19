@@ -54,3 +54,30 @@ def test_no_implicit_mounting_for_free_bodies_or_grip_for_suction():
         fixed_arm("inspection_drone")
     with pytest.raises(ValueError, match="parallel jaw"):
         fixed_arm("cartesian_gantry_robot").finger_contacts()
+
+
+@pytest.mark.parametrize(
+    "room,instance,joint",
+    [
+        ("slide_assembly", "scara_pick_robot", "shoulder"),
+        ("drive_assembly", "six_axis_robot", "waist"),
+    ],
+)
+def test_mount_arm_in_room(room, instance, joint):
+    from roboscenario.asset_room import from_environment
+
+    session = from_environment(room).mount_arm(instance)
+    before = session.world.state_dict()
+    for invalid in ({"forces": 2}, {joint: 1e6}, {joint: np.nan}, {joint: True}):
+        with pytest.raises(ValueError):
+            session.step(invalid)
+        assert session.world.state_dict() == before
+    start = session.points()["left_contact"]
+    state = session.step({joint: 1})
+    idx = session.arm.physics.joint_names.index(joint)
+    assert state["arm.effort"][idx] == 1
+    assert state["arm.q"][idx] != 0
+    assert np.linalg.norm(session.points()["left_contact"] - start) > 1e-9
+    assert np.all(session.step({})["arm.effort"] == 0)
+    session.world.reset()
+    assert session.world.state_dict() == before

@@ -90,3 +90,23 @@ def test_layout_detects_replaced_definition(tmp_path):
         target.writestr("objects/cooling_fan.ggg", ra.ggg.dumps(other, inline=True))
     with pytest.raises(ValueError, match="definition mismatch"):
         from_environment("demo", archive=altered)
+
+
+def test_mount_from_archive_preserves_payload_and_robot_frame(tmp_path):
+    from roboscenario.scara import DT, RelayBench
+
+    bench = RelayBench()
+    arm = replace(bench.arm.base, name="picker")
+    path = tmp_path / "relay.zip"
+    ra.save_layout(path, "relay", [bench.table, arm, *bench.objects])
+    room = from_environment("relay", archive=path)
+    session = room.mount_arm("picker", dt=DT, iterations=24)
+    assert session.arm.base == arm
+    assert session.world.state_dict() == bench.initial
+    moved = from_environment("relay", archive=path, center=(1, 2, 0), yaw=0.5)
+    mounted = moved.mount_arm("picker", pose="lift")
+    assert mounted.arm.base == moved.places[1]
+    assert mounted.world.observe()["arm.q"] == pytest.approx(bench.arm.coordinates("lift"))
+    modified = replace(arm, asset=replace(arm.asset, sites=()))
+    with pytest.raises(ValueError, match="differs"):
+        from_placements("modified", [modified, *bench.objects]).mount_arm("picker")

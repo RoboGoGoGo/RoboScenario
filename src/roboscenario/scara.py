@@ -97,16 +97,9 @@ class RelayBench:
             for name, pose in self.sources.items()
         )
         model = self.arm.physics
-        self.world = ra.make_world(
-            [self.table, *self.objects],
-            arm=model.arm,
-            spheres=self.arm.finger_contacts(),
-            limits=model.limits,
-            speed_limits=model.speed,
-            frictionloss=model.frictionloss,
-            dt=DT,
-            iterations=24,
-        )
+        self.world = self.arm.connect(
+            [self.table, self.arm.base, *self.objects], dt=DT, iterations=24
+        ).world
         self.initial = self.world.state_dict()
         self.jaws = [model.joint_names.index(side + "_jaw") for side in SIDES]
 

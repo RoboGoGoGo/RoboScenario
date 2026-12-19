@@ -313,11 +313,34 @@ print(arm.physics.joint_names, arm.coordinates("pick"))
 print(arm.points("pick")["left_contact"])
 ```
 
-This loads fixed-base joint dynamics. Contact geometry depends on the task.
-`arm.finger_contacts()` supplies four spherical contact samples per pad
-for the two parallel-jaw arms. It leaves the other links out of collision
-detection. The gantry has a suction tool and requires a different contact
-model.
+To operate an arm already in a room, pass its placement name to
+`mount_arm`. This works with catalog rooms and rooms loaded from an archive.
+It replaces the stationary robot geometry in the physics world with the
+mounted joint tree. All other placements keep their original properties.
+
+```python
+from roboscenario.asset_room import from_environment
+
+room = from_environment("slide_assembly")
+session = room.mount_arm("scara_pick_robot")
+print(session.arm.physics.joint_names)
+state = session.step({"shoulder": 1.0})
+print(state["arm.q"], session.points()["left_contact"])
+session.world.reset()
+```
+
+Each call applies one tick of joint efforts in N for slides and N m for
+rotary joints. Omitted joints receive zero effort, so gravity can still
+move them. Invalid joint names and out-of-range efforts are rejected.
+Use `session.points()` for live robot sites. The original room describes
+the rest assembly.
+
+The installed RoboAssets rig must match the saved robot. The adapter supports
+one fixed arm with compatible parallel jaws, including the SCARA and the
+six-axis arm. It uses four contact spheres per pad. The rest of the arm and
+base have no collision checks in this mode. Suction requires a different
+contact model. This interface supplies physics state and contacts. A training
+episode also needs synchronized camera frames, task instructions and scoring.
 
 ## Transfer relays with the SCARA
 
