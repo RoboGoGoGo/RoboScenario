@@ -8,6 +8,7 @@ import numpy as np
 import roboassets as ra
 from roboassets import robots
 from robophysics.contact import Sphere
+from robophysics.rigid import LinkPairs
 from robophysics.urdf import Robot, load_urdf
 from robophysics.world import World
 
@@ -33,41 +34,92 @@ class MountedArm:
 
     def finger_contacts(self):
         """Four spheres inside each parallel jaw pad, tangent to its contact face."""
+        pads = self._pads()
+        if not pads:
+            raise ValueError("Expected two compatible parallel jaw contacts")
+        return tuple(probe for _, probe in pads)
+
+    def _pads(self):
         parts = {p.name: p for p in self.rig.asset.parts}
         probes = []
         for side in ("left", "right"):
             site = next((s for s in self.rig.asset.sites if s.name == side + "_contact"), None)
             if site is None:
-                raise ValueError("Expected two parallel jaw contacts")
+                return ()
             pad = parts[site.part]
             joint = next(j for j in self.rig.joints if site.part in j.members)
             index = self.physics.body_names.index(joint.name)
             radius = pad.half[0]
             if abs(site.offset[0]) != 1 or min(pad.half[1:]) < 3 * radius:
-                raise ValueError("Unsupported finger pad geometry")
+                return ()
             for y, z in product((-2 / 3, 2 / 3), repeat=2):
                 local = np.subtract(pad.center, joint.origin) + pad.half * (0, y, z)
-                probes.append(Sphere(index, tuple(local), radius, friction=pad.friction))
+                probes.append(
+                    (pad.name, Sphere(index, tuple(local), radius, friction=pad.friction))
+                )
         return tuple(probes)
 
-    def connect(self, places, *, pose=None, dt=0.002, iterations=12):
-        """Replace the rest assembly with one dynamic arm and its jaw contacts."""
+    def _contacts(self, link_contacts):
+        pads = self._pads()
+        if not link_contacts:
+            if not pads:
+                raise ValueError("Expected parallel jaw contacts or link_contacts=True")
+            return pads
+        if (self.rig.controller or {}).get("kind") == "delta":
+            raise ValueError("Delta link contacts require closed-chain constraints")
+        model = load_urdf(ElementTree.fromstring(self.rig.urdf()), approximate=True)
+        if not hasattr(model, "sphere_names"):
+            raise RuntimeError("Link contacts require RoboPhysics with named URDF probes")
+        if model.body_names != self.physics.body_names:
+            raise ValueError("Contact and dynamics link order differs")
+        parts = {"contact_" + p.name: p for p in self.rig.asset.parts}
+        replaced = {name for name, _ in pads}
+        contacts = list(pads)
+        for name, sphere in zip(model.sphere_names, model.spheres, strict=True):
+            part = parts[name]
+            if part.collision and part.name not in replaced:
+                contacts.append((part.name, replace(sphere, friction=part.friction)))
+        return tuple(contacts)
+
+    def connect(
+        self, places, *, pose=None, dt=0.002, iterations=12, link_contacts=False, self_contacts=()
+    ):
+        """Replace the rest assembly with a dynamic arm and selected collision shapes."""
         places = tuple(places)
         if [p for p in places if p.name == self.base.name] != [self.base]:
             raise ValueError("Expected exactly one matching arm placement")
         model = self.physics
+        contacts = self._contacts(link_contacts)
+        names, spheres = zip(*contacts, strict=True)
+        if hasattr(model, "world_options"):
+            options = model.world_options()
+        else:
+            # Older installations enforce effort ratings in ArmSession.step only.
+            options = {
+                "arm": model.arm,
+                "limits": model.limits,
+                "speed_limits": model.speed,
+                "frictionloss": model.frictionloss,
+            }
+        options["spheres"] = spheres
+        if self_contacts:
+            indices = {}
+            for i, name in enumerate(names):
+                indices.setdefault(name, []).append(i)
+            pairs = []
+            for first, second in self_contacts:
+                if first not in indices or second not in indices:
+                    raise ValueError("Self-contact requires two active collision part names")
+                pairs.extend(product(indices[first], indices[second]))
+            options["link_pairs"] = LinkPairs(spheres, pairs)
         world = ra.make_world(
             [p for p in places if p.name != self.base.name],
-            arm=model.arm,
             q=None if pose is None else self.coordinates(pose),
-            spheres=self.finger_contacts(),
-            limits=model.limits,
-            speed_limits=model.speed,
-            frictionloss=model.frictionloss,
             dt=dt,
             iterations=iterations,
+            **options,
         )
-        return ArmSession(self, world)
+        return ArmSession(self, world, names)
 
 
 @dataclass(frozen=True)
@@ -76,6 +128,14 @@ class ArmSession:
 
     arm: MountedArm
     world: World
+    contact_parts: tuple[str, ...]
+
+    def contact_events(self):
+        """Label the last tick's impacts with mounted part names and scene aliases."""
+        from robophysics.sensors import contact_events
+
+        names = tuple(f"{self.arm.base.name}.{part}" for part in self.contact_parts)
+        return contact_events(self.world, probe_names=names)
 
     def step(self, efforts):
         """Apply one tick of named joint efforts in N or N m. Omitted joints get zero."""

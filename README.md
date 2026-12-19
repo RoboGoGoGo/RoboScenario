@@ -335,12 +335,42 @@ move them. Invalid joint names and out-of-range efforts are rejected.
 Use `session.points()` for live robot sites. The original room describes
 the rest assembly.
 
-The installed RoboAssets rig must match the saved robot. The adapter supports
-one fixed arm with compatible parallel jaws, including the SCARA and the
-six-axis arm. It uses four contact spheres per pad. The rest of the arm and
-base have no collision checks in this mode. Suction requires a different
-contact model. This interface supplies physics state and contacts. A training
-episode also needs synchronized camera frames, task instructions and scoring.
+The installed RoboAssets rig must match the saved robot. By default one fixed
+arm uses four contact spheres per parallel jaw pad. For contact on other parts,
+pass `link_contacts=True` to `mount_arm` or `connect`. This also supports open
+joint trees without parallel jaws, including gantries and bimanual arms.
+RoboPhysics uses enclosing spheres for boxes and cylinders, so contact may
+start early. Part friction comes from the asset. Compatible pads keep their
+four probes. Suction adhesion and delta closed chains are unsupported.
+
+The example below needs the local RoboPhysics and RoboAssets revisions with
+named probes and arm-only worlds. From this checkout, set
+`PYTHONPATH=src:../robophysics:../roboassets/src` for Python. The older pinned
+engine supports the default pad mode and checks efforts through `session.step`.
+The local engine also checks direct world actions and restored commands.
+
+```python
+import roboassets as ra
+from roboassets.catalog import STEEL
+from roboscenario.asset_arm import fixed_arm
+
+arm = fixed_arm("scara_pick_robot")
+rail = ra.Part("rail", (-0.05, 0.245, 0.37), (0.08, 0.02, 0.05), STEEL)
+stop = ra.Place("stop", ra.Asset("barrier", (rail,)))
+session = arm.connect(
+    [arm.base, stop], link_contacts=True, self_contacts=[("left_pad", "right_pad")]
+)
+for _ in range(40):
+    session.step({"shoulder": 8.0})
+for event in session.contact_events():
+    print(event["receiver_name"], event["other_name"], event["impulse_Ns"])
+```
+
+Here the shoulder hits the rail. The impulse acts on the receiver. Read
+`contact_events()` each tick to retain transient contacts. Select robot
+self-contact explicitly with pairs of part names from `session.contact_parts`.
+Adjacent housings can overlap by design. A training episode also needs
+synchronized camera frames, task instructions and scoring.
 
 ## Transfer relays with the SCARA
 

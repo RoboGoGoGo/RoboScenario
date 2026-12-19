@@ -85,8 +85,10 @@ class FurnishedRoom(_RoomViews):
     def world(self, *, dt=0.002, **options):
         return ra.make_world(self.places, dt=dt, **options)
 
-    def mount_arm(self, instance, *, pose=None, dt=0.002, iterations=12):
-        """Activate one placed catalog arm with parallel jaw pad contacts."""
+    def mount_arm(
+        self, instance, *, pose=None, dt=0.002, iterations=12, link_contacts=False, self_contacts=()
+    ):
+        """Activate one placed arm with pad or whole-link contact probes."""
         from .asset_arm import fixed_arm
 
         base = next((p for p in self.places if p.name == instance), None)
@@ -95,7 +97,14 @@ class FurnishedRoom(_RoomViews):
         arm = fixed_arm(base.asset.name, center=base.center, yaw=base.yaw)
         if arm.rig.asset != base.asset:
             raise ValueError("Placed robot differs from the installed joint model")
-        return replace(arm, base=base).connect(self.places, pose=pose, dt=dt, iterations=iterations)
+        return replace(arm, base=base).connect(
+            self.places,
+            pose=pose,
+            dt=dt,
+            iterations=iterations,
+            link_contacts=link_contacts,
+            self_contacts=self_contacts,
+        )
 
     def probe(self, component, *, effort, steps=150, record=False):
         """Compare to zero effort. Optionally retain the driven joint at every physics tick."""
