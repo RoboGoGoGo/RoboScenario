@@ -4,10 +4,13 @@ import json
 import re
 import struct
 import zlib
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from robophysics.camera import camera_ticks
@@ -17,21 +20,43 @@ from .room_rgbd_capture import local_file
 FORMAT = "roboscenario.demo/1"
 
 
+def observer(source):
+    """External presentation camera for captures with no recorded camera."""
+    from robophysics.camera import Pinhole
+
+    from .sensor_rig import _overview
+
+    m = _overview(source)
+    cal = Pinhole(m.width, m.height, m.eye_m, m.target_m, up=m.up, fovy=m.fovy_deg).calibration()
+    cal["far_clip_m"] = 100.0
+    return cal
+
+
+def motion_metadata(rig):
+    meta = {"instances": rig.view.labels}
+    if not rig.views:
+        meta["observer"] = observer(rig.source)
+    return meta
+
+
 def trajectory(rig, steps):
     """Snapshot every native tick. Store only transforms differing from reset."""
     from robographics import WorldBatch
 
+    if rig.view is None:
+        rig.view = rig.source.visuals()
+    external = {} if rig.views else {"overview": observer(rig.source)}
     scene = rig.view.scene
     world = WorldBatch([scene])
     layout = dict(
         places=[(p.name, p.asset.dumps(), p.center, p.yaw) for p in rig.source.places],
         light=asdict(scene.light),
-        cameras=list(rig.views),
+        cameras=list(rig.views or external),
     )
     offsets, indices, changes, cameras = [0], [], [], []
     for tick in range(steps + 1):
         parents, _ = rig.scene.pose(tick, rig.view)
-        cal = rig.calibrations(parents)
+        cal = external or rig.calibrations({"room": np.eye(4), **parents})
         cameras.append([c["camera_to_world_cv"] for c in cal.values()])
         pose = world.transforms()
         if tick == 0:
@@ -70,7 +95,14 @@ def _png(rgb):
     )
 
 
-def _render_trial(root, folder, trial, index, renderer, rate, views):
+def _write_png(path, rgb):
+    png = _png(rgb)
+    with path.open("xb") as stream:
+        stream.write(png)
+    return sha256(png).hexdigest()
+
+
+def _render_trial(root, folder, trial, index, renderer, rate, views, pool):
 
     import roboassets as ra
     import robographics as rg
@@ -100,12 +132,25 @@ def _render_trial(root, folder, trial, index, renderer, rate, views):
     if steps != max(frames):
         raise ValueError("Incomplete trajectory")
     ticks = sorted(set(camera_ticks(steps, hz, min(rate, hz))) | frames.keys())
-    lenses = {k: frames[0]["sensors"][k]["calibration"] for k in selected}
+    external = "observer" in trial
+    if external:
+        lenses = {"overview": trial["observer"]}
+    else:
+        lenses = {k: frames[0]["sensors"][k]["calibration"] for k in selected}
     meta = dict(cameras={k: resized(c, renderer.size) for k, c in lenses.items()}, frames=[])
+    if external:
+        meta["external"] = True
     for c in meta["cameras"].values():
         del c["camera_to_world_cv"]
     target = folder / f"{index:03}"
     target.mkdir()
+    # Compress concurrently, while limiting the number of pending HD buffers.
+    pending = deque()
+
+    def finish():
+        hashes, future = pending.popleft()
+        hashes.append(future.result())
+
     for tick in ticks:
         clip = slice(*data["offsets"][tick : tick + 2])
         pose = data["initial"].copy()
@@ -113,16 +158,19 @@ def _render_trial(root, folder, trial, index, renderer, rate, views):
         hashes = []
         for i, name in enumerate(selected):
             camera = data["cameras"][tick, names.index(name)]
-            if tick in frames and not np.array_equal(
-                camera, frames[tick]["sensors"][name]["calibration"]["camera_to_world_cv"]
-            ):
-                raise ValueError("Camera pose differs from policy capture")
+            if tick in frames:
+                recorded = (
+                    lenses[name] if external else frames[tick]["sensors"][name]["calibration"]
+                )
+                if not np.array_equal(camera, recorded["camera_to_world_cv"]):
+                    raise ValueError("Camera pose differs from policy capture")
             rgb = renderer.render(world, pose, dict(lenses[name], camera_to_world_cv=camera))
-            png = _png(rgb)
-            with (target / f"{tick:06}-{i}.png").open("xb") as stream:
-                stream.write(png)
-            hashes.append(sha256(png).hexdigest())
+            pending.append((hashes, pool.submit(_write_png, target / f"{tick:06}-{i}.png", rgb)))
+            if len(pending) >= 6:
+                finish()
         meta["frames"].append(dict(tick=tick, sha256=hashes))
+    while pending:
+        finish()
     return meta
 
 
@@ -149,15 +197,24 @@ def render(
         raise ValueError("Choose a fresh demo name")
     if type(demo_rate) is not int or demo_rate <= 0:
         raise ValueError("Expected a positive demo rate")
-    selected = {
-        i: t
-        for i, t in enumerate(capture["trials"])
-        if (trial is None or trial == i) and "trajectory_sha256" in t
-    }
-    if not selected:
-        raise ValueError("Select a valid trial with a recorded camera trajectory")
+    extra = {}
+    if (root / "motion").exists():
+        motion = json.loads(local_file(root, "motion/manifest.json").read_bytes())
+        if (
+            motion["format"] != "roboscenario.motion/1"
+            or motion["capture_sha256"] != sha256(raw).hexdigest()
+        ):
+            raise ValueError("Motion belongs to a different capture")
+        extra = motion["trials"]
+    selected = {i: t for i, t in enumerate(capture["trials"]) if (trial is None or trial == i)}
+    if not selected or any(
+        "trajectory_sha256" not in t and str(i) not in extra for i, t in selected.items()
+    ):
+        raise ValueError(
+            "Missing trial or motion. Run sensors prepare with the original source first"
+        )
     renderer = DemoRenderer(demo_size, samples)
-    folder.mkdir(parents=True)
+    folder.parent.mkdir(exist_ok=True)
     doc = dict(
         format=FORMAT,
         capture_sha256=sha256(raw).hexdigest(),
@@ -165,10 +222,24 @@ def render(
         samples=samples,
         trials={},
     )
-    for index, t in selected.items():
-        doc["trials"][index] = _render_trial(root, folder, t, index, renderer, demo_rate, views)
-    with (folder / "manifest.json").open("x") as stream:
-        json.dump(doc, stream, allow_nan=False)
+    with (
+        TemporaryDirectory(dir=folder.parent, prefix=".render-") as temp,
+        ThreadPoolExecutor(4) as pool,
+    ):
+        for index, t in selected.items():
+            location = root
+            if "trajectory_sha256" not in t:
+                entry = extra[str(index)]
+                if set(entry) - {"trajectory_sha256", "observer", "instances"}:
+                    raise ValueError("Unexpected motion fields")
+                t = {**t, **entry}
+                location = root / "motion"
+            doc["trials"][index] = _render_trial(
+                location, Path(temp), t, index, renderer, demo_rate, views, pool
+            )
+        with (Path(temp) / "manifest.json").open("x") as stream:
+            json.dump(doc, stream, allow_nan=False)
+        Path(temp).rename(folder)
     return dict(
         path=str(folder),
         size=renderer.size,

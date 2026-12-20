@@ -331,3 +331,7 @@ body {
 #channels[data-profile="demo"] > :only-child {
   max-width: 1200px;
 }
+
+#channels.external .vectors:first-child {
+  grid-column: auto;
+}

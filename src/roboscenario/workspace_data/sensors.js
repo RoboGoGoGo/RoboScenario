@@ -114,7 +114,11 @@ function panel(title, width, height) {
 
 function presentation(name) {
   const { width, height } = current.images[name];
-  const { canvas, header, info, value } = panel(label(name) + " · Demo", width, height);
+  const { canvas, header, info, value } = panel(
+    (demo.external ? "External view" : label(name)) + " · Demo",
+    width,
+    height,
+  );
   const ctx = canvas.getContext("2d", { alpha: false });
   info.textContent = width + " × " + height + " · Studio RGB";
   canvas.classList.add("studio");
@@ -361,6 +365,11 @@ function setup() {
     (a, b) => Number(a.includes("__")) - Number(b.includes("__")),
   );
   draws = [];
+  const external = profile === "compare" && demo.external;
+  channels.classList.toggle("external", external);
+  if (external && scans.length) draws.push(lidar(scans.shift()));
+  const signalsFirst = external && !draws.length && Object.keys(current.signals).length;
+  if (signalsFirst) draws.push(signals());
   for (const name of Object.keys(current.images)) {
     const n = views.indexOf(name);
     if (n !== -1) draws.push(camera(views.splice(n, 1)[0]));
@@ -369,7 +378,7 @@ function setup() {
   if (views.length) draws.push(camera(views.shift()));
   if (scans.length) draws.push(lidar(scans.shift()));
   draws.push(...views.map(camera), ...scans.map(lidar));
-  if (Object.keys(current.signals).length) draws.push(signals());
+  if (!signalsFirst && Object.keys(current.signals).length) draws.push(signals());
 }
 
 function pause() {
@@ -448,11 +457,13 @@ function switchProfile(mode, seconds = 0, keepSpeed = false) {
   if (mode === "demo") attempt = { ...attempt, times: demo.times };
   $("profile-note").textContent = !demo
     ? "Recorded sensors only · No demo render saved"
-    : {
-        policy: "Recorded policy inputs",
-        demo: "Studio RGB · Saved motion",
-        compare: "Same simulation tick · Policy and studio RGB",
-      }[mode];
+    : demo.external && mode !== "policy"
+      ? "External camera for replay only · No camera in policy inputs"
+      : {
+          policy: "Recorded policy inputs",
+          demo: "Studio RGB · Saved motion",
+          compare: "Same simulation tick · Policy and studio RGB",
+        }[mode];
   position = attempt.times.reduce(
     (best, t, i) => (Math.abs(t - seconds) < Math.abs(attempt.times[best] - seconds) ? i : best),
     0,

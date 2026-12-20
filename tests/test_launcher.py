@@ -208,3 +208,11 @@ def test_laser_only_profile_without_graphics(tmp_path):
     assert profile(["capture", "raw", "out", "--select", "lidar", "--room-camera"]) == "sensors"
     (tmp_path / "manifest.json").write_text(json.dumps({"trials": [{"offsets_m": {}}]}))
     assert profile(["verify", "raw", str(tmp_path)]) == "sensor-inventory"
+    assert (
+        profile(["capture", "raw", "out", "--select", "lidar", "--profile", "compare"]) == "sensors"
+    )
+    assert profile(["prepare", "raw", "out"]) == "sensors"
+    (tmp_path / "manifest.json").write_text(
+        json.dumps({"trials": [{"offsets_m": {}, "trajectory_sha256": "x"}]})
+    )
+    assert profile(["verify", "raw", str(tmp_path)]) == "sensors"

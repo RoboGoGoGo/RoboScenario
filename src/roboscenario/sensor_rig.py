@@ -54,6 +54,9 @@ class SceneRig:
             available[m.name] = (instance, m)
 
         for name, p in self.places.items():
+            # sensors/1 only discovered instruments on the controlled robot.
+            if legacy and name != base:
+                continue
             mounts = p.asset.sensors
             if legacy and name == base and not mounts:
                 # Pre-v7 layout archives did not serialize stock instruments.

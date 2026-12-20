@@ -77,14 +77,15 @@ def sensor_profile(args):
         return "sensor-inventory"
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     parser.add_argument("--select", nargs="+")
+    parser.add_argument("--profile", default="policy")
     parser.add_argument("--room-camera", action="store_true")
     options, _ = parser.parse_known_args(args)
-    if options.select == ["lidar"] and not options.room_camera:
+    if options.profile == "policy" and options.select == ["lidar"] and not options.room_camera:
         return "sensor-inventory"
     if args[:1] == ["verify"] and len(args) >= 3:
         try:
             doc = json.loads((Path(args[2]) / "manifest.json").read_bytes())
-            if all(not t["offsets_m"] for t in doc["trials"]):
+            if all(not t["offsets_m"] and "trajectory_sha256" not in t for t in doc["trials"]):
                 return "sensor-inventory"
         except (OSError, ValueError, KeyError, TypeError):
             pass  # The command reports invalid inputs.

@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v10"
+API_REVISION = "roboscenario-workspace-v11"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -102,11 +102,14 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     if isinstance(result, bytes):
                         return self._send(result, "image/png")
                     body = _encode(result)
+                    return self._send(body)
+                except (BrokenPipeError, ConnectionResetError):
+                    # The browser may abandon a prefetched frame on a mode switch.
+                    return
                 except (OSError, TypeError, ValueError):
                     return self._error(
                         404, "Sensor frame unavailable. Refresh the list or verify the recording."
                     )
-                return self._send(body)
             if self.path == "/api/vla" or self.path.startswith("/api/vla/"):
                 from .vla_review import review
 

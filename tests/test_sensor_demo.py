@@ -92,3 +92,84 @@ def test_demo_from_trajectory(tmp_path, monkeypatch):
     (dest / "trajectory/000.npz").write_bytes(b"changed")
     with pytest.raises(ValueError, match="checksum"):
         render(dest, name="new", trial=0)
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_nonvisual_comparison_preserves_policy(tmp_path, monkeypatch, existing):
+    profiles = pytest.importorskip("robographics.profiles")
+
+    class Preview:
+        def __init__(self, size, samples):
+            self.size = size
+
+        def render(self, world, pose, cal):
+            return np.zeros((self.size[1], self.size[0], 3), np.uint8)
+
+    monkeypatch.setattr(profiles, "DemoRenderer", Preview)
+    source, dest = tmp_path / "source", tmp_path / "sensors" / "vacuum"
+    collect(source, room="vacuum_apartment", steps=3)
+    args = ["capture", str(source), str(dest), "--select", "lidar", "--control-hz", "20"]
+    if existing:
+        assert sensor_capture.main(args) == 0
+        before = (dest / "manifest.json").read_bytes()
+        assert sensor_capture.main(["prepare", str(source), str(dest)]) == 0
+        assert sensor_capture.main(["render", str(dest), "--demo-size", "64x48"]) == 0
+        assert before == (dest / "manifest.json").read_bytes()
+    else:
+        assert sensor_capture.main([*args, "--profile", "compare", "--demo-size", "64x48"]) == 0
+    assert sensor_capture.audit(source, dest)["verified"]
+    review = SensorReview(tmp_path)
+    (item,) = review.catalog()
+    assert len(item["trials"]) == 4
+    for index, t in enumerate(item["trials"]):
+        (track,) = t["demos"]
+        assert track["external"] and track["views"] == ["overview"]
+        assert track["matched"] == [0, 2, 3]
+        obs = review.frame(item["id"], index, 0)
+        assert not obs["cameras"] and set(obs["scans"]) == {"lidar"}
+    assert not item["trials"][-1]["passed"]
+
+
+def test_recover_legacy_cameras(tmp_path, monkeypatch):
+    from roboscenario.sensor_motion import prepare
+
+    rg = pytest.importorskip("robographics")
+
+    class Fake:
+        def __init__(self, w, h, **kwargs):
+            self.shape = h, w
+
+        def render_batch(self, scene, cameras):
+            shape = (len(cameras), *self.shape)
+            return rg.Frame(
+                np.zeros((*shape, 3), np.uint8),
+                np.ones(shape, np.float32),
+                np.zeros(shape, np.uint32),
+                np.zeros((*shape, 3), np.float32),
+            )
+
+    monkeypatch.setattr(rg, "Renderer", Fake)
+    source, dest = tmp_path / "source", tmp_path / "old"
+    collect(source, room="robot_cafe", steps=2)
+    sensor_capture.capture(source, dest, control_hz=20, room_camera=True, _legacy=True)
+    header = dest / "manifest.json"
+    doc = json.loads(header.read_bytes())
+    with pytest.raises(ValueError, match="digest"):
+        prepare(source, dest, archive=header)
+    cal = doc["trials"][0]["frames"][0]["sensors"]["tray"]["calibration"]
+    pos = cal["camera_to_world_cv"][0][3]
+    cal["camera_to_world_cv"][0][3] = pos + 0.1
+    header.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="pose differs"):
+        prepare(source, dest)
+    assert not (dest / "motion").exists()
+    cal["camera_to_world_cv"][0][3] = pos + 1e-15
+    header.write_text(json.dumps(doc))
+    assert prepare(source, dest)["trials"] == 4
+    with np.load(dest / "motion/trajectory/000.npz") as arrays:
+        names = json.loads(arrays["layout"].tobytes())["cameras"]
+        assert set(names) == {"tray", "room"}
+        assert arrays["cameras"][0, names.index("tray"), 0, 3] == pos + 1e-15
+    header.write_bytes(header.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="different capture"):
+        render(dest)

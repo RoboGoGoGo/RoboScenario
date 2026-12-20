@@ -103,10 +103,14 @@ def _demo(track, key, digest, doc):
         policy = trial["frames"]
         hz = trial["control_hz"]
         cameras = recording["cameras"]
+        recorded = {k for k, v in policy[0]["sensors"].items() if "calibration" in v}
+        external = recording.get("external", False)
         if (
             not isinstance(cameras, dict)
             or not cameras
-            or not all("calibration" in policy[0]["sensors"][k] for k in cameras)
+            or type(external) is not bool
+            or (external and (recorded or set(cameras) != {"overview"}))
+            or (not external and set(cameras) - recorded)
         ):
             raise ValueError("Unknown demo view")
         first = next(iter(cameras.values()))
@@ -137,6 +141,7 @@ def _demo(track, key, digest, doc):
             id=token,
             name=track.name,
             views=list(cameras),
+            external=external,
             width=w,
             height=h,
             times=[t / hz for t in positions],

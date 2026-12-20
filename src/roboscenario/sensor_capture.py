@@ -133,7 +133,7 @@ class Rig:
             # Native ticks even for a decimated recording. No future states.
             earlier, _ = self.scene.pose(max(0, tick - 2), None)
             previous, _ = self.scene.pose(max(0, tick - 1), None)
-        poses, obs = self.scene.pose(tick, self.view)
+        poses, obs = self.scene.pose(tick, self.view if self.views else None)
         meta, labels, parents = {}, {}, {"room": np.eye(4)}
         for name, m in self.mounts.items():
             t = poses[name]
@@ -262,12 +262,14 @@ class Rig:
         if self.views:
             result["instances"] = self.view.labels
             result["frames_without_coverage"] = missed
-            if "profile" in self.config:
-                from .sensor_demo import trajectory
+        if (self.views and "profile" in self.config) or self.config.get("save_overview"):
+            from .sensor_demo import motion_metadata, trajectory
 
-                result["trajectory_sha256"] = _store(
-                    output, "trajectory", f"{index:03}.npz", trajectory(self, len(actions)), verify
-                )
+            arrays = trajectory(self, len(actions))
+            result.update(motion_metadata(self))
+            result["trajectory_sha256"] = _store(
+                output, "trajectory", f"{index:03}.npz", arrays, verify
+            )
         if self.shapes:
             result["lidar_shapes"] = (
                 next(iter(self.shapes.values())) if self.legacy else self.shapes
@@ -292,6 +294,7 @@ def capture(
     profile=None,
     policy_sizes=None,
     policy_size=None,
+    save_overview=False,
     verify=False,
     _legacy=False,
 ):
@@ -326,6 +329,8 @@ def capture(
             policy_sizes={} if policy_sizes is None else policy_sizes,
             policy_size=policy_size,
         )
+        if save_overview:
+            config["save_overview"] = True
     if not _legacy:
         config["extra"] = [] if extra is None else extra
         if not isinstance(config["extra"], list) or not all(
@@ -399,7 +404,10 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list").add_argument("robot")
     record = sub.add_parser("capture")
-    for p in (record, sub.add_parser("verify")):
+    prepare = sub.add_parser(
+        "prepare", help="Recover motion from an existing recording and its original source"
+    )
+    for p in (record, sub.add_parser("verify"), prepare):
         p.add_argument("source", type=Path)
         p.add_argument("output", type=Path)
         p.add_argument("--archive", type=Path)
@@ -462,6 +470,10 @@ def main(argv=None):
             from .sensor_demo import render
 
             report = render(**args)
+        elif command == "prepare":
+            from .sensor_motion import prepare
+
+            report = prepare(**args)
         elif command == "verify":
             report = audit(**args)
         else:
@@ -472,7 +484,11 @@ def main(argv=None):
             if args["extra"] is not None:
                 args["extra"] = json.loads(args["extra"].read_bytes())
             effects = {k: args.pop(k) for k in (option.replace("-", "_") for option in options)}
-            report = capture(**args, effects={k: v for k, v in effects.items() if v is not None})
+            report = capture(
+                **args,
+                save_overview=profile != "policy",
+                effects={k: v for k, v in effects.items() if v is not None},
+            )
             if profile != "policy":
                 from .sensor_demo import render
 

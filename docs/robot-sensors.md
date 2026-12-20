@@ -356,9 +356,34 @@ The render command reads only that capture. It never steps the solver or
 modifies the policy arrays, evaluation labels, effects, actions or outcomes.
 It snaps requests to control ticks, caps rates at the control frequency
 and includes all policy ticks for exact comparisons. A fresh name keeps
-earlier renders available. Legacy captures need a new capture from their
-source for this feature. Laser-only runs do not require graphics.
+earlier renders available.
 
-Verification regenerates the policy arrays and trajectory from the original
-recording. Each presentation manifest binds the images to the capture by
+For a LiDAR-only or IMU-only trial, Demo and Compare use an external
+overview camera. The viewer labels it as a presentation view. No images
+are added to policy observations. The default Policy capture with
+`--select lidar` remains CPU-only. Requesting Demo or Compare requires
+the graphics installation.
+
+### Add Demo and Compare to an existing recording
+
+Older recordings and CPU-only trials can recover motion from the original
+source. Use the same layout archive with `--archive` if the capture used one.
+
+```sh
+./roboscenario sensors prepare runs/original-trials runs/existing-capture
+./roboscenario sensors render runs/existing-capture
+```
+
+Prepare replays the source once, checks the recording and layout digests,
+control intervals, outcomes, observation and evaluation checksums and
+camera poses, then adds a separate `motion/` directory. Existing policy
+files and their manifest stay unchanged. Render uses the saved motion,
+including for failed trials. Refresh Sensor replay after rendering.
+For a mixed capture the viewer chooses the recorded cameras or the
+external overview independently per trial. To limit rendering to a named
+camera on a particular robot, combine `--views` with `--trial`.
+
+Verification regenerates the policy arrays and any trajectory included
+in the original capture manifest. It does not re-render presentation images
+or rebuild recovered motion. Each presentation manifest binds the images to the capture by
 SHA-256. Demo images are excluded from policy verification and training.
