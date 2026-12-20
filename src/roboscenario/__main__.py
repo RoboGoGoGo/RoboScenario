@@ -136,6 +136,7 @@ def main(argv=None):
                     workspace=workspace,
                     no_browser=args.no_browser,
                     server_instance=args.server_instance,
+                    checkout=checkout,
                 )
         elif args.command == "room":
             from dataclasses import asdict

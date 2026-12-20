@@ -262,3 +262,9 @@ dialog p { margin: 5px 0 15px }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important }
 }
+
+@media (max-width: 525px) {
+  .mast .brand { font-size: 0; gap: 0 }
+  .mast .tools { margin-left: auto }
+  .mast .vla-link { margin-left: 0 }
+}

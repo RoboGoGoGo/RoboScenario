@@ -5,6 +5,28 @@ all native actions and checks the source outcomes before sampling the
 sensors. It keeps failed attempts, including the short docking and weak
 grip controls. Always use a fresh output directory.
 
+## Watch a saved recording
+
+Run `make run` and choose **Sensor replay** in the workspace header, or
+open [the local viewer](http://127.0.0.1:8766/sensors). The checkout scans
+`runs/<capture>` and `runs/<group>/<capture>`. With a custom workspace,
+save under `<workspace>/sensors/` instead. Press **Refresh** after capture.
+
+Choose a robot, recording and trial. Play or scrub to move all views to the
+same recorded tick. Each camera can switch between its available RGB and
+depth channels. Point at a pixel to read axial depth in metres. Brighter
+depth pixels are closer and black denotes a missing return.
+
+LiDAR plots range against azimuth with sensor +X up and +Y left. Choose
+an elevation or show all rings together. Point near a return to inspect
+its slant range, azimuth and elevation. Missing returns are omitted. The
+page also shows recorded joint, inertial, force and tactile readings.
+
+The task workspace's ordinary **Run trial** history contains poses.
+The sensor page reads saved observation arrays from `sensors capture`,
+including failed attempts, and checks each file against its manifest
+digest. Use `sensors verify` for an independent simulation replay.
+
 ## Discover sensors
 
 ```sh

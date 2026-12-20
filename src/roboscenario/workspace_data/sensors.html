@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sensor replay · RoboScenario</title>
+  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/sensors.css">
+  <script type="module" src="/sensors.js"></script>
+</head>
+<body class="sensors">
+  <header class="mast">
+    <a class="brand" href="/" aria-label="RoboScenario workspace">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <path fill="#10b7ac" d="M18 1 33 9.3 18 17.7 3 9.3Z"/>
+        <path fill="#027d78" d="M3 12.9 16.4 20.4V35L3 27.5Z"/>
+        <path fill="#064e50" d="M33 12.9 19.6 20.4V35L33 27.5Z"/>
+        <path fill="#fff" d="M18 7 22.4 9.4 18 11.9 13.6 9.4Z"/>
+      </svg>RoboScenario
+    </a>
+    <span class="separator"></span><a href="/" class="workspace-label">Workspace</a>
+    <a class="vla-link" href="/sensors" aria-current="page">Sensor replay</a>
+    <a class="vla-link" href="/vla">VLA recordings</a>
+    <div class="tools"><span class="local"><i></i>Local</span><button id="refresh">Refresh</button></div>
+  </header>
+  <div class="replay" role="main">
+    <div id="notice" role="status">Finding saved sensor recordings…</div>
+    <section id="player" hidden>
+      <div class="filters">
+        <label>Robot<select id="robot"></select></label>
+        <label>Recording<select id="recording"></select></label>
+        <label>Trial<select id="trial"></select></label>
+      </div>
+      <div class="headline"><h1 id="goal"></h1><span id="result"></span></div>
+      <div id="transport" role="group" aria-label="Sensor playback">
+        <button id="play">Play</button>
+        <button id="previous" aria-label="Previous frame" title="Previous frame">‹</button>
+        <input id="seek" type="range" min="0" step="1" value="0" aria-label="Recorded frame">
+        <button id="next" aria-label="Next frame" title="Next frame">›</button>
+        <output id="stamp" for="seek"></output>
+        <select id="speed" aria-label="Playback speed">
+          <option value=".05">0.05×</option><option value=".1">0.1×</option>
+          <option value=".25">0.25×</option><option value=".5">0.5×</option>
+          <option value="1">1×</option><option value="2">2×</option>
+        </select>
+      </div>
+      <div id="error" role="alert" hidden></div>
+      <div id="channels"></div>
+      <p id="footnote"></p>
+    </section>
+  </div>
+  <noscript>Enable JavaScript to view recorded observations.</noscript>
+</body>
+</html>

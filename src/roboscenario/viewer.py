@@ -8,9 +8,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v8"
+API_REVISION = "roboscenario-workspace-v9"
 _STATIC = {
     "/": ("index.html", "text/html"),
+    "/sensors": ("sensors.html", "text/html"),
+    "/sensors.js": ("sensors.js", "text/javascript"),
+    "/sensors.css": ("sensors.css", "text/css"),
     "/vla": ("vla.html", "text/html"),
     "/vla.js": ("vla.js", "text/javascript"),
     "/vla.css": ("vla.css", "text/css"),
@@ -43,7 +46,10 @@ def _encode(value):
     return json.dumps(value, separators=(",", ":"), allow_nan=False).encode()
 
 
-def make_server(port, workspace, server_instance=None):
+def make_server(port, workspace, server_instance=None, checkout=None):
+    from .sensor_review import SensorReview
+
+    sensors = SensorReview(workspace, checkout)
     simulation = Lock()
 
     class Handler(BaseHTTPRequestHandler):
@@ -88,6 +94,14 @@ def make_server(port, workspace, server_instance=None):
             if self.path == "/favicon.ico":
                 self.send_response(204)
                 return self.end_headers()
+            if self.path == "/api/sensors" or self.path.startswith("/api/sensors/"):
+                try:
+                    body = _encode(sensors.request(self.path))
+                except (OSError, TypeError, ValueError):
+                    return self._error(
+                        404, "Sensor frame unavailable. Refresh the list or verify the recording."
+                    )
+                return self._send(body)
             if self.path == "/api/vla" or self.path.startswith("/api/vla/"):
                 from .vla_review import review
 
@@ -169,8 +183,8 @@ def make_server(port, workspace, server_instance=None):
     return server
 
 
-def serve(*, port, workspace, no_browser=False, server_instance=None):
-    with make_server(port, workspace, server_instance) as server:
+def serve(*, port, workspace, no_browser=False, server_instance=None, checkout=None):
+    with make_server(port, workspace, server_instance, checkout) as server:
         url = app_url(server.server_port)
         print(f"RoboScenario workspace\n{url}", flush=True)
         if not no_browser:
