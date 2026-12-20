@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RoboScenario · Workspace</title>
+  <link rel="stylesheet" href="/sensors.css">
   <link rel="stylesheet" href="/workspace.css">
   <script type="module" src="/workspace.js"></script>
 </head>
@@ -19,8 +20,7 @@
       </svg>RoboScenario
     </a>
     <span class="separator"></span><span class="workspace-label" aria-current="page">Workspace</span>
-    <a class="vla-link" href="/sensors">Sensor replay</a>
-    <a class="vla-link" href="/vla">VLA recordings</a>
+    <button class="vla-link" id="archives">Archives</button>
     <div class="tools">
       <span class="local" id="status"><i></i>Local</span>
       <button class="history-toggle" id="history" aria-label="Trial history" aria-haspopup="dialog">
@@ -70,6 +70,22 @@
         </div>
         <div id="message" role="status" hidden></div>
       </div>
+      <section id="deck" hidden aria-label="Recorded observations">
+        <div class="bar">
+          <div class="modes" role="group" aria-label="Replay mode">
+            <button data-view="policy">Policy</button>
+            <button data-view="demo">Demo</button>
+            <button data-view="compare">Compare</button>
+            <button data-view="vla" title="Image, instruction and next robot commands">VLA</button>
+          </div>
+          <select id="stream" aria-label="Show sensor" hidden></select>
+          <button id="render-hd">Render HD</button>
+          <button id="expand" title="Expand or shrink observations">Expand</button>
+          <button id="fold">Hide</button>
+        </div>
+        <div id="streams"><div id="channels"></div><section id="pair" hidden></section></div>
+        <div id="readout"></div>
+      </section>
       <div class="timeline" role="group" aria-label="Trial playback">
         <button id="play" class="icon" aria-label="Play trial" data-icon="play" disabled></button>
         <button id="rewind" class="icon" aria-label="First frame" data-icon="rewind" title="First frame" disabled></button>
@@ -99,10 +115,21 @@
             <dl id="details"></dl>
           </div>
           <div id="controls"></div>
+          <section id="instruments">
+            <h3>Next recording</h3>
+            <div id="mounts"></div>
+            <div class="settings">
+              <label>Policy size<select id="width"><option value="160">160 × 100</option><option value="320">320 × 200</option></select></label>
+              <label>Sampling<select id="rate"><option>5</option><option selected>10</option><option>20</option></select> Hz</label>
+            </div>
+            <label><input type="checkbox" id="hd"> Include 1080p demo</label>
+          </section>
+          <section id="recent"></section>
         </div>
         <div class="action">
           <div id="outcome" role="status" hidden></div>
-          <button id="run" class="primary" disabled><span data-icon="play"></span><span id="run-text">Run trial</span></button>
+          <div id="exports" hidden><a id="capture">Dataset ZIP</a><a id="vla">VLA ZIP</a><button id="copy">Copy link</button></div>
+          <button id="run" class="primary" disabled><span data-icon="play"></span><span id="run-text">Run trial &amp; record</span></button>
         </div>
       </div>
       <div id="objects-pane" hidden>
@@ -115,8 +142,16 @@
   <dialog id="trials" aria-labelledby="history-title">
     <div class="dialog-title"><h2 id="history-title">Trial history</h2>
       <button class="icon" id="close-history" data-icon="x" aria-label="Close history"></button></div>
-    <p>Trials stay in this tab until you reload. Download a trace to keep its outcome and playback poses.</p>
+    <p>Saved on this machine. Select a trial to reopen its scene, motion and observations.</p>
+    <input id="history-search" type="search" placeholder="Filter by scene, robot or task" aria-label="Filter trial history">
     <div id="entries"></div>
+  </dialog>
+  <dialog id="archive">
+    <div class="dialog-title"><h2>Recording archives</h2>
+      <button id="close-archive" aria-label="Close archives" data-icon="x"></button></div>
+    <nav><a href="/sensors" target="archive-content">Sensor recordings</a>
+    <a href="/vla" target="archive-content">Legacy VLA exports</a></nav>
+    <iframe name="archive-content" title="Saved recording browser"></iframe>
   </dialog>
   <noscript>Enable JavaScript to inspect scenes and run trials.</noscript>
 </body>

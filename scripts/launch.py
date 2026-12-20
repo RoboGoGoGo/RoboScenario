@@ -12,6 +12,7 @@ from pathlib import Path
 def interpreter(root, command):
     extra = {
         "workspace": "asset-camera",
+        "check-workspace": "asset-camera",
         "room": "assets",
         "mobile": "assets",
         "sensors": "asset-camera",
@@ -102,6 +103,9 @@ def main():
         command = sensor_profile(args[1:])
     launching = not command or command.startswith("-")
     python = os.environ.get("PYTHON") or interpreter(root, "workspace" if launching else command)
+    if command == "check-workspace":
+        script = root / "scripts/check_workspace.py"
+        os.execvp(python, [python, str(script), *args[1:]])
     if command == "python":
         os.execvp(python, [python, *args[1:]])
     if command in ("test", "lint"):

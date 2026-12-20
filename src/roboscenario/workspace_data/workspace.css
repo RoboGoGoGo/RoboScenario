@@ -268,3 +268,67 @@ dialog p { margin: 5px 0 15px }
   .mast .tools { margin-left: auto }
   .mast .vla-link { margin-left: 0 }
 }
+
+/* Recorded channels share the scene transport. */
+body:not(.sensors) main { background:white }
+#deck { border-top:1px solid var(--line); background:#f4f7f8; flex:none; height:clamp(250px,38vh,520px); display:flex; flex-direction:column; min-height:0 }
+#deck.large { height:calc(100% - 65px) }
+.center:has(#deck.large:not([hidden]):not(.folded)) .stage { display:none }
+#deck.folded { height:auto }
+#deck.folded :is(#streams,#readout) {display:none}
+.bar,#exports,#archive nav,.settings,#mounts {display:flex; align-items:center; gap:9px; flex-wrap:wrap}
+.bar { padding:7px 14px; border-bottom:1px solid var(--line); background:white; font-size:12px }
+.bar .modes {display:flex; padding:3px; background:#edf2f5; border-radius:8px; margin-right:auto}
+.bar > button,#exports a,#exports button,#archive a {color:#006961;font-weight:600;border:1px solid #c5ded9;padding:5px 9px;border-radius:7px}
+.bar > button:hover,#exports a:hover,#archive a:hover { background:var(--soft) }
+#streams {flex:1; min-height:0; overflow:auto}
+#deck #channels { margin:0; padding:10px 14px; gap:10px; grid-auto-rows:max-content }
+#streams:has(#pair:not([hidden])) { display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,44%);align-items:start }
+#streams:has(#pair:not([hidden])) #channels { grid-template-columns:minmax(0,1fr) }
+#pair { margin:10px 10px 10px 0; padding:12px; font-size:12px; border:1px solid var(--line);background:white;border-radius:10px; overflow:auto }
+#pair p { margin:6px 0 14px }
+#pair table { margin-top:6px; border-collapse:collapse; font-variant-numeric:tabular-nums; text-align:right; width:100% }
+#pair td,#pair th { border-top:1px solid var(--line); padding:4px 6px; white-space:nowrap }
+#pair th {color:#006961}
+#deck #channels > .sensor { width:100% }
+#deck:not(.large) .sensor canvas { max-height:clamp(110px,calc(38vh - 167px),365px) }
+#deck .sensor header,#deck .sensor footer {min-height:30px;padding:5px 10px;gap:4px}
+#deck .sensor header h2 {font-size:13px}
+#deck .sensor footer {font-size:11px}
+#deck .modes button {padding:4px 7px}
+#deck .vectors dl {grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+#deck .vectors dl div {padding:7px 10px}
+#readout {padding:6px 14px;background:white;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px;color:#344956; font-variant-numeric:tabular-nums; border-top:1px solid var(--line)}
+#instruments, #recent:not(:empty) {border-top:1px solid var(--line); margin-top:16px; padding-top:14px}
+#instruments label,#controls .choice {font-size:13px;color:#415566}
+#mounts {margin:10px 0; gap:6px 12px}
+#mounts label,#instruments>label {display:flex;align-items:center;gap:5px}
+#instruments input {accent-color:var(--accent)}
+.choice {display:block; margin-bottom:9px}
+.settings {margin-bottom:12px;gap:12px}
+.choice select,.settings select,#history-search {background:white; border:1px solid #d6dfe4; border-radius:7px; padding:6px; color:#172d3b; margin-top:4px; font-size:13px}
+.choice select {display:block; width:100%; text-overflow:ellipsis}
+.settings select {display:block}
+.settings label:last-child select {display:inline-block;margin-left:5px}
+#recent button {display:block;text-align:left;padding:7px 5px;width:100%;font-size:12px;color:#006961}
+#exports {margin-bottom:10px;gap:5px;font-size:12px}
+#exports a,#exports button {padding:5px 7px}
+#history-search {width:100%;padding:9px}
+#archive {width:96vw;max-width:1550px;height:94dvh;max-height:none;padding:15px}
+#archive nav {margin:7px 0;font-size:13px}
+#archive iframe {width:100%;height:calc(100% - 90px);border:none}
+@media(max-width:780px){
+ #deck,#deck.large {height:auto;max-height:72dvh}
+ #streams {max-height:54dvh}
+ #streams:has(#pair:not([hidden])) {display:block}
+ #pair {margin:10px}
+ #deck:not(.large) .sensor canvas {max-height:210px}
+ .bar {gap:5px; padding:6px}
+ .bar > button {font-size:11px; padding:5px}
+ #deck .modes button {font-size:11px;padding:4px}
+ #archive {padding:6px}
+}
+#stream {max-width:155px;background:#f5f8fa;color:#294153;font-size:12px;border:1px solid #d2dee4;padding:5px 8px;border-radius:6px}
+#deck.folded #stream {display:none}
+#deck #channels:has(> .sensor:only-child), #deck #channels:has(> .sensor[hidden]):not([data-profile=compare]) {grid-template-columns:minmax(0,1fr)}
+@media(max-width:780px){ #stream {max-width:118px;font-size:11px} }

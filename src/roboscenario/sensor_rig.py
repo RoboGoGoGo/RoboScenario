@@ -22,7 +22,8 @@ def start_group(places):
 
 
 def _overview(source):
-    places = [p for p in source.places if p.name in [source.base.name, *source.focus]]
+    owners = {name.split(".")[0] for name in source.focus}
+    places = [p for p in source.places if p.name in {source.base.name, *owners}]
     bounds = np.concatenate([p.bounds for p in places])
     low, high = bounds.min(axis=0), bounds.max(axis=0)
     target = (low + high) / 2

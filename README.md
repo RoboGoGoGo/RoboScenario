@@ -8,7 +8,12 @@ objects, mechanisms, robots and furnished rooms. RoboScenario imports the
 assembly, sets up each attempt and defines what counts as success.
 The same scene can support many instructions and starting states.
 
-In the example below, a scripted Panda arm tries different commands from
+Open the [scene workspace](#open-the-task-workspace) to record and replay a
+task with its cameras, LiDAR, telemetry, instruction and actions. Run
+`make vla` to check the whole catalog. The [recording guide](docs/robot-sensors.md)
+describes each controller and the data available to a learner.
+
+In the earlier transfer example below, a scripted arm tries different commands from
 the same recorded start in [RoboPhysics](https://github.com/RoboGoGoGo/RoboPhysics).
 
 ![Three simulated attempts from the same starting state. Red goes to blue, green goes to orange, and a weak grip misses the transfer.](docs/matched-trials.gif)
@@ -149,7 +154,10 @@ simulator, room downloads or a trained model.
 ## Open the task workspace
 
 Run these commands from a checkout with Python 3.11 or 3.12 and Git.
-The first launch prepares an isolated CPU environment with RoboAssets.
+The launcher prepares an isolated environment with RoboAssets and RoboGraphics.
+Building the renderer from source needs Rust and Cargo. Recording images needs
+a compatible graphics device and driver, including a Vulkan loader on Linux.
+A sibling RoboGraphics checkout can supply its local toolchain and loader.
 
 ```sh
 make setup
@@ -162,20 +170,22 @@ environment and **Objects** to inspect its parts. Drag to orbit, scroll
 to zoom, or choose the top view. Browsers without WebGL 2 use a plan view.
 The preview camera and task markers are for inspection only.
 
-![RoboScenario showing the café approach, task controls and goal](docs/workspace.png)
+![Recorded motion, arm camera and synchronized HD replay](docs/scene-replay.png)
 
 | Try this | What to check |
 | --- | --- |
 | [Robot café](http://localhost:8766/?scene=robot_cafe) | Run **Dock at station**. Repeat with **5 cm short**. The reference reaches both pads and the second attempt misses the 2 mm tolerance. This checks kinematic alignment. |
 | [SCARA relay bench](http://localhost:8766/?scene=scara_relays) | Compare 3 N and 0.05 N per jaw. Inspect the lift, transfer and release in the simulated trajectory. |
-| [Studio apartment](http://localhost:8766/?scene=studio_apartment) | Choose **Night drawers**, set the direct effort and compare the joint travel to its target. This probe tests the fixture without a robot. |
+| [Studio apartment](http://localhost:8766/?scene=studio_apartment&task=night_drawers.drawer_0_0) | Track the moving drawer with a pan and tilt head. Switch to direct effort to test the drawer alone. |
+| [Espresso bar](http://localhost:8766/?scene=espresso_bar&task=half_glass_door.leaf) | Compare the powered roller and motor-off control. Inspect arm RGB, depth, instance IDs and contact force. |
 
-Each run starts from the original placement. Scrub the timeline, change
-playback speed or reopen a result in **Trial history**. The interface
-slows short joint motions for inspection. A trace download saves the
-outcome and displayed poses. History lives in the current tab until
-reload. Use the CLI collectors below for full recording and verification.
-Rooms with no runnable task open directly in the object inspector.
+Select **Run trial & record**. Each run starts at the original placement.
+Choose **Policy**, **Demo**, **Compare** or **VLA** above the same timeline.
+The stream selector isolates a camera, LiDAR scan or instrument readings.
+**Render HD** creates the presentation frames from saved motion on demand.
+Use **Copy link** to reopen the trial, mode and tick on this machine.
+**Trial history** survives reloads and server restarts. **Archives** opens
+previously collected datasets. See [recording and verification](docs/robot-sensors.md).
 
 Use `make run ARGS=--no-browser` on a headless host, `make foreground`
 for terminal logs and `make stop` to stop the background workspace.
@@ -184,7 +194,7 @@ reuses a compatible server or replaces an outdated one after checking
 the workspace, process ID and startup record.
 
 The base runtime needs RoboPhysics and NumPy. The workspace uses the
-`assets` extra. The optional Panda controller adds Numba and SciPy.
+`asset-camera` extra.
 To use an existing Python environment, set `PYTHON` to its interpreter
 with the desired packages installed.
 
@@ -1013,18 +1023,19 @@ collection and keep them unchanged on resume.
 
 ### Generate vision-language-action data
 
-Run `make vla` to collect paired front and wrist images, instructions,
-robot state and control targets from the same Panda attempts. Replay
-checks the source dynamics and each camera stream. The training reader
-excludes controls, failures and reserved commands and layouts. Packages
-use the built-in scene. With local LIBERO assets, choose
-[`VLA_TASK=mug` or `VLA_TASK=drawer`](docs/vla.md#use-the-same-cameras-on-mugs-and-drawers)
-to collect other tasks with the same arm, controls and camera mounts.
+Use **VLA ZIP** in any saved scene trial with robot commands and RGB.
+For a complete catalog run, use a new destination directory.
 
-Open [VLA recordings](http://localhost:8766/vla) in the running workspace
-to compare matched attempts at the same frame. See
-[VLA data and camera placement](docs/vla.md) for the split, the camera
-mounts, measured visibility and a Python example that reads action chunks.
+```sh
+make vla ARGS="--output runs/scene-vla"
+```
+
+This starts or reuses the workspace, records missing examples, checks the
+downloadable observations, commands and replay clocks, and writes a local
+index plus one ZIP per task. Use `ARGS="--scene robot_cafe"` to limit a run.
+The [recording guide](docs/robot-sensors.md) covers independent simulation
+verification and the distinction between tracking and actuation.
+[Legacy transfer collections](docs/vla.md) use a separate format.
 
 ### Collect matched Panda transfers
 

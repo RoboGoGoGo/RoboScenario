@@ -5,11 +5,12 @@ import json
 import os
 import re
 import webbrowser
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v12"
+API_REVISION = "roboscenario-workspace-v15"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -53,6 +54,29 @@ def make_server(port, workspace, server_instance=None, checkout=None):
     sensors = SensorReview(workspace, checkout)
     simulation = Lock()
 
+    @lru_cache(maxsize=1)
+    def scene_list():
+        from .workspace import catalog
+
+        rows = catalog()
+        for row in rows:
+            row["tasks"] += 1
+        return _encode(rows)
+
+    @lru_cache(maxsize=8)
+    def scene_detail(name):
+        from .scene_trials import describe
+
+        return _encode(describe(name))
+
+    @lru_cache(maxsize=1)
+    def trial_list(revision):
+        # Episodes are immutable and published by atomic rename. New and
+        # removed trials both change the parent directory timestamp.
+        from .workspace_runs import history
+
+        return _encode(history(workspace))
+
     class Handler(BaseHTTPRequestHandler):
         def _local_request(self, *, post=False):
             hosts = self.headers.get_all("Host", [])
@@ -73,7 +97,8 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 self.send_header("Content-Disposition", f'attachment; filename="{download}"')
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Frame-Options", "DENY")
+            frame = "SAMEORIGIN" if self.path in ("/sensors", "/vla") else "DENY"
+            self.send_header("X-Frame-Options", frame)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(body)
@@ -129,7 +154,10 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     from . import workspace_runs
 
                     if self.path == "/api/trials":
-                        return self._send(_encode(workspace_runs.history(workspace)))
+                        if sensors.episodes.is_symlink() or not sensors.episodes.is_dir():
+                            return self._send(b"[]")
+                        stat = sensors.episodes.stat()
+                        return self._send(trial_list((stat.st_ino, stat.st_mtime_ns)))
                     match = re.fullmatch(
                         r"/api/trials/([0-9a-f]{32})(?:/(capture|vla)\.zip)?", self.path
                     )
@@ -141,16 +169,9 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                         return self._send(payload, "application/zip", download=f"{kind}-{uid}.zip")
                     return self._send(_encode(workspace_runs.read(workspace, uid, sensors)))
                 if self.path == "/api/scenes":
-                    from .workspace import catalog
-
-                    rows = catalog()
-                    for row in rows:
-                        row["tasks"] += 1
-                    return self._send(_encode(rows))
+                    return self._send(scene_list())
                 if self.path.startswith("/api/scenes/"):
-                    from .scene_trials import describe
-
-                    return self._send(_encode(describe(self.path.removeprefix("/api/scenes/"))))
+                    return self._send(scene_detail(self.path.removeprefix("/api/scenes/")))
             except ModuleNotFoundError as exc:
                 if exc.name == "roboassets":
                     return self._missing_assets()

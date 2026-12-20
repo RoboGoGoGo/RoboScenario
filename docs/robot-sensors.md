@@ -1,16 +1,89 @@
 # Record synchronized robot and room sensors
 
-Start with an existing mobile or SCARA recording. The recorder replays
-all native actions and checks the source outcomes before sampling the
-sensors. It keeps failed attempts, including the short docking and weak
-grip controls. Always use a fresh output directory.
+## Run a scene and replay it
 
-## Watch a saved recording
+Run `make run`, open [the workspace](http://localhost:8766/) and pick any
+scene. Select a robot or fixture, task, controller and sensors. **Run trial &
+record** starts from the original placement and saves the result locally.
+Reopen a previous run through **Trial history** or **Copy link**. Choosing
+a task reopens its most recent recording, including failed attempts.
+Changing the settings under **Next recording** affects the next trial.
 
-Run `make run` and choose **Sensor replay** in the workspace header, or
-open [the local viewer](http://127.0.0.1:8766/sensors). The checkout scans
+| Replay mode | What the timeline shows |
+| --- | --- |
+| Policy | Synchronized observations at 5, 10 or 20 Hz. RGB-D cameras use 160 × 100 or 320 × 200. IDs show separate evaluation masks. |
+| Demo | Clean 1920 × 1080 RGB. Choose **Include 1080p demo** before recording or **Render HD** after it to use saved motion without another physics run. |
+| Compare | Each policy camera beside its presentation render at the identical simulation tick. |
+| VLA | An instruction, observation and the exact command sequence up to the next sample. The final observation has no next command. |
+
+Use the stream selector to isolate a camera, scan or telemetry panel. Scrub
+to position the 3D scene at the displayed sample. Dropping back from Demo
+selects the closest policy tick. Depth is in metres. The object ID view
+is for evaluation. Target pixel counts help distinguish an aiming success
+from an unobstructed image. A link can be too small even with zero aim error.
+
+### What the actions mean
+
+| Task | Control and limits |
+| --- | --- |
+| Inspect an object in any room | A prescribed 50 Hz pan and tilt trajectory with a camera and IMU. Choose a target and one of three mounts. Success means aiming within 2° of its center. |
+| Track a moving fixture link | A 50 Hz inspection robot tracks the selected link. A separate 500 Hz fixture probe applies 20 N or 20 N·m for 0.3 s. Camera success means final aiming error at most 5°. The fixture travel result is reported separately. Only the camera joint commands enter the action labels. |
+| Open a compatible swing door | A hinge-mounted arm drives a roller against the door at 500 Hz. The contact solve contains the operator and fixture. The rest of the room is static. Compare against the motor-off control. |
+| Drive a mobile robot | Kinematic wheel increments at 40 Hz. Check docking alignment, stopping short and holding position. The model does not test traction. |
+| Transfer a relay | Scripted 250 Hz SCARA control with contact. Compare grip strengths and inspect the wrist camera and jaw loads. |
+| Direct effort | An isolated joint diagnostic. It can record a room view and travel trace. It has no robot actions and does not offer VLA export. |
+
+### Download or verify a recording
+
+The default checkout workspace saves each completed run under
+`runs/workspace/episodes/<id>`. **Dataset ZIP** contains the scene specification
+in `source/manifest.json`, the sensors/2 manifest with calibrations, policy
+observations, separate evaluation labels, motion and the replay trace.
+After unpacking to a fresh directory, independently rerun the simulation
+and compare the arrays using the same renderer and package versions.
+
+```sh
+./roboscenario sensors verify unpacked/source unpacked
+```
+
+**VLA ZIP** requires RGB and robot commands. It contains a
+`roboscenario.vla-pairs/1` manifest, observation NPZs and command NPYs
+for half-open intervals `[tick, end_tick)`. Pair inputs exclude
+`previous_action`, evaluation labels and presentation renders. Keep failed
+trials for analysis and separate matched starts by `start_group` when
+splitting demonstrations. RoboPolicy can read an unpacked Dataset ZIP
+using `SensorRun(root / "source", root)` with `sensor_splits`. Keep
+different control and channel shapes in separate datasets.
+
+### Check all scenes locally
+
+```sh
+make vla ARGS="--output runs/scene-vla"
+./roboscenario check-workspace
+```
+
+The first command reuses passing recordings or creates missing ones, then
+writes a new directory with `index.json` and one VLA ZIP per task. Omit
+`--output` to keep exports available on demand in the workspace. Allow
+several minutes and multiple GB of disk space for a fresh run. For
+inspection the checker requires eight target pixels at the final sample.
+For link tracking it requires eight at every sample and can try other
+mounts and a higher resolution. Failed examples remain in history.
+The second command checks existing examples, demo alignment, sensor reads,
+ZIP integrity and every command interval without recording. Both accept
+`--scene` and `--port`. These catalog checks do not train a policy.
+
+For a browser check with Node, `playwright-core` and Chromium installed,
+run `CHROMIUM_PATH=/path/to/chromium node scripts/check_workspace_browser.cjs`.
+It opens every scene/task URL, scrubs the VLA and camera views, checks
+sensor selection and reloads the inspection trial in each scene.
+
+## Watch older recordings
+
+Choose **Archives** in the workspace or open
+[the recording browser](http://127.0.0.1:8766/sensors). The checkout scans
 `runs/<capture>` and `runs/<group>/<capture>`. With a custom workspace,
-save under `<workspace>/sensors/` instead. Press **Refresh** after capture.
+save CLI captures under `<workspace>/sensors/`. Press **Refresh** after capture.
 
 Choose a robot, recording and trial. Play or scrub to move all views to the
 same recorded tick. Each camera can switch between its available RGB and
@@ -31,10 +104,9 @@ an elevation or show all rings together. Point near a return to inspect
 its slant range, azimuth and elevation. Missing returns are omitted. The
 page also shows recorded joint, inertial, force and tactile readings.
 
-The task workspace's ordinary **Run trial** history contains poses.
-The sensor page reads saved observation arrays from `sensors capture`,
-including failed attempts, and checks each file against its manifest
-digest. Use `sensors verify` for an independent simulation replay.
+For the CLI workflow below, start with a mobile or SCARA recording.
+The recorder replays the native actions and checks source outcomes before
+sampling sensors. It keeps failed attempts. Use a fresh output directory.
 
 ## Discover sensors
 

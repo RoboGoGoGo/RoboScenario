@@ -89,6 +89,8 @@ def run(workspace, scene, task, control, record):
     spec = dict(scene=scene, task=task, control=control)
     if task == "inspection":
         spec.update(mount=record.get("mount", "left"), target=record.get("target"))
+    elif control == "follow":
+        spec.update(mount=record.get("mount", "front"))
     episode = recording(spec)
     s, row, actions, outcome = episode
     diagnostic = s.action == "fixture_effort"

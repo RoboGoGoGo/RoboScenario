@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const robot = $("robot"),
   recording = $("recording"),
-  trial = $("trial");
+  trial = $("trial") || { value: "0" };
 const seek = $("seek"),
   play = $("play"),
   speed = $("speed"),
@@ -32,7 +32,10 @@ let library,
 const cache = new Map();
 const track = $("track"),
   modes = document.querySelectorAll("[data-profile]");
-let profile, demo, deadline;
+let profile,
+  demo,
+  deadline,
+  labels = {};
 
 async function get(path) {
   if (offline) return path === "" ? offline.catalog : structuredClone(offline.frames[path]);
@@ -53,6 +56,7 @@ async function decode(frame) {
   await Promise.all(
     Object.values(frame.cameras).map(async (view) => {
       if (view.rgb) view.rgb = new Uint8Array(await bytes(view.rgb));
+      if (view.instance) view.instance = new Uint32Array(await bytes(view.instance));
       if (view.depth) view.depth = new Float32Array(await bytes(view.depth));
     }),
   );
@@ -95,7 +99,7 @@ function read(i) {
   return cache.get(path);
 }
 
-function panel(title, width, height) {
+function panel(title, width, height, stream) {
   const card = el("section", undefined, "sensor");
   const header = el("header"),
     canvas = el("canvas"),
@@ -108,6 +112,7 @@ function panel(title, width, height) {
   header.append(el("h2", title));
   footer.append(info, value);
   card.append(header, canvas, footer);
+  card.dataset.stream = stream;
   channels.append(card);
   return { header, canvas, info, value };
 }
@@ -118,6 +123,7 @@ function presentation(name) {
     (demo.external ? "External view" : label(name)) + " · Demo",
     width,
     height,
+    name,
   );
   const ctx = canvas.getContext("2d", { alpha: false });
   info.textContent = width + " × " + height + " · Studio RGB";
@@ -138,6 +144,7 @@ function camera(name) {
     label(name) + (profile === "compare" ? " · Policy" : " camera"),
     width,
     height,
+    name,
   );
   const ctx = canvas.getContext("2d"),
     image = ctx.createImageData(width, height);
@@ -147,6 +154,7 @@ function camera(name) {
   for (const [key, text] of [
     ["rgb", "RGB"],
     ["depth", "Depth"],
+    ["instance", "IDs"],
   ]) {
     if (!initial[key]) continue;
     const button = el("button", text);
@@ -161,15 +169,23 @@ function camera(name) {
   function inspect() {
     const view = current.cameras[name];
     if (pixel === undefined) {
-      value.textContent = view.depth ? "Point to inspect depth" : "Point to inspect RGB";
+      value.textContent =
+        mode === "instance"
+          ? "Evaluation · point to inspect"
+          : view.depth
+            ? "Point to inspect depth"
+            : "Point to inspect RGB";
       return;
     }
     const depth = view.depth?.[pixel];
-    const measurement = view.depth
-      ? Number.isFinite(depth)
-        ? depth.toFixed(3) + " m"
-        : "No return"
-      : "RGB " + view.rgb.slice(pixel * 3, pixel * 3 + 3).join(" ");
+    const measurement =
+      mode === "instance"
+        ? labels[view.instance[pixel]] || "ID " + view.instance[pixel]
+        : view.depth
+          ? Number.isFinite(depth)
+            ? depth.toFixed(3) + " m"
+            : "No return"
+          : "RGB " + view.rgb.slice(pixel * 3, pixel * 3 + 3).join(" ");
     value.textContent = (pixel % width) + ", " + Math.floor(pixel / width) + " px · " + measurement;
   }
   canvas.onpointermove = canvas.onpointerdown = (event) => {
@@ -195,6 +211,12 @@ function camera(name) {
         rgba[j] = view.rgb[i * 3];
         rgba[j + 1] = view.rgb[i * 3 + 1];
         rgba[j + 2] = view.rgb[i * 3 + 2];
+      } else if (mode === "instance") {
+        const id = view.instance[i];
+        const color = Math.imul(id, 0x9e3779b1);
+        rgba[j + 1] = (color >>> 8) & 255;
+        rgba[j + 2] = color & 255;
+        rgba[j] = (color >>> 16) & 255;
       } else {
         const d = view.depth[i],
           a = 1 / (1 + d);
@@ -217,6 +239,7 @@ function lidar(name) {
     label(name).replace(/Lidar/g, "LiDAR") + (name.endsWith("lidar") ? " scan" : " · LiDAR"),
     800,
     500,
+    name,
   );
   const ctx = canvas.getContext("2d");
   const ring = el("select");
@@ -329,6 +352,7 @@ function signals() {
   const card = el("section", undefined, "sensor vectors"),
     head = el("header"),
     list = el("dl");
+  card.dataset.stream = "@readings";
   head.append(el("h2", "Instrument and joint readings"));
   card.append(head, list);
   channels.append(card);
@@ -379,6 +403,27 @@ function setup() {
   if (scans.length) draws.push(lidar(scans.shift()));
   draws.push(...views.map(camera), ...scans.map(lidar));
   if (!signalsFirst && Object.keys(current.signals).length) draws.push(signals());
+  const picker = $("stream");
+  if (picker) {
+    const keys = [...new Set(Array.from(channels.children, (c) => c.dataset.stream))];
+    const last = picker.value;
+    picker.replaceChildren(new Option("All streams (" + keys.length + ")", ""));
+    for (const key of keys)
+      picker.add(
+        new Option(
+          key === "@readings" ? "Joint & sensor readings" : label(key).replace(/Lidar/g, "LiDAR"),
+          key,
+        ),
+      );
+    picker.hidden = keys.length < 2;
+    picker.value = keys.includes(last) ? last : "";
+    picker.onchange = () => {
+      for (const card of channels.children)
+        card.hidden = !!picker.value && card.dataset.stream !== picker.value;
+      $("streams").scrollTop = 0;
+    };
+    picker.onchange();
+  }
 }
 
 function pause() {
@@ -502,7 +547,7 @@ function switchProfile(mode, seconds = 0, keepSpeed = false) {
 
 for (const button of modes)
   button.onclick = () => switchProfile(button.dataset.profile, attempt.times[position], true);
-track.onchange = () => switchProfile(profile, attempt.times[position], true);
+if (track) track.onchange = () => switchProfile(profile, attempt.times[position], true);
 
 function chooseRecording(index) {
   source = library.find((r) => r.id === recording.value);
@@ -567,35 +612,74 @@ async function load() {
   }
 }
 
-play.onclick = () => {
-  if (playing) return pause();
-  playing = true;
-  play.textContent = "Pause";
-  if (channels.getAttribute("aria-busy") === "true") return;
-  if (position === attempt.times.length - 1) show(0);
-  else schedule();
-};
-$("previous").onclick = () => {
-  pause();
-  show(Math.max(0, position - 1));
-};
-$("next").onclick = () => {
-  pause();
-  show(Math.min(attempt.times.length - 1, position + 1));
-};
-speed.onchange = () => {
-  if (playing && channels.getAttribute("aria-busy") !== "true") {
-    clearTimeout(timer);
-    schedule();
+// Workspace and archive use the same decoder, pixel inspector, lidar and telemetry.
+export function bindReplay(data, mode) {
+  ++revision;
+  cache.clear();
+  channels.replaceChildren();
+  draws = null;
+  if (!data) return [];
+  source = data.sensors;
+  profile = mode;
+  labels = data.labels;
+  attempt = source.trials[0];
+  demo = attempt.demos?.[0];
+  channels.dataset.profile = mode;
+  if (mode === "demo") attempt = { ...attempt, times: demo.times };
+  return attempt.times;
+}
+export async function displayFrame(index) {
+  const id = ++revision;
+  channels.setAttribute("aria-busy", "true");
+  try {
+    const frame = await read(index);
+    if (id !== revision) return false;
+    current = frame;
+    position = index;
+    if (!draws) setup();
+    draws.forEach((draw) => draw());
+    for (let j = index + 1; j < Math.min(index + 3, attempt.times.length); j++) read(j).catch(() => {});
+    return true;
+  } catch (error) {
+    if (id !== revision) return false;
+    channels.replaceChildren(el("p", "Frame unavailable. Check the recording files."));
+    draws = null;
+    throw error;
+  } finally {
+    if (id === revision) channels.setAttribute("aria-busy", "false");
   }
-};
-seek.oninput = () => {
-  pause();
-  show(Number(seek.value));
-};
-robot.onchange = () => chooseRobot();
-recording.onchange = () => chooseRecording();
-trial.onchange = openTrial;
-$("refresh").onclick = load;
-window.onhashchange = load;
-load();
+}
+if ($("recording")) {
+  play.onclick = () => {
+    if (playing) return pause();
+    playing = true;
+    play.textContent = "Pause";
+    if (channels.getAttribute("aria-busy") === "true") return;
+    if (position === attempt.times.length - 1) show(0);
+    else schedule();
+  };
+  $("previous").onclick = () => {
+    pause();
+    show(Math.max(0, position - 1));
+  };
+  $("next").onclick = () => {
+    pause();
+    show(Math.min(attempt.times.length - 1, position + 1));
+  };
+  speed.onchange = () => {
+    if (playing && channels.getAttribute("aria-busy") !== "true") {
+      clearTimeout(timer);
+      schedule();
+    }
+  };
+  seek.oninput = () => {
+    pause();
+    show(Number(seek.value));
+  };
+  robot.onchange = () => chooseRobot();
+  recording.onchange = () => chooseRecording();
+  trial.onchange = openTrial;
+  $("refresh").onclick = load;
+  window.onhashchange = load;
+  load();
+}

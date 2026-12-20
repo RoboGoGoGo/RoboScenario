@@ -115,7 +115,7 @@ def main(argv=None):
                     "url": app_url(args.port),
                     "scene": initial["id"],
                     "scenes": len(scenes),
-                    "tasks": sum(scene["tasks"] for scene in scenes),
+                    "tasks": sum(scene["tasks"] + 1 for scene in scenes),
                 }
             elif args.background or args.stop:
                 from .server_control import start_background, stop_background

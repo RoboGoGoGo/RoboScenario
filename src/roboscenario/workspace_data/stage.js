@@ -453,7 +453,7 @@ export class Stage {
       const m=p.pose;
       const diff=sub(t.handle_m,translation(m));
       const local=[0,1,2].map(i=>dot([m[i],m[4+i],m[8+i]],diff));
-      label("Joint",cam.project(point(link.pose,local)));
+      label(t.station==="operator"?"Door":"Joint",cam.project(point(link.pose,local)));
     } else if(t.item){
       const a=cam.project(top),b=cam.project(t.target_m);
       targetMark(cam,t.target_m,.015);

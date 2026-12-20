@@ -77,6 +77,12 @@ def describe(name):
                 base, rig = _operator(p, j)
                 t["operator"] = workspace._instance(base, rig)
                 t["sensors"] = _sensors(base)
+            else:
+                t["tracking"] = {}
+                for mount in ("front", "side", "above"):
+                    base, rig, _ = _tracking_mount(p, j, mount)
+                    t["tracking"][mount] = workspace._instance(base, rig)
+                t["sensors"] = _sensors(base)
     mounts = {}
     for name in MOUNTS:
         base, rig = _survey(room, name)
@@ -180,6 +186,79 @@ def _inspection(room, control, mount, target):
     )
 
 
+def _tracking_mount(p, j, mount):
+    """Position a local inspection head relative to the reset link, facing the fixture."""
+    parts = [part for part in p.asset.parts if part.link == j.name and part.visible]
+    centers = np.array([part.center for part in parts])
+    radii = np.array([part.half for part in parts])
+    low, high = (centers - radii).min(axis=0), (centers + radii).max(axis=0)
+    anchor = (low + high) / 2
+    offset = {"front": (0, -1, 0.55), "side": (1, -0.4, 0.55), "above": (0, -0.4, 1)}
+    if mount not in offset:
+        raise ValueError("Unknown tracking mount")
+    distance = max(
+        0.55, 1.25 * np.linalg.norm(high - low), j.travel * 2.4 if j.pivot is None else 0
+    )
+    origin = anchor + distance * np.array(offset[mount])
+    delta = p.root[:3, :3] @ (anchor - origin)
+    robot = inspection_head()
+    base = ra.Place(
+        "inspector",
+        robot.asset,
+        (p.root @ np.r_[origin, 1])[:3],
+        float(np.arctan2(delta[1], delta[0])),
+    )
+    return base, robot, np.r_[anchor, 1]
+
+
+def _follow(room, p, j, task, mount):
+    """Track a separately driven fixture. Only the head positions are imitation targets."""
+    base, rig, anchor = _tracking_mount(p, j, mount)
+    probe = replace(room, places=(p,)).probe(task.component, effort=20, record=True)
+    s = Articulated(
+        replace(room, places=(*room.places, base)),
+        base,
+        rig,
+        [task.component],
+        50,
+        "joint_position",
+    )
+    s.component = p, j
+    # Sample the 500 Hz fixture simulation at the head's control ticks.
+    stride = round(1 / (s.hz * probe["dt_s"]))
+    if not np.isclose(stride * s.hz * probe["dt_s"], 1) or probe["steps"] % stride:
+        raise ValueError("Incompatible fixture step")
+    s.travel = probe.pop("q")[::stride]
+    local = np.linalg.inv(base.root) @ p.root
+    x, y, z = np.array([(local @ j.transform(q) @ anchor)[:3] for q in s.travel]).T
+    desired = np.stack([np.arctan2(y, x), np.arctan2(-z, np.hypot(x, y))], axis=1)
+    s.q = np.empty_like(desired)
+    s.q[0] = desired[0] - [0.14, 0.09]
+    for i, goal in enumerate(desired[:-1]):
+        step = np.clip(goal - s.q[i], -2 / s.hz, 2 / s.hz)
+        s.q[i + 1] = np.clip(s.q[i] + step, [-3.14, -0.2], [3.14, 1.58])
+    s.v = np.diff(s.q, axis=0, prepend=s.q[:1]) * s.hz
+    pan, tilt = s.q.T
+    axis = np.stack([np.cos(tilt) * np.cos(pan), np.cos(tilt) * np.sin(pan), -np.sin(tilt)])
+    direction = np.stack([x, y, z])
+    error = np.rad2deg(
+        np.arccos(
+            np.clip((axis * direction).sum(axis=0) / np.linalg.norm(direction, axis=0), -1, 1)
+        )
+    )
+    return (
+        s,
+        f"Track the {j.name.replace('_', ' ')} on the {p.name.replace('_', ' ')} with the camera.",
+        s.q[1:],
+        dict(
+            method="fixture_tracking",
+            angle_error_deg=float(error[-1]),
+            passed=bool(error[-1] <= 5),
+            fixture=probe,
+        ),
+    )
+
+
 def _push(room, p, j, task, control):
     if not _door(p, j) or control not in ("push", "off"):
         raise ValueError("Incompatible operator or command")
@@ -265,6 +344,8 @@ def execute(scene, task, control, mount=None, target=None):
     name, link = task.split(".")
     p = next(p for p in room.places if p.name == name)
     j = next(j for j in p.asset.joints if j.name == link)
+    if control == "follow" and not _door(p, j):
+        return _follow(room, p, j, spec, mount or "front")
     if isinstance(control, str):
         return _push(room, p, j, spec, control)
     result, _, _, dt = workspace._probe(replace(room, places=(p,)), task, control)

@@ -2,6 +2,17 @@
 # One checkout command: isolated setup, then open the local workspace.
 set -euo pipefail
 scenario_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# A sibling RoboGraphics checkout can supply the Vulkan loader on headless Linux.
+graphics_build="$scenario_root/../robographics/.build"
+loader="$graphics_build/driver/usr/lib/x86_64-linux-gnu"
+if [[ -f "$loader/libvulkan.so.1" ]]; then
+  export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$loader"
+fi
+if ! command -v cargo >/dev/null && [[ -x "$graphics_build/cargo/bin/cargo" ]]; then
+  export CARGO_HOME="${CARGO_HOME:-$graphics_build/cargo}"
+  export RUSTUP_HOME="${RUSTUP_HOME:-$graphics_build/rustup}"
+  export PATH="$CARGO_HOME/bin:$PATH"
+fi
 # Explicit interpreters use their installed dependencies. Start directly
 # from this checkout so a stale editable install cannot shadow its CLI.
 export PYTHONPATH="$scenario_root/src${PYTHONPATH:+:$PYTHONPATH}"

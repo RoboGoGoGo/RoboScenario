@@ -206,7 +206,9 @@ class Rig:
             labels[name + "_instance"] = f.instance
             pixels = {}
             for obj in self.source.focus:
-                keys = [v for k, v in self.view.labels.items() if k.startswith(obj + ".")]
+                keys = [
+                    v for k, v in self.view.labels.items() if k == obj or k.startswith(obj + ".")
+                ]
                 pixels[obj] = int(np.isin(f.instance, keys).sum())
             meta[name]["visible_pixels"] = pixels
 

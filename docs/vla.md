@@ -1,6 +1,9 @@
 # Record Panda vision, language and action together
 
-Use `make vla` in a RoboScenario checkout, or `make roboscenario/vla`
+For the current scene workspace, see [recording and replay](robot-sensors.md).
+This document covers the legacy transfer format.
+
+Use `make vla VLA_TASK=package` in a RoboScenario checkout, or `make roboscenario/vla VLA_TASK=package`
 from the parent repository. This CPU example runs separate instructions
 from the same physical start, replays each attempt and records two
 calibrated views. It needs the Panda extra. The checkout launcher prepares
@@ -200,7 +203,7 @@ For a balanced example, swap package order and target sides independently
 over four layouts per split. From a RoboScenario checkout run
 
 ```sh
-make vla VLA_WORKERS=4 ARGS="--seed 9400 --train 4 --development 4 --test 4"
+make vla VLA_TASK=package VLA_WORKERS=4 ARGS="--seed 9400 --train 4 --development 4 --test 4"
 ```
 
 The command prints two new directories. The source lives in
@@ -501,7 +504,7 @@ includes the policy run. **Path** downloads that controller's commands.
 
 ## Try another placement
 
-Use `make vla VLA_RIG=/absolute/path/to/views.json` for a fresh collection.
+Use `make vla VLA_TASK=package VLA_RIG=/absolute/path/to/views.json` for a fresh collection.
 Pass `--rig views.json` to `./roboscenario vla export` to render different
 cameras from the same recorded states. The file is an ordered list.
 This example keeps the wrist and moves the external camera to one side.
