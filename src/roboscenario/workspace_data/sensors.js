@@ -30,6 +30,9 @@ let library,
   timer,
   revision = 0;
 const cache = new Map();
+const track = $("track"),
+  modes = document.querySelectorAll("[data-profile]");
+let profile, demo, deadline;
 
 async function get(path) {
   if (offline) return path === "" ? offline.catalog : structuredClone(offline.frames[path]);
@@ -39,7 +42,9 @@ async function get(path) {
 }
 
 async function bytes(string) {
-  const raw = Uint8Array.from(atob(string), (c) => c.charCodeAt(0));
+  const data = atob(string),
+    raw = new Uint8Array(data.length);
+  for (let i = 0; i < data.length; i++) raw[i] = data.charCodeAt(i);
   const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"));
   return new Response(stream).arrayBuffer();
 }
@@ -54,10 +59,33 @@ async function decode(frame) {
   return frame;
 }
 
+async function studio(i) {
+  const { id, views, width, height } = demo;
+  const base = "/api/sensors/" + id + "/" + trial.value + "/" + i + "/";
+  const pairs = await Promise.all(
+    views.map(async (name, n) => {
+      const response = await fetch(base + n + ".png");
+      if (!response.ok) throw Error("Demo image unavailable");
+      const bitmap = await createImageBitmap(await response.blob());
+      if (bitmap.width !== width || bitmap.height !== height) throw Error("Demo dimensions changed");
+      return [name, bitmap];
+    }),
+  );
+  return Object.fromEntries(pairs);
+}
+
+async function loadFrame(path, i) {
+  const [frame, images] = await Promise.all([
+    profile === "demo" ? { cameras: {}, signals: {}, scans: {} } : get(path).then(decode),
+    profile === "policy" ? {} : studio(profile === "compare" ? demo.matched[i] : i),
+  ]);
+  return { ...frame, images };
+}
+
 function read(i) {
   const path = "/" + source.id + "/" + trial.value + "/" + i;
   if (!cache.has(path)) {
-    const promise = get(path).then(decode);
+    const promise = loadFrame(path, i);
     cache.set(path, promise);
     promise.catch(() => {
       if (cache.get(path) === promise) cache.delete(path);
@@ -84,10 +112,29 @@ function panel(title, width, height) {
   return { header, canvas, info, value };
 }
 
+function presentation(name) {
+  const { width, height } = current.images[name];
+  const { canvas, header, info, value } = panel(label(name) + " · Demo", width, height);
+  const ctx = canvas.getContext("2d", { alpha: false });
+  info.textContent = width + " × " + height + " · Studio RGB";
+  canvas.classList.add("studio");
+  const expand = el("button", "Full screen");
+  expand.onclick = () => canvas.requestFullscreen();
+  if (document.fullscreenEnabled) header.append(expand);
+  return () => {
+    ctx.drawImage(current.images[name], 0, 0);
+    value.textContent = attempt.times[position].toFixed(3) + " s";
+  };
+}
+
 function camera(name) {
   const initial = current.cameras[name],
     { width, height } = initial;
-  const { header, canvas, info, value } = panel(label(name) + " camera", width, height);
+  const { header, canvas, info, value } = panel(
+    label(name) + (profile === "compare" ? " · Policy" : " camera"),
+    width,
+    height,
+  );
   const ctx = canvas.getContext("2d"),
     image = ctx.createImageData(width, height);
   const modes = el("div", undefined, "modes");
@@ -314,6 +361,11 @@ function setup() {
     (a, b) => Number(a.includes("__")) - Number(b.includes("__")),
   );
   draws = [];
+  for (const name of Object.keys(current.images)) {
+    const n = views.indexOf(name);
+    if (n !== -1) draws.push(camera(views.splice(n, 1)[0]));
+    draws.push(presentation(name));
+  }
   if (views.length) draws.push(camera(views.shift()));
   if (scans.length) draws.push(lidar(scans.shift()));
   draws.push(...views.map(camera), ...scans.map(lidar));
@@ -322,6 +374,7 @@ function setup() {
 
 function pause() {
   playing = false;
+  deadline = 0;
   clearTimeout(timer);
   play.textContent = "Play";
 }
@@ -330,7 +383,9 @@ function schedule() {
   if (!playing) return;
   if (position === attempt.times.length - 1) return pause();
   const duration = attempt.times[position + 1] - attempt.times[position];
-  timer = setTimeout(() => show(position + 1), (1000 * duration) / Number(speed.value));
+  const now = performance.now();
+  deadline = Math.max(deadline || now, now - 100) + (1000 * duration) / Number(speed.value);
+  timer = setTimeout(() => show(position + 1), Math.max(0, deadline - now));
 }
 
 async function show(index) {
@@ -349,7 +404,8 @@ async function show(index) {
     $("next").disabled = index === attempt.times.length - 1;
     $("stamp").textContent =
       attempt.times[index].toFixed(3) + " s  ·  " + (index + 1) + " / " + attempt.times.length;
-    if (index + 1 < attempt.times.length) read(index + 1).catch(() => {});
+    for (let j = index + 1; j < Math.min(index + (playing ? 4 : 2), attempt.times.length); j++)
+      read(j).catch(() => {});
     schedule();
   } catch {
     if (id !== revision) return;
@@ -366,12 +422,41 @@ async function show(index) {
 }
 
 function openTrial() {
+  const tracks = source.trials[Number(trial.value)].demos || [];
+  const query = new URLSearchParams(location.search);
+  track.replaceChildren();
+  for (const d of tracks) track.add(new Option(d.name + " · " + d.width + " × " + d.height, d.name));
+  if (tracks.some((d) => d.name === query.get("demo"))) track.value = query.get("demo");
+  const wanted = query.get("mode");
+  switchProfile(tracks.length && ["demo", "compare"].includes(wanted) ? wanted : "policy");
+}
+
+function switchProfile(mode, seconds = 0, keepSpeed = false) {
   pause();
   cache.clear();
   draws = null;
   channels.replaceChildren();
   attempt = source.trials[Number(trial.value)];
-  position = 0;
+  profile = mode;
+  demo = attempt.demos?.find((d) => d.name === track.value);
+  for (const button of modes) {
+    button.disabled = !demo && button.dataset.profile !== "policy";
+    button.setAttribute("aria-pressed", button.dataset.profile === mode);
+  }
+  track.hidden = mode === "policy" || attempt.demos?.length < 2;
+  channels.dataset.profile = mode;
+  if (mode === "demo") attempt = { ...attempt, times: demo.times };
+  $("profile-note").textContent = !demo
+    ? "Recorded sensors only · No demo render saved"
+    : {
+        policy: "Recorded policy inputs",
+        demo: "Studio RGB · Saved motion",
+        compare: "Same simulation tick · Policy and studio RGB",
+      }[mode];
+  position = attempt.times.reduce(
+    (best, t, i) => (Math.abs(t - seconds) < Math.abs(attempt.times[best] - seconds) ? i : best),
+    0,
+  );
   $("error").hidden = true;
   $("goal").textContent = attempt.instruction;
   $("result").classList.toggle("failed", !attempt.passed);
@@ -379,9 +464,9 @@ function openTrial() {
     ? "Passed"
     : "Failed" + (attempt.failure ? " · " + label(attempt.failure) : "");
   seek.max = attempt.times.length - 1;
-  speed.value = attempt.times.at(-1) < 0.5 ? ".05" : "1";
+  if (!keepSpeed) speed.value = attempt.times.at(-1) < 0.5 ? ".05" : "1";
   $("footnote").textContent =
-    "Recorded observations · " +
+    "Recording · " +
     source.name +
     " · Trial " +
     String(trial.value).padStart(3, "0") +
@@ -393,10 +478,20 @@ function openTrial() {
     history.replaceState(
       null,
       "",
-      "#" + source.name.split("/").map(encodeURIComponent).join("/") + "/" + trial.value,
+      "?mode=" +
+        mode +
+        (demo ? "&demo=" + encodeURIComponent(demo.name) : "") +
+        "#" +
+        source.name.split("/").map(encodeURIComponent).join("/") +
+        "/" +
+        trial.value,
     );
-  show(0);
+  show(position);
 }
+
+for (const button of modes)
+  button.onclick = () => switchProfile(button.dataset.profile, attempt.times[position], true);
+track.onchange = () => switchProfile(profile, attempt.times[position], true);
 
 function chooseRecording(index) {
   source = library.find((r) => r.id === recording.value);
@@ -443,7 +538,9 @@ async function load() {
       selected =
         wrist.sort(
           (a, b) =>
-            b.trials[0].sensors.length - a.trials[0].sensors.length || b.name.localeCompare(a.name),
+            Number(!!b.trials[0].demos) - Number(!!a.trials[0].demos) ||
+            b.trials[0].sensors.length - a.trials[0].sensors.length ||
+            b.name.localeCompare(a.name),
         )[0] || library[0];
       index = 0;
     }

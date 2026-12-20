@@ -67,7 +67,83 @@ def _recording(root, folder):
         )
         references.append((entries, trial["mounts"]))
     if rows:
-        return dict(id=key, name=name, trials=rows), references
+        demos = {}
+        for track in sorted(_directories(folder / "demo")):
+            try:
+                demo_id, items = _demo(track, key, sha256(raw).hexdigest(), doc)
+            except _ERRORS:
+                continue
+            demos[demo_id] = (track, items)
+            for i, (info, _) in items.items():
+                rows[i].setdefault("demos", []).append(info)
+        return dict(id=key, name=name, trials=rows), references, demos
+
+
+def _demo(track, key, digest, doc):
+    path = track / "manifest.json"
+    if path.is_symlink() or path.stat().st_size > 64 << 20:
+        raise ValueError("Invalid demo manifest")
+    raw = path.read_bytes()
+    data = json.loads(raw)
+    if (
+        not isinstance(data, dict)
+        or data["format"] != "roboscenario.demo/1"
+        or data["capture_sha256"] != digest
+    ):
+        raise ValueError("Unmatched demo")
+    token = sha256(key.encode() + track.name.encode() + raw).hexdigest()
+    items = {}
+    if not isinstance(data["trials"], dict):
+        raise ValueError("Invalid demo trials")
+    for index, recording in data["trials"].items():
+        i = int(index)
+        if i < 0 or str(i) != index:
+            raise ValueError("Invalid demo index")
+        trial = doc["trials"][i]
+        policy = trial["frames"]
+        hz = trial["control_hz"]
+        cameras = recording["cameras"]
+        if (
+            not isinstance(cameras, dict)
+            or not cameras
+            or not all("calibration" in policy[0]["sensors"][k] for k in cameras)
+        ):
+            raise ValueError("Unknown demo view")
+        first = next(iter(cameras.values()))
+        w, h = first["width"], first["height"]
+        if any(type(n) is not int or not 1 <= n <= 4096 for n in (w, h)) or any(
+            (c["width"], c["height"]) != (w, h) for c in cameras.values()
+        ):
+            raise ValueError("Invalid demo resolution")
+        positions = {}
+        refs = []
+        for frame in recording["frames"]:
+            tick, hashes = frame["tick"], frame["sha256"]
+            if (
+                type(tick) is not int
+                or tick < 0
+                or tick > policy[-1]["tick"]
+                or (refs and tick <= refs[-1][0])
+                or not isinstance(hashes, list)
+                or len(hashes) != len(cameras)
+                or any(not re.fullmatch("[0-9a-f]{64}", v) for v in hashes)
+            ):
+                raise ValueError("Invalid demo frame")
+            positions[tick] = len(refs)
+            refs.append((tick, hashes))
+        if type(hz) is not int or hz <= 0 or any(f["tick"] / hz != f["time_s"] for f in policy):
+            raise ValueError("Inconsistent clock")
+        info = dict(
+            id=token,
+            name=track.name,
+            views=list(cameras),
+            width=w,
+            height=h,
+            times=[t / hz for t in positions],
+            matched=[positions[f["tick"]] for f in policy],
+        )
+        items[i] = (info, refs)
+    return token, items
 
 
 def _pixels(data):
@@ -132,11 +208,12 @@ class SensorReview:
         if checkout is not None and workspace == Path(checkout).resolve() / "runs/workspace":
             self.root = workspace.parent
         self._index = {}
+        self._demos = {}
         self._lock = Lock()
 
     def catalog(self):
         with self._lock:
-            index, items = {}, []
+            index, items, demos = {}, [], {}
             for parent in _directories(self.root):
                 for folder in (parent, *_directories(parent)):
                     try:
@@ -144,10 +221,12 @@ class SensorReview:
                     except _ERRORS:
                         continue
                     if record:
-                        summary, refs = record
+                        summary, refs, tracks = record
+                        demos.update(tracks)
                         index[summary["id"]] = (folder, refs)
                         items.append(summary)
             self._index = index
+            self._demos = demos
         return sorted(items, key=lambda item: item["name"])
 
     def frame(self, key, trial, index):
@@ -167,6 +246,25 @@ class SensorReview:
     def request(self, path):
         if path == "/api/sensors":
             return self.catalog()
+        image = re.fullmatch(
+            r"/api/sensors/([a-f0-9]{64})/(\d{1,9})/(\d{1,9})/(\d{1,9})\.png", path
+        )
+        if image:
+            token, trial, index, view = image.groups()
+            try:
+                folder, items = self._demos[token]
+                _, refs = items[int(trial)]
+                tick, hashes = refs[int(index)]
+                digest = hashes[int(view)]
+                png = folder / f"{int(trial):03}" / f"{tick:06}-{int(view)}.png"
+                if png.resolve() != png or not png.is_file() or png.stat().st_size > 64 << 20:
+                    raise ValueError("Invalid image location")
+                raw = png.read_bytes()
+                if sha256(raw).hexdigest() != digest or not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+                    raise ValueError("Changed image")
+                return raw
+            except _ERRORS as exc:
+                raise ValueError("Demo image unavailable") from exc
         match = re.fullmatch(r"/api/sensors/([a-f0-9]{64})/([0-9]{1,9})/([0-9]{1,9})", path)
         if match:
             key, trial, index = match.groups()

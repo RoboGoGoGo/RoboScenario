@@ -17,6 +17,15 @@ same recorded tick. Each camera can switch between its available RGB and
 depth channels. Point at a pixel to read axial depth in metres. Brighter
 depth pixels are closer and black denotes a missing return.
 
+Use **Policy** to inspect the recorded sensor channels, including any
+configured noise. **Demo** plays the clean RGB renders and offers a
+full-screen button per camera. **Compare** pairs each rendered camera
+with its recorded counterpart at the identical control tick. LiDAR and
+telemetry remain available in Policy and Compare. Switching from Demo
+to a lower sampling rate selects the nearest policy frame. When several
+renders exist, choose one by name and resolution. The URL preserves the
+recording, trial, mode and render selection.
+
 LiDAR plots range against azimuth with sensor +X up and +Y left. Choose
 an elevation or show all rings together. Point near a return to inspect
 its slant range, azimuth and elevation. Missing returns are omitted. The

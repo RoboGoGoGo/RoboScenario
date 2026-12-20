@@ -134,7 +134,7 @@ body {
   justify-self: center;
 }
 #channels[aria-busy="true"] {
-  opacity: 0.55;
+  cursor: progress;
 }
 .sensor {
   border: 1px solid #dbe4e8;
@@ -281,4 +281,53 @@ body {
 }
 #transport #speed {
   width: 76px;
+}
+.profiles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+  color: #526372;
+  font-size: 13px;
+}
+.profiles .modes {
+  display: flex;
+  border-radius: 9px;
+  background: #e2ebef;
+  padding: 4px;
+}
+.profiles button {
+  border-radius: 6px;
+  padding: 7px 16px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.profiles button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#track {
+  max-width: 100%;
+}
+.sensor .studio {
+  cursor: default;
+  aspect-ratio: 16/9;
+}
+.sensor .studio:fullscreen {
+  object-fit: contain;
+  background: #000;
+}
+.sensor header > button {
+  color: #006c63;
+  padding: 6px 10px;
+  background: #edf6f6;
+  border-radius: 6px;
+  font-size: 12px;
+}
+#channels[data-profile="compare"] canvas.studio {
+  aspect-ratio: 1.6;
+}
+#channels[data-profile="demo"] > :only-child {
+  max-width: 1200px;
 }

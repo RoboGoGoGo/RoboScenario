@@ -32,6 +32,15 @@
         <label>Trial<select id="trial"></select></label>
       </div>
       <div class="headline"><h1 id="goal"></h1><span id="result"></span></div>
+      <div class="profiles">
+        <div class="modes" role="group" aria-label="Replay mode">
+          <button data-profile="policy">Policy</button>
+          <button data-profile="demo">Demo</button>
+          <button data-profile="compare">Compare</button>
+        </div>
+        <select id="track" aria-label="Demo render"></select>
+        <span id="profile-note"></span>
+      </div>
       <div id="transport" role="group" aria-label="Sensor playback">
         <button id="play">Play</button>
         <button id="previous" aria-label="Previous frame" title="Previous frame">‹</button>

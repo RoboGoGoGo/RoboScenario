@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v9"
+API_REVISION = "roboscenario-workspace-v10"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -64,7 +64,9 @@ def make_server(port, workspace, server_instance=None, checkout=None):
 
         def _send(self, body, mime="application/json", status=200):
             self.send_response(status)
-            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header(
+                "Content-Type", mime if mime == "image/png" else mime + "; charset=utf-8"
+            )
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Frame-Options", "DENY")
@@ -96,7 +98,10 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 return self.end_headers()
             if self.path == "/api/sensors" or self.path.startswith("/api/sensors/"):
                 try:
-                    body = _encode(sensors.request(self.path))
+                    result = sensors.request(self.path)
+                    if isinstance(result, bytes):
+                        return self._send(result, "image/png")
+                    body = _encode(result)
                 except (OSError, TypeError, ValueError):
                     return self._error(
                         404, "Sensor frame unavailable. Refresh the list or verify the recording."

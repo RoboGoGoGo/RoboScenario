@@ -6,6 +6,7 @@ import pytest
 from roboscenario import sensor_capture
 from roboscenario.mobile_trials import collect
 from roboscenario.sensor_demo import render
+from roboscenario.sensor_review import SensorReview
 
 
 def test_demo_from_trajectory(tmp_path, monkeypatch):
@@ -66,6 +67,26 @@ def test_demo_from_trajectory(tmp_path, monkeypatch):
     for n, frame in enumerate(trial["frames"]):
         np.testing.assert_array_equal(policy[n], demo[ticks.index(frame["tick"])])
     assert not np.array_equal(demo[0], demo[-1])
+    review = SensorReview(tmp_path)
+    (entry,) = review.catalog()
+    (track,) = entry["trials"][0]["demos"]
+    assert track["matched"] == [0, 2, 4, 5]
+    assert "demos" not in entry["trials"][1]
+    path = f"/api/sensors/{track['id']}/0/3/0.png"
+    image = dest / "demo/studio/000/000003-0.png"
+    assert review.request(path) == image.read_bytes()
+    image.write_bytes(b"bad")
+    with pytest.raises(ValueError, match="unavailable"):
+        review.request(path)
+    header = dest / "demo/studio/manifest.json"
+    for bad in (
+        {"capture_sha256": "0" * 64},
+        {"trials": {"0": dict(doc["trials"]["0"], frames=[])}},
+    ):
+        header.write_text(json.dumps({**doc, **bad}))
+        assert "demos" not in review.catalog()[0]["trials"][0]
+        with pytest.raises(ValueError):
+            review.request(path)
     with pytest.raises(ValueError, match="fresh"):
         render(dest)
     (dest / "trajectory/000.npz").write_bytes(b"changed")
