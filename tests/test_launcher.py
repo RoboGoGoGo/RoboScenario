@@ -176,12 +176,35 @@ def test_managed_environment_refreshes_once_per_pin_change(tmp_path, monkeypatch
     installs = []
 
     def install(command, **options):
-        installs.append(command)
+        if command[2] == "venv":
+            new = Path(command[-1]) / "bin/python"
+            new.parent.mkdir(parents=True)
+            new.touch()
+        else:
+            installs.append(command)
         return SimpleNamespace(returncode=0)
 
     monkeypatch.setattr(subprocess, "run", install)
-    for revision in ("a", "a", "b", "b"):
+    selected = []
+    for revision in ("a", "a", "b", "b", "a"):
         project.write_text(f'assets = ["roboassets @ git+https://example.org/assets@{revision}"]')
-        assert interpreter(tmp_path, "room") == str(python)
+        selected.append(interpreter(tmp_path, "room"))
+    assert selected[0] == selected[1] == selected[4] == str(python)
+    assert selected[2] == selected[3] != str(python)
     assert len(installs) == 2
     assert all("--force-reinstall" in cmd and cmd[-1].endswith("[assets]") for cmd in installs)
+
+
+def test_laser_only_profile_without_graphics(tmp_path):
+    import runpy
+    from pathlib import Path
+
+    launcher = runpy.run_path(str(Path(__file__).parents[1] / "scripts/launch.py"))
+    profile = launcher["sensor_profile"]
+    assert profile(["list", "vacuum_robot"]) == "sensor-inventory"
+    assert (
+        profile(["capture", "raw", "out", "--select", "lidar", "--rate", "5"]) == "sensor-inventory"
+    )
+    assert profile(["capture", "raw", "out", "--select", "lidar", "--room-camera"]) == "sensors"
+    (tmp_path / "manifest.json").write_text(json.dumps({"trials": [{"offsets_m": {}}]}))
+    assert profile(["verify", "raw", str(tmp_path)]) == "sensor-inventory"

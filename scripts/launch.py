@@ -1,6 +1,8 @@
 """Set up only the native packages requested by this checkout command."""
 
+import argparse
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -12,6 +14,8 @@ def interpreter(root, command):
         "workspace": "assets",
         "room": "assets",
         "mobile": "assets",
+        "sensors": "asset-camera",
+        "sensor-inventory": "assets",
         "scara": "assets",
         "mobile-camera": "asset-camera",
         "panda": "panda",
@@ -25,13 +29,18 @@ def interpreter(root, command):
     }.get(command, "")
     cache = root / "runs/launcher"
     name = extra.replace(",", "-") or "physics"
-    env = cache / name
-    python = env / "bin/python"
-    marker = env / ".roboscenario-installed"
     signature = hashlib.sha256(b"launcher-v2")
     signature.update((root / "pyproject.toml").read_bytes())
     signature.update(str(root).encode())
     signature.update(extra.encode())
+    # Older simulator/asset combinations can be required for exact replay.
+    # Keep the original environment usable and isolate subsequent pin changes.
+    legacy = cache / name / ".roboscenario-installed"
+    if legacy.is_file() and legacy.read_text() != signature.hexdigest():
+        name += "-" + signature.hexdigest()[:12]
+    env = cache / name
+    python = env / "bin/python"
+    marker = env / ".roboscenario-installed"
     if not python.is_file():
         print("Creating a local RoboScenario environment…", file=sys.stderr)
         subprocess.run([sys.executable, "-m", "venv", str(env)], check=True)
@@ -41,7 +50,7 @@ def interpreter(root, command):
         print(f"Installing RoboScenario{profile}. See {log}", file=sys.stderr)
         with log.open("w") as stream:
             # Different pinned Git commits can report the same package version.
-            # Refresh the isolated environment when the dependency signature changes.
+            # Refresh an incomplete installation even if package versions match.
             result = subprocess.run(
                 [
                     str(python),
@@ -62,12 +71,34 @@ def interpreter(root, command):
     return str(python)
 
 
+def sensor_profile(args):
+    """Keep CPU-only scanning independent of the optional graphics build."""
+    if args[:1] == ["list"]:
+        return "sensor-inventory"
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--select", nargs="+")
+    parser.add_argument("--room-camera", action="store_true")
+    options, _ = parser.parse_known_args(args)
+    if options.select == ["lidar"] and not options.room_camera:
+        return "sensor-inventory"
+    if args[:1] == ["verify"] and len(args) >= 3:
+        try:
+            doc = json.loads((Path(args[2]) / "manifest.json").read_bytes())
+            if all(not t["offsets_m"] for t in doc["trials"]):
+                return "sensor-inventory"
+        except (OSError, ValueError, KeyError, TypeError):
+            pass  # The command reports invalid inputs.
+    return "sensors"
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     args = sys.argv[1:]
     command = args[0] if args else ""
     if args[:2] == ["mobile", "camera"]:
         command = "mobile-camera"
+    if command == "sensors":
+        command = sensor_profile(args[1:])
     launching = not command or command.startswith("-")
     python = os.environ.get("PYTHON") or interpreter(root, "workspace" if launching else command)
     if command == "python":

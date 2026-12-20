@@ -10,6 +10,10 @@ from . import __version__
 
 def main(argv=None):
     args_in = sys.argv[1:] if argv is None else argv
+    if args_in and args_in[0] == "sensors":
+        from .sensor_capture import main as sensors_main
+
+        return sensors_main(args_in[1:])
     if args_in and args_in[0] == "physics":
         from .physics import main as physics_main
 
@@ -66,6 +70,7 @@ def main(argv=None):
     )
     parser.add_argument("--server-instance", help=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest="command")
+    sub.add_parser("sensors", help="Discover, record and verify robot cameras and lidar")
     sub.add_parser("physics", help="Collect and replay RoboPhysics batches")
     sub.add_parser("panda", help="Collect and audit matched Panda transfers")
     sub.add_parser("panda-mug", help="Collect and replay Panda mug transfers")

@@ -372,6 +372,13 @@ self-contact explicitly with pairs of part names from `session.contact_parts`.
 Adjacent housings can overlap by design. A training episode also needs
 synchronized camera frames, task instructions and scoring.
 
+## Robot cameras and LiDAR
+
+Use `./roboscenario sensors list tray_service_robot` to discover the installed
+sensor profiles. [Record and verify synchronized RGB-D and planar LiDAR](docs/robot-sensors.md)
+from SCARA and mobile trials. The capture includes motion, calibration and
+visibility checks. Only requested camera streams require a graphics device.
+
 ## Transfer relays with the SCARA
 
 RoboAssets supplies the SCARA, a work table and two 46 g relays. RoboScenario
