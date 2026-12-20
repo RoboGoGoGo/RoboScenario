@@ -13,6 +13,10 @@ task with its cameras, LiDAR, telemetry, instruction and actions. Run
 `make vla` to check the whole catalog. The [recording guide](docs/robot-sensors.md)
 describes each controller and the data available to a learner.
 
+The [VLA data generation roadmap](docs/vla-generation.md) explains how
+to try the current Panda collector and what it would take to generate
+multi-step household demonstrations across different rooms.
+
 In the earlier transfer example below, a scripted arm tries different commands from
 the same recorded start in [RoboPhysics](https://github.com/RoboGoGoGo/RoboPhysics).
 

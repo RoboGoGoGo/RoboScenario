@@ -39,6 +39,13 @@
       "source": "docs/roadmap.md"
     },
     {
+      "slug": "roboscenario/vla-generation",
+      "title": "VLA data generation roadmap",
+      "description": "Try the Panda collector and explore the proposed tests for generating household tasks, demonstrations and evaluation splits.",
+      "group": "roboscenario",
+      "source": "docs/vla-generation.md"
+    },
+    {
       "slug": "roboscenario/platform-models",
       "title": "Archive · Component platform and models",
       "description": "Historical experiment and reproduction instructions for Component platform and provider contracts.",

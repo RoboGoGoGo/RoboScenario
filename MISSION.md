@@ -15,7 +15,7 @@ into a verified training curriculum remains a research goal.
 
 | Project | Responsibility | Drawer example |
 | --- | --- | --- |
-| [RoboVision](https://github.com/RoboGoGoGo/RoboVision) | Estimate objects, placements and motion from images or video when available | Estimate the path of a handle during opening |
+| RoboVision | Estimate objects, placements and motion from images or video when available | Supply observed handle positions for a [motion proposal](docs/curriculum.md#bring-a-scene) |
 | [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets) | Describe reusable objects, mechanisms and furnished layouts | Define the cabinet, handle, slide axis and travel limit |
 | RoboScenario | Select and place instances, configure a supported robot and cameras, define tasks and score trials | Start with the drawer closed and require at least 80% travel |
 | [RoboPhysics](https://github.com/RoboGoGoGo/RoboPhysics) | Simulate motion, contact and sensor observations | Compute how the drawer moves under force |

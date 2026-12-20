@@ -6,6 +6,10 @@ The [first offline implementation](curriculum.md) covers scene inventory,
 panel motion proposals, candidate generation, replay scoring and experiment
 planning. The exit tests below still require physical and learning evidence.
 
+The [VLA data generation roadmap](vla-generation.md) develops steps 3–5
+below. It describes how to test reusable manipulation skills in authored
+rooms before evaluating them in an unfamiliar room.
+
 ## From reusable rooms to verified tasks
 
 Start with a room from RoboAssets or a reconstructed scene. Keep a reference

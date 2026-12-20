@@ -9,3 +9,4 @@ include docs/workspace.png
 include docs/vla.md docs/vla-recordings.png docs/vla-cameras.png
 include docs/path-study.md docs/path-study.json
 include docs/robot-sensors.md
+include docs/vla-generation.md
