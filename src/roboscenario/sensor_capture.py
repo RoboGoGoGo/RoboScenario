@@ -365,6 +365,11 @@ def main(argv=None):
     options = (
         "inverse-k1",
         "rgb-sigma",
+        "shot-noise",
+        "vignette",
+        "depth-sigma-per-m2",
+        "depth-step-m",
+        "edge-dropout",
         "depth-sigma-m",
         "dropout",
         "lidar-sigma-m",

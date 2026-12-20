@@ -122,6 +122,11 @@ For repeatable perturbations add these options to capture. Defaults are zero.
 | `--jitter-mm` | Uniform translation bound per camera parent axis, fixed throughout each trial |
 | `--inverse-k1` | Radial remapping from normalized observed coordinates to ideal coordinates by the factor 1 + k₁r², applied to RGB, depth and masks |
 | `--rgb-sigma` | Gaussian standard deviation in byte units |
+| `--shot-noise` | Additional RGB deviation proportional to the square root of signal |
+| `--vignette` | Radial brightness falloff using the camera intrinsics |
+| `--depth-sigma-per-m2` | Depth noise coefficient multiplied by squared distance in metres |
+| `--depth-step-m` | Depth quantization interval in metres |
+| `--edge-dropout` | Additional dropout probability beside depth jumps over 2 cm |
 | `--depth-sigma-m`, `--lidar-sigma-m` | Gaussian standard deviations in metres |
 | `--dropout`, `--lidar-dropout` | Probabilities of losing depth and LiDAR returns respectively |
 
@@ -268,3 +273,22 @@ For a PyTorch dataset, RoboPolicy's `robopolicy.sensor_data.sensor_splits`
 replays the source, groups matched starts and returns successful pre-action
 observations paired with the following control chunks. See RoboPolicy's
 `docs/robot-sensors.md` for channel selection and masking.
+
+## Diagnose a hidden payload
+
+In the delivery warehouse, the lid hides the parcel from the external
+and front views. To check the payload, add a virtual downward-facing
+camera on the underside of the moving cover. This is an experimental
+view. Exclude it from a deployed policy unless the robot has that input.
+
+```sh
+./roboscenario mobile collect runs/parcel --room delivery_warehouse --robot parcel_delivery_robot --steps 10
+./roboscenario sensors capture runs/parcel runs/outside --control-hz 50 --room-camera
+./roboscenario sensors capture runs/parcel runs/inside --control-hz 50 --room-camera --extra examples/parcel-lid.json
+./roboscenario sensors verify runs/parcel runs/inside
+```
+
+Compare frames_without_coverage for large_parcel across the same attempts.
+In a local GPU run, all 12 samples missed the parcel with the exterior
+cameras. The additional view brought every sample above the default
+threshold. Wheel commands, positions and task results were unchanged.

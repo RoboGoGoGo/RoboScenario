@@ -1,0 +1,27 @@
+[
+  {
+    "instance": "parcel_robot_lid",
+    "kind": "rgbd",
+    "site": "cover",
+    "on_part": true,
+    "name": "inside",
+    "eye_m": [
+      0,
+      0,
+      -0.015
+    ],
+    "target_m": [
+      0,
+      0,
+      -0.15
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ],
+    "width": 160,
+    "height": 96,
+    "fovy_deg": 105
+  }
+]
