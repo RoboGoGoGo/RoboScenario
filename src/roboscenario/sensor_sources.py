@@ -132,7 +132,13 @@ def recordings(path, archive, control_hz):
     digest = sha256(manifest)
     doc = json.loads(manifest.read_bytes())
     fmt = doc["format"]
-    if fmt == scara_trials.FORMAT:
+    if fmt == "roboscenario.scene-trial/1":
+        from .scene_trials import recording
+
+        if control_hz is not None or archive is not None:
+            raise ValueError("Scene trials already specify their layout and clock")
+        yield recording(doc["spec"])
+    elif fmt == scara_trials.FORMAT:
         if control_hz is not None:
             raise ValueError("SCARA recordings already define the rate")
         traces = []

@@ -297,6 +297,7 @@ def capture(
     save_overview=False,
     verify=False,
     _legacy=False,
+    _episode=None,
 ):
     """Generate or independently reproduce all observations, metadata, labels and outcomes."""
     source, output = Path(source), Path(output)
@@ -346,7 +347,8 @@ def capture(
         "trials": [],
     }
     rig = None
-    for index, (s, row, actions, outcome) in enumerate(recordings(source, archive, control_hz)):
+    records = recordings(source, archive, control_hz) if _episode is None else [_episode]
+    for index, (s, row, actions, outcome) in enumerate(records):
         if rig is None or rig.source is not s:
             rig = Rig(s, config, _legacy)
         if not verify and index == 0:

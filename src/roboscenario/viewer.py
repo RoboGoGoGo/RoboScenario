@@ -3,12 +3,13 @@
 import http.client
 import json
 import os
+import re
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v11"
+API_REVISION = "roboscenario-workspace-v12"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -62,11 +63,14 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             self.path = self.path.partition("?")[0]
             return True
 
-        def _send(self, body, mime="application/json", status=200):
+        def _send(self, body, mime="application/json", status=200, download=None):
             self.send_response(status)
             self.send_header(
-                "Content-Type", mime if mime == "image/png" else mime + "; charset=utf-8"
+                "Content-Type",
+                mime if mime in ("image/png", "application/zip") else mime + "; charset=utf-8",
             )
+            if download:
+                self.send_header("Content-Disposition", f'attachment; filename="{download}"')
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Frame-Options", "DENY")
@@ -121,26 +125,46 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     )
                 return self._send(data)
             try:
+                if self.path == "/api/trials" or self.path.startswith("/api/trials/"):
+                    from . import workspace_runs
+
+                    if self.path == "/api/trials":
+                        return self._send(_encode(workspace_runs.history(workspace)))
+                    match = re.fullmatch(
+                        r"/api/trials/([0-9a-f]{32})(?:/(capture|vla)\.zip)?", self.path
+                    )
+                    if not match:
+                        return self._error(404, "Unknown trial")
+                    uid, kind = match.groups()
+                    if kind:
+                        payload = workspace_runs.export(workspace, uid, kind)
+                        return self._send(payload, "application/zip", download=f"{kind}-{uid}.zip")
+                    return self._send(_encode(workspace_runs.read(workspace, uid, sensors)))
                 if self.path == "/api/scenes":
                     from .workspace import catalog
 
-                    return self._send(_encode(catalog()))
+                    rows = catalog()
+                    for row in rows:
+                        row["tasks"] += 1
+                    return self._send(_encode(rows))
                 if self.path.startswith("/api/scenes/"):
-                    from .workspace import describe
+                    from .scene_trials import describe
 
                     return self._send(_encode(describe(self.path.removeprefix("/api/scenes/"))))
             except ModuleNotFoundError as exc:
                 if exc.name == "roboassets":
                     return self._missing_assets()
-                raise
-            except ValueError:
-                return self._error(404, "Scene unavailable")
+                return self._error(503, "Start with the asset-camera extra for sensor recording.")
+            except (BrokenPipeError, ConnectionResetError):
+                return
+            except (ValueError, OSError, TypeError, KeyError, IndexError):
+                return self._error(404, "Scene or recording unavailable")
             self.send_error(404)
 
         def do_POST(self):
             if (
                 not self._local_request(post=True)
-                or self.path != "/api/trials"
+                or self.path not in ("/api/trials", "/api/trials/render")
                 or self.headers.get_content_type() != "application/json"
             ):
                 return self.send_error(403)
@@ -154,7 +178,13 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 request = json.loads(self.rfile.read(size))
                 if not isinstance(request, dict):
                     raise ValueError
-                if set(request) != {"scene", "task", "control"}:
+                if self.path == "/api/trials/render":
+                    if set(request) != {"id"}:
+                        raise ValueError
+                elif set(request) not in (
+                    {"scene", "task", "control"},
+                    {"scene", "task", "control", "record"},
+                ):
                     raise ValueError
             except (TypeError, ValueError, RecursionError):
                 return self._error(400, "Invalid request")
@@ -163,14 +193,28 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             try:
                 from .workspace import run_trial
 
-                result = run_trial(**request)
+                if self.path == "/api/trials/render" or "record" in request:
+                    from . import workspace_runs
+
+                    if self.path == "/api/trials/render":
+                        result = workspace_runs.studio(workspace, request["id"], sensors)
+                    else:
+                        uid = workspace_runs.run(workspace, **request)
+                        result = workspace_runs.read(workspace, uid, sensors)
+                else:
+                    result = run_trial(**request)
                 body = _encode(result)
             except ModuleNotFoundError as exc:
                 if exc.name == "roboassets":
                     return self._missing_assets()
-                raise
+                return self._error(503, "Start with the asset-camera extra for sensor recording.")
             except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
                 return self._error(400, "Could not run this scene with the selected controls.")
+            except (OSError, ImportError):
+                return self._error(
+                    503,
+                    "Recording storage or graphics runtime unavailable. Check the local workspace.",
+                )
             except (ArithmeticError, RuntimeError):
                 return self._error(500, "The simulation stopped before scoring the trial.")
             finally:

@@ -11,7 +11,7 @@ from pathlib import Path
 
 def interpreter(root, command):
     extra = {
-        "workspace": "assets",
+        "workspace": "asset-camera",
         "room": "assets",
         "mobile": "assets",
         "sensors": "asset-camera",

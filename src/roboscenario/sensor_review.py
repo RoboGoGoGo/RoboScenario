@@ -51,7 +51,7 @@ def _recording(root, folder):
                 or (times and seconds <= times[-1])
             ):
                 raise ValueError("Invalid observation index")
-            entries.append((frame["file"], digest))
+            entries.append((frame["file"], digest, frame.get("evaluation_sha256")))
             times.append(seconds)
         if not times or type(trial["outcome"]["passed"]) is not bool:
             raise ValueError("Missing trial data")
@@ -209,12 +209,29 @@ class SensorReview:
 
     def __init__(self, workspace, checkout=None):
         workspace = Path(workspace).resolve()
+        self.episodes = workspace / "episodes"
         self.root = workspace / "sensors"
         if checkout is not None and workspace == Path(checkout).resolve() / "runs/workspace":
             self.root = workspace.parent
         self._index = {}
         self._demos = {}
         self._lock = Lock()
+
+    def _episode(self, folder):
+        if (
+            self.episodes.is_symlink()
+            or folder.parent != self.episodes
+            or not re.fullmatch("[a-f0-9]{32}", folder.name)
+        ):
+            raise ValueError("Unknown scene trial")
+        return _recording(self.episodes.parent, folder)
+
+    def register(self, folder):
+        with self._lock:
+            summary, refs, tracks = self._episode(folder)
+            self._index[summary["id"]] = (folder, refs)
+            self._demos.update(tracks)
+            return summary
 
     def catalog(self):
         with self._lock:
@@ -230,6 +247,14 @@ class SensorReview:
                         demos.update(tracks)
                         index[summary["id"]] = (folder, refs)
                         items.append(summary)
+            for folder in _directories(self.episodes):
+                try:
+                    summary, refs, tracks = self._episode(folder)
+                except _ERRORS:
+                    continue
+                demos.update(tracks)
+                index[summary["id"]] = (folder, refs)
+                items.append(summary)
             self._index = index
             self._demos = demos
         return sorted(items, key=lambda item: item["name"])
@@ -239,14 +264,31 @@ class SensorReview:
             raise ValueError("Invalid frame")
         folder, refs = self._index[key]
         entries, mounts = refs[trial]
-        name, digest = entries[index]
+        name, digest, labels = entries[index]
         path = folder / "observations" / name
         if path.resolve() != path or not path.is_file() or path.stat().st_size > _MAX_FRAME:
             raise ValueError("Invalid observation location")
         raw = path.read_bytes()
         if sha256(raw).hexdigest() != digest:
             raise ValueError("Observation checksum mismatch")
-        return _decode(raw, mounts)
+        frame = _decode(raw, mounts)
+        if frame["cameras"] and labels:
+            path = folder / "evaluation" / name
+            if path.resolve() != path or not path.is_file() or path.stat().st_size > _MAX_FRAME:
+                raise ValueError("Missing evaluation file")
+            raw = path.read_bytes()
+            if sha256(raw).hexdigest() != labels:
+                raise ValueError("Evaluation checksum mismatch")
+            with ZipFile(io.BytesIO(raw)) as archive:
+                if sum(e.file_size for e in archive.infolist()) > _MAX_FRAME:
+                    raise ValueError("Oversized evaluation")
+            with np.load(io.BytesIO(raw), allow_pickle=False) as arrays:
+                for camera, view in frame["cameras"].items():
+                    ids = arrays[camera + "_instance"]
+                    if ids.shape != (view["height"], view["width"]) or ids.dtype.kind not in "iu":
+                        raise ValueError("Invalid instance map")
+                    view["instance"] = _pixels(ids.astype("<u4", copy=False))
+        return frame
 
     def request(self, path):
         if path == "/api/sensors":
