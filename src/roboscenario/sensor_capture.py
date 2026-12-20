@@ -54,6 +54,10 @@ def _store(root, folder, name, arrays, verify):
 
 def _laser(source, mount, pose):
     scene, cargo = source.laser_scene(mount.name)
+    if scene is None:
+        rings = len(mount.elevations_deg)
+        shape = (mount.beams,) if rings == 1 else (rings, mount.beams)
+        return np.full(shape, np.inf), np.full(shape, -1, dtype=np.int64), []
     params = dict(
         beams=mount.beams,
         elevations_deg=mount.elevations_deg,

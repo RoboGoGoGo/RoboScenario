@@ -9,7 +9,7 @@ import roboassets as ra
 from roboassets.solids import body_frame
 from robophysics.camera import Pinhole
 
-from . import mobile_trials, scara_trials
+from . import joint_program, mobile_trials, scara_trials
 from .room_rgbd_capture import local_file, sha256
 
 
@@ -130,7 +130,8 @@ def recordings(path, archive, control_hz):
     path = Path(path)
     manifest = local_file(path, "manifest.json")
     digest = sha256(manifest)
-    fmt = json.loads(manifest.read_bytes())["format"]
+    doc = json.loads(manifest.read_bytes())
+    fmt = doc["format"]
     if fmt == scara_trials.FORMAT:
         if control_hz is not None:
             raise ValueError("SCARA recordings already define the rate")
@@ -171,7 +172,13 @@ def recordings(path, archive, control_hz):
                 np.asarray(row["wheel_radians"]),
                 {k: row[k] for k in ("passed", "failure")},
             )
+    elif fmt == joint_program.FORMAT:
+        if control_hz is not None:
+            raise ValueError("Joint programs declare their own control rate")
+        source = joint_program.JointProgram(doc, archive)
+        for attempt in doc["attempts"]:
+            yield source.execute(attempt)
     else:
-        raise ValueError("Expected a mobile or SCARA recording")
+        raise ValueError("Expected a mobile or SCARA recording or a joint program")
     if digest != sha256(manifest):
         raise ValueError("Changed source manifest")

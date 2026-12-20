@@ -101,7 +101,10 @@ class SceneRig:
         for name, p in self.places.items():
             if p.asset.joints:
                 self.positions[name] = {
-                    j.name: s.state[s.world.key(f"{name}.{j.name}", "q")] for j in p.asset.joints
+                    j.name: s.state[s.world.key(f"{name}.{j.name}", "q")]
+                    if s.world is not None
+                    else 0.0
+                    for j in p.asset.joints
                 }
         transforms = {k: np.eye(4) for k, v in self.parents.items() if v is None}
         for name, binding in self.bindings.items():
@@ -141,6 +144,8 @@ class SceneRig:
     def laser_scene(self, name):
         carrier = self.parents[name]
         stationary = [p for p in self.source.stationary if p.name != carrier]
+        if len(self.places) == 1:
+            return None, []
         if not stationary:
             return StaticScene(
                 self._boxes(p for p in self.places.values() if p.name != carrier)

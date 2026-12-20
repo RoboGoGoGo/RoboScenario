@@ -169,7 +169,13 @@ def fixed_arm(name, *, center=(0, 0, 0), yaw=0.0):
     if name not in robots.ARMS:
         raise ValueError(f"Expected a fixed RoboAssets arm from {', '.join(robots.ARMS)}")
     rig = robots.load_robot(name)
-    base = ra.Place(name, rig.asset, center, yaw)
+    return mount_tree(ra.Place(name, rig.asset, center, yaw), rig)
+
+
+def mount_tree(base, rig):
+    """Build a fixed-base solver from a neutral placement and its validated joint tree."""
+    if base.asset != rig.asset or base.asset.movable:
+        raise ValueError("Expected a matching fixed-base robot assembly")
     model = load_urdf(ElementTree.fromstring(rig.urdf()), geometry="none")
     index = model.body_names.index("base")
     offsets, rotations = model.arm.offset.copy(), model.arm.rotation.copy()

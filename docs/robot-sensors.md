@@ -204,3 +204,67 @@ Save an optional list of additional sensors in `views.json`.
   Both sample the last physics tick. No contact is reported at reset.
   These are ideal solver signals. They do not reproduce a hardware sensor's
   bandwidth, saturation, bias drift or compliance.
+
+## Replay another joint tree
+
+A joint program supplies named commands and an independently checked terminal
+joint target. Use it to exercise a new assembly before writing a task-specific
+controller. Save the neutral instrumented model in a layout archive. Supply
+its RoboAssets robot/1 description in the program when the joint tree is
+custom. A catalog model can omit the tree if its geometry matches.
+
+```python
+import json
+from dataclasses import replace
+from pathlib import Path
+import roboassets as ra
+from roboassets.robots import load_robot
+from roboassets.sensors import CameraMount, ImuMount
+
+arm = load_robot("six_axis_robot")
+camera = CameraMount("side", "waist", (.1, .1, .1), (0, 0, 0),
+                     (0, 0, 1), 68, width=128, height=80, on_link=True)
+model = replace(arm.asset, name="lab_arm",
+                sensors=(ImuMount("waist", on_link=True), camera))
+arm = replace(arm, asset=model,
+              joints=(replace(arm.joints[0], effort=15), *arm.joints[1:]))
+ra.save_layout("fixture.zip", "lab", [
+    ra.Place("unit", model, (0, 0, 1)), ra.Place("table", ra.load("table"))
+])
+program = {
+    "format": "roboscenario.joint-program/1",
+    "layout": "lab", "instance": "unit", "tree": arm.description(),
+    "control_hz": 250, "action": "joint_effort",
+    "attempts": [
+        {"joint": "waist", "target": .047, "tolerance": .01,
+         "commands": [{"waist": effort}] * 20}
+        for effort in (12, 0)
+    ],
+}
+raw = Path("runs/arm-program")
+raw.mkdir(parents=True)
+(raw / "manifest.json").write_text(json.dumps(program))
+```
+
+```sh
+./roboscenario sensors capture runs/arm-program runs/arm-views --archive fixture.zip --rate 50
+./roboscenario sensors verify runs/arm-program runs/arm-views --archive fixture.zip
+```
+
+With joint_effort, RoboPhysics resets each attempt and integrates bounded
+efforts in newtons or newton metres for a fixed-base, open-chain arm with
+link probes. A custom assembly uses the native member primitives and link
+inertia estimates unless explicit inertias are supplied. The second attempt
+above checks that a missed joint target remains a failure.
+
+With joint_position, commands prescribe joint positions in metres or
+radians on a RoboAssets tree. The base and room stay fixed and velocities
+use backward differences. This mode exercises articulated sensors on bodies
+such as a robot dog without simulating foot contacts or locomotion.
+Unspecified commands are zero in either mode. The score tests final joint
+error only. Use the task collectors for docking and transfer outcomes.
+
+For a PyTorch dataset, RoboPolicy's `robopolicy.sensor_data.sensor_splits`
+replays the source, groups matched starts and returns successful pre-action
+observations paired with the following control chunks. See RoboPolicy's
+`docs/robot-sensors.md` for channel selection and masking.

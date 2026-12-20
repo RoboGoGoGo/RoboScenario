@@ -86,15 +86,27 @@ class FurnishedRoom(_RoomViews):
         return ra.make_world(self.places, dt=dt, **options)
 
     def mount_arm(
-        self, instance, *, pose=None, dt=0.002, iterations=12, link_contacts=False, self_contacts=()
+        self,
+        instance,
+        *,
+        pose=None,
+        dt=0.002,
+        iterations=12,
+        link_contacts=False,
+        self_contacts=(),
+        rig=None,
     ):
         """Activate one placed arm with pad or whole-link contact probes."""
-        from .asset_arm import fixed_arm
+        from .asset_arm import fixed_arm, mount_tree
 
         base = next((p for p in self.places if p.name == instance), None)
         if base is None:
             raise ValueError(f"Unknown arm placement {instance!r}")
-        arm = fixed_arm(base.asset.name, center=base.center, yaw=base.yaw)
+        arm = (
+            mount_tree(base, rig)
+            if rig is not None
+            else fixed_arm(base.asset.name, center=base.center, yaw=base.yaw)
+        )
         if replace(arm.rig.asset, sensors=base.asset.sensors) != base.asset:
             raise ValueError("Placed robot differs from the installed joint model")
         rig = replace(arm.rig, asset=base.asset)
