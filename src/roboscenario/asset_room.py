@@ -95,9 +95,10 @@ class FurnishedRoom(_RoomViews):
         if base is None:
             raise ValueError(f"Unknown arm placement {instance!r}")
         arm = fixed_arm(base.asset.name, center=base.center, yaw=base.yaw)
-        if arm.rig.asset != base.asset:
+        if replace(arm.rig.asset, sensors=base.asset.sensors) != base.asset:
             raise ValueError("Placed robot differs from the installed joint model")
-        return replace(arm, base=base).connect(
+        rig = replace(arm.rig, asset=base.asset)
+        return replace(arm, base=base, rig=rig).connect(
             self.places,
             pose=pose,
             dt=dt,

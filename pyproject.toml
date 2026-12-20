@@ -10,17 +10,17 @@ readme = "README.md"
 requires-python = ">=3.11,<3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "LICENSE-CONTENT", "NOTICE"]
-dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@506cea87e6f0401e03dece91df578271bded655c"]
+dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@a173ab1fa8bb69e933cb903ffacc46e39df7bb8d"]
 
 [project.optional-dependencies]
-assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@ec6d5133ab51d86248e20a23467539017f2221bb"]
+assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@9953298d1a32c1e9eda58b3521757a7f1c6263c9"]
 asset-camera = [
-    "roboassets[labels] @ git+https://github.com/RoboGoGoGo/RoboAssets.git@ec6d5133ab51d86248e20a23467539017f2221bb",
-    "robographics @ git+https://github.com/RoboGoGoGo/RoboGraphics.git@a56f8e0065651b269f2bbba938f328b370dc7046",
+    "roboassets[labels] @ git+https://github.com/RoboGoGoGo/RoboAssets.git@9953298d1a32c1e9eda58b3521757a7f1c6263c9",
+    "robographics @ git+https://github.com/RoboGoGoGo/RoboGraphics.git@e7951f0e92a688c97ed1eb33d72226328aa8709f",
 ]
 physics = []
-physics-cuda = ["robophysics[cuda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@506cea87e6f0401e03dece91df578271bded655c"]
-panda = ["robophysics[panda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@506cea87e6f0401e03dece91df578271bded655c"]
+physics-cuda = ["robophysics[cuda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@a173ab1fa8bb69e933cb903ffacc46e39df7bb8d"]
+panda = ["robophysics[panda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@a173ab1fa8bb69e933cb903ffacc46e39df7bb8d"]
 usd = ["usd-core>=24.11"]
 images = ["Pillow>=10.1"]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1", "build>=1.2,<2"]

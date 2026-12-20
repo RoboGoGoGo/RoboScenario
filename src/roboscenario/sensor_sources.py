@@ -1,31 +1,16 @@
 """Restore verified motion at native control ticks without exposing scorer state to a learner."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import roboassets as ra
 from roboassets.solids import body_frame
 from robophysics.camera import Pinhole
-from robophysics.scene import Fixed, StaticScene
 
 from . import mobile_trials, scara_trials
 from .room_rgbd_capture import local_file, sha256
-
-
-def _boxes(places, roots):
-    # Use the member boxes in the same room as the visual scene. The outer
-    # collision proxy can fill empty shelves or the space below a table.
-    for place in places:
-        root = roots.get(place.name, place.root)
-        for part in place.asset.parts:
-            if part.visible:
-                yield Fixed(
-                    (root @ np.r_[part.center, 1])[:3],
-                    rotation=root[:3, :3],
-                    half_extents=part.half,
-                    name=f"{place.name}.{part.name}",
-                )
 
 
 class Mobile:
@@ -34,6 +19,7 @@ class Mobile:
 
     def __init__(self, lane, hz):
         self.lane = lane
+        self.places = lane.room.places
         self.base = lane.robot
         self.hz = hz
         moving = {self.base.name, *(p.name for p in lane.cargo)}
@@ -45,7 +31,7 @@ class Mobile:
     def visuals(self):
         return self.lane.room.visuals(label_resolution=0)
 
-    def observer(self):
+    def legacy_observer(self):
         r = self.base.root[:3, :3]
         center = self.base.center + r @ (0, self.lane.distance_m / 2, 0.55)
         return Pinhole(320, 200, center + r @ (2.42, -3.24, 1.65), center, fovy=43)
@@ -71,36 +57,50 @@ class Mobile:
             body = np.eye(4)
             body[:3, 3], body[:3, :3] = state[pos], state[rot]
             self.roots[p.name] = body @ self.inverse[p.name]
+        self.state = state
         if view is not None:
             view.update(self.world, state)
         return root, None, {}
-
-    def laser_scene(self):
-        # The carrier is excluded. Its load moves with the recorded body poses.
-        if not hasattr(self, "fixed"):
-            self.fixed = StaticScene(_boxes(self.stationary, {}))
-        return self.fixed, list(_boxes(self.lane.cargo, self.roots))
 
 
 class Relay:
     action = "joint_effort"
 
-    def __init__(self, report):
+    def __init__(self, report, archive=None):
         from .scara import RelayBench
 
         bench = RelayBench()
         self.bench = bench
+        self.contact_parts = bench.contact_parts
+        self.places = [bench.table, bench.arm.base, *bench.objects]
+        self.stationary = [bench.table]
+        self.inverse = {p.name: np.linalg.inv(body_frame(p.asset)[0]) for p in bench.objects}
         self.base = bench.arm.base
         self.world = bench.world
         self.rig = bench.arm.rig
+        if archive is not None:
+            from .asset_inputs import environment_names, load_layout
+
+            (layout,) = environment_names(archive)
+            saved = {p.name: p for p in load_layout(layout, archive=archive)}
+            if set(saved) != {p.name for p in self.places} or any(
+                replace(p, asset=replace(p.asset, sensors=saved[p.name].asset.sensors))
+                != saved[p.name]
+                for p in self.places
+            ):
+                raise ValueError("A replay layout may change only the installed sensors")
+            self.places = [saved[p.name] for p in self.places]
+            self.base = saved[self.base.name]
+            self.stationary = [saved[bench.table.name]]
+            self.rig = replace(self.rig, asset=self.base.asset)
         self.focus = list(report["objects"])
         self.joints = report["joints"]
         self.hz = round(1 / report["dt_s"])
 
     def visuals(self):
-        return ra.Visuals([self.bench.table, self.base, *self.bench.objects], label_resolution=0)
+        return ra.Visuals(self.places, label_resolution=0)
 
-    def observer(self):
+    def legacy_observer(self):
         return Pinhole(320, 200, (0.68, -0.89, 1.54), (0.08, 0, 0.88), fovy=42)
 
     def pose(self, tick, view):
@@ -113,8 +113,15 @@ class Relay:
         for i, name in enumerate(self.focus):
             for channel in ("position", "rotation"):
                 state[self.world.key(name + ".body", channel)] = a[channel][tick, i]
-        view.update(self.world, state)
-        view.set_robot(self.base.name, self.rig, positions)
+        self.state = state
+        self.roots = {}
+        for i, name in enumerate(self.focus):
+            body = np.eye(4)
+            body[:3, 3], body[:3, :3] = a["position"][tick, i], a["rotation"][tick, i]
+            self.roots[name] = body @ self.inverse[name]
+        if view is not None:
+            view.update(self.world, state)
+            view.set_robot(self.base.name, self.rig, positions)
         return self.base.root, positions, {"q": q, "v": a["v"][tick]}
 
 
@@ -125,11 +132,13 @@ def recordings(path, archive, control_hz):
     digest = sha256(manifest)
     fmt = json.loads(manifest.read_bytes())["format"]
     if fmt == scara_trials.FORMAT:
-        if archive is not None or control_hz is not None:
-            raise ValueError("SCARA recordings already define the scene and rate")
-        report = scara_trials.replay(path)
-        source = Relay(report)
-        for row in report["attempts"]:
+        if control_hz is not None:
+            raise ValueError("SCARA recordings already define the rate")
+        traces = []
+        report = scara_trials.replay(path, probe_traces=traces)
+        source = Relay(report, archive)
+        for row, loads in zip(report["attempts"], traces, strict=True):
+            source.loads = loads
             trace = local_file(path, row["file"])
             if sha256(trace) != row["sha256"]:
                 raise ValueError("Changed SCARA recording")

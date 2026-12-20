@@ -107,6 +107,6 @@ def test_mount_from_archive_preserves_payload_and_robot_frame(tmp_path):
     mounted = moved.mount_arm("picker", pose="lift")
     assert mounted.arm.base == moved.places[1]
     assert mounted.world.observe()["arm.q"] == pytest.approx(bench.arm.coordinates("lift"))
-    modified = replace(arm, asset=replace(arm.asset, sites=()))
+    modified = replace(arm, asset=replace(arm.asset, sites=(), sensors=()))
     with pytest.raises(ValueError, match="differs"):
         from_placements("modified", [modified, *bench.objects]).mount_arm("picker")

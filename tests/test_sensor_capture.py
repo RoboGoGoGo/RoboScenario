@@ -173,3 +173,94 @@ def test_relay_wrist_tracks_measured_motion():
             ]
         )
     np.testing.assert_allclose(origins[1] - origins[0], [0, 0, -0.1], atol=1e-10)
+
+
+def test_new_robot_room_and_user_sensors(tmp_path):
+    from dataclasses import replace
+
+    import roboassets as ra
+    from roboassets.sensors import ImuMount, LidarMount
+
+    from roboscenario.asset_inputs import load_layout
+
+    archive = tmp_path / "lab.zip"
+    places = []
+    for p in load_layout("vacuum_apartment"):
+        if p.name == "vacuum_robot":
+            asset = replace(
+                p.asset,
+                name="lab_rover",
+                sensors=(
+                    ImuMount("scanner"),
+                    LidarMount("scanner", beams=20, elevations_deg=(-15, 0, 15)),
+                ),
+            )
+            p = replace(p, name="pilot", asset=asset)
+        if p.name == "vacuum_dock":
+            p = replace(p, asset=replace(p.asset, sensors=(ImuMount("top"),)))
+        places.append(p)
+    ra.save_layout(archive, "lab", places)
+    raw = tmp_path / "raw"
+    dest = tmp_path / "frames"
+    collect(raw, archive=archive, steps=5)
+    with pytest.raises(ValueError, match="contact probes"):
+        capture(
+            raw, dest, archive=archive, control_hz=20, extra=[{"kind": "force", "part": "scanner"}]
+        )
+    capture(
+        raw,
+        dest,
+        archive=archive,
+        control_hz=20,
+        extra=[{"kind": "imu", "part": "button", "name": "aux"}],
+    )
+    assert audit(raw, dest, archive=archive)["verified"]
+    rows = json.loads((dest / "manifest.json").read_bytes())["trials"]
+    assert len({t["start_group"] for t in rows}) == 1
+    assert rows[0]["robot"] == "lab_rover"
+    assert rows[0]["mounts"]["vacuum_dock__imu"]["instance"] == "vacuum_dock"
+    with np.load(dest / "observations/000/000000.npz") as obs:
+        assert obs["lidar_range_m"].shape == (3, 20)
+        np.testing.assert_allclose(obs["aux_specific_force_m_s2"], [0, 0, 9.81])
+        np.testing.assert_allclose(obs["vacuum_dock__imu_gyro_rad_s"], 0)
+
+
+def test_contact_sensors_from_saved_bench(tmp_path):
+    from dataclasses import replace
+
+    import roboassets as ra
+    from roboassets.sensors import ForceMount, ImuMount, TactileMount
+
+    from roboscenario.scara import RelayBench
+    from roboscenario.scara_trials import collect as collect_arm
+
+    bench = RelayBench()
+    arm = bench.arm.base
+    arm = replace(
+        arm,
+        asset=replace(
+            arm.asset,
+            sensors=(
+                ImuMount("quill", on_link=True),
+                ForceMount("left_pad"),
+                TactileMount("left_pad"),
+            ),
+        ),
+    )
+    archive = tmp_path / "bench.zip"
+    ra.save_layout(archive, "tabletop", [bench.table, arm, *bench.objects])
+    raw = tmp_path / "raw"
+    dest = tmp_path / "contacts"
+    collect_arm(raw, goal="left-right")
+    capture(raw, dest, archive=archive, rate=10)
+    frames = json.loads((dest / "manifest.json").read_bytes())["trials"][0]["frames"]
+    with np.load(raw / "0.npz") as data:
+        forces = data["jaw_force_n"][:, :, 0].sum(axis=1)
+    peak = 0
+    for f in frames:
+        with np.load(dest / "observations" / f["file"]) as obs:
+            touch = obs["touch_normal_n"]
+            assert touch.shape == (4,)
+            assert touch.sum() == pytest.approx(forces[f["tick"]])
+            peak = max(peak, np.linalg.norm(obs["force_force_n"]))
+    assert peak > 1

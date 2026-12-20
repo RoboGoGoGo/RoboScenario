@@ -1,4 +1,4 @@
-# Record a robot's cameras and LiDAR
+# Record synchronized robot and room sensors
 
 Start with an existing mobile or SCARA recording. The recorder replays
 all native actions and checks the source outcomes before sampling the
@@ -22,8 +22,10 @@ grip controls. Always use a fresh output directory.
 | Telepresence | Front RGB-D |
 | Parcel delivery and floor scrubber | Left and right RGB-D and planar LiDAR |
 
-RoboAssets can describe mounts on additional robots. Recording requires a
-source adapter for their controls and motion. A sensorless asset returns an
+The recorder reads typed instruments from each placed asset. Mobile trials
+accept a newly named archive layout with a single robot and charging station
+that pass the existing axle, charging contact, floor and clearance checks.
+Multiple robots and loaded trays require authored mission assignments. A sensorless asset returns an
 empty inventory. Unrecognized sensor names fail explicitly. The tray view
 is an external tracking camera. The wrist and stereo mounts are virtual
 designs. These profiles have no measured hardware calibration.
@@ -59,7 +61,9 @@ Use the same software and graphics environment for verification.
 ```
 
 For a saved mobile room supply the same `--archive path.zip` to all
-three commands. SCARA uses the built-in relay bench. Omit `--select` to
+three commands. For SCARA, capture and verify optionally accept a saved
+single-layout copy of the relay bench via --archive. Only instrument
+declarations may differ from the physical recording. Omit `--select` to
 discover the active sensors separately on each robot in a mixed batch.
 Use `--select left right` to limit a stereo recording to those views.
 The extra room camera stays fixed and is available only when requested.
@@ -92,18 +96,18 @@ A coverage gap measures visibility only. It does not change task scores.
   joint order (N or N m), mobile actions are left and right wheel radians.
 - `verify` replays the source and regenerates every sensor channel, including
   evaluator labels. It checks arrays, metadata and hashes. Verification is
-  separate from a task pass. These files need an adapter and an explicit
-  held-out split before use with a portable policy dataset loader.
+  separate from a task pass. Group matching starts by start_group before
+  training, including alternate instructions, sensor suites and failures.
 
 ## Sensor models and variations
 
 RoboAssets owns camera and scanner profiles plus attachment frames.
 RoboPhysics resolves the metric pinhole pose, schedules integer ticks and
-raycasts a horizontal scan. RoboGraphics renders matching RGB-D and
+raycasts one or more horizontal rings. RoboGraphics renders matching RGB-D and
 instance images. RoboScenario selects views and reconstructs each robot
 and load from its native recording, with separate evaluation channels.
 
-LiDAR uses 360 rays at one instant. Beam zero follows sensor +X (robot
+Default LiDAR uses 360 rays at one instant. Beam zero follows sensor +X (robot
 forward), increasing counterclockwise towards sensor +Y. The model uses
 oriented boxes for visible room members and recorded cargo poses, excludes
 the carrier, and reports the nearest surface within 0.05–20 m. It approximates
@@ -126,3 +130,77 @@ are synthetic stress tests. They leave evaluation identities intact.
 Exact replay can depend on package revisions. The launcher keeps its
 previous managed environment when the dependency pins change. For historical
 recordings preserve the source revision and matching environment together.
+
+## Author an instrumented room
+
+This example needs the assets extra and an empty destination. The stock
+robot geometry is retained to keep the dock and wheel geometry compatible.
+
+```python
+from dataclasses import replace
+import roboassets as ra
+from roboassets.sensors import CameraMount, ImuMount, LidarMount
+from roboscenario.asset_inputs import load_layout
+
+places = []
+for p in load_layout("vacuum_apartment"):
+    if p.name == "vacuum_robot":
+        camera = CameraMount("drive", "scanner", (0, .07, .11), (0, 1, .02),
+                             (0, 0, 1), 68, width=160, height=112, on_part=True)
+        laser = LidarMount("scanner", beams=90, elevations_deg=(-15, 0, 15))
+        model = replace(p.asset, name="lab_rover",
+                        sensors=(camera, ImuMount("scanner"), laser))
+        p = replace(p, name="pilot", asset=model)
+    if p.name == "vacuum_dock":
+        camera = CameraMount("dock", "top", (0, 0, .5), (0, -.5, -.08),
+                             (0, 0, 1), 63, width=224, height=128, on_part=True)
+        p = replace(p, asset=replace(p.asset, sensors=(camera,)))
+    places.append(p)
+ra.save_layout("lab.zip", "lab", places)
+```
+
+Save an optional list of additional sensors in `views.json`.
+
+```json
+[
+  {"instance":"@world", "kind":"rgbd", "name":"overhead", "site":"world",
+   "eye_m":[1.64,-0.35,1.6], "target_m":[1.64,-0.35,0], "up":[0,1,0],
+   "fovy_deg":61, "width":120, "height":96, "outputs":["rgb"]}
+]
+```
+
+```sh
+./roboscenario mobile collect runs/lab-raw --archive lab.zip --steps 7
+./roboscenario sensors capture runs/lab-raw runs/lab-views --archive lab.zip --control-hz 40 --extra views.json
+./roboscenario sensors verify runs/lab-raw runs/lab-views --archive lab.zip
+```
+
+- `sensors list` accepts a catalog name or a saved .ggg. The v7 asset
+  format carries the specifications inside the assembly. An old inline asset
+  without declarations has no installed sensors. Add experimental views
+  with `--extra` or author a new layout. Legacy sensor captures retain their
+  v1 replay conventions.
+- Use `@robot` (default), a placement name, or `@world` for an external
+  camera. A camera's site is a named site by default. Set `on_part` to use
+  the member center or `on_link` to follow a joint pivot. IMUs and lasers
+  use `part` for the member or link. Use distinct sensor names. Installed
+  environment sensors are prefixed with the instance and two underscores.
+  The example produces `vacuum_dock__dock`. Each view can have its own
+  resolution and can select either or both of rgb and depth_m.
+- Multi-ring range and label arrays have shape (elevations, beams) in
+  increasing elevation order, positive toward sensor +Z. One ring retains
+  the original vector shape. In v2, lidar_shapes is keyed by sensor.
+- IMUs report specific force in m/s² and angular velocity in rad/s in
+  sensor axes. They use backward differences at the native rate, gravity
+  of 9.81 m/s², and a stationary reset. A wheel replay can have large
+  acceleration spikes when velocity jumps.
+- Force and tactile instruments require matching solver probes. For the
+  SCARA bench, try `[{"kind":"force","part":"left_pad","name":"left"},
+  {"kind":"tactile","part":"left_pad","name":"pad"},
+  {"kind":"imu","part":"quill","on_link":true}]` as the extra list.
+  left_force_n is the contact force vector on the pad in its local axes.
+  pad_normal_n is compressive force in newtons per probe, ordered by
+  negative then positive Y, with negative then positive Z within each row.
+  Both sample the last physics tick. No contact is reported at reset.
+  These are ideal solver signals. They do not reproduce a hardware sensor's
+  bandwidth, saturation, bias drift or compliance.

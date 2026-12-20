@@ -8,22 +8,30 @@ from pathlib import Path
 from zipfile import BadZipFile
 
 import numpy as np
-from roboassets.sensors import CameraMount, LidarMount, sensor_mounts
+from roboassets.sensors import (
+    CameraMount,
+    ForceMount,
+    ImuMount,
+    LidarMount,
+    TactileMount,
+    mount_record,
+    sensor_mounts,
+)
 from robophysics.camera import Pinhole, camera_ticks
 from robophysics.lidar import scan
+from robophysics.mounted_sensors import inertial_sample
 from robophysics.scene import StaticScene
 
 from .room_rgbd_capture import local_file, sha256, validate_calibration
+from .sensor_rig import SceneRig
 from .sensor_sources import recordings
 
-FORMAT = "roboscenario.sensors/1"
+LEGACY = "roboscenario.sensors/1"
+FORMAT = "roboscenario.sensors/2"
 
 
 def inventory(asset):
-    return {
-        m.name: {"kind": "rgbd" if isinstance(m, CameraMount) else "lidar", **asdict(m)}
-        for m in sensor_mounts(asset)
-    }
+    return {m.name: mount_record(m) for m in sensor_mounts(asset)}
 
 
 def _store(root, folder, name, arrays, verify):
@@ -45,8 +53,13 @@ def _store(root, folder, name, arrays, verify):
 
 
 def _laser(source, mount, pose):
-    scene, cargo = source.laser_scene()
-    params = dict(beams=mount.beams, min_range_m=0, max_range_m=mount.max_range_m)
+    scene, cargo = source.laser_scene(mount.name)
+    params = dict(
+        beams=mount.beams,
+        elevations_deg=mount.elevations_deg,
+        min_range_m=0,
+        max_range_m=mount.max_range_m,
+    )
     ranges, ids = scan(scene, pose, **params)
     if cargo:
         other, labels = scan(StaticScene(cargo), pose, **params)
@@ -62,24 +75,23 @@ def _laser(source, mount, pose):
 class Rig:
     """One synchronized group for a single robot. No GPU initialization for laser-only trials."""
 
-    def __init__(self, source, config):
+    def __init__(self, source, config, legacy=False):
         self.source = source
         self.config = config
-        available = {m.name: m for m in sensor_mounts(source.base.asset)}
-        selected = list(available) if config["select"] is None else config["select"]
+        self.legacy = legacy
+        self.scene = SceneRig(source, config, legacy)
+        self.mounts = self.scene.mounts
+        self.imu = any(isinstance(m, ImuMount) for m in self.mounts.values())
         self.effects_config = dict(config["effects"])
         self.range_sigma = self.effects_config.pop("lidar_sigma_m", 0.0)
         self.range_dropout = self.effects_config.pop("lidar_dropout", 0.0)
         if not 0 <= self.range_sigma < np.inf or not 0 <= self.range_dropout <= 1:
             raise ValueError("Invalid LiDAR noise or dropout")
-        if len(set(selected)) != len(selected) or set(selected) - available.keys():
-            raise ValueError(f"Choose unique installed sensors from {list(available)}")
-        self.mounts = [available[k] for k in selected]
         self.views = {}
         self.view = None
-        if config["room_camera"]:
-            self.views["room"] = source.observer()
-        for m in self.mounts:
+        if legacy and config["room_camera"]:
+            self.views["room"] = source.legacy_observer()
+        for m in self.mounts.values():
             if isinstance(m, CameraMount):
                 self.views[m.name] = Pinhole(
                     m.width, m.height, m.eye_m, m.target_m, up=m.up, fovy=m.fovy_deg
@@ -87,15 +99,11 @@ class Rig:
         if not self.views and not self.mounts:
             raise ValueError("No sensors selected")
         if self.views:
-            import robographics as rg
-            from robographics.sensors import SensorEffects
+            from robographics.sensors import SensorEffects, SensorRenderer
 
-            sizes = {(v.width, v.height) for v in self.views.values()}
-            if len(sizes) != 1:
-                raise ValueError("Select views with matching sizes")
             self.effects = SensorEffects(**self.effects_config)
             self.view = source.visuals()
-            self.renderer = rg.Renderer(*sizes.pop(), shadow_size=1024)
+            self.renderer = SensorRenderer(shadow_size=1024)
         # Same mounting offsets for matched trials. Never use task outcomes or object poses.
         self.offsets = {}
         for name in self.views:
@@ -104,12 +112,31 @@ class Rig:
 
     def sample(self, tick):
         s = self.source
-        root, q, obs = s.pose(tick, self.view)
+        if self.imu:
+            # Native ticks even for a decimated recording. No future states.
+            earlier, _ = self.scene.pose(max(0, tick - 2), None)
+            previous, _ = self.scene.pose(max(0, tick - 1), None)
+        poses, obs = self.scene.pose(tick, self.view)
         meta, labels, parents = {}, {}, {"room": np.eye(4)}
-        for m in self.mounts:
-            t = root @ m.site_frame(s.base.asset, robot=s.rig, positions=q)
-            if isinstance(m, LidarMount):
-                ranges, ids, self.shapes = _laser(s, m, t)
+        for name, m in self.mounts.items():
+            t = poses[name]
+            if isinstance(m, CameraMount):
+                parents[name] = t
+                continue
+            meta[name] = {"sensor_to_world": t.tolist()}
+            if isinstance(m, ImuMount):
+                obs[name + "_specific_force_m_s2"], obs[name + "_gyro_rad_s"] = inertial_sample(
+                    t, previous[name], earlier[name], 1 / s.hz
+                )
+            elif isinstance(m, (ForceMount, TactileMount)):
+                loads = s.loads[tick, self.scene.cells[name]]
+                if isinstance(m, ForceMount):
+                    obs[name + "_force_n"] = t[:3, :3].T @ loads[:, :3].sum(axis=0)
+                else:
+                    obs[name + "_normal_n"] = loads[:, 3]
+            elif isinstance(m, LidarMount):
+                ranges, ids, shapes = _laser(self.scene, m, t)
+                self.shapes[name] = shapes
                 if self.range_sigma or self.range_dropout:
                     rng = np.random.default_rng([self.config["seed"], tick, *m.name.encode()])
                     ranges += rng.normal(0, self.range_sigma, ranges.shape)
@@ -126,34 +153,30 @@ class Rig:
                     "sensor_to_world": t.tolist(),
                     "returns": int(np.isfinite(ranges).sum()),
                 }
-            else:
-                parents[m.name] = t
         if self.views:
             self._render(tick, parents, obs, labels, meta)
         return obs, labels, meta
 
     def _render(self, tick, parents, obs, labels, meta):
-        import robographics as rg
-        from robographics.sensors import calibrated_camera
-
-        cameras = []
+        calibrations = {}
         for name, lens in self.views.items():
             parent = parents[name].copy()
             parent[:3, 3] += parent[:3, :3] @ self.offsets[name]
             cal = lens.calibration(parent)
             cal["far_clip_m"] = 100.0
             validate_calibration(cal)
-            cameras.append(calibrated_camera(cal))
+            calibrations[name] = cal
             meta[name] = {"calibration": cal}
-        batch = self.renderer.render_batch(self.view.scene, cameras)
-        for i, name in enumerate(self.views):
-            f = rg.Frame(*(channel[i] for channel in batch))
+        for name, f in self.renderer.render(self.view.scene, calibrations).items():
             if self.effects_config:
                 f = self.effects.apply(
                     f, meta[name]["calibration"], seed=[self.config["seed"], tick, *name.encode()]
                 )
-            obs[name + "_rgb"] = f.rgb
-            obs[name + "_depth_m"] = np.where(f.depth > 0, f.depth, np.nan)
+            outputs = self.mounts[name].outputs if name in self.mounts else ("rgb", "depth_m")
+            if "rgb" in outputs:
+                obs[name + "_rgb"] = f.rgb
+            if "depth_m" in outputs:
+                obs[name + "_depth_m"] = np.where(f.depth > 0, f.depth, np.nan)
             labels[name + "_instance"] = f.instance
             pixels = {}
             for obj in self.source.focus:
@@ -163,6 +186,7 @@ class Rig:
 
     def record(self, output, index, row, actions, outcome, verify):
         s = self.source
+        self.shapes = {}
         ticks = camera_ticks(len(actions), s.hz, self.config["rate"])
         result = {
             "robot": s.base.asset.name,
@@ -172,10 +196,17 @@ class Rig:
             "control_hz": s.hz,
             "action": s.action,
             "controller": row["controller"],
-            "mounts": {m.name: asdict(m) for m in self.mounts},
+            "mounts": self.scene.records(),
             "offsets_m": {k: v.tolist() for k, v in self.offsets.items()},
             "frames": [],
         }
+        if self.legacy:
+            result["mounts"] = {
+                name: {k: v for k, v in asdict(m).items() if k not in ("on_link", "elevations_deg")}
+                for name, m in self.mounts.items()
+            }
+        else:
+            result["start_group"] = self.scene.group
         if s.rig is not None:
             result["joints"] = s.joints
         previous = 0
@@ -205,8 +236,10 @@ class Rig:
         if self.views:
             result["instances"] = self.view.labels
             result["frames_without_coverage"] = missed
-        if hasattr(self, "shapes"):
-            result["lidar_shapes"] = self.shapes
+        if self.shapes:
+            result["lidar_shapes"] = (
+                next(iter(self.shapes.values())) if self.legacy else self.shapes
+            )
         return result
 
 
@@ -223,7 +256,9 @@ def capture(
     jitter_mm=0.0,
     effects=None,
     min_pixels=8,
+    extra=None,
     verify=False,
+    _legacy=False,
 ):
     """Generate or independently reproduce all observations, metadata, labels and outcomes."""
     source, output = Path(source), Path(output)
@@ -248,9 +283,15 @@ def capture(
         effects=effects or {},
         min_pixels=min_pixels,
     )
+    if not _legacy:
+        config["extra"] = [] if extra is None else extra
+        if not isinstance(config["extra"], list) or not all(
+            isinstance(m, dict) for m in config["extra"]
+        ):
+            raise ValueError("Expected a JSON list of additional sensor declarations")
     source_file = local_file(source, "manifest.json")
     doc = {
-        "format": FORMAT,
+        "format": LEGACY if _legacy else FORMAT,
         "source_sha256": sha256(source_file),
         "config": config,
         "archive_sha256": sha256(archive) if archive else None,
@@ -259,7 +300,7 @@ def capture(
     rig = None
     for index, (s, row, actions, outcome) in enumerate(recordings(source, archive, control_hz)):
         if rig is None or rig.source is not s:
-            rig = Rig(s, config)
+            rig = Rig(s, config, _legacy)
         if not verify and index == 0:
             camera_ticks(len(actions), s.hz, rate)
             output.mkdir(parents=True)
@@ -288,9 +329,16 @@ def capture(
 
 def audit(source, output, *, archive=None):
     doc = json.loads(local_file(output, "manifest.json").read_bytes())
-    if doc["format"] != FORMAT:
+    if doc["format"] not in (FORMAT, LEGACY):
         raise ValueError("Unknown sensor format")
-    return capture(source, output, archive=archive, verify=True, **doc["config"])
+    return capture(
+        source,
+        output,
+        archive=archive,
+        verify=True,
+        _legacy=doc["format"] == LEGACY,
+        **doc["config"],
+    )
 
 
 def main(argv=None):
@@ -305,6 +353,7 @@ def main(argv=None):
     record.add_argument("--rate", type=int, default=10)
     record.add_argument("--control-hz", type=int)
     record.add_argument("--select", nargs="+")
+    record.add_argument("--extra", type=Path, help="JSON list of experimental sensors")
     record.add_argument("--room-camera", action="store_true")
     record.add_argument("--seed", type=int, default=0)
     record.add_argument("--jitter-mm", type=float, default=0.0)
@@ -325,10 +374,15 @@ def main(argv=None):
         if command == "list":
             import roboassets as ra
 
-            report = inventory(ra.load(args["robot"]))
+            name = args["robot"]
+            report = inventory(
+                ra.ggg.loads(Path(name).read_bytes()) if name.endswith(".ggg") else ra.load(name)
+            )
         elif command == "verify":
             report = audit(**args)
         else:
+            if args["extra"] is not None:
+                args["extra"] = json.loads(args["extra"].read_bytes())
             effects = {k: args.pop(k) for k in (option.replace("-", "_") for option in options)}
             report = capture(**args, effects={k: v for k, v in effects.items() if v is not None})
     except (

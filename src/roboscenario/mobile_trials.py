@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 
@@ -13,12 +14,14 @@ def _encode(data):
     return json.dumps(data, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
 
 
-def _start(room):
+def _start(room, *, legacy=False):
     return [
         {
             "instance": p.name,
             "model": p.asset.name,
-            "model_sha256": sha256(p.asset.dumps().encode()).hexdigest(),
+            "model_sha256": sha256(
+                (replace(p.asset, sensors=()) if legacy else p.asset).dumps().encode()
+            ).hexdigest(),
             "center_m": list(p.center),
             "yaw_rad": p.yaw,
         }
@@ -35,7 +38,7 @@ def _lanes(room, robot, archive):
 
     names = environment_names(archive)
     found = False
-    for name in APPROACHES:
+    for name in APPROACHES if archive is None else names:
         if name in names and (room is None or room == name):
             for lane in lanes(from_environment(name, archive=archive)):
                 if robot is None or robot == lane.robot.name:
@@ -55,7 +58,7 @@ def _actors(lane):
     }
 
 
-def _record(*, room, robot, steps, goal, actions, archive, tray_hz):
+def _record(*, room, robot, steps, goal, actions, archive, tray_hz, legacy=False):
     from .mobile import GOALS, TOLERANCE_M
 
     if (actions is None) != (goal is None):
@@ -71,7 +74,7 @@ def _record(*, room, robot, steps, goal, actions, archive, tray_hz):
             if not lane.cargo:
                 continue
             experiment = TrayExperiment(lane, hz=tray_hz)
-        start = _start(lane.room)
+        start = _start(lane.room, legacy=legacy)
         key = sha256(_encode(start)).hexdigest()
         starts[key] = start
         if actions is not None:
@@ -113,6 +116,8 @@ def _record(*, room, robot, steps, goal, actions, archive, tray_hz):
         "failed": len(attempts) - passed,
         "attempts_sha256": sha256(data).hexdigest(),
     }
+    if not legacy:
+        manifest["asset_sensors"] = True
     if tray_hz is not None:
         manifest.update(
             tray_hz=tray_hz,
@@ -181,6 +186,7 @@ def replay(path, *, archive=None):
             actions=actions,
             archive=archive,
             tray_hz=info.get("tray_hz"),
+            legacy="asset_sensors" not in info,
         )
     except (KeyError, TypeError, IndexError) as exc:
         raise ValueError("Invalid mobile recording") from exc

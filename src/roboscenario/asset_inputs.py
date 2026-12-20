@@ -149,7 +149,17 @@ def charging_station(value):
 def approaches(room):
     """Resolve the authored mission participants by instance ID, including repeated docks."""
     by_name = {p.name: p for p in room.places}
-    for robot, dock, payload in APPROACHES.get(room.name, ()):
+    missions = APPROACHES.get(room.name)
+    if missions is None:
+        # A new unloaded lane needs no catalog registration. Never guess between
+        # multiple charging stations, robots or cargo assignments.
+        sites = {p.name: {s.name for s in p.asset.sites} for p in room.places}
+        robots = [p for p in room.places if {"left_axle", "right_axle", "charge"} <= sites[p.name]]
+        docks = [p for p in room.places if {"positive", "negative"} <= sites[p.name]]
+        if len(robots) != 1 or len(docks) != 1:
+            return
+        missions = [(robots[0].name, docks[0].name, ())]
+    for robot, dock, payload in missions:
         try:
             unit, station = by_name[robot], by_name[dock]
             items = tuple(by_name[item] for item in payload)

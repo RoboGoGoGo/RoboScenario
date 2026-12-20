@@ -97,9 +97,9 @@ class RelayBench:
             for name, pose in self.sources.items()
         )
         model = self.arm.physics
-        self.world = self.arm.connect(
-            [self.table, self.arm.base, *self.objects], dt=DT, iterations=24
-        ).world
+        session = self.arm.connect([self.table, self.arm.base, *self.objects], dt=DT, iterations=24)
+        self.world = session.world
+        self.contact_parts = session.contact_parts
         self.initial = self.world.state_dict()
         self.jaws = [model.joint_names.index(side + "_jaw") for side in SIDES]
 
@@ -157,7 +157,7 @@ class RelayBench:
         if not np.array_equal(expected, trace["effort"]):
             raise ValueError("Recorded efforts differ from the declared controller")
 
-    def execute(self, goal, *, grip_n=None, efforts=None):
+    def execute(self, goal, *, grip_n=None, efforts=None, on_step=None):
         """Reset, execute once and return the outcome and synchronized state/action arrays."""
         if goal not in GOALS:
             raise ValueError(f"Unknown SCARA goal {goal!r}")
@@ -185,6 +185,8 @@ class RelayBench:
         table = np.zeros((STEPS + 1, 2))
         for tick, action in enumerate(controls, 1):
             states.append(self.world.step({"arm.effort": action}))
+            if on_step is not None:
+                on_step(tick, self.world)
             for hit in self.world.contacts:
                 if hit.body is None:
                     continue

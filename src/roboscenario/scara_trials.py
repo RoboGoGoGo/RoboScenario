@@ -85,7 +85,7 @@ def collect(path, *, goal=None, grip_n=None, efforts=None):
     return info
 
 
-def replay(path):
+def replay(path, *, probe_traces=None):
     """Check model, initial checkpoint, effort bounds, every state, contacts and outcome."""
     from .scara import RelayBench
 
@@ -108,7 +108,17 @@ def replay(path):
             if digest != attempts[index]["sha256"]:
                 raise ValueError(f"Hash mismatch for {file.name}")
             with np.load(file, allow_pickle=False) as stored:
-                outcome, data = bench.execute(goal, efforts=stored["effort"])
+                callback = None
+                if probe_traces is not None:
+                    from robophysics.mounted_sensors import probe_loads
+
+                    loads = np.zeros((setup["steps"] + 1, len(bench.contact_parts), 4))
+                    probe_traces.append(loads)
+
+                    def callback(tick, world, trace=loads):
+                        trace[tick] = probe_loads(world)
+
+                outcome, data = bench.execute(goal, efforts=stored["effort"], on_step=callback)
                 if attempts[index] != _result(index, goal, grip, outcome, digest):
                     raise ValueError(f"Metadata or outcome changed for {file.name}")
                 if grip is not None:
