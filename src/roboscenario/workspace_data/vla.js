@@ -8,7 +8,7 @@ const node = (tag, content, cls = "") =>
 const title = (s) => s.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const mm = (x) => (x * 1000).toFixed(1) + " mm";
 const color = { red: "#dc3454", green: "#13a671", orange: "#ed741c", blue: "#2466cb" };
-const tasks = { transfer: "Panda transfers", mug: "Panda mug transfers", drawer: "Panda drawer closures" };
+const tasks = { transfer: "Panda transfers", sort: "Panda package sorting", mug: "Panda mug transfers", drawer: "Panda drawer closures" };
 const methods = {
   rim: "Rim grasp",
   handle: "Handle grasp",
@@ -55,6 +55,14 @@ function label(row) {
   const badge = node("span", "", "choice");
   if (isHold(row)) {
     badge.append(node("span", "Ⅱ", "still-mark"), "Keep still");
+  } else if (catalog.task === "sort") {
+    const steps = row.goal.split("-then-").map((goal) => {
+      const [color, target] = goal.split("-");
+      if (target === "lift") return "lift " + color;
+      if (target === "return") return "lift and return " + color;
+      return color + " → " + target;
+    });
+    badge.append(steps.join(", then "));
   } else if (catalog.task !== "transfer") {
     badge.append(methods[row.goal]);
   } else {
@@ -139,11 +147,20 @@ function buttons() {
     pair(metrics, "Peak lift", mm(result.max_lift_m));
     pair(metrics, "Maximum tilt", result.max_tilt_deg.toFixed(1) + "°");
     if (row.goal !== "hold") pair(metrics, "Placement error", mm(result.placement_error_m));
+  } else if (row.goal.includes("-then-")) {
+    if (result.reason) {
+      pair(metrics, "Order check", result.reason);
+    } else {
+      pair(metrics, "Handoff frame", result.handoff_tick);
+      pair(metrics, "First final error", mm(result.first_final_error_m));
+      pair(metrics, "Second final error", mm(result.second.target_error_m));
+    }
   } else if (row.goal === "still") {
     pair(metrics, "Package motion", mm(result.object_motion_m));
   } else {
     pair(metrics, "Peak lift", mm(result.peak_lift_m));
-    pair(metrics, "Final target error", mm(result.target_error_m));
+    if (result.held != null) pair(metrics, "Held up", result.held ? "Yes" : "No");
+    else pair(metrics, "Final target error", mm(result.target_error_m));
   }
   if (result.unrequested_motion_m != null) pair(metrics, "Other motion", mm(result.unrequested_motion_m));
   text(

@@ -1,7 +1,7 @@
 # Record Panda vision, language and action together
 
 For the current scene workspace, see [recording and replay](robot-sensors.md).
-This document covers the legacy transfer format.
+This guide covers variable-length Panda paths and the original fixed-length transfers.
 
 Use `make vla VLA_TASK=package` in a RoboScenario checkout, or `make roboscenario/vla VLA_TASK=package`
 from the parent repository. This CPU example runs separate instructions
@@ -20,6 +20,10 @@ wrist moves relative to the fixed camera. Click an image for its original
 RGB frame. A copied frame link works on a host with the same local dataset.
 
 ## Generate paths in Python
+
+Run `./roboscenario tasks` to list goal IDs. The [collection guide](vla-generation.md)
+shows how to select goals, reserve an ordered instruction and check
+whether the same motion passes other instructions.
 
 From a checkout, run the [editable script](../examples/generate_paths.py).
 
@@ -287,6 +291,7 @@ hashes before executing controls. The dataset contains no asset paths.
 | Task | Goals | What `sample_path` varies |
 | --- | --- | --- |
 | `transfer` | Four color pairs and `still` | Approach, carry, clearance and grip |
+| `sort` | Transfer goals, two lifts, two returns and four ordered pairs | Same variations per grasp, with a raised transit between transfers |
 | `mug` | `rim`, `hold` | Approach, clearance, carry and grip on a mesh-specific rim |
 | `drawer` | `close`, `hold` | Push duration and lateral approach, with a controlled return |
 
@@ -417,12 +422,15 @@ print(first["inputs"]["rgb"]["front"].shape, first["action"].shape)
 sample = next(data.samples(chunk_size=16))
 ```
 
-Each index loads one successful demonstration with 92 pre-action observations
-and 92 commands. For a causal policy use `samples()`, or slice the inputs up
+Each index loads one successful demonstration with one pre-action
+observation per command. Use the actual sequence length for Python paths. For a causal policy use `samples()`, or slice the inputs up
 to the current step before predicting. Keep the full sequence for action
 targets. The training set checks all splits for duplicate layouts, repeated
 starts and conflicting reserved goals before yielding any samples. This
 also prevents counting two camera exports of one physical trial twice.
+The `sort` and `transfer` profiles share the same bench. The reader rejects
+a mix with different reservations, since a single transfer held out by one
+plan could be a training example or part of a sequence in the other.
 Only the selected views have to match, in the supplied order. A checkpoint
 can store `data.summary()` to record exactly which demonstrations it saw.
 
@@ -458,7 +466,7 @@ as for export on mug and drawer trials. The policy sees fresh copies of
 the instruction, selected RGB frames, `q`, `v` and `tcp` at each query.
 Return one control or a chunk with shape `[steps, 4]`. With
 `replan_every=8` the simulator executes the first eight controls and
-asks again. With `replan_every=92` it executes a single open-loop plan.
+asks again. With `replan_every=92` it executes up to 92 controls before asking again.
 Pass the model file's `checkpoint_sha256` to identify a particular fit.
 Use a picklable factory and a main guard for `workers` greater than one.
 
@@ -482,8 +490,9 @@ For a self-contained Python path dataset the source argument goes
 away. Use `evaluate(dataset, run, factory=hold_factory, name="Hold")`,
 `replay(dataset, run)` or `./roboscenario vla replay-policy DATASET RUN`.
 The evaluator tests each distinct layout and instruction once, even
-if the controller collected many paths for it. It runs 92 controls at
-25 Hz independently of each teacher's duration. This avoids revealing
+if the controller collected many paths for it. It runs 200 controls for
+ordered sorts and 92 for other goals, at 25 Hz independently of each
+teacher's duration. This avoids revealing
 the teacher's stopping time. The first sampled path identifies the
 common reset. No demonstration controls enter the policy.
 

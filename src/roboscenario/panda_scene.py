@@ -8,12 +8,13 @@ import numpy as np
 from . import panda_drawer as drawer
 from . import panda_mug as mug
 from . import panda_physics as panda
-from . import vla
+from . import panda_sort, vla
 from .camera_rig import PandaRig, panda_views
 from .room_rgbd_capture import local_file
 
 _GOALS = {
     "transfer": panda.CHOICES,
+    "sort": panda_sort.GOALS,
     "mug": {name: mug.COMMANDS[name] for name in ("rim", "hold")},
     "drawer": {name: drawer.COMMANDS[name] for name in ("close", "hold")},
 }
@@ -30,7 +31,7 @@ def _geometry(task, asset, mesh, cabinet):
         raise ValueError(f"Choose a mug mesh from {tuple(mug.GRASPS)}")
     if cabinet is not None and (task != "drawer" or type(cabinet) is not bool):
         raise ValueError("Only the drawer can include a cabinet")
-    if task == "transfer":
+    if task in ("transfer", "sort"):
         if asset is not None:
             raise ValueError("The package bench uses built-in geometry")
         return {}
@@ -154,7 +155,7 @@ class _Recording:
 
 
 class PandaScene:
-    """Drive a package transfer, mug transfer or drawer closure at 25 Hz in world metres."""
+    """Drive package, mug or drawer tasks at 25 Hz in world metres."""
 
     control_hz = panda.CONTROL_HZ
     goals = tuple(panda.CHOICES)
@@ -185,7 +186,7 @@ class PandaScene:
         self._layout_splits = {}
         self._reserved_goal = None
         self.goals = tuple(_GOALS[task])
-        if task == "transfer":
+        if task in ("transfer", "sort"):
             self._env = panda._robot(panda.PAD_MODEL, physics_hz // self.control_hz)
         self.reset(seed=seed, goal=self.goals[0] if goal is None else goal)
 
@@ -269,6 +270,10 @@ class PandaScene:
         if self.task == "drawer":
             start = self._recording.history[0]["tcp"].copy()
             return start, drawer._commands(self._scene, "close", start)[29, :3].copy()
+        if self.task == "sort":
+            if self.goal in panda_sort.ORDERED:
+                raise ValueError("An ordered sort has two transfers. Use sample_path instead.")
+            return panda_sort.points(self._scene, self._env.floor, self.goal)
         _, item, target = panda.selection(self._scene, self.goal)
         z = self._env.floor + item["half_extents"][2]
         return np.r_[item["xy"], z], np.r_[self._scene["targets"][target], z]
@@ -276,6 +281,8 @@ class PandaScene:
     def reference_path(self):
         """Return the original task teacher's absolute controls from this reset."""
         obs = self._recording.history[0]
+        if self.task == "sort":
+            return panda_sort.path(self._scene, self._env.floor, obs["tcp"], self.goal, 0, 12)
         if self.task == "transfer":
             return panda.teacher(self._scene, self.goal, obs, self._env.floor)
         if self.task == "drawer":
@@ -284,9 +291,11 @@ class PandaScene:
         return mug.commands(point, obs["tcp"], self.goal)
 
     def sample_path(self, seed, *, grip=None):
-        """Return an editable [92,4] teacher path without changing the simulation."""
+        """Return an editable [steps,4] teacher path without changing the simulation."""
         _seed(seed)
         start = self._recording.history[0]["tcp"]
+        if self.task == "sort":
+            return panda_sort.path(self._scene, self._env.floor, start, self.goal, seed, grip)
         if self.goal in ("still", "hold"):
             return self.reference_path()
         if self.task == "drawer":
@@ -306,7 +315,7 @@ class PandaScene:
 
     def _start_hash(self):
         state = self._recording.history[0]
-        if self.task == "transfer":
+        if self.task in ("transfer", "sort"):
             keys = (*panda.OBS, *panda.BODY_SHAPES)
         else:
             keys = sorted(state.keys() - self._recording.first_frame.keys())
@@ -319,6 +328,8 @@ class PandaScene:
             raise ValueError("Collect at least six controls to check settling")
 
     def _score(self, trace):
+        if self.task == "sort":
+            return panda_sort.score(trace, self._scene, self.goal, self._env.floor)
         if self.task == "mug":
             return mug.score(trace, self.goal)
         if self.task == "drawer":

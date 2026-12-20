@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from . import panda_physics as panda
-from . import panda_vla, vla
+from . import panda_sort, panda_vla, vla
 from .camera_rig import panda_views
 from .panda_scene import _GOALS, PandaScene, _commands, _geometry, _mesh, _seed
 from .room_rgbd_capture import local_file
@@ -30,7 +30,7 @@ def _groups(schedule, count):
     task = schedule["task"]
     if (
         task not in _GOALS
-        or schedule["revision"] != (3 if task == "transfer" else 1)
+        or schedule["revision"] != (3 if task in ("transfer", "sort") else 1)
         or set(sizes) != set(_SPLITS)
         or any(type(v) is not int or v < 0 for v in sizes.values())
         or not sum(sizes.values())
@@ -43,7 +43,13 @@ def _groups(schedule, count):
         or any(goal not in _GOALS[task] for goal in goals)
         or (
             reserved is not None
-            and (task != "transfer" or reserved == "still" or reserved not in goals)
+            and (
+                reserved not in goals
+                or not (
+                    (task == "transfer" and reserved != "still")
+                    or (task == "sort" and reserved in panda_sort.ORDERED)
+                )
+            )
         )
         or type(sampling["physics_hz"]) is not int
         or sampling["physics_hz"] not in panda.PHYSICS_HZ
@@ -87,7 +93,7 @@ def _plan(
 ):
     schedule = {
         "task": task,
-        "revision": 3 if task == "transfer" else 1,
+        "revision": 3 if task in ("transfer", "sort") else 1,
         "seed": seed,
         "layouts": sizes,
         "reserved_goal": reserved,

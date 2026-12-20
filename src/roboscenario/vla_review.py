@@ -52,7 +52,7 @@ def _visibility(doc, key, ids, minimum=8):
     if masks is None:
         return None
     name = doc["schedule"].get("task", "package")
-    if name == "transfer":
+    if name in ("transfer", "sort"):
         name = "package"
     return {
         "object": name,

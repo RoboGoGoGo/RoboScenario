@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import panda_drawer, panda_mug, panda_paths, panda_vla, vla, vla_libero
+from . import panda_drawer, panda_mug, panda_paths, panda_sort, panda_vla, vla, vla_libero
 from . import panda_physics as panda
 from .camera_rig import PandaRig
 from .panda_scene import _commands, _Recording
@@ -137,14 +137,15 @@ def _trace(path, key, doc, digest):
     if row is None or row["status"] == "error":
         raise ValueError("Missing policy trace")
     trace = vla._archive(path, "traces", key, row["sha256"])
+    steps = panda_sort.horizon(row["goal"])
     size, n = doc["size"], len(doc["cameras"])
     if (
-        trace["rgb"].shape != (panda.STEPS + 1, n, size, size, 3)
+        trace["rgb"].shape != (steps + 1, n, size, size, 3)
         or trace["rgb"].dtype != np.uint8
-        or trace["time"].shape != (panda.STEPS + 1,)
-        or trace["action"].shape != (panda.STEPS, 4)
-        or trace["tcp"].shape != (panda.STEPS + 1, 3)
-        or trace["camera_to_world_cv"].shape != (panda.STEPS + 1, n, 4, 4)
+        or trace["time"].shape != (steps + 1,)
+        or trace["action"].shape != (steps, 4)
+        or trace["tcp"].shape != (steps + 1, 3)
+        or trace["camera_to_world_cv"].shape != (steps + 1, n, 4, 4)
     ):
         raise ValueError("Invalid policy trace")
     return trace
@@ -227,8 +228,10 @@ def _execute(job):
         stored = vla._archive(job.path, "traces", job.key, job.expected["sha256"])
     else:
         policy = job.factory()
-    for step in range(0, panda.STEPS, interval):
-        count = min(interval, panda.STEPS - step)
+    task, goal = job.header["task"], job.identity["goal"]
+    steps = panda_sort.horizon(goal)
+    for step in range(0, steps, interval):
+        count = min(interval, steps - step)
         if job.factory is None:
             value = stored["action"][step : step + count]
         else:
@@ -236,8 +239,9 @@ def _execute(job):
         for action in _actions(value, count):
             recording.advance(action)
     trace = recording.trace()
-    task, goal = job.header["task"], job.identity["goal"]
-    if task == "transfer":
+    if task == "sort":
+        metrics = panda_sort.score(trace, case["layout"], goal, recording.env.floor)
+    elif task == "transfer":
         metrics = panda.measure(trace, case["layout"], goal, recording.env.floor)
     else:
         module = panda_drawer if task == "drawer" else panda_mug

@@ -22,6 +22,7 @@ def interpreter(root, command):
         "panda": "panda",
         "panda-mug": "panda",
         "panda-drawer": "panda",
+        "tasks": "assets",
         "vla": "panda",
         "python": "panda",
         "curriculum": "usd",

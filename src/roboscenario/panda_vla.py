@@ -219,6 +219,10 @@ def main(argv=None):
         "diversity", help="Compare measured paths on matched training starts"
     )
     diversity.add_argument("dataset", type=Path)
+    contrasts = sub.add_parser(
+        "contrasts", help="Check successful sort trajectories against alternative instructions"
+    )
+    contrasts.add_argument("dataset", type=Path)
     mix = sub.add_parser("mix", help="Check combined training membership, calibration and files")
     mix.add_argument("datasets", type=Path, nargs="+")
     mix.add_argument("--views", nargs="+", help="Camera names in input order")
@@ -257,6 +261,10 @@ def main(argv=None):
             result = vla.coverage(args.dataset, min_pixels=args.min_pixels)
         elif args.command == "diversity":
             result = vla.path_diversity(args.dataset)
+        elif args.command == "contrasts":
+            from .panda_sort import contrasts as check_contrasts
+
+            result = check_contrasts(args.dataset)
         elif args.command == "audit-paths":
             from .panda_paths import audit_paths
 

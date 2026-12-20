@@ -333,14 +333,15 @@ class TrainingSet:
             self.cameras = cameras
             # Include held-out layouts in the overlap check. Re-rendering the
             # same case can change image hashes without changing the task.
-            cases = {(task, row["case"]) for row in rows.values()}
+            bench = "transfer" if task == "sort" else task
+            cases = {(bench, row["case"]) for row in rows.values()}
             hashes = {row["start"] for row in rows.values()}
             if cases & layouts or hashes & starts:
                 raise ValueError("Repeated layouts or physical starts across VLA datasets")
             layouts.update(cases)
             starts.update(hashes)
             goal = doc["schedule"]["reserved_goal"]
-            if reserved.setdefault(task, goal) != goal:
+            if reserved.setdefault(bench, goal) != goal:
                 raise ValueError("Conflicting reserved goals across VLA datasets")
             included = []
             for key, row in rows.items():
@@ -443,10 +444,20 @@ def _visibility(doc, key, ids, minimum, fingers=None):
     if fingers is None:
         fingers = _finger_labels()
     task = doc["schedule"].get("task", "transfer")
-    if task == "transfer":
-        package = 11 if row["goal"].startswith("green-") else 10
-        destination = 2 if row["goal"].endswith("blue") else 3
-        return _visible(ids[:-1], package, destination, fingers, minimum)
+    if task in ("transfer", "sort"):
+
+        def package_masks(frames, goal):
+            package = 11 if goal.startswith("green-") else 10
+            destination = {"blue": 2, "orange": 3}.get(goal.split("-")[-1])
+            return _visible(frames, package, destination, fingers, minimum)
+
+        first, *later = row["goal"].split("-then-")
+        if not later:
+            return package_masks(ids[:-1], first)
+        cut = row["measurements"]["handoff_tick"]
+        left = package_masks(ids[:cut], first)
+        right = package_masks(ids[cut:-1], later[0])
+        return {key: np.concatenate((values, right[key])) for key, values in left.items()}
     label = 200 if task == "drawer" else 10
     return _visible(ids[:-1], label, None, fingers, minimum, name=task)
 

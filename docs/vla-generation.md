@@ -11,21 +11,91 @@ prepared scenes. **The next proposed milestone is to generate and verify
 a complete manipulation sequence from the objects and fixtures in a room.**
 The drawer example below is a design for that experiment.
 
-## Try the current collector
+## Choose a task
 
-From a RoboScenario checkout with Python 3.11 or 3.12, choose a fresh
-output directory. The launcher prepares the Panda dependencies on first use.
+From a RoboScenario checkout with Python 3.11 or 3.12, run the following
+commands. The launcher prepares the required dependencies on first use.
 
 ```sh
-./roboscenario python examples/generate_paths.py runs/vla-example \
-  --train 2 --development 1 --test 1 --paths 1 --workers 2
+./roboscenario tasks
+./roboscenario tasks --scene restaurant_kitchen
+./roboscenario tasks --payload-kg 0.5 --json > tasks.json
 ```
 
-The [example](../examples/generate_paths.py) runs four package transfers
-and one hold on each of four layouts. It replays the 20 attempts, then
-reads a training sample. Green to orange is reserved on every layout.
-If all attempts succeed, eight episodes qualify for training. Each of the
-two training layouts contributes three transfers and one hold.
+The inventory reads the program registry and scene descriptions. It
+separates three kinds of entries.
+
+- **Panda programs** have a sampled controller and a physical scorer.
+  The table counts each goal once per profile. The original `transfer`
+  profile is a subset of `sort`.
+- **Workspace controllers** bind actions to a specific scene and robot.
+  The pinned scenes provide 267 bindings across 42 scenes. They include
+  5 SCARA commands, 30 roller door pushes, 18 mobile commands, 42 camera
+  inspections and 172 camera tracking tasks. In a tracking task a separate
+  probe moves the fixture. The recorded robot action controls the camera.
+  See the [recording guide](robot-sensors.md) for the different action spaces.
+- **Candidates** name an object or joint and a state threshold. At a
+  0.5 kg payload limit the inventory finds 305 potential lifts and 172
+  joints without a robot operator. For example, the restaurant kitchen
+  has a serving cloche to lift and a service door with a roller controller.
+  A lift candidate needs a reachable grasp, clearance and contact checks
+  before we can count a demonstration. Repeated instances count separately.
+
+| Panda profile | Goal IDs | Movement goals | Geometry |
+| --- | --- | ---: | --- |
+| `sort` | `red-lift`, `green-lift` | 2 | Built in |
+| `sort` | `red-return`, `green-return` | 2 | Built in |
+| `sort` | Each of `red`, `green` paired with `blue` or `orange` | 4 | Built in |
+| `sort` | Two transfers joined by `-then-`, using each package and target once | 4 | Built in |
+| `mug` | `rim` | 1 | Local LIBERO mug meshes |
+| `drawer` | `close` | 1 | Local LIBERO cabinet |
+
+The 14 movement goals share skills. Each profile also has one keep-still
+control, called `still` on the package bench and `hold` elsewhere.
+
+## Generate and check ordered transfers
+
+Choose a fresh output directory. This small run needs no external assets.
+
+```sh
+out=runs/workspace/vla/sort-example
+./roboscenario python examples/generate_paths.py "$out" --task sort \
+  --train 2 --development 1 --test 1 --paths 1 --workers 2
+./roboscenario vla contrasts "$out"
+./roboscenario vla mix "$out"
+```
+
+The [example](../examples/generate_paths.py) collects 13 attempts per
+layout and replays all 52. Every instruction on a layout starts with
+the same physics state and camera images. The example reserves
+`green-orange-then-red-blue` on every layout. If all attempts succeed,
+22 movements and two holds qualify for training. With the Python API,
+set `reserved_goal` explicitly. Repeat `--goal` to select a subset.
+
+```sh
+./roboscenario python examples/generate_paths.py runs/workspace/vla/order-pair \
+  --task sort --goal red-blue-then-green-orange --goal green-orange-then-red-blue \
+  --seed 100 --train 1 --test 1 --paths 1
+```
+
+Both orders finish with the same arrangement. To distinguish them, the
+scorer checks which package the fingers contacted first and splits the
+motion at the highest tool position between contacts. Each transfer must
+lift the requested package more than 45 mm with both pads, release it
+within 12 mm of the target and leave the other package undisturbed. The
+first package must stay on target through the second transfer. A return
+requires the same lift and release at the original position. A lift alone
+requires the gripper to keep supporting the raised package for the last
+six observations.
+
+After replay, `vla contrasts` scores each successful trajectory against
+all 12 other package goals. Inspect `ambiguous` for trajectories that
+satisfy more than one goal. These checks reuse recorded states and add
+zero demonstrations. A policy still has to solve the reserved instruction
+on fresh resets.
+
+See [Python paths and replay](vla.md#generate-paths-in-python) for
+custom controllers, resuming a collection and reading training samples.
 
 The [sampled path study](path-study.md) covers package transfer, mug
 transfer and drawer closing. Of 1,152 simulated attempts, 772 qualified
@@ -33,11 +103,56 @@ for training under the study's split, including holds. The learner predicted a c
 path from the first images, tool position and instruction. The study
 leaves visual correction during motion and transfer to new rooms open.
 
-The [scene workspace](robot-sensors.md) also exports synchronized
-observations and commands. Read the controller description before mixing
-data. For instance, a camera can track a moving drawer while a separate
-probe drives the drawer. That recording teaches camera motion. A drawer
-opening demonstration needs the robot to move the drawer through contact.
+## Reproduce a mixed collection
+
+For a larger run, set `LIBERO_ASSETS` to the local directory containing
+`turbosquid_objects` and `articulated_objects`. The [asset guide](vla.md)
+describes the mesh and cabinet inputs. These commands write local data.
+
+```sh
+root=runs/workspace/vla
+./roboscenario python examples/generate_paths.py "$root/sort-41000" \
+  --task sort --seed 41000 --train 80 --development 8 --test 8 --paths 1 --workers 4
+./roboscenario python examples/generate_paths.py "$root/mug-42000" \
+  --task mug --seed 42000 --train 36 --development 6 --test 6 --paths 2 --workers 4 \
+  --asset "$LIBERO_ASSETS/turbosquid_objects"
+./roboscenario python examples/generate_paths.py "$root/drawer-43000" \
+  --task drawer --seed 43000 --train 36 --development 6 --test 6 --paths 2 --workers 4 \
+  --asset "$LIBERO_ASSETS/articulated_objects/white_cabinet.xml"
+./roboscenario vla contrasts "$root/sort-41000"
+./roboscenario vla mix "$root/sort-41000" "$root/mug-42000" "$root/drawer-43000"
+```
+
+| Profile | Starts | Attempts | Training movements | Training holds | Development | Test |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Package sorting | 96 | 1,248 | 880 | 80 | 96 | 192 |
+| Mug transfer | 48 | 144 | 72 | 36 | 18 | 18 |
+| Drawer closure | 48 | 144 | 72 | 36 | 18 | 18 |
+| **Total** | **192** | **1,536** | **1,024** | **152** | **132** | **228** |
+
+All 1,536 scripted attempts passed the physical checks and replay.
+The 1,024 training movements span 152 starts. They include 320 single
+package transfers, 160 lifts, 160 returns, 240 ordered sorts, 72 mug
+transfers and 72 drawer closures. The package scorer rejected all 14,976
+alternative instructions, including 384 reversed orders. Of the 228 test
+episodes, 88 hold out an order on training or development layouts and
+140 use new layouts. Report these groups separately.
+
+The two routes per mug and drawer start vary in how much they differ.
+The median peak separation of the measured tool paths was 16.9 mm for
+mugs and 2.3 mm for drawers on the 36 training pairs in each profile.
+Use `vla diversity` to check this before increasing the path count.
+
+The [training reader](vla.md) yields 134,112 pre-action samples with
+holds included. Each has 96 × 96 front and wrist RGB, proprioception
+and an instruction. The target is world XYZ and signed finger force.
+A fixed 92-step policy would truncate a 200-step ordered sort. Use
+`TrainingSet.samples(chunk_size=16)` with the supplied action masks to
+read both lengths without crossing resets.
+
+These counts measure scripted data collection on prepared benches.
+The ten-family target below still requires other skills, and evaluating
+a learned policy in a new room remains a separate experiment.
 
 ## What RoboCasa365 illustrates
 

@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from roboscenario import audit_paths, generate_paths
+from roboscenario.panda_sort import RESERVED
 from roboscenario.vla import TrainingSet
 
 
@@ -21,10 +22,11 @@ def drive(scene, seed):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, nargs="?")
-    parser.add_argument("--task", choices=["transfer", "mug", "drawer"], default="transfer")
+    parser.add_argument("--task", choices=["transfer", "sort", "mug", "drawer"], default="transfer")
     parser.add_argument(
         "--asset", type=Path, help="Local turbosquid_objects directory or white_cabinet.xml"
     )
+    parser.add_argument("--goal", action="append", help="Repeat to select a subset of task goals")
     parser.add_argument("--seed", type=int, default=6200)
     parser.add_argument("--train", type=int, default=2)
     parser.add_argument("--development", type=int, default=0)
@@ -34,6 +36,7 @@ def main():
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     directory = args.directory or Path("runs/workspace/vla") / f"generated-{args.task}"
+    reserved = {"transfer": "green-orange", "sort": RESERVED}.get(args.task)
     summary = generate_paths(
         directory,
         program=drive,
@@ -44,7 +47,8 @@ def main():
         development=args.development,
         test=args.test,
         paths=args.paths,
-        reserved_goal="green-orange" if args.task == "transfer" else None,
+        goals=args.goal,
+        reserved_goal=reserved if args.goal is None or reserved in args.goal else None,
         workers=args.workers,
         resume=args.resume,
     )

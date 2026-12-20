@@ -13,9 +13,11 @@ task with its cameras, LiDAR, telemetry, instruction and actions. Run
 `make vla` to check the whole catalog. The [recording guide](docs/robot-sensors.md)
 describes each controller and the data available to a learner.
 
-The [VLA data generation roadmap](docs/vla-generation.md) explains how
-to try the current Panda collector and what it would take to generate
-multi-step household demonstrations across different rooms.
+Run `./roboscenario tasks` to list the Panda instructions and count
+workspace controllers and proposed room interactions separately.
+[Generate a VLA dataset](docs/vla-generation.md) with matching starts
+for object choice, lifting, placement and two transfers in a requested
+order. The guide also describes what remains to run these skills in rooms.
 
 In the earlier transfer example below, a scripted arm tries different commands from
 the same recorded start in [RoboPhysics](https://github.com/RoboGoGoGo/RoboPhysics).
@@ -67,7 +69,7 @@ The trace has T + 1 frames, including the final state.
 The [editable example](examples/panda_control.py) also builds a path
 from `move_to` and `hold`. Change the goal with `scene.reset(goal="red-orange")`
 or use `scene.sample_path(4, grip=0.5)` to test a weak grasp from the
-same start. See `PandaScene.goals` for all supported instructions.
+same start. See `scene.goals` for the selected task’s instructions.
 
 ### Generate synthetic data
 

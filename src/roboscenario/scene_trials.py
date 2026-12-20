@@ -153,6 +153,20 @@ class Articulated:
         return self.base.root, positions, obs
 
 
+def inspection_instruction(target):
+    return f"Point the inspection camera at {target.replace('_', ' ')}."
+
+
+def tracking_instruction(subject, joint):
+    return (
+        f"Track the {joint.replace('_', ' ')} on the {subject.replace('_', ' ')} with the camera."
+    )
+
+
+def roller_instruction(subject):
+    return f"Push {subject.replace('_', ' ')} open with the roller."
+
+
 def _inspection(room, control, mount, target):
     base, rig = _survey(room, mount)
     subject = next((p for p in room.places if p.name == target), None)
@@ -180,7 +194,7 @@ def _inspection(room, control, mount, target):
     error = float(np.rad2deg(np.arccos(np.clip(forward @ delta / np.linalg.norm(delta), -1, 1))))
     return (
         s,
-        f"Point the inspection camera at {target.replace('_', ' ')}.",
+        inspection_instruction(target),
         s.q[1:],
         dict(passed=error <= 2, angle_error_deg=error, method="prescribed_pan_tilt", target=target),
     )
@@ -248,7 +262,7 @@ def _follow(room, p, j, task, mount):
     )
     return (
         s,
-        f"Track the {j.name.replace('_', ' ')} on the {p.name.replace('_', ' ')} with the camera.",
+        tracking_instruction(p.name, j.name),
         s.q[1:],
         dict(
             method="fixture_tracking",
@@ -292,7 +306,7 @@ def _push(room, p, j, task, control):
     actions = np.stack([x["arm.effort"] for x in states[1:]])
     return (
         s,
-        f"Push {p.name.replace('_', ' ')} open with the roller.",
+        roller_instruction(p.name),
         actions,
         dict(
             method="roller_contact",
