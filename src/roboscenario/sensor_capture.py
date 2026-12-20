@@ -102,12 +102,25 @@ class Rig:
                 )
         if not self.views and not self.mounts:
             raise ValueError("No sensors selected")
+        sizes = config.get("policy_sizes", {})
+        if not isinstance(sizes, dict) or set(sizes) - self.views.keys():
+            raise ValueError("Specify sizes only for selected cameras")
         if self.views:
             from robographics.sensors import SensorEffects, SensorRenderer
 
             self.effects = SensorEffects(**self.effects_config)
             self.view = source.visuals()
-            self.renderer = SensorRenderer(shadow_size=1024)
+            if "profile" in config:
+                from robographics.profiles import policy_renderer, resolution
+
+                self.renderer = policy_renderer()
+                self.sizes = {}
+                for name in self.views:
+                    size = sizes.get(name, config.get("policy_size"))
+                    if size is not None:
+                        self.sizes[name] = resolution(size)
+            else:
+                self.renderer = SensorRenderer(shadow_size=1024)
         # Same mounting offsets for matched trials. Never use task outcomes or object poses.
         self.offsets = {}
         for name in self.views:
@@ -161,15 +174,24 @@ class Rig:
             self._render(tick, parents, obs, labels, meta)
         return obs, labels, meta
 
-    def _render(self, tick, parents, obs, labels, meta):
+    def calibrations(self, parents):
         calibrations = {}
         for name, lens in self.views.items():
             parent = parents[name].copy()
             parent[:3, 3] += parent[:3, :3] @ self.offsets[name]
             cal = lens.calibration(parent)
             cal["far_clip_m"] = 100.0
+            if "profile" in self.config and name in self.sizes:
+                from robographics.profiles import resized
+
+                cal = resized(cal, self.sizes[name])
             validate_calibration(cal)
             calibrations[name] = cal
+        return calibrations
+
+    def _render(self, tick, parents, obs, labels, meta):
+        calibrations = self.calibrations(parents)
+        for name, cal in calibrations.items():
             meta[name] = {"calibration": cal}
         for name, f in self.renderer.render(self.view.scene, calibrations).items():
             if self.effects_config:
@@ -240,6 +262,12 @@ class Rig:
         if self.views:
             result["instances"] = self.view.labels
             result["frames_without_coverage"] = missed
+            if "profile" in self.config:
+                from .sensor_demo import trajectory
+
+                result["trajectory_sha256"] = _store(
+                    output, "trajectory", f"{index:03}.npz", trajectory(self, len(actions)), verify
+                )
         if self.shapes:
             result["lidar_shapes"] = (
                 next(iter(self.shapes.values())) if self.legacy else self.shapes
@@ -261,6 +289,9 @@ def capture(
     effects=None,
     min_pixels=8,
     extra=None,
+    profile=None,
+    policy_sizes=None,
+    policy_size=None,
     verify=False,
     _legacy=False,
 ):
@@ -287,6 +318,14 @@ def capture(
         effects=effects or {},
         min_pixels=min_pixels,
     )
+    if not _legacy and (not verify or profile is not None):
+        if profile not in (None, "policy"):
+            raise ValueError("Expected policy observations")
+        config.update(
+            profile="policy",
+            policy_sizes={} if policy_sizes is None else policy_sizes,
+            policy_size=policy_size,
+        )
     if not _legacy:
         config["extra"] = [] if extra is None else extra
         if not isinstance(config["extra"], list) or not all(
@@ -345,6 +384,16 @@ def audit(source, output, *, archive=None):
     )
 
 
+def _size(value):
+    try:
+        width, height = map(int, value.lower().split("x"))
+        if 16 <= width <= 4096 and 16 <= height <= 4096:
+            return width, height
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError("Use WIDTHxHEIGHT, dimensions 16..4096")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="roboscenario sensors", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -354,6 +403,28 @@ def main(argv=None):
         p.add_argument("source", type=Path)
         p.add_argument("output", type=Path)
         p.add_argument("--archive", type=Path)
+    record.add_argument(
+        "--policy-size", type=_size, help="Default WIDTHxHEIGHT, otherwise each installed lens"
+    )
+    record.add_argument(
+        "--policy-sizes", type=Path, help="JSON camera name to [width,height] overrides"
+    )
+    record.add_argument(
+        "--profile",
+        choices=("policy", "demo", "compare"),
+        default="policy",
+        help="Demo and Compare also produce a separate studio RGB track",
+    )
+    render = sub.add_parser("render", help="Render from a saved trajectory without physics")
+    render.add_argument("output", type=Path)
+    demo_keys = ("demo_size", "demo_rate", "samples", "views", "trial", "name")
+    for p in (record, render):
+        p.add_argument("--demo-size", type=_size, default=(1920, 1080))
+        p.add_argument("--demo-rate", type=int, default=30)
+        p.add_argument("--samples", type=int, choices=(1, 2, 4), default=2)
+        p.add_argument("--views", nargs="+")
+        p.add_argument("--trial", type=int)
+        p.add_argument("--name", default="studio")
     record.add_argument("--rate", type=int, default=10)
     record.add_argument("--control-hz", type=int)
     record.add_argument("--select", nargs="+")
@@ -387,13 +458,35 @@ def main(argv=None):
             report = inventory(
                 ra.ggg.loads(Path(name).read_bytes()) if name.endswith(".ggg") else ra.load(name)
             )
+        elif command == "render":
+            from .sensor_demo import render
+
+            report = render(**args)
         elif command == "verify":
             report = audit(**args)
         else:
+            profile = args.pop("profile")
+            demo = {k: args.pop(k) for k in demo_keys}
+            if args["policy_sizes"] is not None:
+                args["policy_sizes"] = json.loads(args["policy_sizes"].read_bytes())
             if args["extra"] is not None:
                 args["extra"] = json.loads(args["extra"].read_bytes())
             effects = {k: args.pop(k) for k in (option.replace("-", "_") for option in options)}
             report = capture(**args, effects={k: v for k, v in effects.items() if v is not None})
+            if profile != "policy":
+                from .sensor_demo import render
+
+                report["demo"] = render(args["output"], **demo)
+                report["mode"] = profile
+                root = Path.cwd() / "runs"
+                output = args["output"].resolve()
+                if output.is_relative_to(root):
+                    from urllib.parse import quote
+
+                    recording = quote(output.relative_to(root).as_posix())
+                    report["replay"] = (
+                        f"/sensors?mode={profile}&demo={demo['name']}#{recording}/{demo['trial'] or 0}"
+                    )
     except (
         ImportError,
         ValueError,

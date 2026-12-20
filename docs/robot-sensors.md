@@ -314,3 +314,42 @@ Compare frames_without_coverage for large_parcel across the same attempts.
 In a local GPU run, all 12 samples missed the parcel with the exterior
 cameras. The additional view brought every sample above the default
 threshold. Wheel commands, positions and task results were unchanged.
+
+## Policy and presentation resolutions
+
+New camera captures default to **Policy**. They use the training renderer
+at the installed lens sizes and 10 Hz unless overridden. Use a shared
+RoboPolicy input specification to override individual cameras. Each entry
+is a width and height. A per-camera setting takes precedence over
+`--policy-size WIDTHxHEIGHT`. Changing aspect ratio keeps the vertical
+field of view and changes horizontal coverage. The frame calibration
+records the actual intrinsics. Mount records retain the hardware specs.
+
+```sh
+./roboscenario scara collect runs/relay-source --goal left-right
+echo '{"wrist":[160,100],"room":[320,200]}' > runs/lenses.json
+./roboscenario sensors capture runs/relay-source runs/relay-training \
+  --room-camera --rate 10 --policy-sizes runs/lenses.json --profile compare
+./roboscenario sensors verify runs/relay-source runs/relay-training
+./roboscenario sensors render runs/relay-training --name uhd --trial 0 \
+  --views wrist --demo-rate 60 --demo-size 3840x2160 --samples 4
+```
+
+Both `--profile demo` and `--profile compare` add a separate clean studio
+RGB track and select the initial replay mode. The default is 1920×1080
+at 30 Hz with two spatial samples per pixel. Use `--samples 1` to disable
+antialiasing or 4 for a denser grid. Select views and trials for large
+renders. PNG files can take considerably more space than observations.
+
+Every new camera capture saves the scene, lighting, mesh transforms and
+calibrated camera poses at every native control tick in `trajectory/`.
+The render command reads only that capture. It never steps the solver or
+modifies the policy arrays, evaluation labels, effects, actions or outcomes.
+It snaps requests to control ticks, caps rates at the control frequency
+and includes all policy ticks for exact comparisons. A fresh name keeps
+earlier renders available. Legacy captures need a new capture from their
+source for this feature. Laser-only runs do not require graphics.
+
+Verification regenerates the policy arrays and trajectory from the original
+recording. Each presentation manifest binds the images to the capture by
+SHA-256. Demo images are excluded from policy verification and training.
