@@ -51,9 +51,11 @@ and compare the arrays using the same renderer and package versions.
 for half-open intervals `[tick, end_tick)`. Pair inputs exclude
 `previous_action`, evaluation labels and presentation renders. Keep failed
 trials for analysis and separate matched starts by `start_group` when
-splitting demonstrations. RoboPolicy can read an unpacked Dataset ZIP
-using `SensorRun(root / "source", root)` with `sensor_splits`. Keep
-different control and channel shapes in separate datasets.
+splitting demonstrations. For [RoboPolicy training](https://github.com/RoboGoGoGo/RoboPolicy/blob/main/docs/robot-sensors.md),
+unpack **Dataset ZIP** and pass `SensorRun(root / "source", root)` to
+`sensor_splits`. The smaller **VLA ZIP** omits the source trials required
+for this verification. Keep different control and channel shapes in
+separate datasets.
 
 ### Check all scenes locally
 

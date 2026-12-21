@@ -9,8 +9,10 @@ assembly, sets up each attempt and defines what counts as success.
 The same scene can support many instructions and starting states.
 
 Open the [scene workspace](#open-the-task-workspace) to record and replay a
-task with its cameras, LiDAR, telemetry, instruction and actions. Run
-`make vla` to check the whole catalog. The [recording guide](docs/robot-sensors.md)
+task with its cameras, LiDAR, telemetry, instruction and actions. Use
+`./roboscenario tasks` to list controllers before recording. To try a
+single scene, follow the [VLA collection guide](docs/vla-generation.md).
+Run `make vla` to check the whole catalog. The [recording guide](docs/robot-sensors.md)
 describes each controller and the data available to a learner.
 
 ## Discover tasks and collect data

@@ -11,6 +11,13 @@
       "source": "README.md"
     },
     {
+      "slug": "roboscenario/robot-sensors",
+      "title": "Record and replay sensor data",
+      "description": "Inspect policy observations, verify action timing and choose between a full recording and VLA pairs.",
+      "group": "roboscenario",
+      "source": "docs/robot-sensors.md"
+    },
+    {
       "slug": "roboscenario/mission",
       "title": "Project target",
       "description": "How rooms, robots, tasks and policy training fit together.",
