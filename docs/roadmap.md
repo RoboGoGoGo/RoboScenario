@@ -19,7 +19,7 @@ state, instruction, action budget and success checks. Preserve the recorded
 attempts so another team can replay the results.
 
 Use the existing rooms as regression cases. The [storage room](../README.md#generate-a-storage-room)
-checks task generation and joint motion. The [Panda trials](../README.md#one-layout-six-attempts)
+checks task generation and joint motion. The [relay transfers](../README.md#transfer-relays-with-the-scara)
 check matched starts, physical outcomes and replay in RoboPhysics. The
 [café trials](../README.md#check-whether-the-café-load-shifts) add an
 imported robot, two braking profiles and a stationary control. Their

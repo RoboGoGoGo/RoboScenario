@@ -11,7 +11,6 @@ from re import fullmatch
 import numpy as np
 from robophysics.camera import Pinhole
 
-from .panda_physics import camera_settings
 from .room_rgbd_capture import validate_calibration
 
 
@@ -127,69 +126,3 @@ def camera_pose(camera):
     pose[:3, :3] = camera.basis.T
     pose[:3, 3] = camera.eye
     return pose
-
-
-def panda_views(size):
-    """Keep the existing observer and add a virtual, rigid hand-mounted camera."""
-    cfg = camera_settings(size)
-    return (
-        View("front", "world", cfg["eye"], cfg["target"], cfg["up"], cfg["fovy"], cfg["near"]),
-        View("wrist", "right_hand", (0.082, 0, 0.035), (0, 0, 0.132), (-1, 0, 0), 86),
-    )
-
-
-class PandaRig:
-    """Render several views of the same observation. Construct after each reset."""
-
-    def __init__(self, env, targets, size, views=None):
-        from robophysics.panda_camera import PandaCamera
-
-        self.env = env
-        self.size = size
-        self.views = panda_views(size) if views is None else tuple(views)
-        if not self.views or len({v.name for v in self.views}) != len(self.views):
-            raise ValueError("Expected at least one camera and unique camera names")
-        names = env.articulation.body_names
-        self.links = {}
-        self.renderers = {}
-        self.targets = targets
-        for view in self.views:
-            view.description(size)
-            moving = view.parent != "world"
-            if moving:
-                if view.parent not in names:
-                    raise ValueError(f"Unknown Panda camera parent {view.parent!r}")
-                self.links[view.parent] = names.index(view.parent)
-            renderer = PandaCamera(env, camera=view._local(size))
-            if not moving or env.scene is None:
-                renderer.configure(targets)
-            self.renderers[view.name] = renderer
-
-    def capture(self, observation):
-        """Return arrays ordered by view, before advancing any physics step."""
-        parents = {}
-        if self.links:
-            from robophysics.arm import dynamics
-
-            _, _, pos, rot = dynamics(self.env.arm, observation["q"], observation["v"])
-            for name, link in self.links.items():
-                pose = np.eye(4)
-                pose[:3, 3], pose[:3, :3] = pos[link], rot[link]
-                parents[name] = pose
-        images, poses = [], []
-        for view in self.views:
-            renderer = self.renderers[view.name]
-            if view.parent != "world":
-                renderer.camera = view.camera(self.size, parents[view.parent])
-                # PandaCamera bakes a finite bench into a pose-dependent depth
-                # buffer. Rebuild it after moving the lens to avoid stale pixels.
-                if self.env.scene is not None:
-                    renderer.configure(self.targets)
-            images.append(renderer.capture(observation))
-            poses.append(camera_pose(renderer.camera))
-        return {
-            "rgb": np.stack([image.rgb for image in images]),
-            "depth_m": np.stack([image.depth for image in images]),
-            "instance": np.stack([image.instance for image in images]),
-            "camera_to_world_cv": np.stack(poses),
-        }

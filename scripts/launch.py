@@ -19,14 +19,10 @@ def interpreter(root, command):
         "sensor-inventory": "assets",
         "scara": "assets",
         "mobile-camera": "asset-camera",
-        "panda": "panda",
-        "panda-mug": "panda",
-        "panda-drawer": "panda",
         "tasks": "assets",
-        "vla": "panda",
-        "python": "panda",
+        "python": "asset-camera",
         "curriculum": "usd",
-        "test": "dev,assets,panda,images,usd",
+        "test": "dev,assets,images,usd",
         "lint": "dev",
     }.get(command, "")
     cache = root / "runs/launcher"

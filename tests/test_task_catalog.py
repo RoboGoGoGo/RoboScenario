@@ -1,4 +1,4 @@
-"""Task inventory distinguishes the sampled teacher, camera operator and proposed contact."""
+"""Task inventory distinguishes workspace controllers and proposed contact."""
 
 import json
 
@@ -8,18 +8,13 @@ from roboscenario.__main__ import main
 
 pytest.importorskip("roboassets")
 
-from roboscenario import panda_sort, scene_trials, task_catalog
+from roboscenario import scene_trials, task_catalog
 
 
 def test_inventory_cli(capsys):
     assert main(["tasks", "--scene", "guest_suite", "--json"]) == 0
     result = json.loads(capsys.readouterr().out)
-    goals = {row["goal"]: row for row in result["panda"] if row["task"] == "sort"}
-    assert set(goals) == set(panda_sort.GOALS)
-    assert goals[panda_sort.RESERVED]["reserved_in_example"]
-    assert goals[panda_sort.RESERVED]["steps"] == 200
-    assert goals["red-lift"]["steps"] == 92
-    assert goals["still"]["family"] == "hold"
+    assert set(result) == {"workspace", "candidates", "payload_kg"}
     assert all(r["scene"] == "guest_suite" for r in result["workspace"] + result["candidates"])
     fixtures = {r["component"] for r in result["candidates"] if r["family"] == "joint"}
     assert fixtures and fixtures == {

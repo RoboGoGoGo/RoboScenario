@@ -276,11 +276,11 @@ body:not(.sensors) main { background:white }
 .center:has(#deck.large:not([hidden]):not(.folded)) .stage { display:none }
 #deck.folded { height:auto }
 #deck.folded :is(#streams,#readout) {display:none}
-.bar,#exports,#archive nav,.settings,#mounts {display:flex; align-items:center; gap:9px; flex-wrap:wrap}
+.bar,#exports,.settings,#mounts {display:flex; align-items:center; gap:9px; flex-wrap:wrap}
 .bar { padding:7px 14px; border-bottom:1px solid var(--line); background:white; font-size:12px }
 .bar .modes {display:flex; padding:3px; background:#edf2f5; border-radius:8px; margin-right:auto}
-.bar > button,#exports a,#exports button,#archive a {color:#006961;font-weight:600;border:1px solid #c5ded9;padding:5px 9px;border-radius:7px}
-.bar > button:hover,#exports a:hover,#archive a:hover { background:var(--soft) }
+.bar > button,#exports a,#exports button {color:#006961;font-weight:600;border:1px solid #c5ded9;padding:5px 9px;border-radius:7px}
+.bar > button:hover,#exports a:hover { background:var(--soft) }
 #streams {flex:1; min-height:0; overflow:auto}
 #deck #channels { margin:0; padding:10px 14px; gap:10px; grid-auto-rows:max-content }
 #streams:has(#pair:not([hidden])) { display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,44%);align-items:start }
@@ -315,8 +315,7 @@ body:not(.sensors) main { background:white }
 #exports a,#exports button {padding:5px 7px}
 #history-search {width:100%;padding:9px}
 #archive {width:96vw;max-width:1550px;height:94dvh;max-height:none;padding:15px}
-#archive nav {margin:7px 0;font-size:13px}
-#archive iframe {width:100%;height:calc(100% - 90px);border:none}
+#archive iframe {width:100%;height:calc(100% - 45px);border:none}
 @media(max-width:780px){
  #deck,#deck.large {height:auto;max-height:72dvh}
  #streams {max-height:54dvh}

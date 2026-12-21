@@ -1,40 +1,9 @@
-"""Discover Panda programs, workspace controllers and candidate room interactions."""
+"""Discover workspace controllers and candidate room interactions."""
 
 import argparse
 import json
 from collections import Counter
 from math import isfinite
-
-from . import panda_sort
-from .panda_scene import _GOALS
-
-
-def panda_tasks():
-    """List distinct (profile, goal) pairs, counting the transfer subset only once."""
-    for profile, asset in (
-        ("sort", None),
-        ("mug", "turbosquid_objects"),
-        ("drawer", "white_cabinet.xml"),
-    ):
-        for goal, instruction in _GOALS[profile].items():
-            if goal in ("hold", "still"):
-                family = "hold"
-            elif goal in panda_sort.ORDERED:
-                family = "ordered"
-            elif profile == "sort":
-                action = goal.split("-")[1]
-                family = action if action in ("lift", "return") else "transfer"
-            else:
-                family = profile
-            yield dict(
-                task=profile,
-                goal=goal,
-                instruction=instruction,
-                family=family,
-                asset=asset,
-                reserved_in_example=goal == panda_sort.RESERVED,
-                steps=panda_sort.horizon(goal),
-            )
 
 
 def _scene_tasks(name, payload_kg):
@@ -93,7 +62,7 @@ def catalog(*, scene=None, payload_kg=0.5):
     names = [*environment_names(), workspace.BENCH]
     if scene is not None and scene not in names:
         raise ValueError(f"Unknown scene {scene!r}")
-    result = dict(payload_kg=payload_kg, panda=list(panda_tasks()), workspace=[], candidates=[])
+    result = dict(payload_kg=payload_kg, workspace=[], candidates=[])
     for name in names if scene is None else [scene]:
         for group, row in _scene_tasks(name, payload_kg):
             result[group].append(row)
@@ -115,18 +84,13 @@ def main(argv=None):
     if args.json:
         print(json.dumps(data, indent=2, allow_nan=False))
         return 0
-    print("Panda programs    --task    --goal")
-    for row in data["panda"]:
-        note = " (reserved in example)" if row["reserved_in_example"] else ""
-        print(f"  {row['family']:15} {row['task']:9} {row['goal']:30} {row['instruction']}{note}")
-    print("Mug and drawer programs require local LIBERO assets.")
     for group, label in (
         ("workspace", "Workspace controllers"),
         ("candidates", "Candidates without a robot controller"),
     ):
         rows = data[group]
         counts = Counter(row["family"] for row in rows)
-        print(f"\n{label} ({len(rows)})", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+        print(f"{label} ({len(rows)})", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
         if args.scene:
             for row in rows:
                 print(" ", row["family"], row.get("task", row.get("component")), row["instruction"])

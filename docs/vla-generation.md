@@ -6,10 +6,9 @@ dataset lets us ask that question twice from the same start, changing
 only which carton we request. It also lets us test the policy in a kitchen
 it has never seen.
 
-RoboScenario can already record contrasting commands for a Panda arm in
-prepared scenes. **The next proposed milestone is to generate and verify
-a complete manipulation sequence from the objects and fixtures in a room.**
-The drawer example below is a design for that experiment.
+RoboScenario can record robot commands and synchronized observations in
+furnished scenes. The drawer sequence below is a proposed experiment.
+It requires a robot that can both grasp the carton and operate the drawer.
 
 ## Choose a task
 
@@ -22,12 +21,8 @@ commands. The launcher prepares the required dependencies on first use.
 ./roboscenario tasks --payload-kg 0.5 --json > tasks.json
 ```
 
-The inventory reads the program registry and scene descriptions. It
-separates three kinds of entries.
+The inventory lists two kinds of entries.
 
-- **Panda programs** have a sampled controller and a physical scorer.
-  The table counts each goal once per profile. The original `transfer`
-  profile is a subset of `sort`.
 - **Workspace controllers** bind actions to a specific scene and robot.
   The pinned scenes provide 267 bindings across 42 scenes. They include
   5 SCARA commands, 30 roller door pushes, 18 mobile commands, 42 camera
@@ -41,118 +36,44 @@ separates three kinds of entries.
   A lift candidate needs a reachable grasp, clearance and contact checks
   before we can count a demonstration. Repeated instances count separately.
 
-| Panda profile | Goal IDs | Movement goals | Geometry |
-| --- | --- | ---: | --- |
-| `sort` | `red-lift`, `green-lift` | 2 | Built in |
-| `sort` | `red-return`, `green-return` | 2 | Built in |
-| `sort` | Each of `red`, `green` paired with `blue` or `orange` | 4 | Built in |
-| `sort` | Two transfers joined by `-then-`, using each package and target once | 4 | Built in |
-| `mug` | `rim` | 1 | Local LIBERO mug meshes |
-| `drawer` | `close` | 1 | Local LIBERO cabinet |
+## Record and inspect a scene
 
-The 14 movement goals share skills. Each profile also has one keep-still
-control, called `still` on the package bench and `hold` elsewhere.
-
-## Generate and check ordered transfers
-
-Choose a fresh output directory. This small run needs no external assets.
+Use a fresh output directory for each export. The first command records
+missing examples and checks the exported observations and commands. The
+second checks the saved examples again without collecting more data.
 
 ```sh
-out=runs/workspace/vla/sort-example
-./roboscenario python examples/generate_paths.py "$out" --task sort \
-  --train 2 --development 1 --test 1 --paths 1 --workers 2
-./roboscenario vla contrasts "$out"
-./roboscenario vla mix "$out"
+make vla ARGS="--scene espresso_bar --output runs/espresso-vla"
+./roboscenario check-workspace --scene espresso_bar
 ```
 
-The [example](../examples/generate_paths.py) collects 13 attempts per
-layout and replays all 52. Every instruction on a layout starts with
-the same physics state and camera images. The example reserves
-`green-orange-then-red-blue` on every layout. If all attempts succeed,
-22 movements and two holds qualify for training. With the Python API,
-set `reserved_goal` explicitly. Repeat `--goal` to select a subset.
+Open the [espresso bar](http://localhost:8766/?scene=espresso_bar&task=half_glass_door.leaf)
+and select **VLA** on the trial timeline. Compare a powered push against
+the motor-off control. Inspect when the roller makes contact, how far
+the door travels and which actions follow each image. Each ZIP contains
+a manifest, observations and commands. See the [recording guide](robot-sensors.md)
+for the file layout and replay checks.
 
-```sh
-./roboscenario python examples/generate_paths.py runs/workspace/vla/order-pair \
-  --task sort --goal red-blue-then-green-orange --goal green-orange-then-red-blue \
-  --seed 100 --train 1 --test 1 --paths 1
-```
+## Decide what qualifies for training
 
-Both orders finish with the same arrangement. To distinguish them, the
-scorer checks which package the fingers contacted first and splits the
-motion at the highest tool position between contacts. Each transfer must
-lift the requested package more than 45 mm with both pads, release it
-within 12 mm of the target and leave the other package undisturbed. The
-first package must stay on target through the second transfer. A return
-requires the same lift and release at the original position. A lift alone
-requires the gripper to keep supporting the raised package for the last
-six observations.
+A successful replay shows that the recorded actions reproduce the
+measurements. Before admitting a demonstration to a training set, check
+what the learner could see and which mechanism caused the outcome.
 
-After replay, `vla contrasts` scores each successful trajectory against
-all 12 other package goals. Inspect `ambiguous` for trajectories that
-satisfy more than one goal. These checks reuse recorded states and add
-zero demonstrations. A policy still has to solve the reserved instruction
-on fresh resets.
+| Check | Evidence to review |
+| --- | --- |
+| Action and outcome | The commanded robot causes the required motion. Label fixture tracking as camera control. Exclude direct joint probes from robot demonstrations. |
+| Visual evidence | Inspect actual policy frames before contact, during the interaction and after release. Check for occlusion, clipping and a visible destination. |
+| Instruction contrast | Restore the same physical state for an alternative instruction and a control. Score each attempt against its own goal. |
+| Timing | Check every observation and its following command interval. Keep the terminal observation separate. |
+| Variation | Count distinct starts, objects, environments and skills separately. Check for repeated paths and long idle tails. |
+| Evaluation | Keep matched starts together when splitting datasets. Retain failed attempts and errors separately from positive demonstrations. |
 
-See [Python paths and replay](vla.md#generate-paths-in-python) for
-custom controllers, resuming a collection and reading training samples.
-
-The [sampled path study](path-study.md) covers package transfer, mug
-transfer and drawer closing. Of 1,152 simulated attempts, 772 qualified
-for training under the study's split, including holds. The learner predicted a complete
-path from the first images, tool position and instruction. The study
-leaves visual correction during motion and transfer to new rooms open.
-
-## Reproduce a mixed collection
-
-For a larger run, set `LIBERO_ASSETS` to the local directory containing
-`turbosquid_objects` and `articulated_objects`. The [asset guide](vla.md)
-describes the mesh and cabinet inputs. These commands write local data.
-
-```sh
-root=runs/workspace/vla
-./roboscenario python examples/generate_paths.py "$root/sort-41000" \
-  --task sort --seed 41000 --train 80 --development 8 --test 8 --paths 1 --workers 4
-./roboscenario python examples/generate_paths.py "$root/mug-42000" \
-  --task mug --seed 42000 --train 36 --development 6 --test 6 --paths 2 --workers 4 \
-  --asset "$LIBERO_ASSETS/turbosquid_objects"
-./roboscenario python examples/generate_paths.py "$root/drawer-43000" \
-  --task drawer --seed 43000 --train 36 --development 6 --test 6 --paths 2 --workers 4 \
-  --asset "$LIBERO_ASSETS/articulated_objects/white_cabinet.xml"
-./roboscenario vla contrasts "$root/sort-41000"
-./roboscenario vla mix "$root/sort-41000" "$root/mug-42000" "$root/drawer-43000"
-```
-
-| Profile | Starts | Attempts | Training movements | Training holds | Development | Test |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Package sorting | 96 | 1,248 | 880 | 80 | 96 | 192 |
-| Mug transfer | 48 | 144 | 72 | 36 | 18 | 18 |
-| Drawer closure | 48 | 144 | 72 | 36 | 18 | 18 |
-| **Total** | **192** | **1,536** | **1,024** | **152** | **132** | **228** |
-
-All 1,536 scripted attempts passed the physical checks and replay.
-The 1,024 training movements span 152 starts. They include 320 single
-package transfers, 160 lifts, 160 returns, 240 ordered sorts, 72 mug
-transfers and 72 drawer closures. The package scorer rejected all 14,976
-alternative instructions, including 384 reversed orders. Of the 228 test
-episodes, 88 hold out an order on training or development layouts and
-140 use new layouts. Report these groups separately.
-
-The two routes per mug and drawer start vary in how much they differ.
-The median peak separation of the measured tool paths was 16.9 mm for
-mugs and 2.3 mm for drawers on the 36 training pairs in each profile.
-Use `vla diversity` to check this before increasing the path count.
-
-The [training reader](vla.md) yields 134,112 pre-action samples with
-holds included. Each has 96 × 96 front and wrist RGB, proprioception
-and an instruction. The target is world XYZ and signed finger force.
-A fixed 92-step policy would truncate a 200-step ordered sort. Use
-`TrainingSet.samples(chunk_size=16)` with the supplied action masks to
-read both lengths without crossing resets.
-
-These counts measure scripted data collection on prepared benches.
-The ten-family target below still requires other skills, and evaluating
-a learned policy in a new room remains a separate experiment.
+The [relay trials](../README.md#transfer-relays-with-the-scara) provide
+a small check of object choice, destination choice, holding and a weak
+grip. The [café experiment](../README.md#check-whether-the-café-load-shifts)
+compares two braking profiles. Neither demonstrates the proposed drawer
+sequence.
 
 ## What RoboCasa365 illustrates
 
@@ -173,8 +94,8 @@ replay and filtering. We propose measuring both separately.
 
 > Put the red carton in the top drawer and close it.
 
-Start with one stationary Panda, two distinguishable rigid cartons and a
-closed drawer within reach. Bind the requested carton, distractor, handle
+Choose a robot with a gripper that can grasp both the handle and either
+carton. Place two distinguishable cartons and a closed drawer within reach. Bind the requested carton, distractor, handle
 and drawer interior to named scene instances. Check gripper clearance,
 collision-free reach, drawer travel and space for the carton throughout
 closure. Record why a proposed setup was rejected.
@@ -228,10 +149,8 @@ separately from physical failures. Keep failed attempts for diagnosis.
 - **Preserve timing and control semantics.** Pair each observation with
   the commands up to the next observation. Keep the terminal observation
   without a target action. Store timestamps, camera calibration, robot
-  state, instructions, stage boundaries and controller units. The current
-  [Panda interface](../README.md#control-a-robot-from-python) uses world XYZ
-  and finger force at 25 Hz. Qualify orientation control and mobile base
-  commands separately before using them for new tasks.
+  state, instructions, stage boundaries and controller units. Keep joint efforts, wheel angles and camera position
+  commands separate when they have different meanings or time bases.
 - **Separate teacher and learner access.** Record privileged geometry,
   object identities, contacts, evaluator results and replay state outside
   the learner inputs. Keep the declared camera and proprioception channels

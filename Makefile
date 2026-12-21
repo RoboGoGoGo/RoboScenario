@@ -3,10 +3,7 @@ PORT ?= 8766
 ARGS ?=
 ROOM ?= studio_apartment
 PAYLOAD_KG ?= 0.5
-VLA_WORKERS ?= 2
 VLA_TASK ?= scenes
-VLA_ASSET ?=
-VLA_RIG ?=
 .PHONY: help roboscenario run foreground stop setup check describe generate vla test lint
 
 help:
@@ -43,28 +40,8 @@ vla:
 	@./roboscenario check-workspace --port "$(PORT)" --populate $(ARGS)
 else
 vla:
-	@set -e; export OPENBLAS_NUM_THREADS=1; task="$(VLA_TASK)"; \
-	    case "$$task" in \
-	        package) label=panda ;; \
-	        mug|drawer) label=$$task; test -n "$(VLA_ASSET)" || { echo 'Set VLA_ASSET to the turbosquid_objects directory or white_cabinet.xml' >&2; exit 2; } ;; \
-	        *) echo 'Choose VLA_TASK=package, mug or drawer' >&2; exit 2 ;; \
-	    esac; \
-	    name=$$label-$$(date -u +%Y%m%dT%H%M%S)-$$$$; \
-	    raw=runs/vla-source/$$name; out=runs/workspace/vla/$$name; \
-	    printf 'Collecting Panda trials in %s\n' "$$raw"; \
-	    set -- "$$raw" "$$out" --workers "$(VLA_WORKERS)"; \
-	    if test "$$task" = package; then \
-	        ./roboscenario panda collect "$$raw" --two-packages --compliant-pads \
-	            --seed 9250 --train 1 --development 1 --test 1 --size 128 \
-	            --reserve-goal green-orange --workers "$(VLA_WORKERS)" $(ARGS); \
-	    else \
-	        ./roboscenario "panda-$$task" "$(VLA_ASSET)" "$$raw" --train 1 --test 1 \
-	            --workers "$(VLA_WORKERS)" $(ARGS); \
-	        set -- "$$@" --asset "$(VLA_ASSET)"; \
-	    fi; \
-	    ./roboscenario vla export "$$@" $(if $(VLA_RIG),--rig "$(VLA_RIG)"); \
-	    ./roboscenario vla audit "$$@"; \
-	    printf 'Verified VLA dataset in %s\n' "$$out"
+	@echo 'Only scene collections are supported. Use ARGS="--scene NAME" to select a scene.' >&2
+	@exit 2
 endif
 test:
 	@PYTHON="$(or $(TEST_PYTHON),$(PYTHON))" ./roboscenario test $(ARGS)

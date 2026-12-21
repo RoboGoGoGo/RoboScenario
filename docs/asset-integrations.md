@@ -6,5 +6,5 @@ and the reported results. Use [a separate checkout](../README.md#recover-earlier
 to reproduce those runs.
 
 For new experiments, [inspect the available tasks in a furnished room](../README.md#use-a-furnished-room),
-[collect matched Panda attempts](../README.md#one-layout-six-attempts)
+[compare relay transfers](../README.md#transfer-relays-with-the-scara)
 or [check a recording by replay](physics.md).

@@ -2,14 +2,17 @@ import json
 
 import numpy as np
 import pytest
-from robophysics.arm import dynamics
 
-from roboscenario.camera_rig import PandaRig, View, asset_site_pose, camera_pose, panda_views
-from roboscenario.panda_physics import WORKCELL, Camera, _robot, layout, reset
+from roboscenario.camera_rig import View, asset_site_pose, camera_pose
+
+
+def _world_view():
+    return View("front", "world", (1, 0, 1), (0, 0, 0), (0, 0, 1), 60)
 
 
 def test_world_camera_and_link_pose_use_right_down_forward_coordinates():
-    front, wrist = panda_views(128)
+    front = _world_view()
+    wrist = View("wrist", "tool", (0.08, 0, 0.03), (0, 0, 0.13), (-1, 0, 0), 86)
     local = wrist.description(128)
     parent = np.array([[0, -1, 0, 0.25], [1, 0, 0, 0.4], [0, 0, 1, 0.5], [0, 0, 0, 1]])
     assert View(**json.loads(json.dumps(local["mount"]))) == wrist
@@ -37,7 +40,7 @@ def test_world_camera_and_link_pose_use_right_down_forward_coordinates():
 
 
 def test_invalid_views():
-    spec = panda_views(96)[0].description(96)["mount"]
+    spec = _world_view().description(96)["mount"]
     for change in (
         {"name": "../bad"},
         {"parent": ""},
@@ -50,50 +53,6 @@ def test_invalid_views():
     ):
         with pytest.raises(ValueError):
             View(**{**spec, **change})
-    env = _robot(None, 20)
-    for views in [[], [View(**spec)] * 2, [View(**{**spec, "parent": "payload"})]]:
-        with pytest.raises(ValueError):
-            PandaRig(env, None, 96, views)
-
-
-@pytest.mark.parametrize("bench", [None, WORKCELL])
-def test_panda_views_share_an_instant_and_rebuild_the_moving_background(bench):
-    from robophysics.panda_camera import PandaCamera
-
-    env = _robot(None, 20, bench)
-    scene = layout(9250, revision=3)
-    obs = reset(env, scene)
-    rig = PandaRig(env, scene["targets"], 96)
-    single = Camera(env, 96)
-    single.configure(scene)
-    before = rig.capture(obs)
-    truth = single.capture(obs)
-    for name, expected in zip(("rgb", "depth_m", "instance"), truth, strict=True):
-        np.testing.assert_array_equal(before[name][0], expected)
-    assert before["rgb"].shape == (2, 96, 96, 3)
-    assert {10, 11, *[100 + i for i in env.fingers]} <= set(np.unique(before["instance"][1]))
-
-    # The old sample must still be renderable after the simulator has advanced.
-    moved, _ = env.advance([0.30, -0.04, 0.43, -6])
-    after = rig.capture(moved)
-    np.testing.assert_array_equal(before["camera_to_world_cv"][0], after["camera_to_world_cv"][0])
-    assert not np.allclose(before["camera_to_world_cv"][1], after["camera_to_world_cv"][1])
-    _, _, pos, rot = dynamics(env.arm, moved["q"], moved["v"])
-    wrist_pose = np.eye(4)
-    wrist_pose[:3, 3], wrist_pose[:3, :3] = pos[env.wrist], rot[env.wrist]
-    wrist = rig.views[1]
-    np.testing.assert_allclose(
-        after["camera_to_world_cv"][1],
-        wrist_pose @ wrist.description(96)["camera_to_parent_cv"],
-        atol=1e-12,
-    )
-    fresh = PandaCamera(env, camera=wrist.camera(96, wrist_pose))
-    fresh.configure(scene["targets"])
-    expected = fresh.capture(moved)
-    for name, value in zip(("rgb", "depth_m", "instance"), expected, strict=True):
-        np.testing.assert_array_equal(after[name][1], value)
-    for name, value in rig.capture(obs).items():
-        np.testing.assert_array_equal(value, before[name])
 
 
 def test_roboassets_lens_follows_its_site_and_all_upstream_joints():

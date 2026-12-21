@@ -10,15 +10,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v15"
+API_REVISION = "roboscenario-workspace-v16"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
     "/sensors.js": ("sensors.js", "text/javascript"),
     "/sensors.css": ("sensors.css", "text/css"),
-    "/vla": ("vla.html", "text/html"),
-    "/vla.js": ("vla.js", "text/javascript"),
-    "/vla.css": ("vla.css", "text/css"),
     "/workspace.css": ("workspace.css", "text/css"),
     "/workspace.js": ("workspace.js", "text/javascript"),
     "/stage.js": ("stage.js", "text/javascript"),
@@ -97,7 +94,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 self.send_header("Content-Disposition", f'attachment; filename="{download}"')
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
-            frame = "SAMEORIGIN" if self.path in ("/sensors", "/vla") else "DENY"
+            frame = "SAMEORIGIN" if self.path == "/sensors" else "DENY"
             self.send_header("X-Frame-Options", frame)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
@@ -139,16 +136,6 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     return self._error(
                         404, "Sensor frame unavailable. Refresh the list or verify the recording."
                     )
-            if self.path == "/api/vla" or self.path.startswith("/api/vla/"):
-                from .vla_review import review
-
-                try:
-                    data = _encode(review(workspace, self.path))
-                except (KeyError, OSError, TypeError, ValueError, OverflowError, RecursionError):
-                    return self._error(
-                        404, "Recording unavailable or inconsistent. Check the export."
-                    )
-                return self._send(data)
             try:
                 if self.path == "/api/trials" or self.path.startswith("/api/trials/"):
                     from . import workspace_runs

@@ -6,7 +6,7 @@ Our research goal is to turn the physical world into a curriculum for robot inte
 
 Today we can [generate a storage room and its goals](README.md#generate-a-storage-room),
 [check mobile robot approaches in furnished rooms](README.md#compare-mobile-robot-commands),
-[run and replay matched Panda trials](README.md#one-layout-six-attempts)
+[run and replay matched relay transfers](README.md#transfer-relays-with-the-scara)
 and [propose new exercises from recorded failures](docs/curriculum.md).
 These are separate workflows. Automatically turning an unfamiliar room
 into a verified training curriculum remains a research goal.
@@ -32,8 +32,8 @@ RoboAssets supplies mobile robots, charging stations and their default
 placements. RoboScenario selects the participating instances, checks the
 approach and measures progress against the requested goal. Wheel commands
 currently test kinematic alignment. A physical demonstration also needs
-evidence about contact and control. The Panda collector uses the arm model
-in RoboPhysics.
+evidence about contact and control. The relay and door trials measure forces
+and object motion in RoboPhysics.
 
 ## Why a task needs more than a room
 

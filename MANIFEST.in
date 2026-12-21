@@ -1,12 +1,10 @@
 include roboscenario Makefile MISSION.md LICENSING.md
-include scripts/launch.py
+include scripts/launch.py scripts/check_workspace.py
 recursive-include src/roboscenario/workspace_data *.html *.css *.js
 recursive-include examples *.py *.json
 include docs/physics.md docs/curriculum.md docs/roadmap.md
-include docs/asset-camera.jpg docs/asset-room.png docs/matched-trials.gif
+include docs/asset-camera.jpg docs/asset-room.png
 include docs/cafe-room.png docs/cafe-gentle.png docs/cafe-abrupt.png
-include docs/workspace.png
-include docs/vla.md docs/vla-recordings.png docs/vla-cameras.png
-include docs/path-study.md docs/path-study.json
+include docs/workspace.png docs/scene-replay.png
 include docs/robot-sensors.md
 include docs/vla-generation.md

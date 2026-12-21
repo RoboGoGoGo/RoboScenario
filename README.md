@@ -13,109 +13,20 @@ task with its cameras, LiDAR, telemetry, instruction and actions. Run
 `make vla` to check the whole catalog. The [recording guide](docs/robot-sensors.md)
 describes each controller and the data available to a learner.
 
-Run `./roboscenario tasks` to list the Panda instructions and count
-workspace controllers and proposed room interactions separately.
-[Generate a VLA dataset](docs/vla-generation.md) with matching starts
-for object choice, lifting, placement and two transfers in a requested
-order. The guide also describes what remains to run these skills in rooms.
+## Discover tasks and collect data
 
-In the earlier transfer example below, a scripted arm tries different commands from
-the same recorded start in [RoboPhysics](https://github.com/RoboGoGoGo/RoboPhysics).
-
-![Three simulated attempts from the same starting state. Red goes to blue, green goes to orange, and a weak grip misses the transfer.](docs/matched-trials.gif)
-
-*One layout, three independent attempts.* The first two commands select
-different packages and destinations. In the third, a weaker grip leaves
-the red package on the table. These views were rendered from the recorded
-robot and package poses for layout 9250. The training images are 96 × 96.
-[Reproduce all 48 attempts across eight layouts](#one-layout-six-attempts).
-
-[Quickstart](#run-shared-robophysics-scenes) · [Custom controls](#supply-your-own-actions) · [Recordings](#read-a-recording) · [Panda](#collect-matched-panda-transfers) · [Mugs](#collect-and-replay-mug-transfers) · [Drawers](#collect-and-replay-drawer-interactions) · [Curriculum](#build-a-curriculum) · [Task workspace](#open-the-task-workspace)
-
-## Control a robot from Python
-
-Run `./roboscenario python examples/panda_control.py` in this checkout.
-The launcher runs the script with the Panda extra and passes through
-your arguments. You can also import RoboScenario in your own Python
-environment with `pip install -e '.[panda]'`. No viewer is required.
-
-```python
-from roboscenario import PandaScene
-
-scene = PandaScene(seed=5103, goal="green-blue")
-for seed in (4, 21):
-    obs = scene.reset()
-    path = scene.sample_path(seed=seed)
-    for action in path:
-        obs = scene.step(action)
-    print(scene.instruction, scene.score())
-    trace = scene.trace()
-    print(trace["rgb"].shape, trace["action"].shape)
+```sh
+./roboscenario tasks
+./roboscenario tasks --scene espresso_bar
+./roboscenario tasks --json > tasks.json
 ```
 
-The scene seed fixes the packages, destinations and physical properties.
-The path seed varies the approach, lift, route and grip force. Each call
-to `step` drives the robot for 40 ms. An action contains a world XYZ
-setpoint in metres and signed force in newtons per finger. Positive closes.
-Use `scene.follow(path)` to execute a complete array of shape `[T, 4]`.
+The inventory separates runnable controllers from proposed interactions.
+For example, a roller can push a door open. A camera can follow a drawer
+while a separate probe moves it. Only the first trial records the robot
+applying the force that moves the fixture.
 
-`scene.observe()` returns a copy of the instruction, front and wrist RGB,
-joint positions and velocities, and tool position. The scripted sampler
-uses privileged object and destination coordinates. A policy can instead
-use the observation to choose the next action. Inspect `trace["tcp"]` to
-compare the actual tool motion with the commands in `trace["action"]`.
-The trace has T + 1 frames, including the final state.
-
-The [editable example](examples/panda_control.py) also builds a path
-from `move_to` and `hold`. Change the goal with `scene.reset(goal="red-orange")`
-or use `scene.sample_path(4, grip=0.5)` to test a weak grasp from the
-same start. See `scene.goals` for the selected task’s instructions.
-
-### Generate synthetic data
-
-Save a completed attempt with `scene.save("runs/workspace/vla/one")`
-before resetting. For a batch, run
-`./roboscenario python examples/generate_paths.py --workers 2` or call
-the same API from your own code.
-
-```python
-from roboscenario import generate_paths, audit_paths
-from roboscenario.vla import TrainingSet
-
-folder = "runs/workspace/vla/routes"
-report = generate_paths(folder, seed=6200, train=2, test=1, paths=2,
-                        reserved_goal="green-orange")
-print(report)
-assert audit_paths(folder) == report
-batch = next(TrainingSet(folder).samples(chunk_size=16))
-print(batch["inputs"]["instruction"], batch["action"].shape)
-```
-
-Edit `drive(scene, seed)` in [generate_paths.py](examples/generate_paths.py)
-to supply your own controller. Each layout gets two routes for each of
-four transfer instructions and one hold. The example records 27 attempts.
-Only successful training commands outside the reserved pairing become
-demonstrations. See [path recordings and replay](docs/vla.md#generate-paths-in-python)
-for custom durations, failure handling and resume.
-
-Check how much the measured tool paths vary from the same starting
-state with `./roboscenario vla diversity runs/workspace/vla/routes`.
-The [route comparison](docs/vla.md#check-whether-the-sampled-routes-differ)
-also detects repeated commands.
-
-To [continue from a recorded frame](docs/vla.md#continue-from-a-recorded-frame),
-use `scene, remaining = load_path(folder, "layout-6200-red-blue-p0", frame=16)`
-after importing `load_path` from `roboscenario`. Edit the remaining commands,
-then run `scene.follow(remaining)` and `scene.score()`.
-
-Use the same Python calls for local LIBERO geometry. Select
-`PandaScene(task="mug", asset=objects)` with the `turbosquid_objects`
-directory or `PandaScene(task="drawer", asset=xml)` with `white_cabinet.xml`.
-Pass the same `task` and `asset` to `generate_paths`.
-
-The [sampled path study](docs/path-study.md) shows how to train a
-small controller with RoboPolicy and test it on held-out starts. It
-includes camera comparisons, failed attempts and reproducible commands.
+[Open the workspace](#open-the-task-workspace) · [Run a physics batch](#run-shared-robophysics-scenes) · [Supply controls](#supply-your-own-actions) · [Generate VLA data](#generate-vision-language-action-data) · [Build a curriculum](#build-a-curriculum)
 
 ## How RoboScenario manages tasks
 
@@ -127,12 +38,12 @@ how far. An **episode** records one attempt at that task.
 | --- | --- | --- |
 | Build the scene | Reuse a furnished layout or place objects and check support | [Load an apartment](#use-a-furnished-room) or [generate a storage room](#generate-a-storage-room) |
 | Define the task | Give a specific part a named goal and a measurable success rule | `open_bank_drawer_1` passes at 80% of that drawer's travel |
-| Set up attempts | Choose a supported robot, controller and camera, then restore the starting state for each command | Ask the [Panda](#one-layout-six-attempts) to move red to blue, move green to orange or keep still |
-| Record and score | Save observations and actions. Check the physical outcome independently of the controller | A weak grip leaves the package on the table. Keep the failure for diagnosis |
-| Plan practice | Use development failures to propose variations and keep test cases separate | [Vary item mass after a drop](#try-the-laundry-evaluator) or [reserve a package and target pairing](#reserve-layouts-and-objectdestination-pairs) |
+| Set up attempts | Choose a supported robot, controller and camera, then restore the starting state for each command | Ask the [SCARA](#transfer-relays-with-the-scara) to move either relay to either target or keep still |
+| Record and score | Save observations and actions. Check the physical outcome independently of the controller | A weak grip leaves the relay on the table. Keep the failure for diagnosis |
+| Plan practice | Use development failures to propose variations and keep test cases separate | [Vary item mass after a drop](#try-the-laundry-evaluator) |
 
 These examples use separate workflows. The storage room test moves joints
-directly. The Panda collector runs a robot in a prepared scene. A new asset
+directly. The SCARA moves relays through simulated contact. A new asset
 still needs a compatible controller and a test of reach and grasp.
 See [where assets, robots and tasks fit](MISSION.md#what-belongs-in-each-project).
 
@@ -150,8 +61,7 @@ skills. See the [mission](MISSION.md) and [roadmap](docs/roadmap.md).
 | Compare mobile robot commands | [Dock, wait or keep still](#compare-mobile-robot-commands) | `assets` extra and a CPU |
 | Check how braking affects a load | [Run the café experiment](#check-whether-the-café-load-shifts) | `assets` extra and a CPU |
 | Transfer an object with an imported arm | [Move a relay with the SCARA](#transfer-relays-with-the-scara) | `assets` extra and a CPU |
-| Collect matched RGB, depth, joint and contact trajectories | Panda package transfers | `panda` extra, CPU and built-in robot |
-| Change the geometry or grasp strategy | Mug and drawer experiments | `panda` extra and local LIBERO assets |
+| Check a robot acting on a room fixture | [Push a door open](#open-the-task-workspace) | `asset-camera` extra for recording |
 | Generate and score candidate exercises | USD laundry curriculum | OpenUSD, NumPy and a prepared stage |
 
 The first six routes run on a CPU without a graphics driver, an external
@@ -191,7 +101,7 @@ The stream selector isolates a camera, LiDAR scan or instrument readings.
 **Render HD** creates the presentation frames from saved motion on demand.
 Use **Copy link** to reopen the trial, mode and tick on this machine.
 **Trial history** survives reloads and server restarts. **Archives** opens
-previously collected datasets. See [recording and verification](docs/robot-sensors.md).
+saved sensor recordings. See [recording and verification](docs/robot-sensors.md).
 
 Use `make run ARGS=--no-browser` on a headless host, `make foreground`
 for terminal logs and `make stop` to stop the background workspace.
@@ -941,93 +851,7 @@ all success flags and images from lane 1 agreed across devices. The
 largest absolute sensor difference was below 10⁻¹¹ in the respective
 channel units. These results apply to the tested scenes and settings.
 
-## Collect from a source checkout
-
-Use a checkout for the following collectors and experiment scripts.
-The `panda` extra adds compiled CPU kernels. Allow time for compilation
-on the first run.
-
-```sh
-git clone https://github.com/RoboGoGoGo/RoboScenario.git
-cd RoboScenario
-python -m pip install -e '.[panda]'
-```
-
-### One layout, six attempts
-
-The animation at the top comes from this two-package collection.
-A balanced set of four layouts per split swaps both package order
-and target order. Set the physical train and test split before looking
-at the outcomes.
-
-```sh
-export OPENBLAS_NUM_THREADS=1
-roboscenario panda collect runs/choice --two-packages --compliant-pads --seed 9250 --train 4 --test 4 --size 96 --workers 4
-roboscenario panda audit runs/choice --replay --replay-workers 4
-```
-
-Each layout has four object and destination pairs, one keep-still
-instruction and a weak-grip control. The teacher uses privileged geometry.
-The simulator scores actual motion, contact, release and settling.
-
-| Recorded result for seed 9250 | Training layouts | Reserved layouts |
-| --- | ---: | ---: |
-| Successful transfers | 16 / 16 | 16 / 16 |
-| Successful keep-still trials | 4 / 4 | 4 / 4 |
-| Weak grips that failed to transfer | 4 / 4 | 4 / 4 |
-| Eligible demonstrations for fitting | 20 | 0 |
-
-The 48 recordings included eight failures and zero simulation errors.
-On layout 9250 the red-to-blue attempt lifted the payload by 79.8 mm.
-The weak grip lifted it by 0 mm. All six episodes shared one recorded
-start hash. Verify the pairing before treating a collection as matched.
-
-```python
-import json
-from pathlib import Path
-
-manifest = json.loads(Path("runs/choice/manifest.json").read_text())
-rows = list(manifest["episodes"].values())
-matched = [row for row in rows if row["case"] == "layout-9250"]
-assert len(matched) == 6 and len({row["start"] for row in matched}) == 1
-eligible = [row for row in rows if row["split"] == "train"
-            and row["status"] == "success" and not row["control"]]
-print(len(eligible))  # 20
-```
-
-Use the RGB frame and instruction for the visual baseline. Keep simulator
-poses, instance labels, contact measurements and teacher metadata out of
-its inputs. [RoboPolicy](https://github.com/RoboGoGoGo/RoboPolicy) fits a
-trajectory policy to these demonstrations and evaluates it against a
-per-instruction baseline on the reserved layouts.
-
-### Reserve layouts and object–destination pairs
-
-Use a development split to decide what to practice before measuring performance
-on fresh layouts. To test an unseen combination, reserve a transfer such as
-green to orange across every layout.
-
-```sh
-roboscenario panda collect runs/split --two-packages --compliant-pads --size 96 \
-  --seed 18000 --train 1 --development 1 --test 1 --reserve-goal green-orange --workers 4
-roboscenario panda audit runs/split --replay --replay-workers 4
-```
-
-The example schedules 18 separate attempts. The simulator resets once per
-attempt. Layout 18000 is for training, 18001 for development and 18002 for
-testing. The reserved pair always has episode split `test`, including on the
-first two layouts. Use the **episode split** to filter demonstrations and
-feedback. Use the **layout split** to distinguish a new pairing on a familiar
-layout from a pairing on a new layout. Keep weak controls and failed attempts
-out of imitation data. Score policy attempts separately from the teacher.
-
-Withholding a pair requires a learner that supports
-unseen combinations. The standard all-command training recipe above expects
-demonstrations for every command. For larger studies, multiples of four
-layouts per split balance left/right placement. Set both options before
-collection and keep them unchanged on resume.
-
-### Generate vision-language-action data
+## Generate vision-language-action data
 
 Use **VLA ZIP** in any saved scene trial with robot commands and RGB.
 For a complete catalog run, use a new destination directory.
@@ -1041,146 +865,7 @@ downloadable observations, commands and replay clocks, and writes a local
 index plus one ZIP per task. Use `ARGS="--scene robot_cafe"` to limit a run.
 The [recording guide](docs/robot-sensors.md) covers independent simulation
 verification and the distinction between tracking and actuation.
-[Legacy transfer collections](docs/vla.md) use a separate format.
-
-### Collect matched Panda transfers
-
-Use Python 3.12. RoboPhysics provides the built-in arm, CPU dynamics and
-camera. This path requires no GPU, display or external simulator.
-
-```sh
-python -m pip install -e '.[panda]'
-roboscenario panda collect runs/transfers --train 8 --test 3 --seed 42
-roboscenario panda audit runs/transfers --replay
-```
-
-Each layout samples the package position, width, mass, friction and two
-destinations. The target colors exchange sides on alternating seeds.
-The camera excludes simulator tracking markers. The robot starts above
-the table with open fingers. It executes
-two separate placements, a keep-still command and a weak-grip control from
-the same recorded initial state. Markers indicate drop zones. Each trial gets its own
-verdict from the observed lift, contacts, release and settled pose. A teacher
-uses privileged start and goal geometry to issue Cartesian targets and
-closing forces. Contact dynamics determine whether the transfer succeeds.
-
-The collector writes `manifest.json` before execution and updates it after
-each attempt. Use the same command with `--resume` to recover interrupted
-work. The audit checks file hashes, timing, matched physical and camera
-starts, physical splits and verdicts. Replay also compares every recorded
-state and effort with a fresh dynamics run. For native recordings it
-regenerates every RGB, axial depth and instance image and requires an
-exact match. Legacy RGB-only datasets retain dynamics replay. Start a
-new directory to collect with the native camera.
-Use `--replay --replay-workers 4` to split the verified archives across
-four independent CPU processes. Each worker runs complete trajectories
-and checks every channel. Set `OPENBLAS_NUM_THREADS=1` to avoid
-competing linear algebra thread pools.
-
-To parallelize collection, use `--workers 4`. Each worker owns its robot
-state and camera. Workers write separate archives and the parent
-updates the manifest in schedule order. The default is one worker. Worker counts can
-change on resume. The audit requires identical initial RGB and physical
-state hashes across all commands for each layout.
-
-Use `--compliant-pads` during collection for a per-contact normal spring
-of 40,000 N/m and damping of 20 N s/m. The manifest stores both values in
-`pad_compliance`. Audits and policy rollouts read them from the manifest.
-Specify the same option when resuming. Omitting it keeps rigid contact.
-These values model pad deformation and require physical calibration.
-Use `--finite-pads` instead to combine the same springs with 2 mm radius
-friction disks at each probe. Sliding and twist share one friction bound.
-The manifest records the radius and prevents mixing contact models on resume.
-
-Use `--link-collisions` to include arm, wrist and finger housing contacts
-and a finite workbench. Each frame records `link_loads` with 17 rows in
-model order and four normal load channels in N for payloads, fixtures,
-the plane and self contact. The bench has instance ID 1000. The score
-rejects 0.05 N or more of unintended structural, non-pad or self load in
-any control interval. The audit binds these settings and checks replay.
-
-Each NPZ contains 93 RGB, depth, instance and robot observations aligned with 92
-actions at 25 Hz. Each action drives 20 solver steps at 500 Hz by default.
-Use `--physics-hz 1000` or `--physics-hz 2000` for 40 or 80 steps per
-action. The manifest binds the timestep and substep count to the dataset.
-Replay uses the recorded rate. `effort` contains the nine applied joint
-commands at each substep. Only successful, non-control training
-episodes qualify for imitation. The manifest records camera intrinsics
-and pose. Depth is float32 in metres along the optical axis. Instance IDs
-are uint16 with 1 for table, 2 and 3 for blue and orange, 10 and 11 for
-red and green, and 100 plus the link index for robot surfaces. Zero is
-background in both channels. Keep labels, `object`, `rotation`, `velocity`,
-`angular_momentum`, contact forces and privileged scene metadata out of
-learner inputs. Retain test layouts for fresh evaluation.
-
-For object selection, add `--two-packages` to `collect` and use a fresh
-directory. Each group of four seeds covers both orders of the red and
-green packages and both orders of the blue and orange targets. Each start
-has four transfers, keep-still and a weak red-to-blue grip. Both packages
-are dynamic. An otherwise successful transfer fails if the other package
-moves 1 mm, rotates 2 degrees or receives 0.05 N of pad or package contact
-averaged over any control interval. The same limits apply to both packages
-for keep-still. Motion is measured at 25 Hz.
-
-The additional `body_*` arrays contain privileged traces for red at index
-zero and green at index one. Force channels are left finger, right finger,
-table and other package. The original single-object fields describe red.
-The audit checks both objects and replays their trajectories with `--replay`.
-
-### Collect and replay mug transfers
-
-Use the local LIBERO `turbosquid_objects` directory. The collector reads
-the collision OBJ files for porcelain, red coffee and white/yellow mugs.
-The CPU renderer uses these same meshes and colors each payload red.
-
-```sh
-python -m pip install -e '.[panda]'
-python -m roboscenario.panda_mug path/to/turbosquid_objects runs/mugs --train 1 --test 1 --workers 4
-python -m roboscenario.panda_mug path/to/turbosquid_objects runs/mugs --train 1 --test 1 --workers 4 --verify
-```
-
-Counts are per mesh. Each draw varies position, mass and friction.
-Four attempts start from identical joint, object and sensor states.
-The teacher uses annotated rim or handle grasp points. A weak grip
-repeats the rim approach. A separate instruction asks the arm to stay
-still. Only the robot actuators can move the payload. The transfer
-requires a sustained lift, contact with both fingers, a 90 mm move
-along positive Y, less than 20 mm placement error, limited tilt and
-a stable upright release. Archives retain failures and controls.
-Use only the declared learner input channels for inference.
-
-With seed 12000 and the counts above, the rim transfers and holds
-each succeeded on six layouts. The handle and weak attempts all
-failed. Repeating at 1000 Hz in a fresh directory preserved the
-24 verdicts. Rim placement error changed by up to 1.28 mm. Handle
-failures were sensitive to timestep, with differences up to 83.1 mm.
-These are simulated outcomes for known geometry and scripted commands.
-
-### Collect and replay drawer interactions
-
-Use Python 3.12 and a local LIBERO white cabinet asset. The collector
-imports the top drawer only. The surrounding cabinet is omitted. Each
-layout varies the drawer pose and travel remaining before closure.
-
-```sh
-python -m pip install -e '.[panda]'
-python -m roboscenario.panda_drawer path/to/white_cabinet.xml runs/drawers --workers 4
-python -m roboscenario.panda_drawer path/to/white_cabinet.xml runs/drawers --workers 4 --verify
-```
-
-Each start produces three independent episodes. A teacher uses the
-fixture origin and initial tool position to push and withdraw. The
-other attempts hold still or push beyond the intended position.
-The drawer moves through physical contact alone. The score checks
-travel, final position, release, payload disturbance and peak 40 ms
-mean contact load. The 25 N selection threshold is specific to this
-simulation. It has no hardware safety interpretation.
-
-The manifest declares the learner channels and reserved split. Keep
-control episodes, failures and errors separate from positive training
-examples. Replay checks initial states, archive hashes, sensor frames,
-controls, joint states, loads and verdicts. Use a fresh output directory
-and `--hz 1000` to check timestep sensitivity.
+See the [VLA collection guide](docs/vla-generation.md) for task selection, quality checks and proposed household experiments.
 
 ## Build a curriculum
 
@@ -1236,13 +921,11 @@ checkout before running archived scripts.
 ## Test the collectors
 
 Run `make test` and `make lint` from the checkout. The first run prepares
-the development packages in an isolated environment. To check only the
-collectors in an existing environment with the Panda extra installed,
-run the following commands.
+the development packages in an isolated environment. To check the
+physics collector and the scene recording workflow together, run
 
 ```sh
-python -m pip install pytest
-python -m pytest -q tests/test_physics.py tests/test_panda_physics.py
+make test ARGS="tests/test_physics.py tests/test_scene_trials.py"
 ```
 
 When [reporting an issue](https://github.com/RoboGoGoGo/RoboScenario/issues),

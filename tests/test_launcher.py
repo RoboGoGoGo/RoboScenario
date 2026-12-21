@@ -86,18 +86,17 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
             "/workspace.css",
             "/workspace.js",
             "/stage.js",
-            "/vla",
-            "/vla.css",
-            "/vla.js",
+            "/sensors",
+            "/sensors.css",
+            "/sensors.js",
         ):
             assert local_request(route, alias)[0] == 200
         page = local_request("/", alias)[1]
         assert b"RoboScenario" in page and b"RoboPhysics" not in page and b"/physics" not in page
-        assert b'href="/vla"' in page
-        assert json.loads(local_request("/api/vla", alias)[1]) == []
-        assert local_request("/api/vla/../../.git", alias)[0] == 404
-        assert local_request("/api/vla/unknown", alias)[0] == 404
-        assert local_request("/api/vla", alias, f"http://{alias}")[0] == 403
+        assert b'data-view="vla"' in page and b'href="/vla"' not in page
+        for retired in ("/vla", "/vla.css", "/vla.js", "/api/vla", "/api/vla/unknown"):
+            assert local_request(retired, alias)[0] == 404
+        assert local_request("/api/sensors", alias, f"http://{alias}")[0] == 403
         assert local_request("/physics", alias)[0] == 404
         assert local_request("/run", alias, f"http://{alias}")[0] == 403
         assert local_request("/api/scenes/unknown", alias)[0] == 404
