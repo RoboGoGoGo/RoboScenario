@@ -85,13 +85,12 @@ replay and filtering. We propose measuring both separately.
 
 ## Next experiment
 
-Compare lift and placement in the home and galley kitchens across new
-mug positions. Reserve the corner kitchen for a final evaluation. Check
-whether the wrist view shows the grasp and the front view shows the
-destination. Report distinct starts and failures for each room. Shared
-coffee station geometry limits what this comparison can show about
-generalization. A different fixture and a second graspable item would
-test whether the same controller can handle new object choices.
+Start with the [two-cup collection plan](kitchen-collection-plan.md).
+In the seed 7 pilot, all 21 lift action chunks also occur at the start
+of placement. Put two distinguishable cups in view, vary which one the
+instruction names and check the unrequested object independently.
+Qualify five commands in Home kitchen before expanding collection.
+Reserve a sixth combination and the Corner layout for evaluation.
 
 ## Proposed implementation order
 

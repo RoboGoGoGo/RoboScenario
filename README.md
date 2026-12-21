@@ -36,6 +36,10 @@ See [remote monitoring](docs/kitchen.md#watch-collection-in-a-browser)
 for the SSH command. The default export contains successful lifts and placements.
 The batch retains hold and weak-grip controls for comparison.
 
+The [next kitchen collection plan](docs/kitchen-collection-plan.md) proposes
+a two-cup test. It measures whether changing the instruction changes which
+cup the robot grasps and where it sets it down.
+
 ## Discover tasks and collect data
 
 ```sh
