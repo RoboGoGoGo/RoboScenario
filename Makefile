@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 PORT ?= 8766
-BATCH ?= runs/kitchen-catalog-01
+BATCH ?= $(if $(filter kitchen-qualify,$(VLA_TASK)),runs/kitchen-choice-01,runs/kitchen-catalog-01)
 OUTPUT ?= $(BATCH)-pairs
 ARGS ?=
 ROOM ?= studio_apartment
@@ -20,6 +20,7 @@ help:
 	    'make generate    Record a CPU task batch and replay it' \
 	    'make vla         Record and verify kitchen and SCARA manipulation examples' \
 	    'make vla VLA_TASK=kitchen  Record matched catalog mug trials with cameras' \
+	    'make vla VLA_TASK=kitchen-qualify  Rescore a 12-start two-cup pilot' \
 	    'make vla VLA_TASK=kitchen-hd  Render 1080p review cameras for a kitchen batch' \
 	    'make vla VLA_TASK=kitchen-export  Export successful manipulations to OUTPUT=$(OUTPUT)' \
 	    'make test        Run the local test suite' \
@@ -52,6 +53,9 @@ vla:
 else ifeq ($(VLA_TASK),kitchen)
 vla:
 	@./roboscenario kitchen batch "$(BATCH)" --first-seed 7 --train 1 --validation 0 --test 0 --workers 2 $(ARGS)
+else ifeq ($(VLA_TASK),kitchen-qualify)
+vla:
+	@./roboscenario kitchen qualify "$(BATCH)"
 else ifeq ($(VLA_TASK),kitchen-hd)
 vla:
 	@./roboscenario kitchen hd "$(BATCH)"
@@ -60,7 +64,7 @@ vla:
 	@./roboscenario kitchen export "$(BATCH)" "$(OUTPUT)" $(ARGS)
 else
 vla:
-	@echo 'Choose VLA_TASK=scenes, kitchen, kitchen-hd or kitchen-export.' >&2
+	@echo 'Choose VLA_TASK=scenes, kitchen, kitchen-qualify, kitchen-hd or kitchen-export.' >&2
 	@exit 2
 endif
 test:

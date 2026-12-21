@@ -434,7 +434,7 @@ export class Stage {
     $("markers").replaceChildren();$("path").replaceChildren();
     if(this.isolated||!this.task) return;
     const t=this.task;
-    const group=groups.find(g=>g.item.name===(t.item||t.subject));
+    const group=groups.find(g=>g.item.name===(t.kind==="kitchen"?t.target:t.item||t.subject));
     if(!group) return;
     const p=group.item;
     const top=add(center(p.bounds),sub(translation(group.pose),translation(p.pose)));
@@ -448,6 +448,8 @@ export class Stage {
         if(Math.abs(a[0]-b[0])>84||Math.abs(a[1]-b[1])>36) label(t.goal==="dock"?"Dock":"Stop",b,true);
       }
       label(p.name==="tray_service_robot"?"Tray robot":"Robot",a);
+    } else if(t.kind==="kitchen"){
+      label(t.target==="porcelain_demitasse"?"Porcelain cup":"Cortado mug",cam.project(top));
     } else if(t.kind==="fixture"){
       const link=groups.find(g=>g.id===t.id);
       const m=p.pose;

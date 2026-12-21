@@ -1,17 +1,30 @@
 # Can the arm choose the right cup and destination?
 
-**Proposed next milestone** — Put a cortado mug and a porcelain demitasse on
-the same counter. From an identical reset, ask the robot to move one of them.
-Switch the instruction, replay the other choice and check that the unrequested
-cup stayed put. Then swap their starting positions and repeat.
+## Two-cup qualification result
 
-Start with Home kitchen, one parked single-arm robot and the existing front
-and wrist cameras. Keep the SCARA data separate. The current RoboAssets
-kitchens bind `mobile_panda`. The measurements below apply to that robot.
-A change of robot requires new reach, contact, camera and control checks
-before collecting a training set.
+The [paired collector](kitchen.md#compare-two-cups) passed its first
+qualification in Home kitchen with the parked RoboAssets `mobile_panda`.
+Batch `kitchen-choice-01` used seeds 100 through 111. The cortado mug
+started on the left in six front views and on the right in six. Each
+start had identical initial observations across all five commands.
+Both cups and both landmarks were visible at reset, with at least
+119 pixels per instance in the front image.
 
-## What the pilot tells us
+The teacher succeeded on **60 of 60 manipulations**, twelve per command.
+The unrequested cup moved at most 0.266 mm. Scoring the same traces
+against the other four commands produced zero passes in 240 checks.
+All twelve stationary controls passed and all twelve weak grasps failed
+as intended. The export excludes those 24 controls. It contains 3,780
+observation–action pairs. All exported efforts matched the simulator traces.
+
+The batch used about 2.5 GiB including four HD views for the ten
+manipulations at seeds 100 and 101. The separate export used 295 MiB.
+Treat these starts as development data even though the collector writes
+them under `train/`. The next experiment tests whether a learned policy
+changes its choice when the instruction changes and follows the requested
+object when the cups exchange positions. Keep SCARA data separate.
+
+## What the original single-mug pilot tells us
 
 The [existing kitchen batch](kitchen.md) at seed 7 has **one physical start**.
 The lift contributes 21 observation–action pairs and placement contributes
@@ -24,18 +37,18 @@ a lift policy would need to learn to stay raised while a placement policy
 continues. Add a sustained raised phase over the same time window as the
 transfer and score both at a common horizon.
 
-All three floor plans use the same coffee station. In the current collector,
+All three floor plans use the same coffee station. In the single-mug collector,
 the mug shifts by up to 25 mm and torso height by up to 15 mm. More seeds
 exercise small perturbations of that setup. Object choice requires a second
 movable body, a visible difference between the cups and a shared start
 that reveals nothing about the requested target.
 
-### First object to qualify
+### Selecting the second cup
 
 | RoboAssets item | Distance between side grasp sites | Site height above counter | Decision |
 | --- | ---: | ---: | --- |
 | `cortado_mug` | 64 mm | 46 mm | Keep as the baseline |
-| `porcelain_demitasse` | 56 mm | 32 mm | Qualify next |
+| `porcelain_demitasse` | 56 mm | 32 mm | Qualified in Home kitchen |
 | `cold_brew_glass` | 74 mm | 128 mm | Defer until approach clearance is measured |
 | `stoneware_diner_mug` | 86 mm | 53 mm | Exceeds this gripper's 80 mm maximum opening for this grasp |
 
@@ -74,7 +87,7 @@ counts. Rescore successful trajectories against alternative
 development goals to catch false positives. Keep the reserved combination
 out of these checks.
 
-### Implementation order
+### Implementation and next experiment
 
 1. **Represent the scene independently of the command.** Replace the
    single `ITEM` in [Station](../src/roboscenario/kitchen/station.py) with
@@ -84,7 +97,7 @@ out of these checks.
    policy images across commands. Counterbalance left and right positions.
 2. **Simulate both cups.** Keep both dynamic for every command. Attribute
    finger and support forces by body. Reject the wrong grasp, contact with
-   the fixture, drops and scenery overlap. Proposed bounds are an 80 mm
+   the fixture, drops and scenery overlap. The bounds are an 80 mm
    lift sustained for 100 ms, at most 5 mm of movement by the other cup
    and upright release within 25 mm of the target for the final 100 ms. Test the
    scorer with deliberately wrong trajectories and a failed grip.
@@ -93,7 +106,7 @@ out of these checks.
    requested object, destination and attempt ID in the manifest and file
    identity. Preserve earlier batches. Show the new commands in the same
    scene picker and camera grid only after they pass qualification.
-4. **Test learning.** Use the two 224 × 160 RGB streams, joint positions,
+4. **Next, test learning.** Use the two 224 × 160 RGB streams, joint positions,
    velocities and instruction at 10 Hz. Each label is the next 25 × 12
    joint efforts at 250 Hz for the current robot. Keep depth for review
    initially. Keep object IDs, contacts, targets and teacher poses out of
@@ -131,8 +144,8 @@ trajectories and learner before collecting more. Freeze the policy and
 evaluation protocol before opening the reserved cases.
 
 The seed 7 lift and placement together used about 24 MiB for raw traces and
-sensor captures, plus 143 MiB for four HD views. Measure storage and time
-again during qualification. Render HD for review samples and failures with
+sensor captures, plus 143 MiB for four HD views. Render HD for review
+samples and failures with
 saved motion. Retain the policy observations for every accepted episode.
 
 ## What to add after the pilot

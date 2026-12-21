@@ -1,10 +1,9 @@
 # Generating household tasks and demonstrations for VLA policies
 
-The [kitchen collector](kitchen.md) tests how an instruction changes
-what the same robot does in the same scene. A parked mobile arm lifts
-a mug, moves it to the grinder or stays still. A weak-grip attempt tests
-whether the scorer rejects a failed lift. Run `make vla VLA_TASK=kitchen`
-to record these trials with front and wrist cameras.
+The [two-cup pilot](kitchen.md#compare-two-cups) tests object and
+destination choice under matched resets. It uses a parked mobile arm,
+a front camera and a wrist camera. Weak-grip and stationary controls
+remain available for evaluation.
 
 ## Choose a task
 
@@ -17,9 +16,9 @@ commands. The launcher prepares the required dependencies on first use.
 ./roboscenario tasks --json > tasks.json
 ```
 
-The workspace offers ten scene and goal combinations. Each of three
-furnished kitchens supports lifting the cortado mug and placing it by
-the grinder. The SCARA bench supports moving either relay to either
+The workspace offers thirteen scene and goal combinations. Home kitchen
+supports five two-cup commands. Galley and Corner each support lifting
+the cortado mug and placing it by the grinder. The SCARA bench supports moving either relay to either
 target. Count repeated layouts and object choices separately from skills.
 The two robot families have different joints and camera channels.
 
@@ -40,11 +39,11 @@ make vla ARGS="--scene home_kitchen --output runs/home-vla"
 ./roboscenario check-workspace --scene home_kitchen
 ```
 
-Open [Home kitchen](http://localhost:8766/?scene=home_kitchen&task=place)
+Open [Home kitchen](http://localhost:8766/?scene=home_kitchen&task=mug_grinder)
 and select **VLA** on the trial timeline. Check how the fingers close on
 the mug, when the mug leaves the counter and which actions follow each
-image. The default seed is 7. Change **Start seed** before recording to
-vary the mug position and torso height. Each ZIP contains a manifest,
+image. Home kitchen starts at seed 100. Change **Start seed** before recording to
+vary both cup positions and torso height. Each ZIP contains a manifest,
 observations and commands. See the [recording guide](robot-sensors.md)
 for the file layout and replay checks.
 
@@ -83,13 +82,13 @@ task requires a feasible reset, a controller and a way to judge success.
 Collecting more examples of a working task requires reliable variation,
 replay and filtering. We propose measuring both separately.
 
-## Next experiment
+## Test instruction following
 
 Start with the [two-cup collection plan](kitchen-collection-plan.md).
 In the seed 7 pilot, all 21 lift action chunks also occur at the start
-of placement. Put two distinguishable cups in view, vary which one the
-instruction names and check the unrequested object independently.
-Qualify five commands in Home kitchen before expanding collection.
+of placement. The paired collector keeps two distinguishable cups in
+view and checks the unrequested object independently. Evaluate a learned
+policy on the same starts with correct, swapped and blank instructions.
 Reserve a sixth combination and the Corner layout for evaluation.
 
 ## Proposed implementation order

@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from ..room_rgbd_capture import local_file, sha256
-from .station import DT, ITEM, Station
+from .station import DT, Station
 
 FORMAT = "roboscenario.kitchen/2"
 
@@ -33,8 +33,8 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
     if check_teacher:
         expected = station.teacher(grip_n, stationary)
     states = [state]
-    jaw = np.zeros((steps + 1, 1, 2))
-    support = np.zeros((steps + 1, 1))
+    jaw = np.zeros((steps + 1, len(station.items), 2))
+    support = np.zeros((steps + 1, len(station.items)))
     contact = np.zeros(steps + 1)
     for tick, effort in enumerate(controls, 1):
         if check_teacher and not np.array_equal(effort, next(expected)):
@@ -59,7 +59,7 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         support_n=support,
     )
     for field in ("position", "rotation", "velocity", "angular_momentum"):
-        keys = [world.key(ITEM + ".body", field)]
+        keys = [world.key(name + ".body", field) for name in station.items]
         data[field] = np.array([[s[k] for k in keys] for s in states])
     if not all(np.isfinite(x).all() for x in data.values()):
         raise ValueError("Nonfinite kitchen state")
@@ -74,20 +74,21 @@ def _manifest(station, controller, data, digest):
         format=FORMAT,
         seed=station.seed,
         task=station.task,
-        item=ITEM,
+        item=station.item,
         room=station.room,
+        **(dict(items=list(station.items), landmark=station.landmark) if station.paired else {}),
         layout_sha256=station.layout_hash,
         placements=len(station.places),
         physics=dict(
             base="parked",
             contact_parts=list(station.contact_parts),
             support=station.support,
-            object=ITEM,
+            object=station.item,
         ),
         parked_center_m=list(station.arm.base.center),
         privileged_teacher=[
             "catalog grasp and transfer poses",
-            "mug reset position",
+            "cup reset positions" if station.paired else "mug reset position",
             "inverse dynamics",
         ],
         effort_units=[units[k] for k in station.model.joint_names],
@@ -106,7 +107,7 @@ def _manifest(station, controller, data, digest):
 def _run(station, controller, efforts=None):
     if controller not in ("teacher", "stationary", "weak", "supplied"):
         raise ValueError("Unknown kitchen controller")
-    if controller == "weak" and station.task == "hold":
+    if controller == "weak" and station.skill == "hold":
         raise ValueError("Weak grip needs a manipulation task")
     if controller == "supplied" and efforts is None:
         raise ValueError("Missing supplied efforts")
@@ -119,7 +120,9 @@ def _run(station, controller, efforts=None):
     )
 
 
-def collect(path, *, seed, task, room="home_kitchen", controller="teacher", efforts=None):
+def collect(
+    path, *, seed, task, room="home_kitchen", controller="teacher", efforts=None, sensors=None
+):
     """One attempt per directory, with a commit marker written only after simulation."""
     path = Path(path)
     if path.exists():
@@ -133,6 +136,17 @@ def collect(path, *, seed, task, room="home_kitchen", controller="teacher", effo
         np.savez_compressed(stream, **data)
     info = _manifest(station, controller, data, sha256(path / "trace.npz"))
     (path / "manifest.json").write_text(json.dumps(info, indent=2, allow_nan=False) + "\n")
+    if sensors is not None and controller == "teacher" and info["outcome"]["passed"]:
+        # Render the in-memory trial once. Batch verification still replays the
+        # stored controls and reconstructs every frame independently.
+        from ..sensor_sources import KitchenArm
+        from .cameras import capture
+
+        capture(
+            path,
+            sensors,
+            episode=(KitchenArm(station, data), info, data["effort"], info["outcome"]),
+        )
     return info
 
 

@@ -7,12 +7,12 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import mkdtemp
 
-from .cameras import capture
-from .station import ITEM, ROOMS, TASKS
+from .cameras import covered
+from .station import CHOICES, ITEM, ROOMS, SINGLE_TASKS
 from .trials import collect, replay
 
 
-def plan(first_seed, train, validation, test):
+def plan(first_seed, train, validation, test, *, paired=False):
     counts = (train, validation, test)
     if (
         any(type(x) is not int or x < 0 for x in counts)
@@ -23,7 +23,13 @@ def plan(first_seed, train, validation, test):
         raise ValueError("Choose nonnegative layout counts, at least one start and uint32 seeds")
     rows = []
     seed = first_seed
-    controls = [(task, "teacher") for task in TASKS] + [("lift", "weak")]
+    if paired:
+        controls = [(task, "teacher") for task in CHOICES] + [
+            ("cups_hold", "teacher"),
+            ("lift_mug", "weak"),
+        ]
+    else:
+        controls = [(task, "teacher") for task in SINGLE_TASKS] + [("lift", "weak")]
     for split, room, count in zip(("train", "validation", "test"), ROOMS, counts, strict=True):
         for _ in range(count):
             for task, controller in controls:
@@ -33,7 +39,7 @@ def plan(first_seed, train, validation, test):
                         room=room,
                         seed=seed,
                         task=task,
-                        item=ITEM,
+                        item=CHOICES.get(task, (ITEM, None))[0],
                         controller=controller,
                         reserved=split == "test",
                     )
@@ -41,12 +47,27 @@ def plan(first_seed, train, validation, test):
             seed += 1
     return dict(
         format="roboscenario.kitchen-plan/2",
+        **({"paired": True} if paired else {}),
         first_seed=first_seed,
         train=train,
         validation=validation,
         test=test,
         attempts=rows,
     )
+
+
+def validate_plan(spec):
+    """Rebuild bounded v2 plans, including the original single-mug format."""
+    keys = ("first_seed", "train", "validation", "test")
+    if (
+        not isinstance(spec, dict)
+        or not isinstance(spec.get("attempts"), list)
+        or any(type(spec.get(k)) is not int for k in keys)
+        or sum(spec[k] for k in keys[1:]) > len(spec["attempts"])
+        or type(spec.get("paired", False)) is not bool
+        or spec != plan(**{k: spec[k] for k in keys}, paired=spec.get("paired", False))
+    ):
+        raise ValueError("Invalid kitchen split plan")
 
 
 def name(row):
@@ -68,20 +89,22 @@ def _verify(folder, row):
     if row["controller"] == "teacher" and info["outcome"]["passed"]:
         audit(source, sensors)
         (trial,) = _read(sensors / "manifest.json")["trials"]
-        if trial["frames_without_coverage"].get(ITEM) != 0:
-            raise ValueError("Mug not visible in either camera on at least one tick")
+        if not covered(trial, row["item"], info.get("items", [])):
+            raise ValueError("Missing target or initial cup visibility")
         pairs = len(trial["frames"]) - 1
         group = trial["start_group"]
+        reset = trial["frames"][0]["observation_sha256"]
     else:
         replay(source)
         pairs = 0
-        group = None
+        group = reset = None
     initial = sha256(json.dumps(info["initial"], sort_keys=True).encode()).hexdigest()
     return dict(
         **row,
         outcome=info["outcome"],
         start=initial,
         group=group,
+        reset=reset,
         pairs=pairs,
         sha256=info["sha256"],
     )
@@ -96,9 +119,7 @@ def _attempt(job):
         # Keep interrupted attempts outside the accepted set for diagnosis.
         path = Path(mkdtemp(dir=root, prefix=".trial-" + name(row) + "-"))
         spec = {key: row[key] for key in ("seed", "room", "task", "controller")}
-        info = collect(path / "source", **spec)
-        if row["controller"] == "teacher" and info["outcome"]["passed"]:
-            capture(path / "source", path / "sensors")
+        collect(path / "source", sensors=path / "sensors", **spec)
         result = _verify(path, row)
         path.rename(folder)
         return result
@@ -110,12 +131,18 @@ def _attempt(job):
 def _check_groups(rows):
     seen = {}
     matched = {}
+    views = {}
     for row in rows:
         if "error" in row:
             continue
         key = (row["room"], row["seed"])
         if matched.setdefault(key, row["start"]) != row["start"]:
             raise ValueError("Commands did not use the same physical start")
+        if row.get("reset") and views.setdefault(key, (row["group"], row["reset"])) != (
+            row["group"],
+            row["reset"],
+        ):
+            raise ValueError("Different initial observations for matched instructions")
         for key in ("start", "group"):
             value = row.get(key)
             if value and seen.setdefault(value, row["split"]) != row["split"]:
@@ -123,6 +150,7 @@ def _check_groups(rows):
 
 
 def run(root, protocol, workers):
+    validate_plan(protocol)
     root = Path(root)
     if workers < 1:
         raise ValueError("Choose at least one worker")

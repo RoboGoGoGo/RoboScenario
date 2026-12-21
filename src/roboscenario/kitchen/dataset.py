@@ -7,8 +7,9 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from ..room_rgbd_capture import local_file, sha256
-from .batch import _check_groups, _read, name, plan
-from .station import ITEM, TASKS
+from .batch import _check_groups, _read, name, validate_plan
+from .cameras import covered
+from .station import TASKS
 from .trials import FORMAT
 
 CHANNELS = ("front_rgb", "wrist_rgb", "q", "v")
@@ -40,7 +41,8 @@ def episode(folder, row):
         or trial["instruction"] != text
         or trial["outcome"] != row["outcome"]
         or trial["robot"] != info["robot"]
-        or trial["frames_without_coverage"].get(ITEM) != 0
+        or not covered(trial, row["item"], info.get("items", []))
+        or ("reset" in row and trial["frames"][0]["observation_sha256"] != row["reset"])
         or trial["control_hz"] != 250
         or trial["joints"] != info["joints"]
         or trial["action"] != "joint_effort"
@@ -92,8 +94,7 @@ def episode(folder, row):
 
 def eligible(root, *, include_holds=True):
     spec = _read(local_file(root, "plan.json"))
-    if spec != plan(**{k: spec[k] for k in ("first_seed", "train", "validation", "test")}):
-        raise ValueError("Invalid kitchen split plan")
+    validate_plan(spec)
     report = _read(local_file(root, "index.json"))
     rows = report["attempts"]
     if report["errors"] or len(rows) != len(spec["attempts"]):
@@ -103,7 +104,7 @@ def eligible(root, *, include_holds=True):
             raise ValueError("Kitchen index disagrees with split plan")
     _check_groups(rows)
     for row in rows:
-        if row["task"] == "hold" and not include_holds:
+        if row["task"] in ("hold", "cups_hold") and not include_holds:
             continue
         if row["controller"] == "teacher" and row["outcome"]["passed"]:
             yield row
@@ -139,6 +140,8 @@ def export(root, output, *, include_holds=False):
                     source_sha256=row["sha256"],
                     room=row["room"],
                     task=row["task"],
+                    item=row["item"],
+                    landmark=info.get("landmark"),
                     seed=row["seed"],
                     split=row["split"],
                     start=row["start"],

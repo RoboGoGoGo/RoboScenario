@@ -12,7 +12,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from .room_rgbd_capture import sha256
-from .scene_trials import DEFAULT_SEED, FORMAT, manipulation_control, recording, replay_motion
+from .scene_trials import FORMAT, kitchen_seed, manipulation_control, recording, replay_motion
 from .sensor_capture import capture
 from .sensor_demo import render
 from .workspace import _instance
@@ -47,6 +47,7 @@ def _eligible(summary):
         control
         and control == summary["control"]
         and summary["passed"]
+        and summary.get("covered", True)
         and any(k.endswith("_rgb") for k in summary["channels"])
     )
 
@@ -104,7 +105,7 @@ def run(workspace, scene, task, control, record):
     if kitchen:
         if record.keys() - {"seed", "demo"}:
             raise ValueError("Kitchen trials use fixed front and wrist cameras")
-        spec["seed"] = record.get("seed", DEFAULT_SEED)
+        spec["seed"] = record.get("seed", kitchen_seed(task))
         if spec["seed"] is None:
             raise ValueError("Expected a kitchen seed")
     elif "seed" in record:
@@ -173,6 +174,14 @@ def run(workspace, scene, task, control, record):
             hz=s.hz,
             capture_sha256=sha256(root / "manifest.json"),
         )
+        if kitchen and s.bench.paired:
+            from .kitchen.cameras import covered
+
+            summary.update(
+                item=s.bench.item,
+                landmark=s.bench.landmark,
+                covered=covered(trial, s.bench.item, s.bench.items),
+            )
         summary["vla"] = _eligible(summary)
         data = dict(
             outcome=outcome,
@@ -270,6 +279,11 @@ def export(workspace, uid, kind):
             meta = dict(
                 format="roboscenario.vla-pairs/1",
                 trial=uid,
+                **{
+                    k: summary[k]
+                    for k in ("scene", "task", "item", "landmark", "seed")
+                    if k in summary
+                },
                 source_sha256=summary["capture_sha256"],
                 instruction=trial["instruction"],
                 robot=trial["robot"],

@@ -64,6 +64,13 @@ function button(label, fn, image) {
 }
 const names = {
   mobile_panda: "Mobile Panda",
+  porcelain_demitasse: "Porcelain cup",
+  lift_mug: "Lift the mug",
+  lift_cup: "Lift the porcelain cup",
+  mug_grinder: "Mug by grinder",
+  cup_grinder: "Porcelain cup by grinder",
+  mug_beans: "Mug by coffee beans",
+  cups_hold: "Hold still",
   robot_cafe: "Robot café",
   scara_relays: "SCARA relay bench",
   scara_pick_robot: "SCARA pick robot",
@@ -74,9 +81,7 @@ const names = {
 const pretty = (key) => names[key] || key.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const taskName = (t) =>
   t.kind === "kitchen"
-    ? t.goal === "lift"
-      ? "Lift the mug"
-      : "Place mug by grinder"
+    ? names[t.id] || (t.goal === "lift" ? "Lift the mug" : "Place mug by grinder")
     : t.kind === "inspection"
       ? "Aim at an object"
       : t.operator
@@ -220,10 +225,16 @@ async function openScene(id, taskId = null, saved = null) {
   $("run").disabled = true;
   try {
     const row = catalog.find((r) => r.id === id);
-    const diagnostics = !row || (taskId && !row.goals.includes(taskId)) || saved?.control === "weak";
-    const data = await api(
-      (diagnostics ? "/api/diagnostics/" : "/api/scenes/") + encodeURIComponent(id),
-    );
+    const single =
+      row?.kind === "kitchen" && ["lift", "place"].includes(taskId) && !row.goals.includes(taskId);
+    const diagnostics =
+      !row || (taskId && !single && !row.goals.includes(taskId)) || saved?.control === "weak";
+    const path =
+      (diagnostics ? "/api/diagnostics/" : "/api/scenes/") +
+      encodeURIComponent(id) +
+      (single ? "/single" : "");
+    const data = await api(path);
+    data.path = path;
     data.diagnostics = !!diagnostics;
     // Keep bookmarked diagnostics separate from the manipulation task list.
     if (diagnostics && taskId && data.tasks.some((t) => t.id === taskId))
@@ -311,10 +322,15 @@ function taskDetails(t) {
   $("method").textContent = { mobile: "Kinematic", arm: "Contact", fixture: "Joint probe" }[kind];
   if (kind === "kitchen") {
     $("method").textContent = "Contact";
+    const paired = !["lift", "place"].includes(t.id);
+    const lift = t.id.startsWith("lift");
     $("criteria").textContent =
-      t.goal === "lift"
-        ? "Grasp the cortado mug with both fingers and keep it raised at least 80 mm."
-        : "Lift the mug at least 80 mm, then release it upright within 25 mm of the target in front of the coffee grinder.";
+      (lift
+        ? "Grasp the " +
+          pretty(t.target).toLowerCase() +
+          " with both fingers and keep it raised at least 80 mm."
+        : t.instruction + " Lift at least 80 mm and release upright within 25 mm of the target.") +
+      (paired ? " Leave the other cup in place." : "");
     row("Base", "Parked");
     row("Control", "Joint efforts · 250 Hz");
   } else if (kind === "inspection") {
@@ -360,7 +376,12 @@ function taskDetails(t) {
 }
 function chooseTask(next) {
   if (busy) return;
-  const item = trials.find((t) => matchesScene(t) && t.task === next.id);
+  const item = trials.find(
+    (t) =>
+      matchesScene(t) &&
+      t.task === next.id &&
+      (next.kind !== "kitchen" || t.seed === $("seed").valueAsNumber),
+  );
   if (item) return reopen(item.id);
   ++requestId;
   selectTask(next);
@@ -369,7 +390,7 @@ function selectTask(next, saved = null, sceneChanging = false) {
   if (busy) return;
   clearTrial();
   task = next;
-  if (task.kind === "kitchen" && !sceneChanging) selectBatchTask?.(task.id);
+
   setURL();
   $("subject").value = task.subject;
   $("subject-icon").replaceChildren(
@@ -388,12 +409,14 @@ function selectTask(next, saved = null, sceneChanging = false) {
     );
     el.setAttribute("aria-pressed", t === task);
     el.dataset.task = t.id;
+    if (t.instruction) el.title = t.instruction;
     $("tasks").append(el);
   }
   control =
     saved?.control ??
     (task.kind === "fixture" ? (task.operator ? "push" : "follow") : task.controls[0]);
   configure(saved);
+  if (task.kind === "kitchen" && !sceneChanging) selectBatchTask?.(task.id, $("seed").valueAsNumber);
   $("run").disabled = false;
   if (saved) showTrial(saved, saved.mode);
 }
@@ -544,7 +567,7 @@ function configure(saved) {
   $("kitchen-settings").hidden = !kitchen;
   $("hd").checked = saved?.settings.demo || false;
   if (kitchen) {
-    $("seed").value = saved?.seed ?? task.seed;
+    $("seed").value = saved?.seed ?? scene.nextSeed ?? task.seed;
     preview(saved);
     recent();
     return;
@@ -572,12 +595,33 @@ function configure(saved) {
   preview(saved);
   recent();
 }
+$("seed").onchange = async () => {
+  if (busy || task?.kind !== "kitchen" || !$("seed").checkValidity()) return;
+  const seed = $("seed").valueAsNumber;
+  const selected = scene;
+  const token = ++requestId;
+  clearTrial();
+  selected.nextSeed = seed;
+  selectBatchTask?.(task.id, seed);
+  try {
+    const start = await api(selected.path + "/start/" + seed);
+    if (scene !== selected || token !== requestId) return;
+    scene.instances = start.instances;
+    scene.start_motion = start.start_motion;
+    inspectObjects();
+    preview();
+    message("");
+  } catch (err) {
+    if (token === requestId) message("Unable to preview this start.", true);
+  }
+};
 function preview(saved) {
   let extra;
   if (task.kind === "inspection") extra = scene.mounts[placement];
   if (task.operator && typeof control === "string") extra = task.operator;
   if (control === "follow") extra = task.tracking[placement];
   stage.load(saved?.instances || (extra ? [...scene.instances, extra] : scene.instances));
+  if (!saved && scene.start_motion) stage.pose(scene.start_motion, 0);
   stage.select(
     task.kind === "inspection"
       ? { ...task, station: target }
@@ -642,6 +686,7 @@ function describeResult(data) {
       (o.failure ? pretty(o.failure) + " · " : "") +
       "Peak lift " +
       mm(o.peak_rise_m) +
+      (o.other_shift_m === undefined ? "" : " · Other cup moved " + mm(o.other_shift_m)) +
       " · Seed " +
       data.seed
     );
@@ -1153,6 +1198,7 @@ async function attachCollection() {
       attachCollection,
       collectionProgress,
       task?.id,
+      $("seed").valueAsNumber,
     );
   } catch {
     if (!signal.aborted) monitor.textContent = "Camera recordings unavailable. Reload to retry.";

@@ -7,7 +7,7 @@ import numpy as np
 from ..room_rgbd_capture import local_file
 
 
-def capture(source, output):
+def capture(source, output, *, episode=None):
     import roboassets as ra
 
     from ..sensor_capture import capture as record
@@ -22,6 +22,7 @@ def capture(source, output):
         select=["front", "wrist"],
         extra=mounts(base, info["parked_center_m"]),
         policy_size=[224, 160],
+        _episode=episode,
     )
 
 
@@ -50,3 +51,14 @@ def mounts(base, center):
             fovy_deg=85,
         ),
     ]
+
+
+def covered(trial, item, items):
+    """Require a visible target throughout and both choices at the start."""
+    if trial["frames_without_coverage"].get(item) != 0:
+        return False
+    first = trial["frames"][0]
+    return all(
+        max(view["visible_pixels"][name] for view in first["sensors"].values()) >= 8
+        for name in items
+    )

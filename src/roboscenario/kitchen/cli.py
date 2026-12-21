@@ -32,11 +32,17 @@ def main(argv=None):
     cam.add_argument("output", type=Path)
     batch = sub.add_parser("batch", help="Run or recheck a split kitchen collection")
     batch.add_argument("path", type=Path)
+    batch.add_argument(
+        "--paired", action="store_true", help="Collect matched two-cup tasks and controls"
+    )
     batch.add_argument("--first-seed", type=int, required=True)
     for flag in ("train", "validation", "test", "workers"):
         batch.add_argument("--" + flag, type=int, default=1)
     sub.add_parser(
         "hd", help="Render synchronized 1080p batch views from saved motion"
+    ).add_argument("path", type=Path)
+    sub.add_parser(
+        "qualify", help="Rescore the 12-start two-cup pilot against alternative goals"
     ).add_argument("path", type=Path)
     export = sub.add_parser(
         "export", help="Export verified batch successes as split NumPy episodes"
@@ -48,7 +54,11 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     try:
-        if args.command == "hd":
+        if args.command == "qualify":
+            from .qualification import qualify
+
+            result = qualify(args.path)
+        elif args.command == "hd":
             from .review import render_batch
 
             result = render_batch(args.path)
@@ -64,7 +74,7 @@ def main(argv=None):
 
             result = batch_run(
                 args.path,
-                plan(args.first_seed, args.train, args.validation, args.test),
+                plan(args.first_seed, args.train, args.validation, args.test, paired=args.paired),
                 args.workers,
             )
         elif args.command == "capture":
@@ -98,6 +108,8 @@ def main(argv=None):
             }
             result["verified"] = args.command == "replay"
         print(json.dumps(result, indent=2, allow_nan=False))
+        if args.command == "qualify" and not result["passed"]:
+            return 1
     except (
         ValueError,
         TypeError,

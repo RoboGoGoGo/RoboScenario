@@ -30,6 +30,8 @@ async function main() {
       pairs: i ? 21 : 0,
       passed: !!i,
     }));
+    // An existing saved trial opens the replay deck over the batch preview.
+    await page.route("**/api/trials", (route) => route.fulfill({ json: [] }));
     await page.route("**/api/batches", (route) =>
       route.fulfill({ json: [{ id, rooms, name: "mixed" }] }),
     );
@@ -51,11 +53,14 @@ async function main() {
     assert.equal(await page.inputValue("#subject"), "mobile_panda");
     assert.deepEqual(await page.locator("#tasks button").allTextContents(), [
       "Lift the mug",
-      "Place mug by grinder",
+      "Lift the porcelain cup",
+      "Mug by grinder",
+      "Porcelain cup by grinder",
+      "Mug by coffee beans",
     ]);
     assert.equal(await page.locator("[data-scene]").count(), 4);
-    assert.equal(await page.inputValue("#seed"), "7");
-    await page.click('[data-task="place"]');
+    assert.equal(await page.inputValue("#seed"), "100");
+    await page.click('[data-task="cup_grinder"]');
     assert.match(await page.innerText("#criteria"), /coffee grinder/);
     assert.equal(await panel.locator("#pairs").innerText(), "0");
     assert.equal(await panel.locator(".row").count(), 1);

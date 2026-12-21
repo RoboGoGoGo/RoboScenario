@@ -12,7 +12,7 @@ from zipfile import BadZipFile
 import numpy as np
 
 from ..room_rgbd_capture import local_file
-from .batch import name, plan
+from .batch import name, validate_plan
 
 _ERRORS = (ValueError, TypeError, KeyError, IndexError, OSError, OverflowError, RecursionError)
 
@@ -23,14 +23,7 @@ class Monitor:
         spec = local_file(root, "plan.json")
         self.started = spec.stat().st_mtime
         doc = json.loads(spec.read_bytes())
-        if (
-            not isinstance(doc, dict)
-            or doc.get("format") != "roboscenario.kitchen-plan/2"
-            or not isinstance(doc.get("attempts"), list)
-            or sum(doc[k] for k in ("train", "validation", "test")) > len(doc["attempts"])
-            or doc != plan(doc["first_seed"], doc["train"], doc["validation"], doc["test"])
-        ):
-            raise ValueError("Expected a frozen kitchen batch plan")
+        validate_plan(doc)
         self.jobs = doc["attempts"]
         self.rooms = list(dict.fromkeys(job["room"] for job in self.jobs))
         self.ids = {name(job): i for i, job in enumerate(self.jobs)}

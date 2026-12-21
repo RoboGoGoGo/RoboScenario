@@ -17,28 +17,27 @@ describes each controller and the data available to a learner.
 
 ## Collect kitchen demonstrations
 
-The [kitchen collector](docs/kitchen.md) loads the furnished room, its
-`mobile_panda` and the cortado mug from RoboAssets. The wheeled base
-parks before recording. Compare lifting the mug, setting it down in front
-of the grinder and holding still from the same start.
+In [Home kitchen](http://localhost:8766/?scene=home_kitchen) choose the
+cortado mug or the porcelain cup. The RoboAssets Mobile Panda can lift
+either object, place either in front of the grinder, or place the mug
+in front of the coffee beans. Both objects participate in the simulation.
+The wheeled base stays parked.
 
 ```sh
 make run
-make vla VLA_TASK=kitchen
-make vla VLA_TASK=kitchen-export
+make vla VLA_TASK=kitchen BATCH=runs/kitchen-choice-01 \
+  ARGS="--paired --first-seed 100 --train 12 --workers 4"
+make vla VLA_TASK=kitchen-qualify BATCH=runs/kitchen-choice-01
+make vla VLA_TASK=kitchen-export BATCH=runs/kitchen-choice-01
 ```
 
-Open [Home kitchen](http://localhost:8766/?scene=home_kitchen), select **Batch cameras**, then **Place**
-to compare **Room**, **Onboard**, **Front** and **Wrist** in the synchronized
-**All views** grid. Select a tile for 1080p replay. Use **Render HD** on a new
-recording, or run `make vla VLA_TASK=kitchen-hd` for an entire batch.
-See [remote monitoring](docs/kitchen.md#watch-collection-in-a-browser)
-for the SSH command. The default export contains successful lifts and placements.
-The batch retains hold and weak-grip controls for comparison.
-
-The [next kitchen collection plan](docs/kitchen-collection-plan.md) proposes
-a two-cup test. It measures whether changing the instruction changes which
-cup the robot grasps and where it sets it down.
+The [two-cup pilot](docs/kitchen.md#compare-two-cups) runs five commands
+and two controls from each of twelve starts. Select **Batch cameras** and
+filter **Activity** by seed. Compare a command at seeds 100 and 101 to
+see the cups switch sides. Use **Render HD** for the synchronized room,
+onboard, front and wrist grid. See [remote monitoring](docs/kitchen.md#watch-collection-in-a-browser)
+for SSH access and the [collection plan](docs/kitchen-collection-plan.md)
+for the learning experiment and reserved combination.
 
 ## Discover tasks and collect data
 
@@ -49,8 +48,9 @@ cup the robot grasps and where it sets it down.
 ```
 
 The workspace, task list and `make vla` use the same manipulation catalog.
-Three kitchens each support two Mobile Panda instructions. The SCARA
-bench supports four relay transfers. These ten combinations reuse skills
+Home kitchen has five commands. Galley and Corner have two single-mug
+commands each. The SCARA bench supports four relay transfers. These
+thirteen combinations reuse skills
 and objects. The kitchen base stays parked during each trial.
 
 Use `./roboscenario tasks --diagnostics` for the older controller tests
@@ -126,7 +126,7 @@ For a remote server, start `make run ARGS=--no-browser` there, then keep
 
 | Try this | What to check |
 | --- | --- |
-| [Home kitchen](http://localhost:8766/?scene=home_kitchen) | Select **Lift the mug** or **Place mug by grinder**. Keep the start seed fixed to compare the two commands. Check the front and wrist cameras. |
+| [Home kitchen](http://localhost:8766/?scene=home_kitchen) | Select **Lift the mug** or **Porcelain cup by grinder**. Keep the start seed fixed to compare the two commands. Check the front and wrist cameras. |
 | [Galley kitchen](http://localhost:8766/?scene=galley_kitchen) and [Corner kitchen](http://localhost:8766/?scene=corner_kitchen) | Repeat a command with the same robot and coffee station in another layout. |
 | [SCARA relay bench](http://localhost:8766/?scene=scara_relays) | Choose either relay and either target. Inspect the lift, transfer and release. |
 

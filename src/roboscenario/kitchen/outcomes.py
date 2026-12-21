@@ -3,8 +3,6 @@
 import numpy as np
 from roboassets.solids import body_frame
 
-from .station import ITEM
-
 WINDOW = 25  # 100 ms at 250 Hz
 
 
@@ -20,17 +18,18 @@ def _first(mask, after=0):
 
 def score(station, data):
     """Measure object motion, bilateral forces, release and support without teacher targets."""
-    position = data["position"][:, 0]
+    index = station.items.index(station.item)
+    position = data["position"][:, index]
     change = position - position[0]
     z = change[:, 2]
-    jaws = data["jaw_n"][:, 0]
-    supported = data["support_n"][:, 0] > 0.1
+    jaws = data["jaw_n"][:, index]
+    supported = data["support_n"][:, index] > 0.1
     held = (jaws > 0.2).all(axis=1) & ~supported
     raised = held & (z >= 0.08)
     lifted = _first(raised)
     events = {"lift": lifted}
     error = None
-    if station.task == "hold":
+    if station.skill == "hold":
         if (
             np.max(np.linalg.norm(change, axis=1)) > 0.002
             or jaws.any()
@@ -40,15 +39,14 @@ def score(station, data):
             error = "moved_during_hold"
     elif lifted is None:
         error = "no_grasped_lift"
-    elif station.task == "lift":
+    elif station.skill == "lift":
         if not raised[-WINDOW:].all():
             error = "lost_grasp"
     else:
-        # The destination is the grinder side of the same counter.
         distance = np.linalg.norm(change[:, :2] - station.goal[:2], axis=1)
-        rotation = data["rotation"][:, 0]
+        rotation = data["rotation"][:, index]
         upright = (rotation @ rotation[0].T)[:, 2, 2] > 0.985
-        still = np.linalg.norm(data["velocity"][:, 0], axis=1) < 0.02
+        still = np.linalg.norm(data["velocity"][:, index], axis=1) < 0.02
         delivered = held & (distance < 0.04) & (z > 0.06)
         release = (jaws == 0).all(axis=1)
         settled = release & supported & upright & still & (distance < 0.025) & (abs(z) < 0.002)
@@ -60,11 +58,20 @@ def score(station, data):
             error = "not_settled_at_destination"
         else:
             events["settled"] = _first(settled, arrived)
+    extra = {}
+    if station.paired:
+        other = 1 - index
+        pos = data["position"][:, other]
+        shift = float(np.linalg.norm(pos - pos[0], axis=1).max())
+        extra = dict(other=station.items[other], other_shift_m=shift)
+        if shift > 0.005 or (data["jaw_n"][:, other] > 0.1).any():
+            error = "disturbed_other_cup"
     if (data["contact_n"] > 0.1).any():
         error = "jaw_hit_fixture"
     if error is None and not _clear(station, data):
         error = "scenery_overlap"
     return dict(
+        **extra,
         passed=error is None,
         failure=error,
         events=events,
@@ -84,7 +91,7 @@ def _clear(station, data):
     rig = station.arm.rig
     centers, half, names = [], [], []
     for p in station.places:
-        if p.name == ITEM:
+        if p.name == station.item:
             mug = p
             continue
         if p.name == base.name:
@@ -98,14 +105,15 @@ def _clear(station, data):
     c, h = np.array(centers), np.array(half)
     links = {name: j.name for j in rig.joints for name in j.members}
     parts = [b for b in rig.asset.parts if b.name in links and b.visible]
+    index = station.items.index(station.item)
     inverse = np.linalg.inv(body_frame(mug.asset)[0])
     for i in range(0, len(data["q"]), 10):
         q = np.clip(data["q"][i], *station.model.limits.T)
         poses = rig.transforms(dict(zip(station.model.joint_names, q, strict=True)))
         transforms = {key: base.root @ value for key, value in poses.items()}
         root = np.eye(4)
-        root[:3, 3] = data["position"][i, 0]
-        root[:3, :3] = data["rotation"][i, 0]
+        root[:3, 3] = data["position"][i, index]
+        root[:3, :3] = data["rotation"][i, index]
         m = root @ inverse
         for obj, transform in [(parts, None), (mug.asset.parts, m)]:
             for part in obj:

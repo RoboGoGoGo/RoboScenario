@@ -10,7 +10,7 @@ from robophysics.mounted_sensors import probe_loads
 
 from . import mobile, scara, workspace
 from .asset_room import FurnishedRoom
-from .kitchen.station import ITEM, ROOMS, TASKS, Station
+from .kitchen.station import CHOICES, ITEM, ROOMS, TASKS, Station
 from .sensor_sources import KitchenArm, Mobile, Relay
 
 FORMAT = "roboscenario.scene-trial/1"
@@ -19,9 +19,15 @@ MOUNTS = {"left": (-0.38, -0.32), "right": (0.38, -0.32), "rear": (0.0, 0.4)}
 
 # A scene enters the manipulation workspace only with a controller that grasps
 # and moves an object and an independent physical outcome check.
-KITCHEN_GOALS = ("lift", "place")
+SINGLE_GOALS = ("lift", "place")
+# Publish qualified task sets per layout. Other rooms keep their existing setup.
+KITCHEN_GOALS = {room: SINGLE_GOALS for room in ROOMS}
+KITCHEN_GOALS["home_kitchen"] = tuple(CHOICES)
 TRANSFERS = tuple(goal for goal in scara.GOALS if goal != "hold")
-DEFAULT_SEED = 7
+
+
+def kitchen_seed(task):
+    return 100 if task in CHOICES else 7
 
 
 def manipulation_catalog():
@@ -31,9 +37,9 @@ def manipulation_catalog():
                 id=room,
                 kind="kitchen",
                 collection="kitchen",
-                tasks=len(KITCHEN_GOALS),
-                goals=KITCHEN_GOALS,
-                objects=len(ra.place_environment(room)),
+                tasks=len(KITCHEN_GOALS[room]),
+                goals=KITCHEN_GOALS[room],
+                objects=len(ra.place_environment(room)) + int(KITCHEN_GOALS[room] != SINGLE_GOALS),
             )
             for room in ROOMS
         ),
@@ -42,14 +48,14 @@ def manipulation_catalog():
 
 
 def manipulation_control(scene, task):
-    if scene in ROOMS and task in KITCHEN_GOALS:
+    if scene in ROOMS and (task in KITCHEN_GOALS[scene] or task in SINGLE_GOALS):
         return "teacher"
     if scene == workspace.BENCH and task in TRANSFERS:
         return "reference"
     return None
 
 
-def manipulation(name):
+def manipulation(name, *, single=False, seed=None):
     if name == workspace.BENCH:
         scene = workspace.describe(name)
         robot = _room(name).places[1]
@@ -61,10 +67,19 @@ def manipulation(name):
         return scene
     if name not in ROOMS:
         raise ValueError("No manipulation tasks for this scene")
-    station = Station(DEFAULT_SEED, "lift", name)
+    goals = SINGLE_GOALS if single else KITCHEN_GOALS[name]
+    if seed is None:
+        seed = kitchen_seed(goals[0])
+    station = Station(seed, goals[0], name)
     arm = station.arm
+    reset = dict(zip(station.model.joint_names, station.start, strict=True))
     return dict(
         id=name,
+        start_motion={
+            arm.base.name + "." + key: [workspace._matrix(arm.base.root @ transform)]
+            for key, transform in arm.rig.transforms(reset).items()
+            if key != "base"
+        },
         instances=[
             workspace._instance(place, arm.rig if place == arm.base else None)
             for place in station.places
@@ -73,15 +88,17 @@ def manipulation(name):
             dict(
                 id=goal,
                 goal=goal,
+                target=CHOICES.get(goal, (ITEM, None))[0],
+                landmark=CHOICES.get(goal, (ITEM, None))[1],
                 kind="kitchen",
                 instruction=TASKS[goal],
                 subject=arm.base.name,
-                payload=[ITEM, station.support, "coffee_grinder"],
+                payload=[*station.items, station.support, "coffee_grinder", "espresso_beans"],
                 controls=["teacher"],
                 sensors=["front", "wrist"],
-                seed=DEFAULT_SEED,
+                seed=seed,
             )
-            for goal in KITCHEN_GOALS
+            for goal in goals
         ],
     )
 
@@ -396,7 +413,7 @@ def execute(scene, task, control, mount=None, target=None, seed=None):
 
         if control != "teacher" or mount is not None or target is not None:
             raise ValueError("Invalid kitchen controller")
-        station = Station(DEFAULT_SEED if seed is None else seed, task, scene)
+        station = Station(kitchen_seed(task) if seed is None else seed, task, scene)
         data = simulate(station)
         return KitchenArm(station, data), station.instruction, data["effort"], score(station, data)
     if seed is not None:

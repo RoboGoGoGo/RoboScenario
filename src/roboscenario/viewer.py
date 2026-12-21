@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v21"
+API_REVISION = "roboscenario-workspace-v24"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -66,10 +66,12 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         return _encode(manipulation_catalog())
 
     @lru_cache(maxsize=8)
-    def scene_detail(name, diagnostics=False):
+    def scene_detail(name, diagnostics=False, single=False, seed=None):
         from .scene_trials import describe, manipulation
 
-        return _encode(describe(name) if diagnostics else manipulation(name))
+        return _encode(
+            describe(name) if diagnostics else manipulation(name, single=single, seed=seed)
+        )
 
     @lru_cache(maxsize=1)
     def trial_list(revision):
@@ -172,7 +174,15 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 if self.path == "/api/scenes":
                     return self._send(scene_list())
                 if self.path.startswith("/api/scenes/"):
-                    return self._send(scene_detail(self.path.removeprefix("/api/scenes/")))
+                    path = self.path.removeprefix("/api/scenes/")
+                    setup, _, seed = path.partition("/start/")
+                    return self._send(
+                        scene_detail(
+                            setup.removesuffix("/single"),
+                            single=setup.endswith("/single"),
+                            seed=int(seed) if seed else None,
+                        )
+                    )
                 if self.path.startswith("/api/diagnostics/"):
                     return self._send(
                         scene_detail(self.path.removeprefix("/api/diagnostics/"), True)

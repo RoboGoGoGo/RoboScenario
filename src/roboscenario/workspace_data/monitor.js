@@ -1,9 +1,18 @@
 // One collection belongs to the selected scene. Keep original attempt indices for replay.
-export function watch(root, signal, room, requested, reload, progress, selectedTask) {
+export function watch(root, signal, room, requested, reload, progress, selectedTask, selectedSeed) {
   const $ = (id) => root.getElementById(id),
     num = (v) => v.toLocaleString("en-US");
-  const label = (s) => s[0].toUpperCase() + s.slice(1).replaceAll("_", " ");
-  const demo = (r) => r.controller === "teacher" && r.task !== "hold";
+  const taskNames = {
+    lift_mug: "Lift mug",
+    lift_cup: "Lift porcelain cup",
+    mug_grinder: "Mug by grinder",
+    cup_grinder: "Porcelain cup by grinder",
+    mug_beans: "Mug by coffee beans",
+    cups_hold: "Hold still",
+  };
+  const label = (s) => taskNames[s] || s[0].toUpperCase() + s.slice(1).replaceAll("_", " ");
+  const hold = (r) => ["hold", "cups_hold"].includes(r.task);
+  const demo = (r) => r.controller === "teacher" && !hold(r);
   const failed = (r) => r.error || (r.controller === "teacher" ? !r.passed : r.passed);
   let completed = false,
     jobs,
@@ -309,14 +318,16 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     }
     filtered = rows.filter(
       (r) =>
+        ($("start-seed").value === "all" || String(r.seed) === $("start-seed").value) &&
         (t === "all" || r.task === t) &&
         (f === "all" ||
           (f === "demo" && demo(r) && r.pairs) ||
           (f === "control" && r.controller !== "teacher") ||
           (f === "failed" && failed(r)) ||
-          (f === "hold" && r.task === "hold")),
+          (f === "hold" && hold(r))),
     );
     latest =
+      filtered.find((r) => r.pairs && r.task === selectedTask && r.seed === selectedSeed) ||
       filtered.find((r) => r.pairs && r.task === selectedTask) ||
       filtered.find((r) => r.pairs && demo(r)) ||
       filtered.find((r) => r.pairs);
@@ -517,6 +528,9 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
         jobs = await load(endpoint + "/jobs");
         if (signal.aborted) return;
         roomJobs = jobs.filter((job) => job.room === room);
+        const seeds = new Set(roomJobs.map((r) => r.seed));
+        $("start-seed").hidden = seeds.size < 2;
+        for (const seed of seeds) $("start-seed").add(new Option("Seed " + seed, seed));
         for (const task of new Set(roomJobs.map((r) => r.task)))
           $("task").add(new Option(label(task), task));
       }
@@ -552,20 +566,24 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     play(!playing);
   };
   $("speed").onchange = () => play(playing);
-  for (const id of ["filter", "task"])
+  for (const id of ["filter", "task", "start-seed"])
     $(id).onchange = () => {
       $("selection").hidden = true;
       historyList(true);
-      if (follow && latest) show(latest);
+      if (latest && (follow || !filtered.includes(current))) show(latest);
     };
   play(false);
   refresh();
-  return (goal) => {
-    if (goal === selectedTask) return;
+  return (goal, seed) => {
+    if (goal === selectedTask && seed === selectedSeed) return;
     selectedTask = goal;
+    selectedSeed = seed;
     if (!rows.length) return;
-    const match = rows.find((r) => r.pairs && r.task === goal);
+    const match =
+      rows.find((r) => r.pairs && r.task === goal && r.seed === seed) ||
+      rows.find((r) => r.pairs && r.task === goal);
     if (!match) return;
+    $("start-seed").value = "all";
     $("task").value = "all";
     $("filter").value = "all";
     $("selection").hidden = true;

@@ -11,12 +11,38 @@ from ..sensor_rig import start_group
 
 DT = 0.004
 ROOMS = ("home_kitchen", "galley_kitchen", "corner_kitchen")
-TASKS = {
+SINGLE_TASKS = {
     "lift": "Lift the cortado mug and keep it raised.",
     "place": "Move the cortado mug across the counter and set it down in front of the coffee grinder.",
     "hold": "Keep the arm still and leave the mug on the counter.",
 }
 ITEM = "cortado_mug"
+
+
+CUP = "porcelain_demitasse"
+CUPS = (ITEM, CUP)
+# Keep the small cup at the beans unseen during development.
+CHOICES = {
+    "lift_mug": (ITEM, None),
+    "lift_cup": (CUP, None),
+    "mug_grinder": (ITEM, "coffee_grinder"),
+    "cup_grinder": (CUP, "coffee_grinder"),
+    "mug_beans": (ITEM, "espresso_beans"),
+}
+OBJECTS = {ITEM: "cortado mug", CUP: "porcelain cup"}
+LANDMARKS = {"coffee_grinder": "coffee grinder", "espresso_beans": "coffee beans"}
+TASKS = {
+    **SINGLE_TASKS,
+    **{
+        key: (
+            f"Lift the {OBJECTS[item]} and keep it raised."
+            if landmark is None
+            else f"Set the {OBJECTS[item]} down in front of the {LANDMARKS[landmark]}."
+        )
+        for key, (item, landmark) in CHOICES.items()
+    },
+    "cups_hold": "Keep the arm still and leave both cups on the counter.",
+}
 
 
 def _adjust(rig, pose, offset):
@@ -50,6 +76,14 @@ class Station:
             raise ValueError("Expected a uint32 seed, catalog kitchen and supported task")
         self.seed, self.task, self.room = seed, task, room
         self.instruction = TASKS[task]
+        self.paired = task not in SINGLE_TASKS
+        self.items = CUPS if self.paired else (ITEM,)
+        self.item, self.landmark = CHOICES.get(task, (ITEM, None))
+        self.skill = (
+            ("place" if self.landmark else "lift")
+            if task in CHOICES
+            else ("hold" if task == "cups_hold" else task)
+        )
         (model,) = ra.environment_info(room)["robots"]
         layout = {p.name: p for p in ra.place_environment(room)}
         self.layout_hash = start_group(layout.values())
@@ -69,9 +103,18 @@ class Station:
         self.arm = mount_tree(base, rig, parked=True)
         self.model = self.arm.physics
         rng = np.random.default_rng(seed)
-        dx = float(rng.uniform(-0.025, 0.025))
-        mug = replace(mug, center=tuple(mug.center + base.root[:3, 0] * dx))
-        layout[ITEM] = mug
+        if self.paired:
+            # Geometry and body ordering never depend on the requested object.
+            layout[CUP] = ra.Place(CUP, ra.load(CUP, fidelity="L1"), mug.center, mug.yaw)
+            for i, name in enumerate(CUPS):
+                x = (1 if (i + seed) % 2 else -1) * rng.uniform(0.177, 0.202)
+                point = mug.center + base.root[:3, 0] * (x + 0.16)
+                layout[name] = replace(layout[name], center=tuple(point))
+            mug = layout[self.item]
+        else:
+            dx = float(rng.uniform(-0.025, 0.025))
+            mug = replace(mug, center=tuple(mug.center + base.root[:3, 0] * dx))
+            layout[ITEM] = mug
         self.places = tuple(layout.values())
         (support,) = [
             p
@@ -82,7 +125,12 @@ class Station:
             and abs(p.bounds[1, 2] - mug.bounds[0, 2]) < 1e-8
         ]
         self.support = support.name
-        pose = _adjust(rig, rig.poses["grasp"], dx)
+        if self.paired:
+            x = float((mug.root[:3, 3] - base.root[:3, 3]) @ base.root[:3, 0])
+            pose, raised = self._poses(mug, x)
+        else:
+            pose = _adjust(rig, rig.poses["grasp"], dx)
+            raised = _adjust(rig, rig.poses["lift"], dx)
         for side in ("left", "right"):
             if not np.allclose(
                 self.arm.points(pose)[side + "_contact"],
@@ -90,16 +138,21 @@ class Station:
                 atol=1e-7,
             ):
                 raise ValueError("Finger sites do not match the placed mug")
-        # Cabinet-local destination, 85 mm behind the front edge and 160 mm
-        # left of the centerline. Score independently of the arm's release pose.
+        # The front strip is clear between the two pickup positions.
         destination = support.root @ [-0.16, -0.205, 0.90, 1.0]
+        if self.landmark:
+            landmark = layout[self.landmark]
+            local = np.linalg.inv(support.root) @ landmark.root[:, 3]
+            destination = support.root @ [np.clip(local[0], -0.075, 0.075), -0.205, 0.90, 1.0]
+            x_goal = float((destination[:3] - base.root[:3, 3]) @ base.root[:3, 0])
+            release, above = self._poses(mug, x_goal)
         self.goal = destination[:3] - mug.root[:3, 3]
         self.jaws = [self.model.joint_names.index(k) for k in ("finger_joint1", "finger_joint2")]
-        self.start = self.arm.coordinates("lift")
+        self.start = self.arm.coordinates("carry" if self.paired else "lift")
         self.start[self.jaws] = 0
         self.start[self.model.joint_names.index("torso")] += rng.uniform(-0.015, 0.015)
         session = self.arm.connect(
-            [base, support, mug],
+            [base, support, *(layout[name] for name in self.items)],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
             dt=DT,
         )
@@ -114,24 +167,39 @@ class Station:
                 target[self.jaws] = 0
             self.moves.append((target, n, closed))
 
+        if self.paired:
+            move(raised, 175, False)
         move(pose, 200, False)
         move(pose, 75, True)
-        raised = _adjust(rig, rig.poses["lift"], dx)
         move(raised, 200, True)
         move(raised, 50, True)
-        if task == "place":
+        if self.skill == "place":
             move("carry", 175, True)
-            move("lower", 175, True)
-            move("serve", 200, True)
-            move("serve", 75, False)
-            move("lower", 200, False)
-            move("lower", 50, False)
+            move(above if self.paired else "lower", 175, True)
+            move(release if self.paired else "serve", 200, True)
+            move(release if self.paired else "serve", 75, False)
+            move(above if self.paired else "lower", 200, False)
+            move(above if self.paired else "lower", 50, False)
+        elif self.paired and self.skill == "lift":
+            move(raised, 875, True)
         self.steps = sum(n for _, n, _ in self.moves)
+
+    def _poses(self, item, x):
+        """Fit catalog wrist templates to the selected vessel's opposing sites."""
+        rig = self.arm.rig
+        near, high, origin = ("grasp", "lift", -0.16) if x < 0 else ("serve", "lower", 0.16)
+        low = _adjust(rig, rig.poses[near], x - origin)
+        sites = item.interaction_points()
+        half = np.linalg.norm(sites["left_side"] - sites["right_side"]) / 2
+        low["torso"] += sites["left_side"][2] - self.arm.points(low)["left_contact"][2]
+        low["finger_joint1"] = half - 0.038
+        low["finger_joint2"] = -low["finger_joint1"]
+        return low, _adjust(rig, rig.poses[high], x - origin)
 
     def teacher(self, grip_n, stationary=False):
         start = self.start
         for end, n, grasp in (
-            [(start, self.steps, False)] if stationary or self.task == "hold" else self.moves
+            [(start, self.steps, False)] if stationary or self.skill == "hold" else self.moves
         ):
             for i in range(1, n + 1):
                 u = i / n

@@ -4,7 +4,57 @@ Run these commands inside RoboScenario. In the parent checkout use
 `make roboscenario/vla` and `make roboscenario/run` with the same
 arguments. All relative batch and export paths start inside RoboScenario.
 
-## Collect a matched start
+## Compare two cups
+
+```sh
+make run ARGS=--no-browser
+make vla VLA_TASK=kitchen BATCH=runs/kitchen-choice-01 \
+  ARGS="--paired --first-seed 100 --train 12 --workers 4"
+make vla VLA_TASK=kitchen-qualify BATCH=runs/kitchen-choice-01
+make vla VLA_TASK=kitchen-export BATCH=runs/kitchen-choice-01
+```
+
+The paired plan runs 84 trials in Home kitchen. Each seed resets both
+dynamic cups and the arm to the same measured state across commands.
+Alternating seeds swap the cups. The approach uses a shared raised pose,
+and both the lift and transfer commands run for 6.3 seconds. Each success
+has 64 synchronized policy frames and 63 action chunks. The default export
+contains up to 60 demonstrations. Keep this development pilot separate
+from subsequent training and held-out evaluation.
+
+| Command | Required outcome |
+| --- | --- |
+| `lift_mug`, `lift_cup` | Grasp the requested object with both jaws and keep it raised at least 80 mm through the end. |
+| `mug_grinder`, `cup_grinder` | Carry the requested object to the grinder side, release and settle upright within 25 mm of its target. |
+| `mug_beans` | Deliver the mug to the target in front of the beans. The cup at this target is reserved for future evaluation. |
+| `cups_hold` and weak `lift_mug` | Check the stationary arm and the scorer's rejection of a 0.05 N grip. Exclude both from the default export. |
+
+The scorer rejects other-cup motion over 5 mm, finger contact with the
+other object above 0.1 N and contact with the fixture above 0.1 N. The
+goal regions lie 135 mm apart on the clear front strip of the counter.
+The grinder and bag of beans are static landmarks. Home kitchen adds
+the existing RoboAssets `porcelain_demitasse` during task setup.
+
+**Qualification** rechecks the twelve matched starts, both left/right
+orders in the front camera, visibility of both objects and landmarks at
+reset, and the saved outcomes. It scores each successful manipulation
+against the four alternative goals. The [criteria](kitchen-collection-plan.md#when-to-scale)
+require ten successes per command, eight complete starts, correct controls
+and zero false positives. This evaluates the simulated teacher and scorer.
+Policy training and closed-loop language tests are separate experiments.
+
+In [Home kitchen](http://localhost:8766/?scene=home_kitchen&task=cup_grinder#monitor),
+choose the batch, then filter **Activity** by **Seed 100** or **Seed 101**.
+Choose a row to replay a particular command. Use **Scene controls** and
+change **Start seed** to preview a new arrangement before recording.
+**Render HD** creates four views for one saved trial.
+
+Use a fresh batch directory for different settings or a different
+renderer. The original qualification run used SwiftShader for the policy
+observations. Repeating the collection command replays completed trials
+and records any missing attempts. Export to a fresh `OUTPUT` directory.
+
+## Collect a single-mug start
 
 ```sh
 make vla VLA_TASK=kitchen
@@ -59,7 +109,7 @@ matching batch until you select one. For a multi-room collection, select
 inspect the corresponding validation or test attempts. Each room shows
 its own progress, outcomes and camera recordings.
 
-Select **Place** under **Activity** to scrub through lift, arrival and
+For a single-mug batch select **Place** under **Activity** to scrub through lift, arrival and
 settling. Failed trials and controls have scores without camera previews.
 **Trial history** holds individual workspace trials and standalone captures.
 
@@ -110,8 +160,9 @@ Counts specify starts. This example plans 16 attempts. Training uses
 `home_kitchen`, validation uses `galley_kitchen` and testing uses
 `corner_kitchen`. The plan keeps each group of commands together and
 reserves test episodes. The layouts share coffee station geometry.
-Variation within a room covers the mug position (±25 mm) and starting
-torso height (±15 mm). More seeds alone provide limited diversity.
+Single-mug variation covers the mug position (±25 mm) and starting
+torso height (±15 mm). In a paired batch the pickup positions lie 177–202 mm
+either side of the center. More seeds alone provide limited diversity.
 
 ## Simulation scope
 
@@ -121,8 +172,8 @@ jaws. During reset the model rolls forward 42 cm to align with the mug.
 The wheels stay parked throughout recording. The teacher uses catalog
 poses, the reset mug position and inverse dynamics to command the arm.
 
-RoboPhysics simulates the articulated arm, jaw contacts, free cortado mug
-and supporting cabinet. The cameras show the furnished room. Other
+RoboPhysics simulates the articulated arm, jaw contacts, one or two free
+cups and the supporting cabinet. The cameras show the furnished room. Other
 objects remain static. A 25 Hz bounding-box check screens for overlap with
 the scenery and can miss contact between samples. These trials cover
 countertop manipulation. Driving and full-room contact dynamics remain
@@ -140,15 +191,16 @@ outside their scope.
 
 Use `--control weak` or `--control stationary` for comparison. The
 `--efforts` option accepts a NumPy array of bounded joint efforts with
-one row per physics step in manifest order. Lift and hold take 525 steps.
-Placement takes 1,400.
+one row per physics step in manifest order. Single-mug lift and hold take 525 steps and
+placement takes 1,400. Paired manipulations take 1,575 steps and the
+paired stationary control takes 700.
 
 ## Files and checks
 
 Each attempt has a source manifest and a 250 Hz trace. Replay reconstructs
 the scene, compares the reset, checks the actions and rescores the motion.
 The batch audits RGB-D observations on successful teacher episodes and
-requires mug coverage in at least one camera at every recorded frame.
+requires target coverage in at least one camera at every recorded frame.
 See `index.json` for physical failures, verification errors and pair counts.
 
 The export checks hashes, timestamps, action alignment and split membership.

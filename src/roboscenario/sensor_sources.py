@@ -131,17 +131,19 @@ class KitchenArm(Relay):
     """Render all native placements, holding scenery outside the contact solver at reset."""
 
     def __init__(self, station, arrays):
-        from .kitchen.station import DT, ITEM
+        from .kitchen.station import DT
 
         self.bench = station
         self.world = ra.make_world(station.places, dt=DT)
         self.rig = station.arm.rig
         self.base = station.arm.base
         self.places = station.places
-        self.stationary = [p for p in self.places if p != self.base and p.name != ITEM]
-        self.focus = [ITEM]
+        self.stationary = [p for p in self.places if p != self.base and p.name not in station.items]
+        self.focus = list(station.items)
         self.inverse = {
-            p.name: np.linalg.inv(body_frame(p.asset)[0]) for p in self.places if p.name == ITEM
+            p.name: np.linalg.inv(body_frame(p.asset)[0])
+            for p in self.places
+            if p.name in station.items
         }
         self.joints = list(station.model.joint_names)
         self.hz = round(1 / DT)
