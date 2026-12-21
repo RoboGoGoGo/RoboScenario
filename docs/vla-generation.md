@@ -6,9 +6,11 @@ dataset lets us ask that question twice from the same start, changing
 only which carton we request. It also lets us test the policy in a kitchen
 it has never seen.
 
-RoboScenario can record robot commands and synchronized observations in
-furnished scenes. The drawer sequence below is a proposed experiment.
-It requires a robot that can both grasp the carton and operate the drawer.
+The [countertop suite](kitchen.md) runs a simplified version of this
+sequence with a six-axis arm, a fingertip operating a projecting pull and
+two cartons. The broader experiment below calls for a handle grasp and
+transfer to a new kitchen. The workspace catalog and countertop suite
+use separate commands.
 
 ## Choose a task
 

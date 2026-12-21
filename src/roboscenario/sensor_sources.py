@@ -113,6 +113,8 @@ class Relay:
         for i, name in enumerate(self.focus):
             for channel in ("position", "rotation"):
                 state[self.world.key(name + ".body", channel)] = a[channel][tick, i]
+        if "fixture" in a:
+            state[self.bench.joint_key] = a["fixture"][tick]
         self.state = state
         self.roots = {}
         for i, name in enumerate(self.focus):
@@ -123,6 +125,27 @@ class Relay:
             view.update(self.world, state)
             view.set_robot(self.base.name, self.rig, positions)
         return self.base.root, positions, {"q": q, "v": a["v"][tick]}
+
+
+class KitchenArm(Relay):
+    """Replay the countertop with the same Cartesian body and arm observations as Relay."""
+
+    def __init__(self, station, arrays):
+        from .kitchen.station import COLORS, DT
+
+        self.bench = station
+        self.world = station.world
+        self.rig = station.arm.rig
+        self.base = station.arm.base
+        self.places = station.places
+        self.stationary = [p for p in self.places if p != self.base and not p.asset.movable]
+        self.focus = list(COLORS)
+        self.inverse = {
+            p.name: np.linalg.inv(body_frame(p.asset)[0]) for p in self.places if p.name in COLORS
+        }
+        self.joints = list(station.model.joint_names)
+        self.hz = round(1 / DT)
+        self.arrays = arrays
 
 
 def recordings(path, archive, control_hz):
@@ -138,6 +161,13 @@ def recordings(path, archive, control_hz):
         if control_hz is not None or archive is not None:
             raise ValueError("Scene trials already specify their layout and clock")
         yield recording(doc["spec"])
+    elif fmt == "roboscenario.kitchen/1":
+        from .kitchen.trials import replay
+
+        if control_hz is not None or archive is not None:
+            raise ValueError("Kitchen trials already specify their layout and clock")
+        station, row, data = replay(path)
+        yield KitchenArm(station, data), row, data["effort"], row["outcome"]
     elif fmt == scara_trials.FORMAT:
         if control_hz is not None:
             raise ValueError("SCARA recordings already define the rate")

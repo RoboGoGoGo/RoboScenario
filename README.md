@@ -15,6 +15,19 @@ single scene, follow the [VLA collection guide](docs/vla-generation.md).
 Run `make vla` to check the whole catalog. The [recording guide](docs/robot-sensors.md)
 describes each controller and the data available to a learner.
 
+## Run a countertop task
+
+[Collect six-axis kitchen demonstrations](docs/kitchen.md) with a parallel
+gripper. Open a drawer, put the requested carton inside and close it in one
+continuous simulation. Record front and wrist RGB-D, replay joint efforts
+and export separate training, validation and test data.
+
+~~~sh
+./roboscenario kitchen tasks
+./roboscenario kitchen collect runs/kitchen-store --task store --item green --seed 7
+./roboscenario kitchen replay runs/kitchen-store
+~~~
+
 ## Discover tasks and collect data
 
 ```sh

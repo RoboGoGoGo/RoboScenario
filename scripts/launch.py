@@ -18,6 +18,8 @@ def interpreter(root, command):
         "sensors": "asset-camera",
         "sensor-inventory": "assets",
         "scara": "assets",
+        "kitchen": "assets",
+        "kitchen-camera": "asset-camera",
         "mobile-camera": "asset-camera",
         "tasks": "assets",
         "python": "asset-camera",
@@ -94,6 +96,8 @@ def main():
     root = Path(__file__).resolve().parents[1]
     args = sys.argv[1:]
     command = args[0] if args else ""
+    if args[:2] in (["kitchen", "capture"], ["kitchen", "batch"]):
+        command = "kitchen-camera"
     if args[:2] == ["mobile", "camera"]:
         command = "mobile-camera"
     if command == "sensors":

@@ -1,0 +1,94 @@
+"""Collect and replay six-axis countertop demonstrations in RoboPhysics."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from zipfile import BadZipFile
+
+import numpy as np
+
+from .station import COLORS, TASKS
+from .trials import collect, replay
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="roboscenario kitchen", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("tasks", help="List countertop instructions")
+    run = sub.add_parser("collect", help="Record a new physical attempt")
+    run.add_argument("path", type=Path)
+    run.add_argument("--seed", type=int, default=0)
+    run.add_argument("--task", choices=TASKS, required=True)
+    run.add_argument("--item", choices=COLORS, default="red")
+    controls = run.add_mutually_exclusive_group()
+    controls.add_argument("--control", choices=("weak", "stationary"))
+    controls.add_argument("--efforts", type=Path, help="NumPy array of 250 Hz joint efforts")
+    sub.add_parser("replay", help="Replay and rescore stored actions").add_argument(
+        "path", type=Path
+    )
+    cam = sub.add_parser("capture", help="Replay and render front and wrist RGB-D")
+    cam.add_argument("source", type=Path)
+    cam.add_argument("output", type=Path)
+    batch = sub.add_parser("batch", help="Run or recheck a split kitchen collection")
+    batch.add_argument("path", type=Path)
+    batch.add_argument("--first-seed", type=int, required=True)
+    for flag in ("train", "validation", "test", "workers"):
+        batch.add_argument("--" + flag, type=int, default=1)
+    export = sub.add_parser(
+        "export", help="Export verified batch successes as split NumPy episodes"
+    )
+    export.add_argument("path", type=Path)
+    export.add_argument("output", type=Path)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "export":
+            from .dataset import export as write_dataset
+
+            result = write_dataset(args.path, args.output)
+        elif args.command == "tasks":
+            result = TASKS
+        elif args.command == "batch":
+            from .batch import plan
+            from .batch import run as batch_run
+
+            result = batch_run(
+                args.path,
+                plan(args.first_seed, args.train, args.validation, args.test),
+                args.workers,
+            )
+        elif args.command == "capture":
+            from .cameras import capture
+
+            result = capture(args.source, args.output)
+        else:
+            if args.command == "replay":
+                _, row, _ = replay(args.path)
+            else:
+                row = collect(
+                    args.path,
+                    seed=args.seed,
+                    task=args.task,
+                    item=args.item,
+                    controller="supplied" if args.efforts else args.control or "teacher",
+                    efforts=np.load(args.efforts, allow_pickle=False) if args.efforts else None,
+                )
+            result = {
+                key: row[key]
+                for key in ("task", "instruction", "seed", "controller", "steps", "outcome")
+            }
+            result["verified"] = args.command == "replay"
+        print(json.dumps(result, indent=2, allow_nan=False))
+    except (
+        ValueError,
+        TypeError,
+        OSError,
+        KeyError,
+        RuntimeError,
+        ImportError,
+        BadZipFile,
+        EOFError,
+    ) as exc:
+        print(f"roboscenario kitchen: {exc}", file=sys.stderr)
+        return 2
+    return 0

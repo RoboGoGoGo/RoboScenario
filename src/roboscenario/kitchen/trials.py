@@ -1,0 +1,143 @@
+"""Collect and exactly reproduce arm control, physical state and contacts."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from ..room_rgbd_capture import local_file, sha256
+from .station import COLORS, DT, TASKS, Station
+
+FORMAT = "roboscenario.kitchen/1"
+
+
+def execute(station, *, efforts=None, grip_n=3.0, stationary=False, check_teacher=False):
+    world = station.world
+    state = world.restore(station.initial)
+    if world.state_dict() != station.initial:
+        raise ValueError("Kitchen reset did not restore the physical state")
+    steps = station.steps
+    if efforts is None:
+        if isinstance(grip_n, bool) or not 0 <= grip_n <= min(station.model.effort[-2:]):
+            raise ValueError("Invalid jaw limit")
+        controls = station.teacher(grip_n, stationary)
+    else:
+        controls = np.asarray(efforts)
+        if (
+            controls.shape != (steps, 8)
+            or controls.dtype.kind not in "fiu"
+            or not np.isfinite(controls).all()
+            or (np.abs(controls.astype(float)) > station.model.effort).any()
+        ):
+            raise ValueError("Expected finite bounded kitchen efforts")
+    if check_teacher:
+        expected = station.teacher(grip_n, stationary)
+    states = [state]
+    jaw = np.zeros((steps + 1, 2, 2))
+    support = np.zeros((steps + 1, 2))
+    contact = np.zeros(steps + 1)
+    for tick, effort in enumerate(controls, 1):
+        if check_teacher and not np.array_equal(effort, next(expected)):
+            raise ValueError("Recorded effort differs from the declared teacher")
+        states.append(world.step({"arm.effort": effort}))
+        for hit in world.contacts:
+            force = abs(hit.impulse @ hit.normal) / DT
+            if hit.sphere is not None:
+                if hit.fixture is not None:
+                    contact[tick] += force
+                if hit.body is not None:
+                    jaw[tick, hit.body, hit.sphere // 4] += force
+            elif hit.body is not None and (hit.fixed is not None or hit.fixture is not None):
+                support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+    data = dict(
+        time_s=np.arange(steps + 1) * DT,
+        effort=np.array([s["arm.effort"] for s in states[1:]]),
+        q=np.array([s["arm.q"] for s in states]),
+        v=np.array([s["arm.v"] for s in states]),
+        fixture=np.array([s[station.joint_key] for s in states]),
+        contact_n=contact,
+        jaw_n=jaw,
+        support_n=support,
+    )
+    for field in ("position", "rotation", "velocity", "angular_momentum"):
+        keys = [world.key(color + ".body", field) for color in COLORS]
+        data[field] = np.array([[s[k] for k in keys] for s in states])
+    if not all(np.isfinite(x).all() for x in data.values()):
+        raise ValueError("Nonfinite kitchen state")
+    return data
+
+
+def _manifest(station, controller, data, digest):
+    from .outcomes import score
+
+    return dict(
+        format=FORMAT,
+        seed=station.seed,
+        task=station.task,
+        item=station.item,
+        instruction=station.instruction,
+        controller=controller,
+        robot=station.arm.base.asset.name,
+        joints=list(station.model.joint_names),
+        dt_s=DT,
+        steps=station.steps,
+        initial=station.initial,
+        sha256=digest,
+        outcome=score(station, data),
+    )
+
+
+def _run(station, controller, efforts=None):
+    if controller not in ("teacher", "stationary", "weak", "supplied"):
+        raise ValueError("Unknown kitchen controller")
+    if controller == "weak" and "{item}" not in TASKS[station.task]:
+        raise ValueError("Weak grip needs a carton manipulation task")
+    if controller == "supplied" and efforts is None:
+        raise ValueError("Missing supplied efforts")
+    return execute(
+        station,
+        efforts=efforts,
+        grip_n=0.05 if controller == "weak" else 3.0,
+        stationary=controller == "stationary",
+        check_teacher=efforts is not None and controller != "supplied",
+    )
+
+
+def collect(path, *, seed, task, item="red", controller="teacher", efforts=None):
+    """One attempt per directory, with a commit marker written only after simulation."""
+    path = Path(path)
+    if path.exists():
+        raise FileExistsError(f"Choose a fresh directory: {path}")
+    if efforts is not None and controller != "supplied":
+        raise ValueError("External efforts require the supplied controller")
+    station = Station(seed, task, item)
+    data = _run(station, controller, efforts)
+    path.mkdir(parents=True)
+    with (path / "trace.npz").open("xb") as stream:
+        np.savez_compressed(stream, **data)
+    info = _manifest(station, controller, data, sha256(path / "trace.npz"))
+    (path / "manifest.json").write_text(json.dumps(info, indent=2, allow_nan=False) + "\n")
+    return info
+
+
+def replay(path):
+    """Recompute every teacher command, simulate stored efforts and rescore the trace."""
+    saved = json.loads(local_file(path, "manifest.json").read_bytes())
+    trace = local_file(path, "trace.npz")
+    digest = sha256(trace)
+    if saved.get("format") != FORMAT or saved.get("sha256") != digest:
+        raise ValueError("Invalid kitchen recording or trace hash")
+    station = Station(saved["seed"], saved["task"], saved["item"])
+    if saved["initial"] != station.initial:
+        raise ValueError("Kitchen model or initial state changed")
+    with np.load(trace, allow_pickle=False) as arrays:
+        data = _run(station, saved["controller"], arrays["effort"])
+        if sorted(data) != sorted(arrays.files):
+            raise ValueError("Unexpected kitchen trace fields")
+        for name, x in data.items():
+            y = arrays[name]
+            if y.dtype != x.dtype or not np.array_equal(y, x):
+                raise ValueError(f"Kitchen replay mismatch in {name}")
+    if saved != _manifest(station, saved["controller"], data, digest):
+        raise ValueError("Kitchen metadata or outcome changed")
+    return station, saved, data
