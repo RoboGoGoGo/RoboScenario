@@ -6,9 +6,6 @@ a mug, moves it to the grinder or stays still. A weak-grip attempt tests
 whether the scorer rejects a failed lift. Run `make vla VLA_TASK=kitchen`
 to record these trials with front and wrist cameras.
 
-The workspace inventory below covers scene controllers and possible
-tasks. It counts bindings separately from verified kitchen demonstrations.
-
 ## Choose a task
 
 From a RoboScenario checkout with Python 3.11 or 3.12, run the following
@@ -16,24 +13,21 @@ commands. The launcher prepares the required dependencies on first use.
 
 ```sh
 ./roboscenario tasks
-./roboscenario tasks --scene restaurant_kitchen
-./roboscenario tasks --payload-kg 0.5 --json > tasks.json
+./roboscenario tasks --scene home_kitchen
+./roboscenario tasks --json > tasks.json
 ```
 
-The inventory lists two kinds of entries.
+The workspace offers ten scene and goal combinations. Each of three
+furnished kitchens supports lifting the cortado mug and placing it by
+the grinder. The SCARA bench supports moving either relay to either
+target. Count repeated layouts and object choices separately from skills.
+The two robot families have different joints and camera channels.
 
-- **Workspace controllers** bind actions to a specific scene and robot.
-  The pinned scenes provide 355 bindings across 45 scenes. They include
-  5 SCARA commands, 33 roller door pushes, 18 mobile commands, 45 camera
-  inspections and 254 camera tracking tasks. In a tracking task a separate
-  probe moves the fixture. The recorded robot action controls the camera.
-  See the [recording guide](robot-sensors.md) for the different action spaces.
-- **Candidates** name an object or joint and a state threshold. At a
-  0.5 kg payload limit the inventory finds 333 potential lifts and 254
-  joints without a robot operator. For example, the restaurant kitchen
-  has a serving cloche to lift and a service door with a roller controller.
-  A lift candidate needs a reachable grasp, clearance and contact checks
-  before we can count a demonstration. Repeated instances count separately.
+Use `./roboscenario tasks --diagnostics` to inspect the legacy inventory
+of test controllers and candidates. Camera tracking, door rollers, joint
+probes and kinematic docking are excluded from workspace VLA collection.
+A candidate needs a reachable grasp, clearance and outcome checks before
+it can enter the manipulation catalog.
 
 ## Record and inspect a scene
 
@@ -42,15 +36,16 @@ missing examples and checks the exported observations and commands. The
 second checks the saved examples again without collecting more data.
 
 ```sh
-make vla ARGS="--scene espresso_bar --output runs/espresso-vla"
-./roboscenario check-workspace --scene espresso_bar
+make vla ARGS="--scene home_kitchen --output runs/home-vla"
+./roboscenario check-workspace --scene home_kitchen
 ```
 
-Open the [espresso bar](http://localhost:8766/?scene=espresso_bar&task=half_glass_door.leaf)
-and select **VLA** on the trial timeline. Compare a powered push against
-the motor-off control. Inspect when the roller makes contact, how far
-the door travels and which actions follow each image. Each ZIP contains
-a manifest, observations and commands. See the [recording guide](robot-sensors.md)
+Open [Home kitchen](http://localhost:8766/?scene=home_kitchen&task=place)
+and select **VLA** on the trial timeline. Check how the fingers close on
+the mug, when the mug leaves the counter and which actions follow each
+image. The default seed is 7. Change **Start seed** before recording to
+vary the mug position and torso height. Each ZIP contains a manifest,
+observations and commands. See the [recording guide](robot-sensors.md)
 for the file layout and replay checks.
 
 ## Decide what qualifies for training

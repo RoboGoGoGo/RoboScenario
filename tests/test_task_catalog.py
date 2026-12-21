@@ -12,7 +12,7 @@ from roboscenario import scene_trials, task_catalog
 
 
 def test_inventory_cli(capsys):
-    assert main(["tasks", "--scene", "guest_suite", "--json"]) == 0
+    assert main(["tasks", "--diagnostics", "--scene", "guest_suite", "--json"]) == 0
     result = json.loads(capsys.readouterr().out)
     assert set(result) == {"workspace", "candidates", "payload_kg"}
     assert all(r["scene"] == "guest_suite" for r in result["workspace"] + result["candidates"])
@@ -21,7 +21,7 @@ def test_inventory_cli(capsys):
         r["task"] for r in result["workspace"] if r["family"] == "tracking"
     }
     assert any(r["family"] == "lift" for r in result["candidates"])
-    light = task_catalog.catalog(scene="guest_suite", payload_kg=0.0001)
+    light = task_catalog.catalog(diagnostics=True, scene="guest_suite", payload_kg=0.0001)
     assert len(light["candidates"]) < len(result["candidates"])
     assert light["workspace"] == result["workspace"]
     with pytest.raises(ValueError, match="Unknown scene"):
@@ -29,7 +29,7 @@ def test_inventory_cli(capsys):
 
 
 def test_workspace_recipe_and_controller_agree():
-    rows = task_catalog.catalog(scene="espresso_bar")
+    rows = task_catalog.catalog(diagnostics=True, scene="espresso_bar")
     roller = next(r for r in rows["workspace"] if r["family"] == "roller")
     assert all(c["component"] != roller["task"] for c in rows["candidates"])
     for family in ("roller", "inspection"):
@@ -39,3 +39,21 @@ def test_workspace_recipe_and_controller_agree():
         assert scene_trials.execute(**spec)[1] == instruction
     with pytest.raises(ValueError, match="payload"):
         task_catalog.catalog(scene="scara_relays", payload_kg=float("nan"))
+
+
+def test_manipulation_inventory(capsys):
+    assert main(["tasks", "--json"]) == 0
+    inventory = json.loads(capsys.readouterr().out)
+    assert not inventory["candidates"]
+    rows = inventory["workspace"]
+    assert len(rows) == 10
+    assert {r["task"] for r in rows if r["family"] == "mobile_panda"} == {"lift", "place"}
+    assert {r["task"] for r in rows if r["family"] == "scara"} == {
+        "left-left",
+        "left-right",
+        "right-left",
+        "right-right",
+    }
+    for row in rows:
+        assert scene_trials.manipulation_control(row["scene"], row["task"]) == row["control"]
+    assert task_catalog.catalog(scene="guest_suite")["workspace"] == []

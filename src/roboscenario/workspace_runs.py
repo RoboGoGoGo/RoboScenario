@@ -12,7 +12,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from .room_rgbd_capture import sha256
-from .scene_trials import FORMAT, recording, replay_motion
+from .scene_trials import DEFAULT_SEED, FORMAT, manipulation_control, recording, replay_motion
 from .sensor_capture import capture
 from .sensor_demo import render
 from .workspace import _instance
@@ -41,10 +41,22 @@ def _path(workspace, uid):
     return root / uid
 
 
+def _eligible(summary):
+    control = manipulation_control(summary["scene"], summary["task"])
+    return bool(
+        control
+        and control == summary["control"]
+        and summary["passed"]
+        and any(k.endswith("_rgb") for k in summary["channels"])
+    )
+
+
 def _summary(root):
     summary = _read(root, "summary.json")
     if summary["id"] != root.name:
         raise ValueError("Trial ID mismatch")
+    # Reclassify old files on read without altering archived recordings.
+    summary["vla"] = _eligible(summary)
     return summary
 
 
@@ -62,6 +74,7 @@ def history(workspace):
 
 def run(workspace, scene, task, control, record):
     if not isinstance(record, dict) or record.keys() - {
+        "seed",
         "mount",
         "target",
         "rate",
@@ -87,7 +100,16 @@ def run(workspace, scene, task, control, record):
     ):
         raise ValueError("Invalid sensor configuration")
     spec = dict(scene=scene, task=task, control=control)
-    if task == "inspection":
+    kitchen = manipulation_control(scene, task) == "teacher"
+    if kitchen:
+        if record.keys() - {"seed", "demo"}:
+            raise ValueError("Kitchen trials use fixed front and wrist cameras")
+        spec["seed"] = record.get("seed", DEFAULT_SEED)
+        if spec["seed"] is None:
+            raise ValueError("Expected a kitchen seed")
+    elif "seed" in record:
+        raise ValueError("Only kitchen trials accept a seed")
+    elif task == "inspection":
         spec.update(mount=record.get("mount", "left"), target=record.get("target"))
     elif control == "follow":
         spec.update(mount=record.get("mount", "front"))
@@ -95,6 +117,14 @@ def run(workspace, scene, task, control, record):
     s, row, actions, outcome = episode
     diagnostic = s.action == "fixture_effort"
     installed = [] if diagnostic else [m.name for m in s.base.asset.sensors]
+    extra = None
+    size = (width, width * 5 // 8)
+    if kitchen:
+        from .kitchen.cameras import mounts
+
+        extra = mounts(s.base, s.base.center)
+        installed = [m["name"] for m in extra]
+        size = (224, 160)
     selected = record.get("sensors", installed)
     if (
         not isinstance(selected, list)
@@ -118,7 +148,8 @@ def run(workspace, scene, task, control, record):
             rate=rate,
             select=selected,
             room_camera=room,
-            policy_size=(width, width * 5 // 8),
+            policy_size=size,
+            extra=extra,
             save_overview=True,
             _episode=episode,
         )
@@ -137,19 +168,19 @@ def run(workspace, scene, task, control, record):
             instruction=row["instruction"],
             passed=outcome["passed"],
             method=outcome.get("method", s.action),
-            vla=bool(cameras and not diagnostic),
             channels=channels,
             steps=len(actions),
             hz=s.hz,
             capture_sha256=sha256(root / "manifest.json"),
         )
+        summary["vla"] = _eligible(summary)
         data = dict(
             outcome=outcome,
             dt_s=1 / s.hz,
             stride=1,
             motion=replay_motion(s, len(actions)),
             instances=[_instance(p, s.rig if p.name == s.base.name else None) for p in s.places],
-            settings=dict(record, room=room, sensors=selected, rate=rate, width=width),
+            settings=dict(record, room=room, sensors=selected, rate=rate, width=size[0]),
             frames=[f["tick"] for f in frames],
             action=s.action,
             commands=actions.tolist(),
@@ -190,7 +221,7 @@ def export(workspace, uid, kind):
     trial = doc["trials"][0]
     frames = trial["frames"]
     if kind not in ("vla", "capture") or (kind == "vla" and not summary["vla"]):
-        raise ValueError("A VLA export requires an RGB observation and robot actions")
+        raise ValueError("A VLA export requires a passing manipulation trial with RGB")
     output = io.BytesIO()
     with ZipFile(output, "w") as archive:
         if kind == "capture":

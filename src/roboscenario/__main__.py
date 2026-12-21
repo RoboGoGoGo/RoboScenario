@@ -65,7 +65,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("sensors", help="Discover, record and verify robot cameras and lidar")
     sub.add_parser("physics", help="Collect and replay RoboPhysics batches")
-    sub.add_parser("tasks", help="List workspace tasks and room candidates")
+    sub.add_parser("tasks", help="List manipulation tasks or diagnostics")
     sub.add_parser("mobile", help="Run and replay matched kinematic docking tasks")
     sub.add_parser("kitchen", help="Collect and replay catalog kitchen trials")
     sub.add_parser("scara", help="Collect and replay physical relay transfers")
@@ -96,17 +96,17 @@ def main(argv=None):
                 .resolve()
             )
             if args.check:
+                from .scene_trials import manipulation, manipulation_catalog
                 from .viewer import app_url
-                from .workspace import catalog, describe
 
-                scenes = catalog()
-                initial = describe(scenes[0]["id"])
+                scenes = manipulation_catalog()
+                initial = manipulation(scenes[0]["id"])
                 result = {
                     "workspace": str(workspace),
                     "url": app_url(args.port),
                     "scene": initial["id"],
                     "scenes": len(scenes),
-                    "tasks": sum(scene["tasks"] + 1 for scene in scenes),
+                    "tasks": sum(scene["tasks"] for scene in scenes),
                 }
             elif args.background or args.stop:
                 from .server_control import start_background, stop_background

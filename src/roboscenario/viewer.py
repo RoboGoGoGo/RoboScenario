@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v20"
+API_REVISION = "roboscenario-workspace-v21"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -61,21 +61,15 @@ def make_server(port, workspace, server_instance=None, checkout=None):
 
     @lru_cache(maxsize=1)
     def scene_list():
-        from .kitchen.station import ROOMS
-        from .workspace import catalog
+        from .scene_trials import manipulation_catalog
 
-        rows = catalog()
-        for row in rows:
-            row["tasks"] += 1
-            if row["id"] in ROOMS:
-                row["collection"] = "kitchen"
-        return _encode(rows)
+        return _encode(manipulation_catalog())
 
     @lru_cache(maxsize=8)
-    def scene_detail(name):
-        from .scene_trials import describe
+    def scene_detail(name, diagnostics=False):
+        from .scene_trials import describe, manipulation
 
-        return _encode(describe(name))
+        return _encode(describe(name) if diagnostics else manipulation(name))
 
     @lru_cache(maxsize=1)
     def trial_list(revision):
@@ -179,6 +173,10 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     return self._send(scene_list())
                 if self.path.startswith("/api/scenes/"):
                     return self._send(scene_detail(self.path.removeprefix("/api/scenes/")))
+                if self.path.startswith("/api/diagnostics/"):
+                    return self._send(
+                        scene_detail(self.path.removeprefix("/api/diagnostics/"), True)
+                    )
             except ModuleNotFoundError as exc:
                 if exc.name == "roboassets":
                     return self._missing_assets()

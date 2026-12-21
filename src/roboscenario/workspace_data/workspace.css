@@ -301,7 +301,9 @@ body:not(.sensors) main { background:white }
 #instruments input {accent-color:var(--accent)}
 .choice {display:block; margin-bottom:9px}
 .settings {margin-bottom:12px;gap:12px}
-.choice select,.settings select,#history-search {background:white; border:1px solid #d6dfe4; border-radius:7px; padding:6px; color:#172d3b; margin-top:4px; font-size:13px}
+#kitchen-settings {color:var(--muted);font-size:13px;margin-bottom:12px}
+#seed {width:114px;margin-left:6px}
+#seed,.choice select,.settings select,#history-search {background:white; border:1px solid #d6dfe4; border-radius:7px; padding:6px; color:#172d3b; margin-top:4px; font-size:13px}
 .choice select {display:block; width:100%; text-overflow:ellipsis}
 .settings select {display:block}
 .settings label:last-child select {display:inline-block;margin-left:5px}

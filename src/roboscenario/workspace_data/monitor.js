@@ -1,5 +1,5 @@
 // One collection belongs to the selected scene. Keep original attempt indices for replay.
-export function watch(root, signal, room, requested, reload, progress) {
+export function watch(root, signal, room, requested, reload, progress, selectedTask) {
   const $ = (id) => root.getElementById(id),
     num = (v) => v.toLocaleString("en-US");
   const label = (s) => s[0].toUpperCase() + s.slice(1).replaceAll("_", " ");
@@ -253,7 +253,7 @@ export function watch(root, signal, room, requested, reload, progress) {
         num(roomJobs.length) +
         " attempts · " +
         $("pairs").textContent +
-        " pairs",
+        " manipulation pairs",
       recording,
       poster,
     );
@@ -316,7 +316,10 @@ export function watch(root, signal, room, requested, reload, progress) {
           (f === "failed" && failed(r)) ||
           (f === "hold" && r.task === "hold")),
     );
-    latest = filtered.find((r) => r.pairs);
+    latest =
+      filtered.find((r) => r.pairs && r.task === selectedTask) ||
+      filtered.find((r) => r.pairs && demo(r)) ||
+      filtered.find((r) => r.pairs);
     $("matches").textContent = num(filtered.length) + " results";
     const frag = document.createDocumentFragment();
     for (const r of filtered.slice(0, shown)) {
@@ -421,8 +424,7 @@ export function watch(root, signal, room, requested, reload, progress) {
     $("progress").textContent = (n === total ? 100 : Math.floor((1000 * n) / total) / 10) + "%";
     $("bar").style.width = (100 * n) / total + "%";
     $("attempts").textContent = num(n) + " of " + num(total) + " attempts";
-    $("pairs").textContent = num(accepted.reduce((a, r) => a + r.pairs, 0));
-    preview(current || accepted[0]);
+    $("pairs").textContent = num(accepted.filter(demo).reduce((a, r) => a + r.pairs, 0));
     const manipulations = accepted.filter(demo).length;
     const holds = accepted.length - manipulations;
     $("episodes").textContent =
@@ -451,6 +453,7 @@ export function watch(root, signal, room, requested, reload, progress) {
       new Set(roomJobs.map((r) => r.seed)).size +
       " seeds observed · Manipulations exclude holds and negative controls.";
     historyList();
+    preview(current || latest);
     if (visible && !current && latest) show(latest);
   }
 
@@ -557,4 +560,17 @@ export function watch(root, signal, room, requested, reload, progress) {
     };
   play(false);
   refresh();
+  return (goal) => {
+    if (goal === selectedTask) return;
+    selectedTask = goal;
+    if (!rows.length) return;
+    const match = rows.find((r) => r.pairs && r.task === goal);
+    if (!match) return;
+    $("task").value = "all";
+    $("filter").value = "all";
+    $("selection").hidden = true;
+    historyList(true);
+    if (current || visible) show(match);
+    else preview(match);
+  };
 }

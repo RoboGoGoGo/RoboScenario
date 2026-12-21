@@ -48,6 +48,15 @@ async function main() {
     await page.goto(base + "#monitor/" + id);
     await panel.locator(".row[data-id='0']").waitFor();
     assert.equal(await page.innerText("#scene-name"), "Home kitchen");
+    assert.equal(await page.inputValue("#subject"), "mobile_panda");
+    assert.deepEqual(await page.locator("#tasks button").allTextContents(), [
+      "Lift the mug",
+      "Place mug by grinder",
+    ]);
+    assert.equal(await page.locator("[data-scene]").count(), 4);
+    assert.equal(await page.inputValue("#seed"), "7");
+    await page.click('[data-task="place"]');
+    assert.match(await page.innerText("#criteria"), /coffee grinder/);
     assert.equal(await panel.locator("#pairs").innerText(), "0");
     assert.equal(await panel.locator(".row").count(), 1);
     await page.click('[data-scene="corner_kitchen"]');
@@ -64,7 +73,7 @@ async function main() {
     await page.click('[data-scene="galley_kitchen"]');
     await panel.locator("#empty").waitFor();
     assert(await page.isHidden("#recording-preview"));
-    await page.click('[data-scene="robot_cafe"]');
+    await page.click('[data-scene="scara_relays"]');
     await panel.waitFor({ state: "hidden" });
     assert(await page.isHidden("#batch-jump"));
     assert(!new URL(page.url()).hash);

@@ -31,60 +31,34 @@ class Workspace:
             return raw
         return json.loads(raw)
 
-    @staticmethod
-    def usable(data):
-        if not data["passed"] or not data["vla"]:
-            return False
-        # A pointing score alone cannot distinguish a visible link from an occluded one.
-        if data["control"] in ("track", "follow"):
-            frames = data["visibility"] if data["control"] == "follow" else data["visibility"][-1:]
-            return all(max(f.get("inspection", {}).values(), default=0) >= 8 for f in frames)
-        return True
-
     def example(self, history, scene, task, populate):
-        options = {"demo": True, "room": True}
-        if task["kind"] == "inspection":
-            control = "track"
-            options.update(target=task["target"], room=False, mount="left")
-        elif "tracking" in task:
-            control = "follow"
-            options.update(room=False, rate=20, mount="front")
-        elif "operator" in task:
-            control = "push"
-        else:
-            control = "reference"
-        tried = set()
+        if task["kind"] not in ("arm", "kitchen") or task["goal"] == "hold":
+            raise ValueError("Expected an object manipulation task")
+        control = task["controls"][0]
         for row in history:
             if (row["scene"], row["task"], row["control"]) != (scene, task["id"], control):
                 continue
-            if not row["vla"] or row.get("target") != options.get("target"):
+            if not row["vla"] or not row["passed"]:
+                continue
+            if task["kind"] == "kitchen" and row.get("seed") != task["seed"]:
                 continue
             data = self.request("trials/" + row["id"])
-            if self.usable(data):
-                if data["sensors"]["trials"][0]["demos"]:
-                    return data
-                if populate:
-                    return self.request("trials/render", {"id": data["id"]})
-            tried.add((data.get("mount"), data["settings"]["width"]))
-        if not populate:
-            raise ValueError("Missing usable robot recording with demo. Run with --populate.")
-        views = [options]
-        if control in ("follow", "track"):
-            mounts = (
-                ["above", "front", "side"] if control == "follow" else ["left", "right", "rear"]
-            )
-            views += [dict(options, mount=mount, width=320) for mount in mounts]
-        for settings in views:
-            if (settings.get("mount"), settings.get("width", 160)) in tried:
-                continue
-            spec = dict(scene=scene, task=task["id"], control=control, record=settings)
-            result = self.request("trials", spec)
-            data = self.request("trials/" + result["id"])
-            if self.usable(data):
+            if data["sensors"]["trials"][0]["demos"]:
                 return data
-        raise ValueError("No passing reference with adequate target visibility")
+            if populate:
+                return self.request("trials/render", {"id": data["id"]})
+        if not populate:
+            raise ValueError(
+                "Missing passing manipulation recording with demo. Run with --populate."
+            )
+        options = {"seed": task["seed"]} if task["kind"] == "kitchen" else {"room": True}
+        spec = dict(scene=scene, task=task["id"], control=control, record=dict(options, demo=True))
+        result = self.request("trials", spec)
+        return self.request("trials/" + result["id"])
 
     def verify(self, data, output):
+        if not data["passed"] or not data["vla"] or data["action"] != "joint_effort":
+            raise ValueError("Expected a passing manipulation trial with RGB and joint efforts")
         path = "trials/" + data["id"]
         sensors = data["sensors"]
         track = sensors["trials"][0]

@@ -43,6 +43,9 @@ def main(argv=None):
     )
     export.add_argument("path", type=Path)
     export.add_argument("output", type=Path)
+    export.add_argument(
+        "--include-holds", action="store_true", help="Include stationary comparison episodes"
+    )
     args = parser.parse_args(argv)
     try:
         if args.command == "hd":
@@ -52,7 +55,7 @@ def main(argv=None):
         elif args.command == "export":
             from .dataset import export as write_dataset
 
-            result = write_dataset(args.path, args.output)
+            result = write_dataset(args.path, args.output, include_holds=args.include_holds)
         elif args.command == "tasks":
             result = TASKS
         elif args.command == "batch":

@@ -9,7 +9,7 @@ assembly, sets up each attempt and defines what counts as success.
 The same scene can support many instructions and starting states.
 
 Open the [scene workspace](#open-the-task-workspace) to record and replay a
-task with its cameras, LiDAR, telemetry, instruction and actions. Use
+task with its cameras, joint state, instruction and actions. Use
 `./roboscenario tasks` to list controllers before recording. To try a
 single scene, follow the [VLA collection guide](docs/vla-generation.md).
 Run `make vla` to check the whole catalog. The [recording guide](docs/robot-sensors.md)
@@ -33,21 +33,25 @@ to compare **Room**, **Onboard**, **Front** and **Wrist** in the synchronized
 **All views** grid. Select a tile for 1080p replay. Use **Render HD** on a new
 recording, or run `make vla VLA_TASK=kitchen-hd` for an entire batch.
 See [remote monitoring](docs/kitchen.md#watch-collection-in-a-browser)
-for the SSH command. The export contains successful teacher episodes.
-The batch retains a weak-grip control for comparison.
+for the SSH command. The default export contains successful lifts and placements.
+The batch retains hold and weak-grip controls for comparison.
 
 ## Discover tasks and collect data
 
 ```sh
 ./roboscenario tasks
-./roboscenario tasks --scene espresso_bar
+./roboscenario tasks --scene home_kitchen
 ./roboscenario tasks --json > tasks.json
 ```
 
-The inventory separates runnable controllers from proposed interactions.
-For example, a roller can push a door open. A camera can follow a drawer
-while a separate probe moves it. Only the first trial records the robot
-applying the force that moves the fixture.
+The workspace, task list and `make vla` use the same manipulation catalog.
+Three kitchens each support two Mobile Panda instructions. The SCARA
+bench supports four relay transfers. These ten combinations reuse skills
+and objects. The kitchen base stays parked during each trial.
+
+Use `./roboscenario tasks --diagnostics` for the older controller tests
+and proposed interactions. Saved diagnostic links and raw captures remain
+available. The workspace excludes these tests from VLA exports.
 
 [Open the workspace](#open-the-task-workspace) · [Run a physics batch](#run-shared-robophysics-scenes) · [Supply controls](#supply-your-own-actions) · [Generate VLA data](#generate-vision-language-action-data) · [Build a curriculum](#build-a-curriculum)
 
@@ -84,7 +88,7 @@ skills. See the [mission](MISSION.md) and [roadmap](docs/roadmap.md).
 | Compare mobile robot commands | [Dock, wait or keep still](#compare-mobile-robot-commands) | `assets` extra and a CPU |
 | Check how braking affects a load | [Run the café experiment](#check-whether-the-café-load-shifts) | `assets` extra and a CPU |
 | Transfer an object with an imported arm | [Move a relay with the SCARA](#transfer-relays-with-the-scara) | `assets` extra and a CPU |
-| Check a robot acting on a room fixture | [Push a door open](#open-the-task-workspace) | `asset-camera` extra for recording |
+| Grasp and move a mug | [Record the kitchen arm](#open-the-task-workspace) | `asset-camera` extra for recording |
 | Generate and score candidate exercises | USD laundry curriculum | OpenUSD, NumPy and a prepared stage |
 
 The first six routes run on a CPU without a graphics driver, an external
@@ -116,14 +120,11 @@ Select the scene name to return to its controls.
 For a remote server, start `make run ARGS=--no-browser` there, then keep
 `make run REMOTE=user@host` open on your computer to forward the workspace.
 
-![Recorded motion, arm camera and synchronized HD replay](docs/scene-replay.png)
-
 | Try this | What to check |
 | --- | --- |
-| [Robot café](http://localhost:8766/?scene=robot_cafe) | Run **Dock at station**. Repeat with **5 cm short**. The reference reaches both pads and the second attempt misses the 2 mm tolerance. This checks kinematic alignment. |
-| [SCARA relay bench](http://localhost:8766/?scene=scara_relays) | Compare 3 N and 0.05 N per jaw. Inspect the lift, transfer and release in the simulated trajectory. |
-| [Studio apartment](http://localhost:8766/?scene=studio_apartment&task=night_drawers.drawer_0_0) | Track the moving drawer with a pan and tilt head. Switch to direct effort to test the drawer alone. |
-| [Espresso bar](http://localhost:8766/?scene=espresso_bar&task=half_glass_door.leaf) | Compare the powered roller and motor-off control. Inspect arm RGB, depth, instance IDs and contact force. |
+| [Home kitchen](http://localhost:8766/?scene=home_kitchen) | Select **Lift the mug** or **Place mug by grinder**. Keep the start seed fixed to compare the two commands. Check the front and wrist cameras. |
+| [Galley kitchen](http://localhost:8766/?scene=galley_kitchen) and [Corner kitchen](http://localhost:8766/?scene=corner_kitchen) | Repeat a command with the same robot and coffee station in another layout. |
+| [SCARA relay bench](http://localhost:8766/?scene=scara_relays) | Choose either relay and either target. Inspect the lift, transfer and release. |
 
 Select **Run trial & record**. Each run starts at the original placement.
 Choose **Policy**, **Demo**, **Compare** or **VLA** above the same timeline.
@@ -883,7 +884,7 @@ channel units. These results apply to the tested scenes and settings.
 
 ## Generate vision-language-action data
 
-Use **VLA ZIP** in any saved scene trial with robot commands and RGB.
+Use **VLA ZIP** in a passing manipulation trial with RGB and joint efforts.
 For a complete catalog run, use a new destination directory.
 
 ```sh
@@ -892,7 +893,7 @@ make vla ARGS="--output runs/scene-vla"
 
 This starts or reuses the workspace, records missing examples, checks the
 downloadable observations, commands and replay clocks, and writes a local
-index plus one ZIP per task. Use `ARGS="--scene robot_cafe"` to limit a run.
+index plus one ZIP per task. Use `ARGS="--scene home_kitchen"` to limit a run.
 The [recording guide](docs/robot-sensors.md) covers independent simulation
 verification and the distinction between tracking and actuation.
 See the [VLA collection guide](docs/vla-generation.md) for task selection, quality checks and proposed household experiments.

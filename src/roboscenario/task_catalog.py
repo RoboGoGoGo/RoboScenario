@@ -1,4 +1,4 @@
-"""Discover workspace controllers and candidate room interactions."""
+"""List executable robot manipulation tasks. Use --diagnostics for the full test inventory."""
 
 import argparse
 import json
@@ -53,7 +53,7 @@ def _scene_tasks(name, payload_kg):
                 )
 
 
-def catalog(*, scene=None, payload_kg=0.5):
+def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
     from . import workspace
     from .asset_inputs import environment_names
 
@@ -63,6 +63,24 @@ def catalog(*, scene=None, payload_kg=0.5):
     if scene is not None and scene not in names:
         raise ValueError(f"Unknown scene {scene!r}")
     result = dict(payload_kg=payload_kg, workspace=[], candidates=[])
+    if not diagnostics:
+        from .scene_trials import manipulation, manipulation_catalog
+
+        for entry in manipulation_catalog():
+            name = entry["id"]
+            if scene is not None and scene != name:
+                continue
+            for task in manipulation(name)["tasks"]:
+                result["workspace"].append(
+                    dict(
+                        scene=name,
+                        task=task["id"],
+                        control=task["controls"][0],
+                        family="scara" if name == workspace.BENCH else "mobile_panda",
+                        instruction=task["instruction"],
+                    )
+                )
+        return result
     for name in names if scene is None else [scene]:
         for group, row in _scene_tasks(name, payload_kg):
             result[group].append(row)
@@ -75,10 +93,13 @@ def main(argv=None):
     parser.add_argument(
         "--payload-kg", type=float, default=0.5, help="Mass limit for proposed lifts"
     )
+    parser.add_argument(
+        "--diagnostics", action="store_true", help="Show legacy tests and room candidates"
+    )
     parser.add_argument("--json", action="store_true", help="Print every task as JSON")
     args = parser.parse_args(argv)
     try:
-        data = catalog(scene=args.scene, payload_kg=args.payload_kg)
+        data = catalog(scene=args.scene, payload_kg=args.payload_kg, diagnostics=args.diagnostics)
     except ValueError as error:
         parser.error(str(error))
     if args.json:
@@ -88,6 +109,8 @@ def main(argv=None):
         ("workspace", "Workspace controllers"),
         ("candidates", "Candidates without a robot controller"),
     ):
+        if not args.diagnostics and group == "candidates":
+            continue
         rows = data[group]
         counts = Counter(row["family"] for row in rows)
         print(f"{label} ({len(rows)})", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))

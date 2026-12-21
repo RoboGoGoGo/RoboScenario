@@ -15,10 +15,21 @@ def capture(source, output):
     info = json.loads(local_file(source, "manifest.json").read_bytes())
     base = next(p for p in ra.place_environment(info["room"]) if p.asset.name == info["robot"])
 
-    def point(x, y, z):
-        return (np.asarray(info["parked_center_m"]) + base.root[:3, :3] @ [x, y, z]).tolist()
+    return record(
+        source,
+        output,
+        rate=10,
+        select=["front", "wrist"],
+        extra=mounts(base, info["parked_center_m"]),
+        policy_size=[224, 160],
+    )
 
-    views = [
+
+def mounts(base, center):
+    def point(x, y, z):
+        return (np.asarray(center) + base.root[:3, :3] @ [x, y, z]).tolist()
+
+    return [
         dict(
             kind="rgbd",
             instance="@world",
@@ -39,6 +50,3 @@ def capture(source, output):
             fovy_deg=85,
         ),
     ]
-    return record(
-        source, output, rate=10, select=["front", "wrist"], extra=views, policy_size=[224, 160]
-    )

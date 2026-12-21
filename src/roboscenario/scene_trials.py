@@ -10,10 +10,80 @@ from robophysics.mounted_sensors import probe_loads
 
 from . import mobile, scara, workspace
 from .asset_room import FurnishedRoom
-from .sensor_sources import Mobile, Relay
+from .kitchen.station import ITEM, ROOMS, TASKS, Station
+from .sensor_sources import KitchenArm, Mobile, Relay
 
 FORMAT = "roboscenario.scene-trial/1"
 MOUNTS = {"left": (-0.38, -0.32), "right": (0.38, -0.32), "rear": (0.0, 0.4)}
+
+
+# A scene enters the manipulation workspace only with a controller that grasps
+# and moves an object and an independent physical outcome check.
+KITCHEN_GOALS = ("lift", "place")
+TRANSFERS = tuple(goal for goal in scara.GOALS if goal != "hold")
+DEFAULT_SEED = 7
+
+
+def manipulation_catalog():
+    return [
+        *(
+            dict(
+                id=room,
+                kind="kitchen",
+                collection="kitchen",
+                tasks=len(KITCHEN_GOALS),
+                goals=KITCHEN_GOALS,
+                objects=len(ra.place_environment(room)),
+            )
+            for room in ROOMS
+        ),
+        dict(id=workspace.BENCH, kind="arm", tasks=len(TRANSFERS), goals=TRANSFERS, objects=4),
+    ]
+
+
+def manipulation_control(scene, task):
+    if scene in ROOMS and task in KITCHEN_GOALS:
+        return "teacher"
+    if scene == workspace.BENCH and task in TRANSFERS:
+        return "reference"
+    return None
+
+
+def manipulation(name):
+    if name == workspace.BENCH:
+        scene = workspace.describe(name)
+        robot = _room(name).places[1]
+        scene["tasks"] = [
+            dict(t, sensors=_sensors(robot), controls=["reference"])
+            for t in scene["tasks"]
+            if t["id"] in TRANSFERS
+        ]
+        return scene
+    if name not in ROOMS:
+        raise ValueError("No manipulation tasks for this scene")
+    station = Station(DEFAULT_SEED, "lift", name)
+    arm = station.arm
+    return dict(
+        id=name,
+        instances=[
+            workspace._instance(place, arm.rig if place == arm.base else None)
+            for place in station.places
+        ],
+        tasks=[
+            dict(
+                id=goal,
+                goal=goal,
+                kind="kitchen",
+                instruction=TASKS[goal],
+                subject=arm.base.name,
+                payload=[ITEM, station.support, "coffee_grinder"],
+                controls=["teacher"],
+                sensors=["front", "wrist"],
+                seed=DEFAULT_SEED,
+            )
+            for goal in KITCHEN_GOALS
+        ],
+    )
 
 
 def _room(name):
@@ -319,7 +389,18 @@ def _push(room, p, j, task, control):
     )
 
 
-def execute(scene, task, control, mount=None, target=None):
+def execute(scene, task, control, mount=None, target=None, seed=None):
+    if manipulation_control(scene, task) == "teacher":
+        from .kitchen.outcomes import score
+        from .kitchen.trials import execute as simulate
+
+        if control != "teacher" or mount is not None or target is not None:
+            raise ValueError("Invalid kitchen controller")
+        station = Station(DEFAULT_SEED if seed is None else seed, task, scene)
+        data = simulate(station)
+        return KitchenArm(station, data), station.instruction, data["effort"], score(station, data)
+    if seed is not None:
+        raise ValueError("Only kitchen trials accept a seed")
     if task == "inspection":
         return _inspection(_room(scene), control, mount, target)
     if scene == workspace.BENCH:

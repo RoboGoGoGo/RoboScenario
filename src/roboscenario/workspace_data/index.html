@@ -112,7 +112,7 @@
       </div>
       <div id="task-pane" hidden>
         <div id="setup">
-          <label for="subject" id="subject-label">Robot or fixture</label>
+          <label for="subject" id="subject-label">Robot</label>
           <div class="select-wrap">
             <span id="subject-icon" data-icon="robot"></span>
             <select id="subject"></select><span data-icon="chevron"></span>
@@ -128,6 +128,10 @@
           <section id="instruments">
             <h3>Next recording</h3>
             <div id="mounts"></div>
+            <div id="kitchen-settings" hidden>
+              <p>Front + wrist RGB-D · 224 × 160 · 10 Hz</p>
+              <label>Start seed <input id="seed" type="number" min="0" max="4294967295" step="1" required></label>
+            </div>
             <div class="settings">
               <label>Policy size<select id="width"><option value="160">160 × 100</option><option value="320">320 × 200</option></select></label>
               <label>Sampling<select id="rate"><option>5</option><option selected>10</option><option>20</option></select> Hz</label>

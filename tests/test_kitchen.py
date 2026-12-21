@@ -152,3 +152,15 @@ def test_learner_chunk_alignment_and_tamper_detection(tmp_path):
     file.write_bytes(b"changed")
     with pytest.raises(ValueError, match="Changed kitchen frame"):
         episode(tmp_path, row)
+
+
+def test_batch_export_keeps_stationary_comparisons_opt_in(tmp_path):
+    from roboscenario.kitchen.batch import plan
+    from roboscenario.kitchen.dataset import eligible
+
+    spec = plan(7, 1, 0, 0)
+    rows = [dict(job, start="same", outcome={"passed": True}) for job in spec["attempts"]]
+    (tmp_path / "plan.json").write_text(json.dumps(spec))
+    (tmp_path / "index.json").write_text(json.dumps(dict(errors=0, attempts=rows)))
+    assert [r["task"] for r in eligible(tmp_path, include_holds=False)] == ["lift", "place"]
+    assert [r["task"] for r in eligible(tmp_path, include_holds=True)] == ["lift", "place", "hold"]

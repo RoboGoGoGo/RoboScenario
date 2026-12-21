@@ -17,9 +17,11 @@ command verifies existing attempts and collects missing ones. Keep the
 same Vulkan driver for byte-exact sensor verification. The initial pilot
 used SwiftShader. Choose a new `BATCH` path for a different driver or plan.
 
-The second command exports the successful teacher episodes to
+The second command exports successful lifts and placements to
 `runs/kitchen-catalog-01-pairs`. Use `OUTPUT=runs/my-pairs` to choose
 another fresh directory. Both commands accept the same `BATCH` path.
+The seed 7 pilot produces 21 lift pairs and 56 placement pairs. Add
+`ARGS="--include-holds"` to the export to include stationary comparisons.
 
 | Attempt | What the scorer checks |
 | --- | --- |
@@ -44,10 +46,10 @@ make run REMOTE=user@host
 
 For local use, run `make run` on your computer. Choose
 [Home kitchen](http://localhost:8766/?scene=home_kitchen) in **Scenes**.
-The header shows the current room's attempts and observation–action pairs.
+The header shows the current room's attempts and manipulation pairs.
 Select **Batch cameras** or the preview below the 3D scene to scroll to
-the player. Select the scene name to return to your controls. The current
-task, camera choice and paused frame stay in place.
+the player. Select the scene name to return to your controls. The selected task opens its matching batch recording when available.
+Returning to the controls preserves the camera choice and paused frame.
 
 The selector discovers version 2 plans under direct subdirectories of
 `runs/` and lists batches containing the selected scene. It follows the newest

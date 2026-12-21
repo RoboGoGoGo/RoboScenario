@@ -63,6 +63,7 @@ function button(label, fn, image) {
   return el;
 }
 const names = {
+  mobile_panda: "Mobile Panda",
   robot_cafe: "Robot café",
   scara_relays: "SCARA relay bench",
   scara_pick_robot: "SCARA pick robot",
@@ -72,16 +73,20 @@ const names = {
 };
 const pretty = (key) => names[key] || key.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const taskName = (t) =>
-  t.kind === "inspection"
-    ? "Aim at an object"
-    : t.operator
-      ? "Open door"
-      : t.tracking
-        ? "Inspect " + pretty(t.goal).toLowerCase()
-        : { dock: "Dock at station", wait: "Stop 10 cm short", hold: "Hold position" }[t.goal] ||
-          (t.kind === "arm"
-            ? pretty(t.goal.replace("-", " relay → "))
-            : "Move " + pretty(t.goal).toLowerCase());
+  t.kind === "kitchen"
+    ? t.goal === "lift"
+      ? "Lift the mug"
+      : "Place mug by grinder"
+    : t.kind === "inspection"
+      ? "Aim at an object"
+      : t.operator
+        ? "Open door"
+        : t.tracking
+          ? "Inspect " + pretty(t.goal).toLowerCase()
+          : { dock: "Dock at station", wait: "Stop 10 cm short", hold: "Hold position" }[t.goal] ||
+            (t.kind === "arm"
+              ? pretty(t.goal.replace("-", " relay → "))
+              : "Move " + pretty(t.goal).toLowerCase());
 const displayIcons = {
   robot_cafe: "cafe",
   scara_relays: "arm",
@@ -97,7 +102,7 @@ const mm = (n) => +(n * 1000).toFixed(2) + " mm";
 const angle = (n) => +((n * 180) / Math.PI).toFixed(1) + "°";
 const tasksTab = $("tasks-tab"),
   objectsTab = $("objects-tab");
-let stage;
+let stage, selectBatchTask;
 let trials = [],
   times = [],
   cursor = 0,
@@ -151,9 +156,8 @@ function renderLibrary() {
   list.replaceChildren();
   const query = $("search").value.trim().toLowerCase();
   for (const [heading, kinds] of [
-    ["Robot scenes", ["mobile", "arm"]],
-    ["Furnished scenes", ["fixture"]],
-    ["Inspection scenes", ["layout"]],
+    ["Mobile Panda", ["kitchen"]],
+    ["SCARA", ["arm"]],
   ]) {
     const rows = catalog.filter(
       (r) =>
@@ -162,11 +166,7 @@ function renderLibrary() {
     if (!rows.length) continue;
     list.append(node("h3", heading));
     for (const r of rows) {
-      const el = button(
-        pretty(r.id),
-        () => openScene(r.id),
-        displayIcons[r.id] || (r.kind === "fixture" ? "fixture" : "cube"),
-      );
+      const el = button(pretty(r.id), () => openScene(r.id), displayIcons[r.id] || "home");
       el.dataset.scene = r.id;
       el.setAttribute("aria-current", r.id === scene?.id);
       el.title = pretty(r.id) + " · " + (r.tasks ? r.tasks + " tasks" : "Inspect layout");
@@ -219,10 +219,18 @@ async function openScene(id, taskId = null, saved = null) {
   message("Loading " + pretty(id) + "…");
   $("run").disabled = true;
   try {
-    const data = await api("/api/scenes/" + encodeURIComponent(id));
+    const row = catalog.find((r) => r.id === id);
+    const diagnostics = !row || (taskId && !row.goals.includes(taskId)) || saved?.control === "weak";
+    const data = await api(
+      (diagnostics ? "/api/diagnostics/" : "/api/scenes/") + encodeURIComponent(id),
+    );
+    data.diagnostics = !!diagnostics;
+    // Keep bookmarked diagnostics separate from the manipulation task list.
+    if (diagnostics && taskId && data.tasks.some((t) => t.id === taskId))
+      data.tasks = data.tasks.filter((t) => t.id === taskId);
     if (!saved) {
       const preferred = taskId || data.tasks.find((t) => t.kind !== "fixture" || t.operator)?.id;
-      const item = trials.find((t) => t.scene === id && t.task === preferred);
+      const item = trials.find((t) => matchesScene(t, data) && t.task === preferred);
       if (item) {
         try {
           saved = await api("/api/trials/" + item.id);
@@ -237,6 +245,7 @@ async function openScene(id, taskId = null, saved = null) {
     const changed = scene?.id !== id;
     if (scene && changed) history.replaceState(null, "", location.search);
     scene = data;
+    $("subject-label").textContent = diagnostics ? "Diagnostic · Robot or fixture" : "Robot";
     $("scene-name").textContent = pretty(id);
     updateCount();
 
@@ -268,6 +277,7 @@ async function openScene(id, taskId = null, saved = null) {
         scene.tasks.find((t) => t.id === taskId) ||
           scene.tasks.find((t) => t.kind !== "fixture" || t.operator),
         saved,
+        changed,
       );
     else setURL();
     $("setup").scrollTop = 0;
@@ -299,7 +309,15 @@ function taskDetails(t) {
     detail.append(node("dt", a), node("dd", b));
   }
   $("method").textContent = { mobile: "Kinematic", arm: "Contact", fixture: "Joint probe" }[kind];
-  if (kind === "inspection") {
+  if (kind === "kitchen") {
+    $("method").textContent = "Contact";
+    $("criteria").textContent =
+      t.goal === "lift"
+        ? "Grasp the cortado mug with both fingers and keep it raised at least 80 mm."
+        : "Lift the mug at least 80 mm, then release it upright within 25 mm of the target in front of the coffee grinder.";
+    row("Base", "Parked");
+    row("Control", "Joint efforts · 250 Hz");
+  } else if (kind === "inspection") {
     $("method").textContent = "Joint positions";
     $("criteria").textContent =
       "Aim the mounted camera within 2° of the selected object center. Check visibility in the recorded image.";
@@ -342,26 +360,31 @@ function taskDetails(t) {
 }
 function chooseTask(next) {
   if (busy) return;
-  const item = trials.find((t) => t.scene === scene.id && t.task === next.id);
+  const item = trials.find((t) => matchesScene(t) && t.task === next.id);
   if (item) return reopen(item.id);
   ++requestId;
   selectTask(next);
 }
-function selectTask(next, saved = null) {
+function selectTask(next, saved = null, sceneChanging = false) {
   if (busy) return;
   clearTrial();
   task = next;
+  if (task.kind === "kitchen" && !sceneChanging) selectBatchTask?.(task.id);
   setURL();
   $("subject").value = task.subject;
   $("subject-icon").replaceChildren(
-    icon({ mobile: "robot", arm: "arm", fixture: "fixture" }[task.kind]),
+    icon({ kitchen: "arm", mobile: "robot", arm: "arm", fixture: "fixture" }[task.kind]),
   );
   $("tasks").replaceChildren();
   for (const t of scene.tasks.filter((t) => t.subject === task.subject)) {
     const el = button(
       taskName(t),
       () => chooseTask(t),
-      t.kind === "fixture" ? "fixture" : t.kind === "arm" && t.goal !== "hold" ? "transfer" : t.goal,
+      t.kind === "fixture"
+        ? "fixture"
+        : ["arm", "kitchen"].includes(t.kind) && t.goal !== "hold"
+          ? "transfer"
+          : t.goal,
     );
     el.setAttribute("aria-pressed", t === task);
     el.dataset.task = t.id;
@@ -516,6 +539,16 @@ function configure(saved) {
     controls.append(node("h3", task.kind === "arm" ? "Closing force per jaw" : "Controller"), options);
   }
   $("mounts").replaceChildren();
+  const kitchen = task.kind === "kitchen";
+  document.querySelector("#instruments .settings").hidden = kitchen;
+  $("kitchen-settings").hidden = !kitchen;
+  $("hd").checked = saved?.settings.demo || false;
+  if (kitchen) {
+    $("seed").value = saved?.seed ?? task.seed;
+    preview(saved);
+    recent();
+    return;
+  }
   const installed = probe ? [] : task.sensors;
   for (const name of [...installed, "room"]) {
     const input = node("input"),
@@ -536,7 +569,6 @@ function configure(saved) {
   }
   $("width").value = saved?.settings.width || 160;
   $("rate").value = saved?.settings.rate || (control === "follow" ? 20 : 10);
-  $("hd").checked = saved?.settings.demo || false;
   preview(saved);
   recent();
 }
@@ -554,10 +586,18 @@ function preview(saved) {
         : task,
   );
 }
+function matchesScene(t, current = scene) {
+  return (
+    t.scene === current?.id &&
+    current.tasks.some(
+      (option) => option.id === t.task && (current.diagnostics || option.controls.includes(t.control)),
+    )
+  );
+}
 function recent() {
   const box = $("recent");
   box.replaceChildren();
-  const matches = trials.filter((t) => t.scene === scene.id);
+  const matches = trials.filter((t) => matchesScene(t));
   if (matches.length) {
     const same = matches.filter((t) => t.task === task.id);
     const list = same.length ? same : matches;
@@ -597,6 +637,14 @@ function downloadButton(data) {
 }
 function describeResult(data) {
   const o = data.outcome;
+  if (o.peak_rise_m !== undefined)
+    return (
+      (o.failure ? pretty(o.failure) + " · " : "") +
+      "Peak lift " +
+      mm(o.peak_rise_m) +
+      " · Seed " +
+      data.seed
+    );
   if (o.method === "fixture_tracking")
     return (
       "Camera error " +
@@ -822,12 +870,18 @@ function setBusy(value) {
 }
 async function submit(hdOnly) {
   if (!task || busy) return;
-  const record = { width: +$("width").value, rate: +$("rate").value, demo: $("hd").checked };
-  if (task.kind === "inspection") Object.assign(record, { mount: placement, target });
-  if (control === "follow") record.mount = placement;
-  const selected = Array.from($("mounts").querySelectorAll(":checked"), (e) => e.value);
-  record.room = selected.includes("room");
-  record.sensors = selected.filter((k) => k !== "room");
+  const record = { demo: $("hd").checked };
+  if (task.kind === "kitchen") {
+    if (!hdOnly && !$("seed").reportValidity()) return;
+    record.seed = $("seed").valueAsNumber;
+  } else {
+    Object.assign(record, { width: +$("width").value, rate: +$("rate").value });
+    if (task.kind === "inspection") Object.assign(record, { mount: placement, target });
+    if (control === "follow") record.mount = placement;
+    const selected = Array.from($("mounts").querySelectorAll(":checked"), (e) => e.value);
+    record.room = selected.includes("room");
+    record.sensors = selected.filter((k) => k !== "room");
+  }
   const old = hdOnly ? times[frame] : 0;
   ++requestId;
   if (hdOnly) pause();
@@ -861,7 +915,7 @@ async function refreshTrials() {
   updateCount();
 }
 function updateCount() {
-  const count = trials.filter((t) => t.scene === scene?.id).length;
+  const count = trials.filter((t) => matchesScene(t)).length;
   $("count").textContent = count;
   $("count").hidden = !count;
 }
@@ -919,7 +973,7 @@ function historyList() {
     return;
   }
   for (const data of trials) {
-    if (scope === "scene" && data.scene !== scene?.id) continue;
+    if (scope === "scene" && !matchesScene(data)) continue;
     if (
       ![data.scene, data.task, data.robot, data.instruction]
         .join(" ")
@@ -989,12 +1043,12 @@ async function start() {
     if (/^[0-9a-f]{32}$/.test(params.get("trial"))) return reopen(params.get("trial"));
     let selected = catalog.find((r) => r.id === id);
     // Bookmarks from the standalone monitor may have only a batch ID.
-    if (!selected && monitorLink()) {
+    if (!id && monitorLink()) {
       const batches = await api("/api/batches").catch(() => []);
       const batch = batches.find((b) => b.id === location.hash.split("/")[1]) || batches[0];
       selected = catalog.find((r) => r.id === batch?.rooms[0]) || catalog.find((r) => r.collection);
     }
-    await openScene(selected?.id || catalog[0].id, params.get("task"));
+    await openScene(id || selected?.id || catalog[0].id, params.get("task"));
   } catch (err) {
     $("status").className = "local lost";
     message(err.message, true);
@@ -1068,6 +1122,7 @@ function collectionProgress(summary, recording, poster) {
 }
 async function attachCollection() {
   controller?.abort();
+  selectBatchTask = null;
   monitor.replaceChildren();
   selectedBatch = monitorLink() ? location.hash.split("/")[1] : undefined;
   collectionProgress("");
@@ -1090,7 +1145,15 @@ async function attachCollection() {
     if (signal.aborted) return;
     monitor.innerHTML = template;
     monitor.getElementById("room").textContent = pretty(room);
-    module.watch(monitor, signal, room, selectedBatch, attachCollection, collectionProgress);
+    selectBatchTask = module.watch(
+      monitor,
+      signal,
+      room,
+      selectedBatch,
+      attachCollection,
+      collectionProgress,
+      task?.id,
+    );
   } catch {
     if (!signal.aborted) monitor.textContent = "Camera recordings unavailable. Reload to retry.";
   }

@@ -18,10 +18,10 @@ help:
 	    'make check       Check the scenario catalog without opening a browser' \
 	    'make describe    List tasks in ROOM=$(ROOM) with PAYLOAD_KG=$(PAYLOAD_KG)' \
 	    'make generate    Record a CPU task batch and replay it' \
-	    'make vla         Record missing scene examples and check replay and VLA exports' \
+	    'make vla         Record and verify kitchen and SCARA manipulation examples' \
 	    'make vla VLA_TASK=kitchen  Record matched catalog mug trials with cameras' \
 	    'make vla VLA_TASK=kitchen-hd  Render 1080p review cameras for a kitchen batch' \
-	    'make vla VLA_TASK=kitchen-export  Export accepted trials to OUTPUT=$(OUTPUT)' \
+	    'make vla VLA_TASK=kitchen-export  Export successful manipulations to OUTPUT=$(OUTPUT)' \
 	    'make test        Run the local test suite' \
 	    'make lint        Check Python formatting and lint'
 
@@ -57,7 +57,7 @@ vla:
 	@./roboscenario kitchen hd "$(BATCH)"
 else ifeq ($(VLA_TASK),kitchen-export)
 vla:
-	@./roboscenario kitchen export "$(BATCH)" "$(OUTPUT)"
+	@./roboscenario kitchen export "$(BATCH)" "$(OUTPUT)" $(ARGS)
 else
 vla:
 	@echo 'Choose VLA_TASK=scenes, kitchen, kitchen-hd or kitchen-export.' >&2

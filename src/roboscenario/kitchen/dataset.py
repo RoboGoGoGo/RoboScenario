@@ -90,7 +90,7 @@ def episode(folder, row):
     )
 
 
-def eligible(root):
+def eligible(root, *, include_holds=True):
     spec = _read(local_file(root, "plan.json"))
     if spec != plan(**{k: spec[k] for k in ("first_seed", "train", "validation", "test")}):
         raise ValueError("Invalid kitchen split plan")
@@ -103,11 +103,13 @@ def eligible(root):
             raise ValueError("Kitchen index disagrees with split plan")
     _check_groups(rows)
     for row in rows:
+        if row["task"] == "hold" and not include_holds:
+            continue
         if row["controller"] == "teacher" and row["outcome"]["passed"]:
             yield row
 
 
-def export(root, output):
+def export(root, output, *, include_holds=False):
     root, output = Path(root), Path(output)
     if output.exists():
         raise FileExistsError(f"Choose a fresh export directory: {output}")
@@ -116,7 +118,7 @@ def export(root, output):
         dest = Path(tmp) / "dataset"
         rows = []
         binding = None
-        for row in eligible(root):
+        for row in eligible(root, include_holds=include_holds):
             folder = root / name(row)
             data = episode(folder, row)
             info = _read(folder / "source/manifest.json")

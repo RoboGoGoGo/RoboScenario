@@ -47,7 +47,7 @@ async function checkReplay(page, base, scene, task) {
       await section.locator("[data-mode=instance]").evaluate((e) => e.click());
     }
   }
-  if (task === "inspection") {
+  if (task === "lift") {
     await page.reload();
     await ready();
     assert.equal(new URL(page.url()).searchParams.get("trial"), id);

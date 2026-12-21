@@ -67,29 +67,19 @@ def test_workspace_record_reopen_export_and_verify(tmp_path, renderer):
         tmp_path, "espresso_bar", "half_glass_door.leaf", "push", {"room": True, "rate": 10}
     )
     (summary,) = workspace_runs.history(tmp_path)
-    assert summary["id"] == uid and summary["vla"]
+    assert summary["id"] == uid and not summary["vla"]
     review = SensorReview(tmp_path)
     data = workspace_runs.read(tmp_path, uid, review)
     assert data["frames"][-1] == 500 and len(data["motion"]["operator.sweep"]) == 501
     assert data["outcome"]["contact_ticks"] > 0
     frame = review.frame(data["sensors"]["id"], 0, 4)
     assert frame["cameras"]["arm"]["instance"] and "force_force_n" in frame["signals"]
-    with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as dataset:
-        meta = json.loads(dataset.read("manifest.json"))
-        actions = []
-        for pair in meta["pairs"]:
-            with np.load(io.BytesIO(dataset.read(pair["observation"]))) as obs:
-                assert set(obs.files) == {
-                    "arm_rgb",
-                    "room_rgb",
-                    "arm_depth_m",
-                    "room_depth_m",
-                    "force_force_n",
-                    "q",
-                    "v",
-                }
-            actions.extend(np.load(io.BytesIO(dataset.read(pair["action"]))))
-        np.testing.assert_array_equal(actions, data["commands"])
+    # Even a pre-migration recording marked VLA must stay out of new exports.
+    old = tmp_path / "episodes" / uid / "summary.json"
+    old.write_text(json.dumps(dict(summary, vla=True)))
+    assert not workspace_runs.history(tmp_path)[0]["vla"]
+    with pytest.raises(ValueError, match="manipulation"):
+        workspace_runs.export(tmp_path, uid, "vla")
     with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "capture"))) as dataset:
         target = tmp_path / "restore"
         dataset.extractall(target)
@@ -133,7 +123,7 @@ def test_workspace_http_record_and_resume(tmp_path, renderer):
         thread = Thread(target=server.serve_forever)
         thread.start()
         try:
-            scene = request("/api/scenes/robot_cafe")
+            scene = request("/api/diagnostics/robot_cafe")
             target = scene["tasks"][-1]["target"]
             config = dict(scene="robot_cafe", task="inspection", control="track")
             for record in ({"width": 1}, {"sensors": ["missing"], "target": target}):
@@ -150,8 +140,9 @@ def test_workspace_http_record_and_resume(tmp_path, renderer):
             assert request("/api/trials")[0]["id"] == uid
             assert request(path)["commands"] == data["commands"]
             assert data["mount"] == "right" and data["frames"] == list(range(0, 51, 10))
-            with request(path + "/vla.zip") as archive:
-                assert len(json.loads(archive.read("manifest.json"))["pairs"]) == 5
+            with pytest.raises(HTTPError) as error:
+                request(path + "/vla.zip")
+            assert error.value.code == 404
             with request(path + "/capture.zip") as archive:
                 assert archive.testzip() is None and "source/manifest.json" in archive.namelist()
         finally:
@@ -163,7 +154,7 @@ def test_link_tracking_separates_robot_commands_and_fixture_motion(tmp_path, ren
     scene, task = "robot_cafe", "espresso_machine.shaft"
     uid = workspace_runs.run(tmp_path, scene, task, "follow", {"mount": "above", "rate": 20})
     data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
-    assert data["vla"] and data["robot"] == "inspection_head"
+    assert not data["vla"] and data["robot"] == "inspection_head"
     assert data["outcome"]["passed"] and not data["outcome"]["fixture"]["passed"]
     assert data["action"] == "joint_position" and data["joints"] == ["pan", "tilt"]
     assert len(data["motion"][task]) == len(data["motion"]["inspector.tilt"]) == 16
@@ -171,3 +162,55 @@ def test_link_tracking_separates_robot_commands_and_fixture_motion(tmp_path, ren
     assert list(data["visibility"][0]["inspection"]) == [task]
     path = tmp_path / "episodes" / uid
     assert audit(path / "source", path)["verified"]
+
+
+@pytest.mark.parametrize(("goal", "pairs"), [("lift", 21), ("place", 56)])
+def test_kitchen_manipulation(tmp_path, renderer, goal, pairs):
+    uid = workspace_runs.run(tmp_path, "home_kitchen", goal, "teacher", {"seed": 7})
+    data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
+    assert data["passed"] and data["vla"] and data["robot"] == "mobile_panda"
+    assert data["seed"] == 7 and data["outcome"]["peak_rise_m"] >= 0.08
+    assert len(data["motion"]["cortado_mug.body"]) == pairs * 25 + 1
+    with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as dataset:
+        meta = json.loads(dataset.read("manifest.json"))
+        assert len(meta["pairs"]) == pairs and meta["control_hz"] == 250
+        actions = []
+        for pair in meta["pairs"]:
+            with np.load(io.BytesIO(dataset.read(pair["observation"]))) as obs:
+                assert set(obs.files) == {
+                    "front_rgb",
+                    "front_depth_m",
+                    "wrist_rgb",
+                    "wrist_depth_m",
+                    "q",
+                    "v",
+                }
+                assert obs["wrist_rgb"].shape == (160, 224, 3)
+            actions.extend(np.load(io.BytesIO(dataset.read(pair["action"]))))
+        np.testing.assert_array_equal(actions, data["commands"])
+    root = tmp_path / "episodes" / uid
+    assert audit(root / "source", root)["verified"]
+
+
+def test_kitchen_rejects_invalid_capture(tmp_path):
+    for options in ({"seed": -1}, {"seed": True}, {"seed": None}, {"rate": 20}, {"sensors": []}):
+        with pytest.raises(ValueError):
+            workspace_runs.run(tmp_path, "home_kitchen", "lift", "teacher", options)
+
+
+def test_only_successful_manipulation_is_eligible():
+    summary = dict(
+        scene="scara_relays",
+        task="left-right",
+        control="reference",
+        passed=True,
+        channels=["wrist_rgb"],
+    )
+    assert workspace_runs._eligible(summary)
+    for change in (
+        dict(task="hold"),
+        dict(control="weak"),
+        dict(passed=False),
+        dict(channels=["q"]),
+    ):
+        assert not workspace_runs._eligible(summary | change)

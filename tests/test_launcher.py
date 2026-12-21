@@ -15,8 +15,8 @@ def test_cli_setup_does_not_start_server_or_create_workspace(tmp_path, capsys):
 
     assert main(["--workspace", str(tmp_path / "absent"), "--check"]) == 0
     summary = json.loads(capsys.readouterr().out)
-    assert "8766" in summary["url"] and summary["scene"] == "robot_cafe"
-    assert summary["scenes"] >= 2 and summary["tasks"] >= 5
+    assert "8766" in summary["url"] and summary["scene"] == "home_kitchen"
+    assert summary["scenes"] == 4 and summary["tasks"] == 10
     assert not (tmp_path / "absent").exists()
 
 
@@ -112,7 +112,7 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         assert local_request("/api/scenes/unknown", alias)[0] == 404
         assert local_request("/api/scenes/../../.git", alias)[0] == 404
         scenes = json.loads(local_request("/api/scenes", alias)[1])
-        assert scenes[0]["id"] == "robot_cafe"
+        assert scenes[0]["id"] == "home_kitchen"
         assert {s["id"] for s in scenes if s.get("collection") == "kitchen"} == {
             "home_kitchen",
             "galley_kitchen",
