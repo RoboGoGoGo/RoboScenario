@@ -32,6 +32,7 @@ class Monitor:
         ):
             raise ValueError("Expected a frozen kitchen batch plan")
         self.jobs = doc["attempts"]
+        self.rooms = list(dict.fromkeys(job["room"] for job in self.jobs))
         self.ids = {name(job): i for i, job in enumerate(self.jobs)}
         self.done = {}
         self.lock = Lock()
@@ -161,7 +162,10 @@ class Batches:
                         index[key] = monitor
             self.index = index
             return sorted(
-                [dict(id=k, name=m.root.name, started=m.started) for k, m in index.items()],
+                [
+                    dict(id=k, name=m.root.name, started=m.started, rooms=m.rooms)
+                    for k, m in index.items()
+                ],
                 key=lambda item: item["started"],
                 reverse=True,
             )

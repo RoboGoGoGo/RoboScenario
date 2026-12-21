@@ -97,7 +97,9 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         page = local_request("/", alias)[1]
         assert b"RoboScenario" in page and b"RoboPhysics" not in page and b"/physics" not in page
         assert b'data-view="vla"' in page and b'href="/vla"' not in page
-        assert b'href="#monitor"' in page
+        assert b'id="scene-page"' in page and b'id="batch-jump"' in page
+        assert b'id="monitor-tab"' not in page and b'id="archives"' not in page
+        assert b'id="history-scope"' in page
         assert local_request("/api/batches/unknown/status", alias)[0] == 404
         request_hd = {"batch": "0" * 64, "attempt": 1}
         assert local_request("/api/batches/render", alias, url, request_hd)[0] == 403
@@ -109,7 +111,13 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         assert local_request("/run", alias, f"http://{alias}")[0] == 403
         assert local_request("/api/scenes/unknown", alias)[0] == 404
         assert local_request("/api/scenes/../../.git", alias)[0] == 404
-        assert json.loads(local_request("/api/scenes", alias)[1])[0]["id"] == "robot_cafe"
+        scenes = json.loads(local_request("/api/scenes", alias)[1])
+        assert scenes[0]["id"] == "robot_cafe"
+        assert {s["id"] for s in scenes if s.get("collection") == "kitchen"} == {
+            "home_kitchen",
+            "galley_kitchen",
+            "corner_kitchen",
+        }
         assert json.loads(local_request("/api/scenes/scara_relays", alias)[1])["tasks"]
         assert local_request("/favicon.ico", alias)[0] == 204
         status, body = local_request(

@@ -119,7 +119,11 @@ async function api(url, data) {
   const response = await fetch(
     url,
     data
-      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        }
       : {},
   );
   const result = await response.json();
@@ -166,6 +170,10 @@ function renderLibrary() {
       el.dataset.scene = r.id;
       el.setAttribute("aria-current", r.id === scene?.id);
       el.title = pretty(r.id) + " · " + (r.tasks ? r.tasks + " tasks" : "Inspect layout");
+      if (r.collection) {
+        el.title += " · Batch cameras";
+        el.append(node("span", null, "collection"));
+      }
       if (r.tasks) el.append(node("small", String(r.tasks)));
       list.append(el);
     }
@@ -226,7 +234,12 @@ async function openScene(id, taskId = null, saved = null) {
       }
     }
     if (rid !== requestId) return;
+    const changed = scene?.id !== id;
+    if (scene && changed) history.replaceState(null, "", location.search);
     scene = data;
+    $("scene-name").textContent = pretty(id);
+    updateCount();
+
     task = null;
     stage.load(scene.instances);
     $("scene-title").textContent = pretty(id);
@@ -258,6 +271,10 @@ async function openScene(id, taskId = null, saved = null) {
       );
     else setURL();
     $("setup").scrollTop = 0;
+    if (changed) attachCollection();
+    else returnToScene();
+    const active = $("scenes").querySelector('[aria-current="true"]');
+    if (active) active.scrollIntoView({ block: "nearest" });
     message("");
   } catch (err) {
     if (rid === requestId) message(err.message, true);
@@ -336,7 +353,9 @@ function selectTask(next, saved = null) {
   task = next;
   setURL();
   $("subject").value = task.subject;
-  $("subject-icon").replaceChildren(icon({ mobile: "robot", arm: "arm", fixture: "fixture" }[task.kind]));
+  $("subject-icon").replaceChildren(
+    icon({ mobile: "robot", arm: "arm", fixture: "fixture" }[task.kind]),
+  );
   $("tasks").replaceChildren();
   for (const t of scene.tasks.filter((t) => t.subject === task.subject)) {
     const el = button(
@@ -349,7 +368,8 @@ function selectTask(next, saved = null) {
     $("tasks").append(el);
   }
   control =
-    saved?.control ?? (task.kind === "fixture" ? (task.operator ? "push" : "follow") : task.controls[0]);
+    saved?.control ??
+    (task.kind === "fixture" ? (task.operator ? "push" : "follow") : task.controls[0]);
   configure(saved);
   $("run").disabled = false;
   if (saved) showTrial(saved, saved.mode);
@@ -838,7 +858,12 @@ $("run").onclick = () => submit(false);
 $("render-hd").onclick = () => submit(true);
 async function refreshTrials() {
   trials = await api("/api/trials");
-  $("count").textContent = trials.length;
+  updateCount();
+}
+function updateCount() {
+  const count = trials.filter((t) => t.scene === scene?.id).length;
+  $("count").textContent = count;
+  $("count").hidden = !count;
 }
 async function reopen(id) {
   if (busy) return;
@@ -863,7 +888,38 @@ function historyList() {
   const entries = $("entries");
   entries.replaceChildren();
   const query = $("history-search").value.toLowerCase().replaceAll("_", " ");
+  const scope = $("history-scope").value;
+  if (scope === "sensors") {
+    for (const recording of standalone) {
+      const { name, trials } = recording;
+      if (
+        ![name, ...trials.flatMap((t) => [t.robot, t.instruction])]
+          .join(" ")
+          .toLowerCase()
+          .replaceAll("_", " ")
+          .includes(query)
+      )
+        continue;
+      const row = node("div", null, "run-entry");
+      const link = node("a", name);
+      link.href = "/sensors#" + encodeURIComponent(name) + "/0";
+      link.append(
+        node(
+          "small",
+          pretty(trials[0].robot) +
+            " · " +
+            trials.length +
+            (trials.length === 1 ? " trial" : " trials"),
+        ),
+      );
+      row.append(link);
+      entries.append(row);
+    }
+    if (!entries.children.length) entries.append(node("p", "No matching recordings."));
+    return;
+  }
   for (const data of trials) {
+    if (scope === "scene" && data.scene !== scene?.id) continue;
     if (
       ![data.scene, data.task, data.robot, data.instruction]
         .join(" ")
@@ -897,22 +953,32 @@ function historyList() {
   }
   if (!entries.children.length) entries.append(node("p", "No matching trials."));
 }
+let standalone = [];
+$("history-scope").onchange = async () => {
+  if ($("history-scope").value === "sensors") {
+    $("entries").replaceChildren(node("p", "Loading recordings…"));
+    try {
+      const items = await api("/api/sensors");
+      standalone = items.filter((r) => !/^episodes\/[a-f0-9]{32}$/.test(r.name));
+    } catch {
+      if ($("history-scope").value === "sensors")
+        $("entries").replaceChildren(node("p", "Could not load sensor recordings."));
+      return;
+    }
+  }
+  historyList();
+};
 $("history-search").oninput = historyList;
 $("history").onclick = async () => {
   pause();
   await refreshTrials();
+  $("history-scope").options[0].text = scene ? pretty(scene.id) : "Current scene";
+  $("history-scope").value = scene ? "scene" : "all";
   $("history-search").value = "";
   historyList();
   $("trials").showModal();
 };
 $("close-history").onclick = () => $("trials").close();
-$("archives").onclick = () => {
-  pause();
-  $("archive").showModal();
-  $("archive").querySelector("iframe").src = "/sensors";
-};
-$("close-archive").onclick = () => $("archive").close();
-$("archive").onclose = () => ($("archive").querySelector("iframe").src = "about:blank");
 async function start() {
   try {
     [catalog] = await Promise.all([api("/api/scenes"), refreshTrials()]);
@@ -921,52 +987,116 @@ async function start() {
     const params = new URLSearchParams(location.search),
       id = params.get("scene");
     if (/^[0-9a-f]{32}$/.test(params.get("trial"))) return reopen(params.get("trial"));
-    await openScene(catalog.some((r) => r.id === id) ? id : catalog[0].id, params.get("task"));
+    let selected = catalog.find((r) => r.id === id);
+    // Bookmarks from the standalone monitor may have only a batch ID.
+    if (!selected && monitorLink()) {
+      const batches = await api("/api/batches").catch(() => []);
+      const batch = batches.find((b) => b.id === location.hash.split("/")[1]) || batches[0];
+      selected = catalog.find((r) => r.id === batch?.rooms[0]) || catalog.find((r) => r.collection);
+    }
+    await openScene(selected?.id || catalog[0].id, params.get("task"));
   } catch (err) {
     $("status").className = "local lost";
     message(err.message, true);
   }
 }
 
-const panel = $("batch-panel");
-const monitor = panel.attachShadow({ mode: "open" });
-let controller;
-async function switchView() {
-  const active = location.hash === "#monitor" || location.hash.startsWith("#monitor/");
-  controller?.abort();
-  window.scrollTo(0, 0);
-  monitor.replaceChildren();
-  panel.hidden = !active;
-  $("workspace-panel").hidden = active;
-  $("menu").hidden = active;
-  $("history").hidden = active;
-  for (const tab of [$("workspace-tab"), $("monitor-tab")]) {
-    if (tab === $(active ? "monitor-tab" : "workspace-tab")) tab.setAttribute("aria-current", "page");
-    else tab.removeAttribute("aria-current");
-  }
-  document.title = "RoboScenario · " + (active ? "Monitor" : "Workspace");
-  if (!active) {
-    if (!stage) {
-      stage = new Stage();
-      start();
-    }
-    return;
-  }
+const page = $("scene-page"),
+  panel = $("batch-panel"),
+  monitor = panel.attachShadow({ mode: "open" }),
+  jump = $("batch-jump");
+let controller, selectedBatch;
+const monitorLink = () => /^#monitor(\/|$)/.test(location.hash);
+
+function returnToScene() {
+  page.scrollTop = 0;
+  if (monitorLink()) history.replaceState(null, "", location.search);
+  updateJump();
+}
+function scrollToCameras() {
   pause();
-  showLibrary(false);
+  page.scrollTop = $("scene-controls").offsetHeight;
+  updateJump();
+}
+$("scene-name").onclick = returnToScene;
+jump.onclick = () => {
+  if (jump.classList.contains("up")) returnToScene();
+  else {
+    history.replaceState(
+      null,
+      "",
+      location.search + "#monitor" + (selectedBatch ? "/" + selectedBatch : ""),
+    );
+    scrollToCameras();
+  }
+};
+$("recording-preview").onclick = () => jump.click();
+function updateJump() {
+  if (jump.hidden) return;
+  const below = page.scrollTop > 0 && page.scrollTop >= $("scene-controls").offsetHeight - 40;
+  jump.classList.toggle("up", below);
+  $("batch-label").textContent = below ? "Scene controls" : "Batch cameras";
+}
+page.addEventListener("scroll", updateJump, { passive: true });
+
+function collectionProgress(summary, recording, poster) {
+  $("batch-summary").textContent = summary;
+  const wasHidden = $("recording-preview").hidden;
+  $("recording-preview").hidden = !recording;
+  if (!recording) return;
+  if (wasHidden && jump.classList.contains("up")) scrollToCameras();
+  $("preview-title").textContent = "Batch recording · " + pretty(recording.task);
+  $("preview-info").textContent =
+    pretty(recording.robot) +
+    " · Seed " +
+    recording.seed +
+    " · " +
+    (recording.pairs / 10).toFixed(1) +
+    " s";
+  const strip = $("camera-strip");
+  if (strip.dataset.poster === poster) return;
+  strip.dataset.poster = poster;
+  strip.replaceChildren();
+  // The four thumbnails share one still. Video streaming starts only when the player is visible.
+  if (poster)
+    for (const corner of ["left top", "right top", "left bottom", "right bottom"]) {
+      const tile = node("i");
+      tile.style.backgroundImage = 'url("' + poster + '")';
+      tile.style.backgroundPosition = corner;
+      strip.append(tile);
+    }
+}
+async function attachCollection() {
+  controller?.abort();
+  monitor.replaceChildren();
+  selectedBatch = monitorLink() ? location.hash.split("/")[1] : undefined;
+  collectionProgress("");
+  const room = scene.id;
+  const collection = catalog.find((r) => r.id === room)?.collection;
+  jump.hidden = panel.hidden = !collection;
+  if (!collection || !monitorLink()) returnToScene();
+  else scrollToCameras();
+  if (!collection) return;
   controller = new AbortController();
   const { signal } = controller;
-  monitor.textContent = "Loading batch monitor…";
+  monitor.textContent = "Loading camera recordings…";
   try {
-    const [module, response] = await Promise.all([import("./monitor.js"), fetch("/monitor.html", { signal })]);
+    const [module, response] = await Promise.all([
+      import("./monitor.js"),
+      fetch("/monitor.html", { signal }),
+    ]);
     if (!response.ok) throw Error();
     const template = await response.text();
     if (signal.aborted) return;
     monitor.innerHTML = template;
-    module.watch(monitor, signal, location.hash.split("/")[1], switchView);
+    monitor.getElementById("room").textContent = pretty(room);
+    module.watch(monitor, signal, room, selectedBatch, attachCollection, collectionProgress);
   } catch {
-    if (!signal.aborted) monitor.textContent = "Monitor unavailable. Reload the workspace to retry.";
+    if (!signal.aborted) monitor.textContent = "Camera recordings unavailable. Reload to retry.";
   }
 }
-window.addEventListener("hashchange", switchView);
-switchView();
+window.addEventListener("hashchange", () => {
+  if (scene) attachCollection();
+});
+stage = new Stage();
+start();

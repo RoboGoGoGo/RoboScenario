@@ -80,9 +80,13 @@ run `CHROMIUM_PATH=/path/to/chromium node scripts/check_workspace_browser.cjs`.
 It opens every scene/task URL, scrubs the VLA and camera views, checks
 sensor selection and reloads the inspection trial in each scene.
 
+For the scene and batch controls, run
+`CHROMIUM_PATH=/path/to/chromium node scripts/check_scene_batches.cjs`.
+This check uses a mixed-room plan in the browser and leaves saved trials alone.
+
 ## Watch older recordings
 
-Choose **Archives** in the workspace or open
+Choose **Trial history** and select **Standalone sensor recordings**, or open
 [the recording browser](http://127.0.0.1:8766/sensors). The checkout scans
 `runs/<capture>` and `runs/<group>/<capture>`. With a custom workspace,
 save CLI captures under `<workspace>/sensors/`. Press **Refresh** after capture.

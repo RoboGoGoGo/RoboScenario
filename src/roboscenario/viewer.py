@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v19"
+API_REVISION = "roboscenario-workspace-v20"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -61,11 +61,14 @@ def make_server(port, workspace, server_instance=None, checkout=None):
 
     @lru_cache(maxsize=1)
     def scene_list():
+        from .kitchen.station import ROOMS
         from .workspace import catalog
 
         rows = catalog()
         for row in rows:
             row["tasks"] += 1
+            if row["id"] in ROOMS:
+                row["collection"] = "kitchen"
         return _encode(rows)
 
     @lru_cache(maxsize=8)

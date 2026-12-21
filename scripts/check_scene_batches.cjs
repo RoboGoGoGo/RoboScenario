@@ -1,0 +1,80 @@
+// Run against make run with the same Playwright setup as check_workspace_browser.cjs.
+// Supply a mixed plan in the browser so this also works with an empty workspace.
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+
+async function main() {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: ["--disable-webgl", "--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1320, height: 860 } });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const base = "http://127.0.0.1:" + Number(process.env.PORT || 8766) + "/";
+    const id = "a".repeat(64);
+    const rooms = ["home_kitchen", "corner_kitchen"];
+    const jobs = rooms.map((room, i) => ({
+      room,
+      split: i ? "test" : "train",
+      task: "lift",
+      controller: "teacher",
+      seed: i + 1,
+    }));
+    const rows = jobs.map((job, i) => ({
+      i,
+      text: job.room,
+      robot: "mobile_panda",
+      events: {},
+      pairs: i ? 21 : 0,
+      passed: !!i,
+    }));
+    await page.route("**/api/batches", (route) =>
+      route.fulfill({ json: [{ id, rooms, name: "mixed" }] }),
+    );
+    await page.route("**/api/batches/*/jobs", (route) => route.fulfill({ json: jobs }));
+    await page.route("**/api/batches/*/status", (route) =>
+      route.fulfill({ json: { stage: "collected", rows } }),
+    );
+    // Use a blank image as a transport fixture. Server tests check the actual pixel values.
+    await page.route("**/preview/1.jpg", (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="448" height="160"/>',
+      }),
+    );
+    const panel = page.locator("#batch-panel");
+    await page.goto(base + "#monitor/" + id);
+    await panel.locator(".row[data-id='0']").waitFor();
+    assert.equal(await page.innerText("#scene-name"), "Home kitchen");
+    assert.equal(await panel.locator("#pairs").innerText(), "0");
+    assert.equal(await panel.locator(".row").count(), 1);
+    await page.click('[data-scene="corner_kitchen"]');
+    await page.waitForSelector("#recording-preview");
+    assert.equal(await panel.locator("#pairs").innerText(), "21");
+    assert.equal(await panel.locator(".row").count(), 1);
+    const task = await page.inputValue("#subject");
+    const preview = page.waitForRequest("**/preview/1.jpg");
+    await page.click("#recording-preview");
+    await preview;
+    assert.equal(await panel.locator("#instruction").innerText(), "corner_kitchen");
+    await page.click("#scene-name");
+    assert.equal(await page.inputValue("#subject"), task);
+    await page.click('[data-scene="galley_kitchen"]');
+    await panel.locator("#empty").waitFor();
+    assert(await page.isHidden("#recording-preview"));
+    await page.click('[data-scene="robot_cafe"]');
+    await panel.waitFor({ state: "hidden" });
+    assert(await page.isHidden("#batch-jump"));
+    assert(!new URL(page.url()).hash);
+    assert.deepEqual(errors, []);
+    console.log("Scene selection, mixed plan, original replay index and empty states passed.");
+  } finally {
+    await browser.close();
+  }
+}
+main().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

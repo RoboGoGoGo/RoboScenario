@@ -42,17 +42,24 @@ On your computer, use your SSH destination and keep the terminal open.
 make run REMOTE=user@host
 ```
 
-For local use, run `make run` on your computer. Open
-[Monitor](http://localhost:8766/#monitor) in the workspace. The batch
-selector discovers version 2 kitchen plans in direct subdirectories of
-`runs/`. For example, use `BATCH=runs/kitchen-layouts` during collection.
-The monitor initially follows the newest batch. Pick a batch from the
-selector to stay with it. Failed trials and controls have scores without
-camera previews.
+For local use, run `make run` on your computer. Choose
+[Home kitchen](http://localhost:8766/?scene=home_kitchen) in **Scenes**.
+The header shows the current room's attempts and observation–action pairs.
+Select **Batch cameras** or the preview below the 3D scene to scroll to
+the player. Select the scene name to return to your controls. The current
+task, camera choice and paused frame stay in place.
 
-Select **Place** under **Activity** and scrub the front and wrist views
-through lift, arrival and settling. Select **Workspace** to return to
-your scene. The same port serves both tabs and **Archives**.
+The selector discovers version 2 plans under direct subdirectories of
+`runs/` and lists batches containing the selected scene. It follows the newest
+matching batch until you select one. For a multi-room collection, select
+[Galley kitchen](http://localhost:8766/?scene=galley_kitchen#monitor) or
+[Corner kitchen](http://localhost:8766/?scene=corner_kitchen#monitor) to
+inspect the corresponding validation or test attempts. Each room shows
+its own progress, outcomes and camera recordings.
+
+Select **Place** under **Activity** to scrub through lift, arrival and
+settling. Failed trials and controls have scores without camera previews.
+**Trial history** holds individual workspace trials and standalone captures.
 
 ## Inspect the same instant from four cameras
 

@@ -28,7 +28,7 @@ make vla VLA_TASK=kitchen
 make vla VLA_TASK=kitchen-export
 ```
 
-Open [Monitor](http://localhost:8766/#monitor) in the workspace and select **Place**
+Open [Home kitchen](http://localhost:8766/?scene=home_kitchen), select **Batch cameras**, then **Place**
 to compare **Room**, **Onboard**, **Front** and **Wrist** in the synchronized
 **All views** grid. Select a tile for 1080p replay. Use **Render HD** on a new
 recording, or run `make vla VLA_TASK=kitchen-hd` for an entire batch.
@@ -109,7 +109,10 @@ environment and **Objects** to inspect its parts. Drag to orbit, scroll
 to zoom, or choose the top view. Browsers without WebGL 2 use a plan view.
 The preview camera and task markers are for inspection only.
 
-Select **Monitor** to watch data collection and compare camera views.
+Scenes with batch collection have a green dot. Their progress and camera
+recordings appear on the same page as the 3D view and task controls.
+Select the preview strip or **Batch cameras** to jump to the player.
+Select the scene name to return to its controls.
 For a remote server, start `make run ARGS=--no-browser` there, then keep
 `make run REMOTE=user@host` open on your computer to forward the workspace.
 
@@ -127,8 +130,8 @@ Choose **Policy**, **Demo**, **Compare** or **VLA** above the same timeline.
 The stream selector isolates a camera, LiDAR scan or instrument readings.
 **Render HD** creates the presentation frames from saved motion on demand.
 Use **Copy link** to reopen the trial, mode and tick on this machine.
-**Trial history** survives reloads and server restarts. **Archives** opens
-saved sensor recordings. See [recording and verification](docs/robot-sensors.md).
+**Trial history** opens the current scene's saved trials. Select **All scenes**
+to search across rooms or **Standalone sensor recordings** for CLI captures. See [recording and verification](docs/robot-sensors.md).
 
 Use `make run ARGS=--no-browser` on a headless host, `make foreground`
 for terminal logs and `make stop` to stop the background workspace.

@@ -76,6 +76,7 @@ def test_workspace_discovers_only_valid_batches(tmp_path):
         (path / "plan.json").write_text(json.dumps(spec) if folder != "partial" else "{")
     (tmp_path / "alias").symlink_to(tmp_path / "active")
     catalog = batches.request("/api/batches")
+    assert all(b["rooms"] == ["home_kitchen"] for b in catalog)
     assert {b["name"] for b in catalog} == {"other", "active"}
     url = "/api/batches/" + next(b["id"] for b in catalog if b["name"] == "active")
     assert batches.request(url + "/status")["rows"] == []
@@ -91,6 +92,22 @@ def test_workspace_discovers_only_valid_batches(tmp_path):
     batches.catalog()
     with pytest.raises(ValueError):
         batches.request(url + "/status")
+
+
+def test_catalog_preserves_room_order_and_global_job_indices(tmp_path):
+    batch = tmp_path / "mixed"
+    batch.mkdir()
+    (batch / "plan.json").write_text(json.dumps(plan(7, 2, 0, 1)))
+    batches = Batches(tmp_path)
+    (entry,) = batches.catalog()
+    assert entry["rooms"] == ["home_kitchen", "corner_kitchen"]
+    url = "/api/batches/" + entry["id"]
+    jobs = batches.request(url + "/jobs")
+    i = next(i for i, job in enumerate(jobs) if job["room"] == "corner_kitchen")
+    path = write_attempt(Monitor(batch), i, False)
+    path.rename(batch / name(jobs[i]))
+    (row,) = batches.request(url + "/status")["rows"]
+    assert row["i"] == i == 8
 
 
 def test_hd_views_follow_saved_motion_and_reject_changes(tmp_path, monkeypatch):

@@ -42,10 +42,8 @@ h3, #subject-label { display: block; font-size: 13px; font-weight: 620; letter-s
 .brand { gap: 9px; font-size: 19px; font-weight: 710; letter-spacing: -.042em }
 .brand svg { width: 31px; height: 31px }
 .separator, .views > span { height: 19px; width: 1px; background: #dce2e6 }
+.sensors .vla-link { color:var(--accent); font-size:13px; white-space:nowrap }
 .workspace-label { font-weight: 500; color: var(--muted); font-size: 13px }
-.vla-link { display: flex; align-items: center; height: 100%; color: var(--muted); font-size: 13px; font-weight: 550; white-space: nowrap }
-.vla-link:hover, .vla-link[aria-current], .mast a.workspace-label:hover { color: var(--accent) }
-.vla-link[aria-current] { box-shadow: inset 0 -2px var(--accent) }
 .tools { margin-left: auto; gap: 16px; font-size: 13px; white-space: nowrap }
 .local { gap: 8px; color: var(--muted); font-size: 12px }
 .local i { width: 7px; height: 7px; background: #16a77b; border-radius: 50%; box-shadow: 0 0 0 3px #e6f8f0 }
@@ -53,7 +51,7 @@ h3, #subject-label { display: block; font-size: 13px; font-weight: 620; letter-s
 .history-toggle { padding: 8px 10px; gap: 8px; color: #354354 }
 .history-toggle b, #scene-count, .tabs span { background: #eff2f4; color: var(--muted); font-size: 11px; font-weight: 580; padding: 2px 6px; line-height: 1.3; border-radius: 5px; font-variant-numeric: tabular-nums }
 .menu { display: none }
-main { display: grid; grid-template-columns: var(--left) minmax(0, 1fr) var(--right); height: calc(100dvh - var(--top)) }
+main { display: grid; grid-template-columns: var(--left) minmax(0, 1fr); height: calc(100dvh - var(--top)) }
 .library, .inspector, .center { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
 .library, .inspector { background: white; z-index: 2 }
 .library { border-right: 1px solid var(--line) }
@@ -210,7 +208,7 @@ dialog p { margin: 5px 0 15px }
 @media (max-width: 1090px) {
   :root { --left: 235px; --right: 285px }
   .menu { display: inline-flex }
-  main { grid-template-columns: minmax(0, 1fr) var(--right) }
+  main { grid-template-columns: minmax(0, 1fr) }
   .mast { padding: 0 15px; gap: 12px }
   .library { display: none; position: fixed; left: 0; width: min(90vw, 296px); top: var(--top); bottom: 0; z-index: 5 }
   .library.show { display: flex }
@@ -226,7 +224,7 @@ dialog p { margin: 5px 0 15px }
   .brand svg { width: 27px }
   .tools { gap: 4px }
   .local, .history-text { display: none }
-  main { display: block; height: auto }
+  main { display: block }
   .stage { min-height: clamp(330px, 47dvh, 540px) }
   .stage-heading { top: 15px; align-items: flex-start }
   h1 { font-size: 20px }
@@ -247,7 +245,6 @@ dialog p { margin: 5px 0 15px }
   .rule { margin: 16px 0 }
 }
 @media (max-width: 540px) {
-  .vla-link { font-size: 12px }
   .mast { gap: 6px }
   .history-toggle { gap: 4px; padding-inline: 4px }
   .mast .menu { width: 26px }
@@ -256,7 +253,6 @@ dialog p { margin: 5px 0 15px }
   .mast .brand { font-size: 15px; gap: 4px }
   .mast .brand svg { width: 23px }
   .history-toggle b { display: none }
-  .mast .vla-link { margin-left: auto; font-size: 11.5px }
   .mast .tools { margin-left: 0 }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -266,7 +262,6 @@ dialog p { margin: 5px 0 15px }
 @media (max-width: 525px) {
   .mast .brand { font-size: 0; gap: 0 }
   .mast .tools { margin-left: auto }
-  .mast .vla-link { margin-left: 0 }
 }
 
 /* Recorded channels share the scene transport. */
@@ -314,8 +309,6 @@ body:not(.sensors) main { background:white }
 #exports {margin-bottom:10px;gap:5px;font-size:12px}
 #exports a,#exports button {padding:5px 7px}
 #history-search {width:100%;padding:9px}
-#archive {width:96vw;max-width:1550px;height:94dvh;max-height:none;padding:15px}
-#archive iframe {width:100%;height:calc(100% - 45px);border:none}
 @media(max-width:780px){
  #deck,#deck.large {height:auto;max-height:72dvh}
  #streams {max-height:54dvh}
@@ -325,18 +318,53 @@ body:not(.sensors) main { background:white }
  .bar {gap:5px; padding:6px}
  .bar > button {font-size:11px; padding:5px}
  #deck .modes button {font-size:11px;padding:4px}
- #archive {padding:6px}
 }
 #stream {max-width:155px;background:#f5f8fa;color:#294153;font-size:12px;border:1px solid #d2dee4;padding:5px 8px;border-radius:6px}
 #deck.folded #stream {display:none}
 #deck #channels:has(> .sensor:only-child), #deck #channels:has(> .sensor[hidden]):not([data-profile=compare]) {grid-template-columns:minmax(0,1fr)}
 @media(max-width:780px){ #stream {max-width:118px;font-size:11px} }
 
-.mast .vla-link { border-radius: 0 }
-.mast:has(#monitor-tab[aria-current]) { gap: clamp(14px, 3vw, 20px) }
-#batch-panel { background: #f5f7f8; min-height: calc(100dvh - var(--top)); display: flow-root }
 @media (max-width: 390px) {
   .mast { gap: 5px; padding: 0 7px }
-  .mast .vla-link { font-size: 11px }
   .history-toggle b { display: none }
+}
+#scene-page { min-width:0; min-height:0; overflow:auto; scrollbar-width:thin }
+#scene-controls { display:grid; grid-template-columns:minmax(0,1fr) var(--right); height:100% }
+#batch-panel { display:flow-root; min-height:100%; background:#f5f7f8; border-top:1px solid var(--line) }
+#scene-name { text-align:left; font-weight:630; line-height:1.2; padding:5px 0 }
+#batch-jump { gap:9px; padding:7px 10px; background:var(--soft); color:#006a63; font-size:13px; white-space:nowrap }
+#batch-jump:hover:enabled { background:#d0eee9 }
+#batch-jump svg { width:14px; height:14px }
+#batch-jump.up svg { transform:rotate(180deg) }
+#batch-summary:not(:empty) { font-size:12px; font-weight:480; border-left:1px solid #acd6cf; padding-left:9px }
+#scenes .collection { width:6px; height:6px; background:var(--accent); border-radius:50%; flex:none }
+#history-scope { width:100%; padding:9px; background:#eff4f6; border-radius:6px; margin-bottom:5px }
+.run-entry a { display:block; width:100%; padding:7px; font-size:13px; overflow-wrap:anywhere }
+.run-entry a:hover { background:var(--hover) }
+@media (max-width:960px) { #batch-summary { display:none } }
+@media (max-width:780px) {
+  #scene-page { height:100% }
+  #scene-controls { display:block; height:auto }
+  #batch-jump { font-size:12px; padding:6px; gap:4px }
+  #scene-name { font-size:12px }
+  .mast .tools { margin-left:auto }
+}
+#recording-preview { gap:14px; justify-content:flex-start; padding:13px var(--pad); border-top:1px solid var(--line); border-radius:0; color:#075f5c; background:#f3faf9 }
+#recording-preview:hover { background:#e5f4f1 }
+#recording-preview [data-icon] { display:flex; margin-left:auto }
+#camera-strip { display:flex; gap:3px; width:56%; max-width:480px; border-radius:6px; overflow:hidden }
+#camera-strip:empty { display:none }
+#camera-strip i { flex:1; aspect-ratio:16 / 9; background-size:200% 200%; background-color:#e1e6ea }
+.preview-caption { display:grid; gap:4px; text-align:left; font-size:13px }
+.preview-caption small { font-weight:450; color:var(--muted); font-size:12px }
+.center:has(#recording-preview:not([hidden])) .timeline:has(#play:disabled) { display:none }
+.center:has(#deck:not([hidden])) #recording-preview { display:none }
+@media (max-width:920px) {
+  #recording-preview { gap:8px; padding:10px }
+  #camera-strip { width:45% }
+  .preview-caption, .preview-caption small { font-size:11px }
+}
+@media (max-width:525px) {
+  #recording-preview { display:grid; grid-template-columns:1fr auto }
+  #camera-strip { width:100%; grid-column:1 / -1 }
 }

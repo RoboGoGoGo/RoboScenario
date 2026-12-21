@@ -1,5 +1,5 @@
-// Mounted inside the workspace. Leaving the tab cancels polling and playback.
-export function watch(root, signal, requested, reload) {
+// One collection belongs to the selected scene. Keep original attempt indices for replay.
+export function watch(root, signal, room, requested, reload, progress) {
   const $ = (id) => root.getElementById(id),
     num = (v) => v.toLocaleString("en-US");
   const label = (s) => s[0].toUpperCase() + s.slice(1).replaceAll("_", " ");
@@ -7,6 +7,8 @@ export function watch(root, signal, requested, reload) {
   const failed = (r) => r.error || (r.controller === "teacher" ? !r.passed : r.passed);
   let completed = false,
     jobs,
+    roomJobs,
+    visible = false,
     rows = [],
     current,
     latest,
@@ -139,7 +141,8 @@ export function watch(root, signal, requested, reload) {
         $("studio").getContext("2d").drawImage(img, 0, 0);
       }
       $("save").href = img.src;
-      $("save").download = [current.room, current.seed, current.task, camera, i * 25].join("-") + ".jpg";
+      $("save").download =
+        [current.room, current.seed, current.task, camera, i * 25].join("-") + ".jpg";
       $("save").hidden = false;
       clock(i);
     } catch {
@@ -196,6 +199,7 @@ export function watch(root, signal, requested, reload) {
       if (!response.ok) throw Error();
       if (signal.aborted || current !== attempt) return;
       attempt.hd = true;
+      preview(attempt);
       chooseCamera("grid");
     } catch {
       if (!signal.aborted && current === attempt)
@@ -218,7 +222,7 @@ export function watch(root, signal, requested, reload) {
     if (!v) return;
     timer = setInterval(
       () => {
-        if (document.hidden || !current || loading) return;
+        if (!visible || document.hidden || !current || loading) return;
         if (frame === current.pairs && follow && latest) {
           const playlist = filtered.filter((r) => r.pairs);
           const next = completed
@@ -239,12 +243,28 @@ export function watch(root, signal, requested, reload) {
     play(false);
     draw(i);
   }
+  function preview(recording) {
+    const poster = recording?.hd
+      ? endpoint + "/hd/" + recording.i + "/grid/" + Math.floor(recording.pairs / 3) + ".jpg"
+      : "";
+    progress(
+      num(rows.length) +
+        "/" +
+        num(roomJobs.length) +
+        " attempts · " +
+        $("pairs").textContent +
+        " pairs",
+      recording,
+      poster,
+    );
+  }
   function show(r) {
     if (!r) return;
     cache.clear();
     clearInterval(timer);
     image = null;
     current = r;
+    preview(r);
     $("notice").textContent = "";
     $("instruction").textContent = r.text;
     $("details").textContent =
@@ -281,7 +301,6 @@ export function watch(root, signal, requested, reload) {
   }
   function historyList(reset = false) {
     const f = $("filter").value,
-      s = $("split").value,
       t = $("task").value,
       h = $("history");
     if (reset) {
@@ -290,7 +309,6 @@ export function watch(root, signal, requested, reload) {
     }
     filtered = rows.filter(
       (r) =>
-        (s === "all" || r.split === s) &&
         (t === "all" || r.task === t) &&
         (f === "all" ||
           (f === "demo" && demo(r) && r.pairs) ||
@@ -359,23 +377,23 @@ export function watch(root, signal, requested, reload) {
   }
   function render(data) {
     $("state").className = "";
-    $("state").textContent = data.stage === "collected" ? "Collected" : "Collecting";
 
     const n = data.rows.length,
-      total = jobs.length;
+      total = roomJobs.length;
     completed = n === total;
+    $("state").textContent = completed ? "Collected" : n ? "Collecting" : "Queued";
     $("follow").textContent = completed ? "Play all" : "Follow latest";
     if (
       !completed &&
       data.stage === "collecting" &&
-      data.now - (data.rows[0]?.when || data.started) > 180
+      data.now - (data.lastUpdate || data.started) > 180
     ) {
       $("state").className = "bad";
       $("state").textContent = "No progress for 3 min";
     }
     const elapsed = data.now - data.started;
     const eta =
-      n >= 15 && n < total && data.stage === "collecting"
+      jobs.length === total && n >= 15 && n < total && data.stage === "collecting"
         ? "Collection ETA ~" + duration((elapsed * (total - n)) / n) + " · "
         : "";
     $("timing").textContent = eta + "Updated " + new Date().toLocaleTimeString();
@@ -404,6 +422,7 @@ export function watch(root, signal, requested, reload) {
     $("bar").style.width = (100 * n) / total + "%";
     $("attempts").textContent = num(n) + " of " + num(total) + " attempts";
     $("pairs").textContent = num(accepted.reduce((a, r) => a + r.pairs, 0));
+    preview(current || accepted[0]);
     const manipulations = accepted.filter(demo).length;
     const holds = accepted.length - manipulations;
     $("episodes").textContent =
@@ -419,35 +438,20 @@ export function watch(root, signal, requested, reload) {
       " of " +
       controls.length +
       " controls rejected";
-    $("splits").replaceChildren();
-    for (const split of ["train", "validation", "test"]) {
-      const belongs = (r) => r.split === split && demo(r);
-      const ok = accepted.filter(belongs).length,
-        all = jobs.filter(belongs).length;
-      if (split === "train")
-        $("train").replaceChildren(
-          document.createTextNode(num(ok)),
-          el("span", " / " + num(all) + " planned"),
-        );
-      const part = el("div", ""),
-        line = el("div", "", "flex"),
-        track = el("div", "", "track"),
-        bar = el("i", "");
-      bar.style.width = all ? (100 * ok) / all + "%" : "0%";
-      track.append(bar);
-      line.append(el("b", label(split)), el("small", num(ok) + " / " + num(all) + " accepted"));
-      part.append(line, track);
-      $("splits").append(part);
-    }
+    $("manipulations").replaceChildren(
+      document.createTextNode(num(manipulations)),
+      el("span", " / " + num(roomJobs.filter(demo).length) + " planned"),
+    );
+    $("split").textContent = label(roomJobs[0].split) + " split";
     $("foot").textContent =
       errors +
       " pipeline errors · " +
       new Set(rows.map((r) => r.seed)).size +
       " of " +
-      new Set(jobs.map((r) => r.seed)).size +
-      " seeds observed · Holds and negative controls are excluded from split counts.";
+      new Set(roomJobs.map((r) => r.seed)).size +
+      " seeds observed · Manipulations exclude holds and negative controls.";
     historyList();
-    if (!current && latest) show(latest);
+    if (visible && !current && latest) show(latest);
   }
 
   let endpoint, poll;
@@ -455,7 +459,15 @@ export function watch(root, signal, requested, reload) {
   batch.onchange = () => {
     location.hash = "monitor/" + batch.value;
   };
+  // Keep the progress summary live without streaming video behind the scene editor.
+  const visibility = new IntersectionObserver(([entry]) => {
+    if (signal.aborted) return;
+    visible = entry.isIntersecting;
+    if (visible && !current && latest) show(latest);
+  });
+  visibility.observe($("player"));
   signal.addEventListener("abort", () => {
+    visibility.disconnect();
     generation++;
     cache.clear();
     clearInterval(timer);
@@ -469,7 +481,7 @@ export function watch(root, signal, requested, reload) {
   async function refresh() {
     let delay = 4000;
     try {
-      const batches = await load("/api/batches");
+      const batches = (await load("/api/batches")).filter((b) => b.rooms.includes(room));
       if (signal.aborted) return;
       const selected = batches.find((b) => b.id === requested) || batches[0];
       // Follow newly started batches until the user picks a batch or pauses replay.
@@ -485,6 +497,7 @@ export function watch(root, signal, requested, reload) {
         $("empty").hidden = false;
         $("state").className = "";
         $("state").textContent = "Waiting for a batch";
+        progress("No batches yet");
         return;
       }
       const id = endpoint ? batch.value : selected.id;
@@ -500,17 +513,24 @@ export function watch(root, signal, requested, reload) {
       if (!jobs) {
         jobs = await load(endpoint + "/jobs");
         if (signal.aborted) return;
-        for (const task of new Set(jobs.map((r) => r.task)))
+        roomJobs = jobs.filter((job) => job.room === room);
+        for (const task of new Set(roomJobs.map((r) => r.task)))
           $("task").add(new Option(label(task), task));
       }
       const data = await load(endpoint + "/status");
       if (signal.aborted) return;
       $("report").hidden = false;
-      render(data);
+      // Job numbers refer to the whole plan, including the other rooms.
+      render({
+        ...data,
+        lastUpdate: data.rows[0]?.when,
+        rows: data.rows.filter((r) => jobs[r.i].room === room),
+      });
       if (completed) delay = 10000;
     } catch {
       if (signal.aborted) return;
       $("state").textContent = "Disconnected · retrying";
+      if (!jobs) progress("Reconnecting…");
       $("state").className = "bad";
     } finally {
       if (!signal.aborted) poll = setTimeout(refresh, delay);
@@ -529,7 +549,7 @@ export function watch(root, signal, requested, reload) {
     play(!playing);
   };
   $("speed").onchange = () => play(playing);
-  for (const id of ["split", "filter", "task"])
+  for (const id of ["filter", "task"])
     $(id).onchange = () => {
       $("selection").hidden = true;
       historyList(true);

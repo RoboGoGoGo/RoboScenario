@@ -15,9 +15,10 @@
   main {
     max-width: 1460px;
     margin: auto;
-    padding: 0 3.5vw;
+    padding: 0 clamp(10px, 1.6vw, 26px);
   }
   #batch {
+    min-width: 0;
     max-width: 100%;
     text-overflow: ellipsis;
   }
@@ -30,6 +31,7 @@
   #empty {
     padding: 24px;
     line-height: 2;
+    overflow-wrap:anywhere;
   }
   .flex,
   nav,
@@ -457,18 +459,6 @@
     margin: 18px 0 30px;
     padding: 18px 21px;
   }
-  .splits {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 30px;
-    margin: 12px 0 16px;
-  }
-  .splits .flex {
-    justify-content: space-between;
-  }
-  .splits i {
-    background: var(--green);
-  }
   #selection {
     overflow-wrap: anywhere;
     padding: 12px 17px;
@@ -562,10 +552,6 @@
     .controls {
       gap: 6px;
     }
-    .splits {
-      grid-template-columns: 1fr;
-      gap: 12px;
-    }
     #grid span,
     figcaption {
       top: 4px;
@@ -582,7 +568,7 @@
 <main>
   <div class="flex title">
     <div>
-      <h1>Batch monitor</h1>
+      <h1><span id="room"></span> · Batch cameras</h1>
       <p id="timing" class="sub"></p>
     </div>
     <div class="tools">
@@ -591,9 +577,10 @@
     </div>
   </div>
   <div id="empty" class="card" hidden>
-    <h2>No kitchen batches yet</h2>
-    Start a collection with <code>make vla VLA_TASK=kitchen</code> in RoboScenario. New batches under
-    <code>runs/</code> appear here automatically.
+    <h2>No batches for this scene yet</h2>
+    To include all three kitchens, run this in RoboScenario with a fresh batch directory.
+    <p><code>make vla VLA_TASK=kitchen BATCH=runs/kitchen-layouts ARGS="--train 1 --validation 1 --test 1"</code></p>
+    New batches appear automatically.
   </div>
   <div id="report" hidden>
     <div class="layout">
@@ -673,18 +660,18 @@
       </section>
       <div class="metrics card">
         <div class="metric">
-          <div>Batch progress</div>
+          <div>Scene progress</div>
           <b id="progress">—</b>
           <div class="track"><i id="bar" style="width: 0"></i></div>
           <small id="attempts"></small>
         </div>
         <div class="metric">
-          <div>Training demos</div>
-          <b id="train">—</b><small id="eligible">Manipulations only</small>
+          <div>Manipulations</div>
+          <b id="manipulations">—</b><small id="split">Accepted demos</small>
         </div>
         <div class="metric">
           <div>Observation–action pairs</div>
-          <b id="pairs">—</b><small id="episodes">All splits</small>
+          <b id="pairs">—</b><small id="episodes">This scene</small>
         </div>
         <div class="metric">
           <div>Failed demos</div>
@@ -703,11 +690,6 @@
             <option value="failed">Failures</option>
             <option value="control">Controls</option>
             <option value="hold">Holds</option></select
-          ><select id="split" aria-label="Split">
-            <option value="all">All splits</option>
-            <option value="train">Train</option>
-            <option value="validation">Validation</option>
-            <option value="test">Test</option></select
           ><select id="task" aria-label="Task">
             <option value="all">All tasks</option>
           </select>
@@ -717,8 +699,6 @@
       </aside>
     </div>
     <section class="bottom card">
-      <h2>Manipulations by split</h2>
-      <div class="splits" id="splits"></div>
       <div class="sub" id="foot"></div>
     </section>
   </div>

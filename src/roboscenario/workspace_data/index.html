@@ -19,9 +19,11 @@
         <path fill="#fff" d="M18 7 22.4 9.4 18 11.9 13.6 9.4Z"/>
       </svg>RoboScenario
     </a>
-    <span class="separator"></span><a class="vla-link" id="workspace-tab" href="#" aria-current="page">Workspace</a>
-    <a class="vla-link" id="monitor-tab" href="#monitor">Monitor</a>
-    <button class="vla-link" id="archives">Archives</button>
+    <span class="separator"></span>
+    <button id="scene-name" title="Return to scene controls"></button>
+    <button id="batch-jump" aria-controls="batch-panel" hidden>
+      <span id="batch-label">Cameras</span><span id="batch-summary"></span><span data-icon="chevron"></span>
+    </button>
     <div class="tools">
       <span class="local" id="status"><i></i>Local</span>
       <button class="history-toggle" id="history" aria-label="Trial history" aria-haspopup="dialog">
@@ -30,7 +32,6 @@
     </div>
   </header>
 
-  <div id="batch-panel" hidden></div>
   <main id="workspace-panel">
     <div id="curtain" hidden></div>
     <aside class="library" id="library" aria-label="Scene library">
@@ -45,6 +46,8 @@
       <nav id="scenes" aria-label="Available scenes"></nav>
     </aside>
 
+    <div id="scene-page">
+    <div id="scene-controls">
     <section class="center" aria-labelledby="scene-title">
       <div class="stage" id="stage">
         <div class="stage-heading">
@@ -95,6 +98,11 @@
         <output id="frame">No trial yet</output>
         <button id="speed" aria-label="Playback speed" title="Change playback speed" disabled>1×</button>
       </div>
+      <button id="recording-preview" aria-controls="batch-panel" hidden>
+        <span id="camera-strip" aria-hidden="true"></span>
+        <span class="preview-caption"><strong id="preview-title"></strong><small id="preview-info"></small></span>
+        <span data-icon="play"></span>
+      </button>
     </section>
 
     <aside class="inspector" aria-label="Scene inspector">
@@ -139,20 +147,22 @@
         <div id="objects"></div>
       </div>
     </aside>
+    </div>
+    <section id="batch-panel" aria-label="Scene cameras and batch activity" hidden></section>
+    </div>
   </main>
 
   <dialog id="trials" aria-labelledby="history-title">
     <div class="dialog-title"><h2 id="history-title">Trial history</h2>
       <button class="icon" id="close-history" data-icon="x" aria-label="Close history"></button></div>
     <p>Saved on this machine. Select a trial to reopen its scene, motion and observations.</p>
+    <select id="history-scope" aria-label="Recording source">
+      <option value="scene">Current scene</option>
+      <option value="all">All scenes</option>
+      <option value="sensors">Standalone sensor recordings</option>
+    </select>
     <input id="history-search" type="search" placeholder="Filter by scene, robot or task" aria-label="Filter trial history">
     <div id="entries"></div>
-  </dialog>
-  <dialog id="archive">
-    <div class="dialog-title"><h2>Sensor recordings</h2>
-      <a class="vla-link" href="/sensors" target="_blank" rel="noopener">Open in new tab</a>
-      <button id="close-archive" aria-label="Close archives" data-icon="x"></button></div>
-    <iframe title="Saved sensor recordings"></iframe>
   </dialog>
   <noscript>Enable JavaScript to inspect scenes and run trials.</noscript>
 </body>
