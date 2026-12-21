@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kitchen demonstrations · RoboScenario</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --ink: #17212a;
+      --gray: #576774;
+      --line: #dce1e5;
+      --blue: #234ee5;
+      --green: #087a55;
+    }
+    body {
+      margin: 0;
+      background: #f5f6f8;
+      color: var(--ink);
+      font:
+        14px/1.45 system-ui,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header > div {
+      max-width: 1460px;
+      margin: auto;
+      padding: 0 3.5vw;
+    }
+    header {
+      background: white;
+      border-bottom: 1px solid var(--line);
+    }
+    header > div,
+    .flex,
+    nav,
+    .row,
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header > div {
+      height: 61px;
+      font-size: 17px;
+      letter-spacing: -0.5px;
+    }
+    header svg {
+      width: 31px;
+      height: 31px;
+    }
+    header span {
+      font-size: 13px;
+      color: var(--gray);
+      letter-spacing: 0;
+    }
+    header #run {
+      border-left: 1px solid var(--line);
+      padding-left: 16px;
+    }
+    #state {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      font-size: 13px;
+      color: var(--green);
+      letter-spacing: 0;
+    }
+    #state:before,
+    .dot {
+      content: "";
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(23px, 2vw, 30px);
+      letter-spacing: -1px;
+      line-height: 1.2;
+    }
+    h2 {
+      font-size: 16px;
+      letter-spacing: -0.3px;
+    }
+    small,
+    .sub {
+      font-size: 12px;
+      color: var(--gray);
+    }
+    .title {
+      margin: 24px 0 18px;
+      justify-content: space-between;
+    }
+    .title p {
+      color: var(--gray);
+      margin-top: 5px;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: white;
+      overflow: hidden;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 1fr 1fr;
+      margin-bottom: 18px;
+    }
+    .metric {
+      padding: 17px 22px;
+    }
+    .metric + .metric {
+      border-left: 1px solid var(--line);
+    }
+    .metric > div {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--gray);
+    }
+    .metric b {
+      font-size: 26px;
+      letter-spacing: -0.9px;
+      font-weight: 650;
+    }
+    .metric b span {
+      color: var(--gray);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+    .metric small {
+      display: block;
+    }
+    .track {
+      margin: 7px 0 4px;
+      height: 6px;
+      border-radius: 6px;
+      background: #e9edf2;
+      overflow: hidden;
+    }
+    .track i {
+      display: block;
+      height: 100%;
+      background: var(--blue);
+      transition: width 0.4s;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 2.45fr) minmax(310px, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+    .viewer {
+      padding: 19px 20px;
+    }
+    nav {
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    button,
+    select {
+      border-radius: 7px;
+      padding: 7px 11px;
+      background: white;
+      color: var(--ink);
+      border: 1px solid #ccd4dc;
+      cursor: pointer;
+      font: 500 13px system-ui;
+    }
+    button:hover,
+    select:hover {
+      background: #f0f4fc;
+      border-color: #acbbe2;
+    }
+    button:disabled {
+      cursor: default;
+      opacity: 0.55;
+    }
+    button[aria-pressed="true"] {
+      color: var(--blue);
+      background: #eef3ff;
+      border-color: #cad6ff;
+    }
+    #instruction {
+      font-size: clamp(17px, 1.4vw, 22px);
+      letter-spacing: -0.45px;
+      font-weight: 600;
+      margin: 0 0 4px;
+    }
+    #details {
+      color: var(--gray);
+      font-size: 13px;
+      margin-bottom: 15px;
+    }
+    .cams {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    figure {
+      margin: 0;
+      position: relative;
+      background: #1c2532;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+    }
+    figcaption {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: #101824da;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 5px;
+      letter-spacing: 0.2px;
+      font-size: 12px;
+    }
+    .controls {
+      margin: 14px 0;
+    }
+    .controls button {
+      width: 38px;
+      height: 34px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+    }
+    input {
+      min-width: 40px;
+      flex: 1;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+    #clock {
+      font:
+        12px ui-monospace,
+        monospace;
+    }
+    #events {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      min-height: 41px;
+    }
+    #events button {
+      font-size: 12px;
+      padding: 4px 8px;
+    }
+    aside {
+      display: flex;
+      flex-direction: column;
+    }
+    aside nav {
+      padding: 18px 17px 0;
+    }
+    .filters {
+      padding: 0 12px 14px;
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .filters select {
+      flex: 1;
+      min-width: 86px;
+      width: 100%;
+      padding: 7px 3px;
+      font-size: 12px;
+    }
+    #history {
+      height: 0;
+      flex: 1;
+      overflow: auto;
+      border-top: 1px solid var(--line);
+      scrollbar-width: thin;
+    }
+    .row {
+      width: 100%;
+      border: 0;
+      border-bottom: 1px solid #edf0f2;
+      border-radius: 0;
+      justify-content: space-between;
+      text-align: left;
+      min-height: 60px;
+      padding: 11px 17px;
+      gap: 9px;
+    }
+    .row.active {
+      background: #eef3ff;
+      box-shadow: inset 3px 0 var(--blue);
+    }
+    .row small {
+      display: block;
+      margin-top: 3px;
+      font-weight: 400;
+    }
+    .row strong {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .row > span:last-child {
+      font-size: 12px;
+      margin-left: auto;
+      white-space: nowrap;
+      color: var(--gray);
+    }
+    .dot {
+      color: var(--green);
+      flex: none;
+    }
+    .bad,
+    .bad small,
+    #state.bad {
+      color: #b6331d;
+    }
+    .muted {
+      color: #94a0ad;
+    }
+    #notice {
+      font-size: 13px;
+      color: #aa321d;
+    }
+    .bottom {
+      margin: 18px 0 30px;
+      padding: 18px 21px;
+    }
+    .splits {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 30px;
+      margin: 12px 0 16px;
+    }
+    .splits .flex {
+      justify-content: space-between;
+    }
+    .splits i {
+      background: var(--green);
+    }
+    #selection {
+      overflow-wrap: anywhere;
+      padding: 12px 17px;
+      background: #fff6e2;
+      font-size: 13px;
+    }
+    #timing {
+      text-align: right;
+    }
+    @media (max-width: 920px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      #history {
+        flex: none;
+        height: 320px;
+      }
+      .metric {
+        padding: 14px;
+      }
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+      }
+      .metric:nth-child(3) {
+        border-left: 0;
+      }
+      .metric:nth-child(n + 3) {
+        border-top: 1px solid var(--line);
+      }
+    }
+    @media (max-width: 580px) {
+      header #run {
+        display: none;
+      }
+      .title {
+        display: block;
+        margin: 18px 0 12px;
+      }
+      #timing {
+        text-align: left;
+        margin-top: 8px;
+      }
+      .metric b {
+        font-size: 22px;
+      }
+      .viewer,
+      .bottom {
+        padding: 12px;
+      }
+      .controls {
+        gap: 6px;
+      }
+      .splits {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      figcaption {
+        top: 4px;
+        left: 4px;
+        font-size: 10px;
+        padding: 2px 4px;
+      }
+      .controls select {
+        padding: 6px;
+      }
+      header > div {
+        gap: 7px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#234ee5" />
+        <g fill="none" stroke="white" stroke-linejoin="round" stroke-width="2.4">
+          <path d="M6 25h13M12 25v-5l-4-8 10-5 5 8M19 16l4-2 4 2-1 4M19 15v5" />
+          <circle cx="8" cy="12" r="2.3" fill="#234ee5" />
+        </g>
+      </svg>
+      <b>RoboScenario</b><span id="run"></span><b id="state" role="status">Connecting</b>
+    </div>
+  </header>
+  <main>
+    <div class="flex title">
+      <div>
+        <h1>Kitchen demonstrations</h1>
+        <p>Six-axis arm &nbsp;·&nbsp; Parallel gripper &nbsp;·&nbsp; 10 Hz cameras</p>
+      </div>
+      <div class="sub" id="timing"></div>
+    </div>
+    <div class="metrics card">
+      <div class="metric">
+        <div>Batch progress</div>
+        <b id="progress">—</b>
+        <div class="track"><i id="bar" style="width: 0"></i></div>
+        <small id="attempts"></small>
+      </div>
+      <div class="metric">
+        <div>Training manipulations</div>
+        <b id="train">—</b><small id="eligible">Successful attempts</small>
+      </div>
+      <div class="metric">
+        <div>Observation–action pairs</div>
+        <b id="pairs">—</b><small id="episodes">All splits</small>
+      </div>
+      <div class="metric">
+        <div>Failed demonstrations</div>
+        <b id="failures">—</b><small id="controls"></small>
+      </div>
+    </div>
+    <div class="layout">
+      <section class="viewer card">
+        <nav>
+          <h2>Camera replay</h2>
+          <button id="follow" aria-pressed="true">Follow latest</button>
+        </nav>
+        <div id="instruction">Waiting for the first recording…</div>
+        <div id="details"></div>
+        <div class="cams">
+          <figure>
+            <canvas id="front" width="224" height="160"></canvas>
+            <figcaption>Front</figcaption>
+          </figure>
+          <figure>
+            <canvas id="wrist" width="224" height="160"></canvas>
+            <figcaption>Wrist</figcaption>
+          </figure>
+        </div>
+        <div class="controls">
+          <button id="play" aria-label="Pause" disabled></button
+          ><input id="seek" type="range" aria-label="Frame" min="0" max="0" value="0" disabled /><span
+            id="clock"
+            >0.0 / 0.0 s</span
+          ><select id="speed" aria-label="Playback speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+        </div>
+        <div id="events"></div>
+        <div id="notice" role="alert"></div>
+      </section>
+      <aside class="card">
+        <nav>
+          <h2>Activity</h2>
+          <small id="matches"></small>
+        </nav>
+        <div class="filters">
+          <select id="filter" aria-label="Outcome">
+            <option value="all">All results</option>
+            <option value="demo">Demos</option>
+            <option value="failed">Failures</option>
+            <option value="control">Controls</option>
+            <option value="hold">Holds</option></select
+          ><select id="split" aria-label="Split">
+            <option value="all">All splits</option>
+            <option value="train">Train</option>
+            <option value="validation">Validation</option>
+            <option value="test">Test</option></select
+          ><select id="task" aria-label="Task">
+            <option value="all">All tasks</option>
+          </select>
+        </div>
+        <div id="selection" hidden></div>
+        <div id="history"></div>
+      </aside>
+    </div>
+    <section class="bottom card">
+      <h2>Manipulations by split</h2>
+      <div class="splits" id="splits"></div>
+      <div class="sub" id="foot"></div>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      num = (v) => v.toLocaleString("en-US");
+    const label = (s) => s[0].toUpperCase() + s.slice(1).replaceAll("_", " ");
+    const demo = (r) => r.controller === "teacher" && r.task !== "hold";
+    const failed = (r) => r.error || (r.controller === "teacher" ? !r.passed : r.passed);
+    const stages = {
+      collecting: "Collecting",
+      collected: "Collected",
+      numpy: "Verifying NumPy",
+      complete: "Exports verified",
+      failed: "Pipeline stopped",
+    };
+    let completed = false,
+      jobs,
+      rows = [],
+      current,
+      latest,
+      image,
+      frame = 0,
+      playing = true,
+      follow = true,
+      request = 0,
+      timer,
+      shown = 60,
+      filtered = [];
+    function el(tag, text, cls) {
+      const n = document.createElement(tag);
+      n.textContent = text;
+      if (cls) n.className = cls;
+      return n;
+    }
+    function setFollow(v) {
+      follow = v;
+      $("follow").setAttribute("aria-pressed", String(v));
+    }
+    function draw(i) {
+      if (!image) return;
+      frame = i;
+      for (const [k, id] of ["front", "wrist"].entries()) {
+        $(id)
+          .getContext("2d")
+          .drawImage(image, (i % 6) * 448 + k * 224, Math.floor(i / 6) * 160, 224, 160, 0, 0, 224, 160);
+      }
+      $("seek").value = i;
+      $("clock").textContent = (i / 10).toFixed(1) + " / " + (current.pairs / 10).toFixed(1) + " s";
+    }
+    function play(v) {
+      clearInterval(timer);
+      playing = v;
+      $("play").setAttribute("aria-label", v ? "Pause" : "Play");
+      $("play").innerHTML =
+        '<svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor"><path d="' +
+        (v ? "M4 3h4v14H4zM12 3h4v14h-4z" : "M5 2l13 8-13 8z") +
+        '"/></svg>';
+      if (!v) return;
+      timer = setInterval(
+        () => {
+          if (document.hidden || !current) return;
+          if (frame === current.pairs && follow && latest) {
+            const playlist = filtered.filter((r) => r.pairs);
+            const next = completed
+              ? playlist[(playlist.findIndex((r) => r.i === current.i) + 1) % playlist.length]
+              : latest;
+            if (next.i !== current.i) {
+              show(next);
+              return;
+            }
+          }
+          draw((frame + 1) % (current.pairs + 1));
+        },
+        100 / Number($("speed").value),
+      );
+    }
+    function seek(i) {
+      setFollow(false);
+      play(false);
+      draw(i);
+    }
+    function show(r) {
+      if (!r) return;
+      const id = ++request;
+      clearInterval(timer);
+      $("play").disabled = $("seek").disabled = true;
+      $("notice").textContent = "Loading camera frames…";
+      const next = new Image();
+      next.onload = () => {
+        if (id !== request) return;
+        image = next;
+        current = r;
+        $("notice").textContent = "";
+        $("instruction").textContent = r.text;
+        $("details").textContent =
+          label(r.task) +
+          "  ·  Seed " +
+          r.seed +
+          "  ·  " +
+          label(r.split) +
+          "  ·  " +
+          (r.pairs + 1) +
+          " frames" +
+          (r.reserved ? "  ·  Held-out instruction" : "");
+        $("seek").max = r.pairs;
+        $("seek").disabled = $("play").disabled = false;
+        $("events").replaceChildren(el("small", "Events"));
+        for (const [name, tick] of Object.entries(r.events).sort((a, b) => a[1] - b[1])) {
+          const b = el("button", label(name) + "  " + (tick / 250).toFixed(2) + " s");
+          b.onclick = () => seek(Math.min(r.pairs, Math.round(tick / 25)));
+          $("events").append(b);
+        }
+        if (!Object.keys(r.events).length) $("events").append(el("small", "No marked events"));
+        draw(0);
+        play(true);
+        highlight();
+      };
+      next.onerror = () => {
+        if (id === request) {
+          $("notice").textContent = "Preview unavailable. Select another attempt or retry.";
+          play(false);
+        }
+      };
+      next.src = "/preview/" + r.i + ".jpg";
+    }
+    function highlight() {
+      for (const n of document.querySelectorAll(".row"))
+        n.classList.toggle("active", Number(n.dataset.id) === current?.i);
+    }
+    function historyList(reset = false) {
+      const f = $("filter").value,
+        s = $("split").value,
+        t = $("task").value,
+        h = $("history");
+      if (reset) {
+        shown = 60;
+        h.scrollTop = 0;
+      }
+      filtered = rows.filter(
+        (r) =>
+          (s === "all" || r.split === s) &&
+          (t === "all" || r.task === t) &&
+          (f === "all" ||
+            (f === "demo" && demo(r) && r.pairs) ||
+            (f === "control" && r.controller !== "teacher") ||
+            (f === "failed" && failed(r)) ||
+            (f === "hold" && r.task === "hold")),
+      );
+      latest = filtered.find((r) => r.pairs);
+      $("matches").textContent = num(filtered.length) + " results";
+      const frag = document.createDocumentFragment();
+      for (const r of filtered.slice(0, shown)) {
+        const control = r.controller !== "teacher";
+        const b = el("button", "", "row"),
+          txt = el("span", "");
+        b.dataset.id = r.i;
+        const task = label(r.task) + (r.text?.includes(r.item + " carton") ? " · " + label(r.item) : "");
+        txt.append(
+          el("strong", task),
+          el("small", r.seed + " · " + label(r.split) + (control ? " · " + label(r.controller) : "")),
+        );
+        const reason = r.error
+          ? "Error"
+          : control
+            ? r.passed
+              ? "Unexpected pass"
+              : "Rejected"
+            : r.passed
+              ? (r.pairs / 10).toFixed(1) + " s"
+              : "Failed";
+        b.append(el("i", "", "dot " + (failed(r) ? "bad" : control ? "muted" : "")), txt, el("span", reason));
+        b.onclick = () => {
+          $("selection").hidden = !!r.pairs;
+          if (r.pairs) {
+            setFollow(false);
+            show(r);
+          } else
+            $("selection").textContent =
+              task +
+              " · " +
+              r.seed +
+              " — " +
+              (r.error || r.reason?.replaceAll("_", " ") || reason) +
+              ". No camera recording.";
+        };
+        frag.append(b);
+      }
+      if (!filtered.length) frag.append(el("p", "No matching attempts yet.", "metric sub"));
+      if (shown < filtered.length) {
+        const b = el("button", "Show more", "row");
+        b.onclick = () => {
+          shown += 60;
+          historyList();
+        };
+        frag.append(b);
+      }
+      h.replaceChildren(frag);
+      highlight();
+    }
+    function duration(seconds) {
+      const m = Math.max(1, Math.round(seconds / 60));
+      return (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
+    }
+    function render(data) {
+      $("state").className = data.stage === "failed" ? "bad" : "";
+      $("state").textContent = stages[data.stage] || data.stage.replace("lerobot-", "LeRobot · ");
+      $("run").textContent = data.name;
+      const n = data.rows.length,
+        total = jobs.length;
+      completed = n === total;
+      $("follow").textContent = completed ? "Play all" : "Follow latest";
+      if (
+        !completed &&
+        data.stage === "collecting" &&
+        data.now - (data.rows[0]?.when || data.started) > 180
+      ) {
+        $("state").className = "bad";
+        $("state").textContent = "No progress for 3 min";
+      }
+      const elapsed = data.now - data.started;
+      const eta =
+        n >= 15 && n < total && data.stage === "collecting"
+          ? "Collection ETA ~" + duration((elapsed * (total - n)) / n) + " · "
+          : "";
+      $("timing").textContent = eta + "Updated " + new Date().toLocaleTimeString();
+      if (n === rows.length && n && data.rows[0].i === rows[0].i && data.rows[0].when === rows[0].when)
+        return;
+      rows = data.rows.map((r) => ({ ...jobs[r.i], ...r }));
+      const accepted = rows.filter((r) => r.pairs),
+        controls = rows.filter((r) => r.controller !== "teacher");
+      const errors = rows.filter((r) => r.error).length;
+      $("progress").textContent = (n === total ? 100 : Math.floor((1000 * n) / total) / 10) + "%";
+      $("bar").style.width = (100 * n) / total + "%";
+      $("attempts").textContent = num(n) + " of " + num(total) + " attempts";
+      $("pairs").textContent = num(accepted.reduce((a, r) => a + r.pairs, 0));
+      $("episodes").textContent =
+        num(accepted.filter(demo).length) +
+        " manipulations · " +
+        accepted.filter((r) => !demo(r)).length +
+        " holds";
+      $("failures").textContent = rows.filter(
+        (r) => !r.error && !r.passed && r.controller === "teacher",
+      ).length;
+      $("controls").textContent =
+        controls.filter((r) => !r.error && !r.passed).length +
+        " of " +
+        controls.length +
+        " controls rejected";
+      $("splits").replaceChildren();
+      for (const split of ["train", "validation", "test"]) {
+        const belongs = (r) => r.split === split && demo(r);
+        const ok = accepted.filter(belongs).length,
+          all = jobs.filter(belongs).length;
+        if (split === "train")
+          $("train").replaceChildren(
+            document.createTextNode(num(ok)),
+            el("span", " / " + num(all) + " planned"),
+          );
+        const part = el("div", ""),
+          line = el("div", "", "flex"),
+          track = el("div", "", "track"),
+          bar = el("i", "");
+        bar.style.width = (100 * ok) / all + "%";
+        track.append(bar);
+        line.append(el("b", label(split)), el("small", num(ok) + " / " + num(all) + " accepted"));
+        part.append(line, track);
+        $("splits").append(part);
+      }
+      $("foot").textContent =
+        errors +
+        " pipeline errors · " +
+        new Set(rows.map((r) => r.seed)).size +
+        " of " +
+        new Set(jobs.map((r) => r.seed)).size +
+        " seeds observed · Holds and negative controls are excluded from split counts.";
+      historyList();
+      if (!current && latest) show(latest);
+    }
+    async function refresh() {
+      try {
+        if (!jobs) {
+          jobs = await (await fetch("/jobs")).json();
+          for (const task of new Set(jobs.map((r) => r.task))) $("task").add(new Option(label(task), task));
+        }
+        const resp = await fetch("/status");
+        if (!resp.ok) throw Error("Unavailable");
+        render(await resp.json());
+      } catch (err) {
+        $("state").textContent = "Disconnected · retrying";
+        $("state").className = "bad";
+        console.error(err);
+      }
+      setTimeout(refresh, completed ? 15000 : 4000);
+    }
+    $("follow").onclick = () => {
+      setFollow(!follow);
+      if (follow) {
+        $("selection").hidden = true;
+        show(latest);
+      }
+    };
+    $("seek").oninput = (e) => seek(Number(e.target.value));
+    $("play").onclick = () => {
+      setFollow(false);
+      play(!playing);
+    };
+    $("speed").onchange = () => play(playing);
+    for (const id of ["split", "filter", "task"])
+      $(id).onchange = () => {
+        $("selection").hidden = true;
+        historyList(true);
+        if (follow && latest) show(latest);
+      };
+    play(false);
+    refresh();
+  </script>
+</html>

@@ -98,6 +98,34 @@ object state, phase events, contacts and evaluation labels outside the
 model. Depth and calibration remain in the full sensor archive. The
 sensor archive also supports the [sensor dataset adapter](robot-sensors.md).
 
+### Watch collection in a browser
+
+Once the batch has written `plan.json`, start the read-only monitor in
+another terminal from the same checkout.
+
+~~~sh
+./roboscenario python scripts/monitor_kitchen.py runs/kitchen-01 --port 8791
+~~~
+
+Open [the local dashboard](http://127.0.0.1:8791/). For a remote machine,
+forward port 8791 to your computer using your editor or SSH. The server
+binds to loopback. Stopping it leaves the collection running.
+
+**Follow latest** plays the newest completed recording after each replay.
+Filter the activity list by task, split or outcome. Choose a recording
+to pin it, then scrub the two synchronized views or select an event to
+jump to its nearest camera frame. After collection, **Play all** cycles
+through the matching recordings. Camera previews use JPEG for display.
+The recorded arrays are unchanged.
+
+Batch progress includes negative controls and holds. Split totals count
+successful manipulations only. Select a failed attempt to see the reason.
+Only completed teacher successes have camera replays. The monitor reads
+completed directories and the final index. An interrupted attempt cannot
+count toward the total. If a separate script drives exports, pass
+`--stage PATH` to display its stage file, for example `collecting`,
+`numpy`, `lerobot-train`, `complete` or `failed`.
+
 ### Optional LeRobot export
 
 Run the converter from an environment with LeRobot 0.7.0 installed.
