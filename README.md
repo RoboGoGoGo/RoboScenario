@@ -908,12 +908,13 @@ condition and proposes mass variations after the drop outside.
 
 ## Recover earlier experiments
 
-The [archived checkout](https://github.com/RoboGoGoGo/RoboScenario/tree/1df2c4c9cc49bb542f69e0b0442953cc75b3a0e3)
-preserves the earlier room servers, conversion tools and experiment
-instructions. Open it separately to reproduce an old experiment.
+The [December 2026 documentation](https://github.com/RoboGoGoGo/RoboScenario/tree/1df2c4c9cc49bb542f69e0b0442953cc75b3a0e3/docs)
+preserves the earlier task composer, household room servers, conversion
+tools and experiments. To reproduce one, use its matching implementation
+in a separate checkout.
 
 ```sh
-git worktree add --detach ../RoboScenario-archive archive/2026-12-17/pre-native-cleanup
+git worktree add --detach ../RoboScenario-archive 1df2c4c9cc49bb542f69e0b0442953cc75b3a0e3
 ```
 
 Local recordings, generated stages and installed environments stay in

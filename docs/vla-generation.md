@@ -130,8 +130,8 @@ separately from physical failures. Keep failed attempts for diagnosis.
 2. **Generate tasks from object roles.** Extend the [candidate generator](curriculum.md)
    to bind the same skills to different rooms. Generate the instruction,
    initial state, allowed observations, action budget and success checks
-   together. Reject ambiguous references. Use the archived [task composer](task-composer.md)
-   and [kitchen experiments](kitchen-suites.md) as design references.
+   together. Reject ambiguous references. Use the archived [task composer](https://github.com/RoboGoGoGo/RoboScenario/blob/1df2c4c9cc49bb542f69e0b0442953cc75b3a0e3/docs/task-composer.md)
+   and [kitchen experiments](https://github.com/RoboGoGoGo/RoboScenario/blob/1df2c4c9cc49bb542f69e0b0442953cc75b3a0e3/docs/kitchen-suites.md) as design references.
    Their controllers need fresh qualification in the current simulator.
 3. **Vary one factor at a time.** Separate changes in geometry, object
    identity and dynamics from appearance, lighting and camera placement.
