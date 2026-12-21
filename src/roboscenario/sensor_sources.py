@@ -128,20 +128,20 @@ class Relay:
 
 
 class KitchenArm(Relay):
-    """Replay the countertop with the same Cartesian body and arm observations as Relay."""
+    """Render all native placements, holding scenery outside the contact solver at reset."""
 
     def __init__(self, station, arrays):
-        from .kitchen.station import COLORS, DT
+        from .kitchen.station import DT, ITEM
 
         self.bench = station
-        self.world = station.world
+        self.world = ra.make_world(station.places, dt=DT)
         self.rig = station.arm.rig
         self.base = station.arm.base
         self.places = station.places
-        self.stationary = [p for p in self.places if p != self.base and not p.asset.movable]
-        self.focus = list(COLORS)
+        self.stationary = [p for p in self.places if p != self.base and p.name != ITEM]
+        self.focus = [ITEM]
         self.inverse = {
-            p.name: np.linalg.inv(body_frame(p.asset)[0]) for p in self.places if p.name in COLORS
+            p.name: np.linalg.inv(body_frame(p.asset)[0]) for p in self.places if p.name == ITEM
         }
         self.joints = list(station.model.joint_names)
         self.hz = round(1 / DT)
@@ -161,7 +161,7 @@ def recordings(path, archive, control_hz):
         if control_hz is not None or archive is not None:
             raise ValueError("Scene trials already specify their layout and clock")
         yield recording(doc["spec"])
-    elif fmt == "roboscenario.kitchen/1":
+    elif fmt == "roboscenario.kitchen/2":
         from .kitchen.trials import replay
 
         if control_hz is not None or archive is not None:

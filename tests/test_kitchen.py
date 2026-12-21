@@ -1,4 +1,4 @@
-"""Countertop kinematics, physical outcomes, replay and negative controls."""
+"""Catalog bindings, physical outcomes, replay and negative controls."""
 
 import json
 
@@ -8,76 +8,53 @@ import pytest
 pytest.importorskip("roboassets")
 from roboscenario.__main__ import main
 from roboscenario.kitchen.outcomes import score
-from roboscenario.kitchen.station import COLORS, TASKS, Station, ik
-from roboscenario.kitchen.trials import collect, execute, replay
+from roboscenario.kitchen.station import ITEM, ROOMS, TASKS, Station
+from roboscenario.kitchen.trials import execute, replay
 
 
-def test_commands_share_a_physical_start_and_ik_reaches_both_cartons():
-    a = Station(17, "pack", "green")
-    for task in ("pack", "lift", "hold", "open", "store", "return"):
-        assert a.initial == Station(17, task, "red").initial
-    assert Station(18, "pack").initial != a.initial
-    for name in COLORS:
-        x, y, z = a.start[name]
-        q = ik(x, y, z + 0.028)
-        points = a.arm.points(dict(zip(a.model.joint_names, q, strict=True)))
-        np.testing.assert_allclose(
-            (points["left_contact"] + points["right_contact"]) / 2,
-            [x, y, a.height + z + 0.028],
-            atol=1e-9,
-        )
-    with pytest.raises(ValueError):
-        ik(10, 10, 0)
-    for invalid in (-1, True, 2**32):
-        with pytest.raises(ValueError):
-            Station(invalid, "pack")
-    for bad in (np.full((a.steps, 8), np.nan), np.ones((5, 8)), np.full((a.steps, 8), 1e5)):
-        with pytest.raises(ValueError):
-            execute(a, efforts=bad)
+@pytest.mark.parametrize("room", ROOMS)
+def test_catalog_binding_and_matching_resets(room):
+    import roboassets as ra
+
+    from roboscenario.asset_arm import mount_tree
+
+    a = Station(17, "lift", room)
+    assert a.initial == Station(17, "place", room).initial == Station(17, "hold", room).initial
+    assert Station(18, "lift", room).initial != a.initial
+    original = ra.place_environment(room)
+    assert a.arm.base.asset.name == ra.environment_info(room)["robots"][0]
+    assert a.arm.base.asset.movable and len(a.model.joint_names) == 12
+    assert len(a.contact_parts) == 8
+    assert a.approach == pytest.approx(0.42)
+    with pytest.raises(ValueError, match="fixed"):
+        mount_tree(a.arm.base, a.arm.rig)
+    for p, q in zip(a.places, original, strict=True):
+        assert p.name == q.name and p.asset == q.asset
+        if p.name not in (ITEM, a.arm.base.name):
+            np.testing.assert_array_equal(p.root, q.root)
 
 
-@pytest.mark.parametrize("task", TASKS)
-def test_native_outcome_and_contact_evidence(task):
-    station = Station(0, task)
+def test_lift_and_transfer_require_actual_contact_and_release():
+    station = Station(7, "place")
     trace = execute(station)
     assert score(station, trace)["passed"]
     assert (np.abs(trace["effort"]) <= station.model.effort).all()
-    if task in ("open", "close", "cabinet", "press", "store"):
-        assert not score(station, dict(trace, contact_n=np.zeros_like(trace["contact_n"])))[
-            "passed"
-        ]
-    if "{item}" in TASKS[task]:
-        assert not score(station, dict(trace, jaw_n=np.zeros_like(trace["jaw_n"])))["passed"]
-    if task == "store":
-        no_open = dict(trace, fixture=np.zeros_like(trace["fixture"]))
-        assert not score(station, no_open)["passed"]
-        lost = trace["position"].copy()
-        lost[-10, 0, 0] += 0.10
-        assert score(station, dict(trace, position=lost))["failure"] == "lost_during_closure"
-    if task == "pack":
-        assert not score(Station(0, "pack", "green"), trace)["passed"]
-        assert not score(station, dict(trace, support_n=np.zeros_like(trace["support_n"])))[
-            "passed"
-        ]
-    if task == "return":
-        returned = trace["position"].copy()
-        returned[:, :, 0] = returned[0, :, 0]
-        assert not score(station, dict(trace, position=returned))["passed"]
+    assert not score(station, dict(trace, jaw_n=np.zeros_like(trace["jaw_n"])))["passed"]
+    assert not score(station, dict(trace, support_n=np.zeros_like(trace["support_n"])))["passed"]
+    assert not score(Station(7, "lift"), trace)["passed"]
+    assert not score(Station(7, "hold"), trace)["passed"]
 
 
 def test_controls_and_replay(tmp_path):
-    path = tmp_path / "source"
+    path = tmp_path / "weak"
     assert main(["kitchen", "collect", str(path), "--task", "lift", "--control", "weak"]) == 0
     station, row, trace = replay(path)
-    assert row["outcome"]["failure"] == "no_grasped_lift"
-    with pytest.raises(FileExistsError):
-        collect(path, task="lift", seed=0)
-    assert not score(station, execute(station, stationary=True))["passed"]
-    assert not score(station, execute(station, efforts=trace["effort"]))["passed"]
-    doc = path / "manifest.json"
-    row["initial"]["state"]["arm.q"][0] += 0.1
-    doc.write_text(json.dumps(row))
-    with pytest.raises(ValueError, match="initial"):
+    assert not row["outcome"]["passed"]
+    with pytest.raises(ValueError, match="bounded"):
+        execute(station, efforts=trace["effort"][:, :8])
+    row["layout_sha256"] = "wrong"
+    (path / "manifest.json").write_text(json.dumps(row))
+    with pytest.raises(ValueError, match="metadata"):
         replay(path)
 
 
@@ -88,19 +65,22 @@ def test_batch_groups_controls_and_unseen_combinations(tmp_path):
     spec = plan(610, 2, 1, 1)
     rows = spec["attempts"]
     assert len({name(r) for r in rows}) == len(rows)
-    assert {r["task"] for r in rows if r["reserved"]} == {"stow", "store"}
-    for row in rows:
-        if row["item"] == "green" and row["task"] in ("stow", "store"):
-            assert row["split"] == "test"
-    for key in ("start", "group"):
-        with pytest.raises(ValueError, match="across splits"):
-            _check_groups([{"split": split, key: "same"} for split in ("train", "test")])
+    assert {r["room"] for r in rows if r["reserved"]} == {"corner_kitchen"}
+    assert {r["room"] for r in rows if r["split"] == "train"} == {"home_kitchen"}
+    assert len(plan(7, 1, 0, 0)["attempts"]) == 4
+    with pytest.raises(ValueError, match="same physical start"):
+        _check_groups([dict(rows[0], start=x) for x in ("a", "b")])
+    with pytest.raises(ValueError, match="across splits"):
+        _check_groups([dict(rows[i], start="same") for i in (0, -1)])
     with pytest.raises(ValueError):
         plan(2**32 - 1, 1, 1, 1)
     (tmp_path / "plan.json").write_text(json.dumps(spec))
     with pytest.raises(ValueError, match="changed"):
         run(tmp_path, plan(610, 1, 1, 1), 1)
-    index = dict(errors=0, attempts=[dict(row, outcome={"passed": True}) for row in rows])
+    index = dict(
+        errors=0,
+        attempts=[dict(row, start=str(row["seed"]), outcome={"passed": True}) for row in rows],
+    )
     path = tmp_path / "index.json"
     index["attempts"][0]["outcome"]["passed"] = False
     path.write_text(json.dumps(index))
@@ -122,14 +102,16 @@ def test_learner_chunk_alignment_and_tamper_detection(tmp_path):
     sensors = tmp_path / "sensors"
     raw.mkdir()
     (sensors / "observations").mkdir(parents=True)
-    action = np.arange(200).reshape(25, 8)
-    q = np.zeros((26, 8))
+    action = np.arange(300).reshape(25, 12)
+    q = np.zeros((26, 12))
     np.savez(raw / "trace.npz", effort=action, q=q, v=q, time_s=np.arange(26) / 250)
     row = dict(
         seed=5,
-        task="pack",
+        task="lift",
         controller="teacher",
-        item="red",
+        item=ITEM,
+        room=ROOMS[0],
+        robot="mobile_panda",
         outcome={"passed": True},
         group="example",
         pairs=1,
@@ -139,8 +121,8 @@ def test_learner_chunk_alignment_and_tamper_detection(tmp_path):
         row,
         format=FORMAT,
         steps=25,
-        joints=list(range(8)),
-        instruction=TASKS["pack"].format(item="red"),
+        joints=list(range(12)),
+        instruction=TASKS["lift"],
     )
     (raw / "manifest.json").write_text(json.dumps(doc))
     frames = []
@@ -153,7 +135,14 @@ def test_learner_chunk_alignment_and_tamper_detection(tmp_path):
         frames.append(
             dict(tick=tick, time_s=tick / 250, observation_sha256=sha256(file), file=file.name)
         )
-    trial = dict(doc, frames=frames, start_group="example", control_hz=250, action="joint_effort")
+    trial = dict(
+        doc,
+        frames_without_coverage={ITEM: 0},
+        frames=frames,
+        start_group="example",
+        control_hz=250,
+        action="joint_effort",
+    )
     meta = dict(trials=[trial], source_sha256=sha256(raw / "manifest.json"))
     (sensors / "manifest.json").write_text(json.dumps(meta))
     data = episode(tmp_path, row)

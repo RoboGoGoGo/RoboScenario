@@ -27,7 +27,7 @@ def frames(root, episodes):
                 i,
                 dict(
                     task=data["instruction"].item(),
-                    action=data["action"][i].reshape(200).astype(np.float32),
+                    action=data["action"][i].reshape(-1).astype(np.float32),
                     **{
                         "observation.state": np.concatenate((data["q"][i], data["v"][i])).astype(
                             np.float32
@@ -43,7 +43,7 @@ def convert(root, output, split):
 
     root = root.resolve()
     doc = json.loads((root / "manifest.json").read_bytes())
-    if doc["format"] != "roboscenario.kitchen-pairs/1" or output.exists():
+    if doc["format"] != "roboscenario.kitchen-pairs/2" or output.exists():
         raise ValueError("Choose kitchen pairs and a fresh destination")
     episodes = [e for e in doc["episodes"] if e["split"] == split]
     if not episodes or any(
@@ -54,11 +54,13 @@ def convert(root, output, split):
     features = {
         "action": dict(
             dtype="float32",
-            shape=(200,),
+            shape=(25 * len(joints),),
             names=[f"effort_{i}_{j}" for i in range(25) for j in joints],
         ),
         "observation.state": dict(
-            dtype="float32", shape=(16,), names=[f"{k}_{j}" for k in ("q", "v") for j in joints]
+            dtype="float32",
+            shape=(2 * len(joints),),
+            names=[f"{k}_{j}" for k in ("q", "v") for j in joints],
         ),
     }
     for view in VIEWS:
@@ -99,7 +101,7 @@ def convert(root, output, split):
         source_manifest_sha256=hashlib.sha256((root / "manifest.json").read_bytes()).hexdigest(),
         control_hz=250,
         effort_units=doc["effort_units"],
-        chunk_shape=[25, 8],
+        chunk_shape=[25, len(joints)],
     )
     (output / "kitchen.json").write_text(json.dumps(receipt, indent=2) + "\n")
     return receipt

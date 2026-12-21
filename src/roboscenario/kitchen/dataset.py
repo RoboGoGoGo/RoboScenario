@@ -8,7 +8,7 @@ import numpy as np
 
 from ..room_rgbd_capture import local_file, sha256
 from .batch import _check_groups, _read, name, plan
-from .station import TASKS
+from .station import ITEM, TASKS
 from .trials import FORMAT
 
 CHANNELS = ("front_rgb", "wrist_rgb", "q", "v")
@@ -23,19 +23,24 @@ def episode(folder, row):
     info = _read(header)
     capture = _read(local_file(sensors, "manifest.json"))
     (trial,) = capture["trials"]
-    text = TASKS[row["task"]].format(item=row["item"])
+    text = TASKS[row["task"]]
     if (
         row["controller"] != "teacher"
         or not row["outcome"]["passed"]
         or info["format"] != FORMAT
         or info["sha256"] != row["sha256"]
         or sha256(trace) != row["sha256"]
-        or any(info[key] != row[key] for key in ("seed", "task", "item", "controller", "outcome"))
+        or any(
+            info[key] != row[key]
+            for key in ("seed", "room", "task", "item", "controller", "outcome")
+        )
         or capture["source_sha256"] != sha256(header)
         or trial["start_group"] != row["group"]
         or info["instruction"] != text
         or trial["instruction"] != text
         or trial["outcome"] != row["outcome"]
+        or trial["robot"] != info["robot"]
+        or trial["frames_without_coverage"].get(ITEM) != 0
         or trial["control_hz"] != 250
         or trial["joints"] != info["joints"]
         or trial["action"] != "joint_effort"
@@ -48,6 +53,14 @@ def episode(folder, row):
         action = raw["effort"]
         q, v = raw["q"], raw["v"]
         times = raw["time_s"][::25]
+    width = len(info["joints"])
+    if (
+        action.shape != (info["steps"], width)
+        or q.shape != (info["steps"] + 1, width)
+        or v.shape != q.shape
+        or not np.array_equal(times, np.arange(len(times)) * 25 * 0.004)
+    ):
+        raise ValueError("Wrong joint width, length or clock")
     for i, frame in enumerate(trial["frames"]):
         tick = i * 25
         path = local_file(sensors, "observations/" + frame["file"])
@@ -64,12 +77,15 @@ def episode(folder, row):
                 or not np.array_equal(obs["v"], v[tick])
             ):
                 raise ValueError("Observation and raw trajectory disagree")
+            for key in ("front_rgb", "wrist_rgb"):
+                if obs[key].dtype != np.uint8 or obs[key].shape != (160, 224, 3):
+                    raise ValueError("Unexpected kitchen RGB image")
             for key in CHANNELS:
                 arrays[key].append(obs[key])
     return dict(
         instruction=np.array(text),
         time_s=times,
-        action=action.reshape(-1, 25, 8),
+        action=action.reshape(-1, 25, width),
         **{k: np.stack(v) for k, v in arrays.items()},
     )
 
@@ -82,10 +98,11 @@ def eligible(root):
     rows = report["attempts"]
     if report["errors"] or len(rows) != len(spec["attempts"]):
         raise ValueError("Incomplete kitchen batch")
-    _check_groups(rows)
     for row, expected in zip(rows, spec["attempts"], strict=True):
         if "error" in row or any(row[key] != v for key, v in expected.items()):
             raise ValueError("Kitchen index disagrees with split plan")
+    _check_groups(rows)
+    for row in rows:
         if row["controller"] == "teacher" and row["outcome"]["passed"]:
             yield row
 
@@ -98,14 +115,15 @@ def export(root, output):
     with TemporaryDirectory(dir=output.parent) as tmp:
         dest = Path(tmp) / "dataset"
         rows = []
-        joints = None
+        binding = None
         for row in eligible(root):
             folder = root / name(row)
             data = episode(folder, row)
-            current = _read(folder / "source/manifest.json")["joints"]
-            if joints is not None and current != joints:
+            info = _read(folder / "source/manifest.json")
+            current = {k: info[k] for k in ("robot", "joints", "effort_units")}
+            if binding is not None and current != binding:
                 raise ValueError("Incompatible kitchen joint order")
-            joints = current
+            binding = current
             path = dest / row["split"] / f"{len(rows):06}.npz"
             path.parent.mkdir(parents=True, exist_ok=True)
             np.savez_compressed(path, **data)
@@ -117,6 +135,9 @@ def export(root, output):
                     file=path.relative_to(dest).as_posix(),
                     sha256=sha256(path),
                     source_sha256=row["sha256"],
+                    room=row["room"],
+                    task=row["task"],
+                    seed=row["seed"],
                     split=row["split"],
                     start=row["start"],
                     reserved=row["reserved"],
@@ -126,10 +147,8 @@ def export(root, output):
         if not rows:
             raise ValueError("No verified kitchen demonstrations")
         manifest = dict(
-            format="roboscenario.kitchen-pairs/1",
-            robot="six_axis_robot",
-            joints=joints,
-            effort_units=["Nm"] * 6 + ["N", "N"],
+            format="roboscenario.kitchen-pairs/2",
+            **binding,
             observation_hz=10,
             control_hz=250,
             episodes=rows,

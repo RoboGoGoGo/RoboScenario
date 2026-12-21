@@ -1,8 +1,22 @@
-"""Fixed front and flange cameras shared across all kitchen commands."""
+"""Cameras specified in the robot base and wrist frames, shared across goals."""
+
+import json
+
+import numpy as np
+
+from ..room_rgbd_capture import local_file
 
 
 def capture(source, output):
+    import roboassets as ra
+
     from ..sensor_capture import capture as record
+
+    info = json.loads(local_file(source, "manifest.json").read_bytes())
+    base = next(p for p in ra.place_environment(info["room"]) if p.asset.name == info["robot"])
+
+    def point(x, y, z):
+        return (np.asarray(info["parked_center_m"]) + base.root[:3, :3] @ [x, y, z]).tolist()
 
     views = [
         dict(
@@ -10,19 +24,21 @@ def capture(source, output):
             instance="@world",
             name="front",
             site="world",
-            eye_m=[0.45, -0.74, 1.53],
-            target_m=[0.20, 0.0, 0.82],
+            eye_m=point(-0.78, -0.03, 1.42),
+            target_m=point(0, -0.52, 1.02),
             up=[0, 0, 1],
-            fovy_deg=41,
+            fovy_deg=40,
         ),
         dict(
             kind="rgbd",
             name="wrist",
-            site="flange",
-            eye_m=[0, -0.07, 0.018],
-            target_m=[0, 0, -0.09],
-            up=[0, 1, 0],
+            site="wrist",
+            eye_m=[0, 0.085, 0.01],
+            target_m=[0, 0, -0.11],
+            up=[0, -1, 0],
             fovy_deg=85,
         ),
     ]
-    return record(source, output, rate=10, extra=views, policy_size=[224, 160])
+    return record(
+        source, output, rate=10, select=["front", "wrist"], extra=views, policy_size=[224, 160]
+    )

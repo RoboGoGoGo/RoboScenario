@@ -1,1 +1,1 @@
-"""Six-axis countertop manipulation in RoboPhysics."""
+"""Parked mobile manipulation in furnished RoboAssets kitchens."""

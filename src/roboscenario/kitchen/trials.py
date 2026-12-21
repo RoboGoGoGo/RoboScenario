@@ -6,25 +6,25 @@ from pathlib import Path
 import numpy as np
 
 from ..room_rgbd_capture import local_file, sha256
-from .station import COLORS, DT, TASKS, Station
+from .station import DT, ITEM, Station
 
-FORMAT = "roboscenario.kitchen/1"
+FORMAT = "roboscenario.kitchen/2"
 
 
-def execute(station, *, efforts=None, grip_n=3.0, stationary=False, check_teacher=False):
+def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teacher=False):
     world = station.world
     state = world.restore(station.initial)
     if world.state_dict() != station.initial:
         raise ValueError("Kitchen reset did not restore the physical state")
     steps = station.steps
     if efforts is None:
-        if isinstance(grip_n, bool) or not 0 <= grip_n <= min(station.model.effort[-2:]):
+        if isinstance(grip_n, bool) or not 0 <= grip_n <= min(station.model.effort[station.jaws]):
             raise ValueError("Invalid jaw limit")
         controls = station.teacher(grip_n, stationary)
     else:
         controls = np.asarray(efforts)
         if (
-            controls.shape != (steps, 8)
+            controls.shape != (steps, len(station.model.joint_names))
             or controls.dtype.kind not in "fiu"
             or not np.isfinite(controls).all()
             or (np.abs(controls.astype(float)) > station.model.effort).any()
@@ -33,8 +33,8 @@ def execute(station, *, efforts=None, grip_n=3.0, stationary=False, check_teache
     if check_teacher:
         expected = station.teacher(grip_n, stationary)
     states = [state]
-    jaw = np.zeros((steps + 1, 2, 2))
-    support = np.zeros((steps + 1, 2))
+    jaw = np.zeros((steps + 1, 1, 2))
+    support = np.zeros((steps + 1, 1))
     contact = np.zeros(steps + 1)
     for tick, effort in enumerate(controls, 1):
         if check_teacher and not np.array_equal(effort, next(expected)):
@@ -43,7 +43,7 @@ def execute(station, *, efforts=None, grip_n=3.0, stationary=False, check_teache
         for hit in world.contacts:
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
-                if hit.fixture is not None:
+                if hit.fixture is not None or hit.fixed is not None:
                     contact[tick] += force
                 if hit.body is not None:
                     jaw[tick, hit.body, hit.sphere // 4] += force
@@ -54,13 +54,12 @@ def execute(station, *, efforts=None, grip_n=3.0, stationary=False, check_teache
         effort=np.array([s["arm.effort"] for s in states[1:]]),
         q=np.array([s["arm.q"] for s in states]),
         v=np.array([s["arm.v"] for s in states]),
-        fixture=np.array([s[station.joint_key] for s in states]),
         contact_n=contact,
         jaw_n=jaw,
         support_n=support,
     )
     for field in ("position", "rotation", "velocity", "angular_momentum"):
-        keys = [world.key(color + ".body", field) for color in COLORS]
+        keys = [world.key(ITEM + ".body", field)]
         data[field] = np.array([[s[k] for k in keys] for s in states])
     if not all(np.isfinite(x).all() for x in data.values()):
         raise ValueError("Nonfinite kitchen state")
@@ -70,11 +69,28 @@ def execute(station, *, efforts=None, grip_n=3.0, stationary=False, check_teache
 def _manifest(station, controller, data, digest):
     from .outcomes import score
 
+    units = {j.name: "N" if j.kind == "prismatic" else "Nm" for j in station.arm.rig.joints}
     return dict(
         format=FORMAT,
         seed=station.seed,
         task=station.task,
-        item=station.item,
+        item=ITEM,
+        room=station.room,
+        layout_sha256=station.layout_hash,
+        placements=len(station.places),
+        physics=dict(
+            base="parked",
+            contact_parts=list(station.contact_parts),
+            support=station.support,
+            object=ITEM,
+        ),
+        parked_center_m=list(station.arm.base.center),
+        privileged_teacher=[
+            "catalog grasp and transfer poses",
+            "mug reset position",
+            "inverse dynamics",
+        ],
+        effort_units=[units[k] for k in station.model.joint_names],
         instruction=station.instruction,
         controller=controller,
         robot=station.arm.base.asset.name,
@@ -90,27 +106,27 @@ def _manifest(station, controller, data, digest):
 def _run(station, controller, efforts=None):
     if controller not in ("teacher", "stationary", "weak", "supplied"):
         raise ValueError("Unknown kitchen controller")
-    if controller == "weak" and "{item}" not in TASKS[station.task]:
-        raise ValueError("Weak grip needs a carton manipulation task")
+    if controller == "weak" and station.task == "hold":
+        raise ValueError("Weak grip needs a manipulation task")
     if controller == "supplied" and efforts is None:
         raise ValueError("Missing supplied efforts")
     return execute(
         station,
         efforts=efforts,
-        grip_n=0.05 if controller == "weak" else 3.0,
+        grip_n=0.05 if controller == "weak" else 4.0,
         stationary=controller == "stationary",
         check_teacher=efforts is not None and controller != "supplied",
     )
 
 
-def collect(path, *, seed, task, item="red", controller="teacher", efforts=None):
+def collect(path, *, seed, task, room="home_kitchen", controller="teacher", efforts=None):
     """One attempt per directory, with a commit marker written only after simulation."""
     path = Path(path)
     if path.exists():
         raise FileExistsError(f"Choose a fresh directory: {path}")
     if efforts is not None and controller != "supplied":
         raise ValueError("External efforts require the supplied controller")
-    station = Station(seed, task, item)
+    station = Station(seed, task, room)
     data = _run(station, controller, efforts)
     path.mkdir(parents=True)
     with (path / "trace.npz").open("xb") as stream:
@@ -127,7 +143,7 @@ def replay(path):
     digest = sha256(trace)
     if saved.get("format") != FORMAT or saved.get("sha256") != digest:
         raise ValueError("Invalid kitchen recording or trace hash")
-    station = Station(saved["seed"], saved["task"], saved["item"])
+    station = Station(saved["seed"], saved["task"], saved["room"])
     if saved["initial"] != station.initial:
         raise ValueError("Kitchen model or initial state changed")
     with np.load(trace, allow_pickle=False) as arrays:

@@ -1,16 +1,13 @@
 # Generating household tasks and demonstrations for VLA policies
 
-Can a robot put the requested carton in a drawer, close the drawer and
-leave the other carton alone? A useful vision-language-action (VLA)
-dataset lets us ask that question twice from the same start, changing
-only which carton we request. It also lets us test the policy in a kitchen
-it has never seen.
+The [kitchen collector](kitchen.md) tests how an instruction changes
+what the same robot does in the same scene. A parked mobile arm lifts
+a mug, moves it to the grinder or stays still. A weak-grip attempt tests
+whether the scorer rejects a failed lift. Run `make vla VLA_TASK=kitchen`
+to record these trials with front and wrist cameras.
 
-The [countertop suite](kitchen.md) runs a simplified version of this
-sequence with a six-axis arm, a fingertip operating a projecting pull and
-two cartons. The broader experiment below calls for a handle grasp and
-transfer to a new kitchen. The workspace catalog and countertop suite
-use separate commands.
+The workspace inventory below covers scene controllers and possible
+tasks. It counts bindings separately from verified kitchen demonstrations.
 
 ## Choose a task
 
@@ -26,13 +23,13 @@ commands. The launcher prepares the required dependencies on first use.
 The inventory lists two kinds of entries.
 
 - **Workspace controllers** bind actions to a specific scene and robot.
-  The pinned scenes provide 267 bindings across 42 scenes. They include
-  5 SCARA commands, 30 roller door pushes, 18 mobile commands, 42 camera
-  inspections and 172 camera tracking tasks. In a tracking task a separate
+  The pinned scenes provide 355 bindings across 45 scenes. They include
+  5 SCARA commands, 33 roller door pushes, 18 mobile commands, 45 camera
+  inspections and 254 camera tracking tasks. In a tracking task a separate
   probe moves the fixture. The recorded robot action controls the camera.
   See the [recording guide](robot-sensors.md) for the different action spaces.
 - **Candidates** name an object or joint and a state threshold. At a
-  0.5 kg payload limit the inventory finds 305 potential lifts and 172
+  0.5 kg payload limit the inventory finds 333 potential lifts and 254
   joints without a robot operator. For example, the restaurant kitchen
   has a serving cloche to lift and a service door with a roller controller.
   A lift candidate needs a reachable grasp, clearance and contact checks
@@ -74,8 +71,7 @@ what the learner could see and which mechanism caused the outcome.
 The [relay trials](../README.md#transfer-relays-with-the-scara) provide
 a small check of object choice, destination choice, holding and a weak
 grip. The [café experiment](../README.md#check-whether-the-café-load-shifts)
-compares two braking profiles. Neither demonstrates the proposed drawer
-sequence.
+compares two braking profiles.
 
 ## What RoboCasa365 illustrates
 
@@ -92,34 +88,15 @@ task requires a feasible reset, a controller and a way to judge success.
 Collecting more examples of a working task requires reliable variation,
 replay and filtering. We propose measuring both separately.
 
-## Proposed first experiment
+## Next experiment
 
-> Put the red carton in the top drawer and close it.
-
-Choose a robot with a gripper that can grasp both the handle and either
-carton. Place two distinguishable cartons and a closed drawer within reach. Bind the requested carton, distractor, handle
-and drawer interior to named scene instances. Check gripper clearance,
-collision-free reach, drawer travel and space for the carton throughout
-closure. Record why a proposed setup was rejected.
-
-| Stage | Teacher action | Evidence from the simulator |
-| --- | --- | --- |
-| Open | Approach the handle, grasp, pull and release | Contact with the handle precedes travel. The opening clears the carton. |
-| Retrieve | Grasp the requested carton and lift | The correct carton leaves its support under gripper control. |
-| Store | Carry, lower, release and withdraw | The carton rests fully inside the drawer and the gripper clears it. |
-| Close | Push the drawer shut and withdraw | The drawer reaches its closed tolerance. The carton stays inside and the distractor remains undisturbed. |
-
-Run all four stages in one simulation without resetting between them.
-Define travel, load, settling and disturbance thresholds before collection.
-The evaluator checks the recorded state over time independently of the
-teacher's stage labels. A closed drawer alone would give credit for doing
-nothing.
-
-Restore the same physical start for a different carton, a request to
-leave the drawer open and a request to keep still. Execute each command
-separately. Test the evaluator with the wrong carton, a dropped carton,
-a retained grasp, a blocked drawer and a timeout. Record simulator errors
-separately from physical failures. Keep failed attempts for diagnosis.
+Compare lift and placement in the home and galley kitchens across new
+mug positions. Reserve the corner kitchen for a final evaluation. Check
+whether the wrist view shows the grasp and the front view shows the
+destination. Report distinct starts and failures for each room. Shared
+coffee station geometry limits what this comparison can show about
+generalization. A different fixture and a second graspable item would
+test whether the same controller can handle new object choices.
 
 ## Proposed implementation order
 
@@ -191,7 +168,7 @@ closing a drawer, opening and closing a cabinet, pushing an item into a
 region and pressing a button. Report coverage per family so easy tasks
 cannot hide missing skills.
 
-Before expanding the collection, repeat the carton experiment with a
+Before expanding the collection, repeat the mug transfer with a
 different fixture in a second room. Track which parts required new code
 or manual adjustment. That is the first test of whether the generator can
 support the [wider research roadmap](roadmap.md).

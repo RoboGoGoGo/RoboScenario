@@ -67,7 +67,7 @@ def main(argv=None):
     sub.add_parser("physics", help="Collect and replay RoboPhysics batches")
     sub.add_parser("tasks", help="List workspace tasks and room candidates")
     sub.add_parser("mobile", help="Run and replay matched kinematic docking tasks")
-    sub.add_parser("kitchen", help="Collect and replay six-axis countertop trials")
+    sub.add_parser("kitchen", help="Collect and replay catalog kitchen trials")
     sub.add_parser("scara", help="Collect and replay physical relay transfers")
     sub.add_parser("curriculum", help="Generate task candidates, score episodes and plan practice")
     room = sub.add_parser("room", help="List RoboAssets layouts or inspect their task candidates")

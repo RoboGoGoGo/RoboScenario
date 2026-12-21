@@ -1,8 +1,9 @@
 """Physical event checks independent of the teacher trajectory or its phase boundaries."""
 
 import numpy as np
+from roboassets.solids import body_frame
 
-from .station import COLORS, TRAVEL
+from .station import ITEM
 
 WINDOW = 25  # 100 ms at 250 Hz
 
@@ -18,115 +19,108 @@ def _first(mask, after=0):
 
 
 def score(station, data):
-    n = station.steps + 1
-    if any(
-        len(v) != (n - 1 if k == "effort" else n) or not np.isfinite(v).all()
-        for k, v in data.items()
-    ):
-        raise ValueError("Expected complete finite kitchen measurements")
-    task = station.task
-    p = data["position"]
-    turn = data["rotation"]
-    jaw = data["jaw_n"]
-    travel = data["fixture"]
-    touch = data["contact_n"] > 0.05
-    i = list(COLORS).index(station.item)
-    events = {}
-
-    def result(failure=None):
-        return dict(passed=failure is None, failure=failure, events=events)
-
-    def still(j):
-        return (
-            np.linalg.norm(p[:, j] - p[0, j], axis=1).max() <= 0.003
-            and np.linalg.norm(turn[:, j] - turn[0, j], axis=(1, 2)).max() <= 0.06
-            and jaw[:, j].max() < 0.05
-        )
-
-    def resting(j, xy, level):
-        return (
-            (np.linalg.norm(p[:, j, :2] - xy, axis=1) < 0.018)
-            & (abs(p[:, j, 2] - (station.height + level + 0.027)) < 0.002)
-            & (np.linalg.norm(data["velocity"][:, j], axis=1) < 0.01)
-            & (turn[:, j, 2, 2] > 0.98)
-            & (data["support_n"][:, j] > 0.05)
-            & (jaw[:, j].max(axis=1) < 0.05)
-        )
-
-    def lifted(j):
-        return (p[:, j, 2] - p[0, j, 2] >= 0.08) & (jaw[:, j] > 0.05).all(axis=1)
-
-    fixture_only = task in ("open", "close", "cabinet", "press", "hold")
-    if (task != "sort" and not still(1 - i)) or (fixture_only and not still(i)):
-        return result("disturbed_carton")
-    if task == "hold":
+    """Measure object motion, bilateral forces, release and support without teacher targets."""
+    position = data["position"][:, 0]
+    change = position - position[0]
+    z = change[:, 2]
+    jaws = data["jaw_n"][:, 0]
+    supported = data["support_n"][:, 0] > 0.1
+    held = (jaws > 0.2).all(axis=1) & ~supported
+    raised = held & (z >= 0.08)
+    lifted = _first(raised)
+    events = {"lift": lifted}
+    error = None
+    if station.task == "hold":
         if (
-            abs(data["q"] - data["q"][0]).max() > 0.002
-            or touch.any()
-            or abs(travel - travel[0]).max() > 0.001
+            np.max(np.linalg.norm(change, axis=1)) > 0.002
+            or jaws.any()
+            or np.abs(data["q"] - data["q"][0]).max() > 0.003
+            or not supported[-WINDOW:].all()
         ):
-            return result("moved")
-        return result()
-
-    if fixture_only or task == "store":
-        fraction = travel / station.travel
-        if task == "close":
-            fraction = 1 - fraction
-        tick = _first(fraction >= 0.95)
-        if tick is None or not touch[: tick + 1].any():
-            return result("missing_fixture_motion")
-        events["actuated"] = tick
-        if fixture_only:
-            if not (fraction[-WINDOW:] >= 0.95).all() or touch[-WINDOW:].any():
-                return result("fixture_not_released")
-            return result()
-    elif abs(travel - travel[0]).max() > 0.002:
-        return result("unrequested_fixture_motion")
-
-    first_lift = _first(lifted(i))
-    if first_lift is None:
-        return result("no_grasped_lift")
-    events["lift"] = first_lift
-    if task == "lift":
-        return result(None if lifted(i)[-WINDOW:].all() else "dropped")
-    if task == "store" and (events["actuated"] >= first_lift or travel[first_lift] < 0.95 * TRAVEL):
-        return result("wrong_order")
-
-    if task in ("place", "unpack", "retrieve"):
-        placed = resting(i, station.mat, 0.002)
-    elif task in ("stow", "store"):
-        placed = resting(i, station.drawer, 0.006) & (travel >= 0.95 * TRAVEL)
+            error = "moved_during_hold"
+    elif lifted is None:
+        error = "no_grasped_lift"
+    elif station.task == "lift":
+        if not raised[-WINDOW:].all():
+            error = "lost_grasp"
     else:
-        placed = resting(i, station.bin, 0.006)
-    deposit = _first(placed, first_lift + 1)
-    if deposit is None:
-        return result("missing_deposit")
-    events["deposit"] = deposit
-    if task == "store":
-        shut = _first(travel <= 0.05 * TRAVEL, deposit + 1)
-        if shut is None or not touch[deposit : shut + 1].any():
-            return result("drawer_not_closed")
-        events["closed"] = shut
-        # The carton must remain inside as the drawer slides.
-        center = np.tile(station.drawer, (n, 1))
-        center[:, 1] += TRAVEL - travel
-        if (
-            np.abs(p[deposit:, i, :2] - center[deposit:]).max() > 0.035
-            or np.abs(p[deposit:, i, 2] - station.height - 0.033).max() > 0.005
-            or jaw[deposit:, i].max() > 0.05
-        ):
-            return result("lost_during_closure")
-        placed = resting(i, center, 0.006) & (travel <= 0.05 * TRAVEL) & ~touch
-    elif task in ("sort", "return"):
-        j = 1 - i if task == "sort" else i
-        next_lift = _first(lifted(j), deposit + 1)
-        if next_lift is None or (task == "sort" and lifted(j)[: deposit + 1].any()):
-            return result("wrong_second_lift")
-        events["second_lift"] = next_lift
-        if task == "sort":
-            placed = placed & resting(j, station.drawer, 0.006)
+        # The destination is the grinder side of the same counter.
+        distance = np.linalg.norm(change[:, :2] - station.goal[:2], axis=1)
+        rotation = data["rotation"][:, 0]
+        upright = (rotation @ rotation[0].T)[:, 2, 2] > 0.985
+        still = np.linalg.norm(data["velocity"][:, 0], axis=1) < 0.02
+        delivered = held & (distance < 0.04) & (z > 0.06)
+        release = (jaws == 0).all(axis=1)
+        settled = release & supported & upright & still & (distance < 0.025) & (abs(z) < 0.002)
+        arrived = _first(delivered, lifted)
+        events["arrival"] = arrived
+        if arrived is None or not held[lifted : arrived + 1].all():
+            error = "lost_during_transfer"
+        elif not settled[-WINDOW:].all():
+            error = "not_settled_at_destination"
         else:
-            placed = resting(j, station.pick[station.item], 0.0)
-    if not placed[-WINDOW:].all():
-        return result("not_settled_at_goal")
-    return result()
+            events["settled"] = _first(settled, arrived)
+    if (data["contact_n"] > 0.1).any():
+        error = "jaw_hit_fixture"
+    if error is None and not _clear(station, data):
+        error = "scenery_overlap"
+    return dict(
+        passed=error is None,
+        failure=error,
+        events=events,
+        peak_rise_m=float(z.max()),
+        final_delta_m=change[-1].tolist(),
+    )
+
+
+def _clear(station, data):
+    """Conservative 25 Hz box screen for overlaps with frozen room geometry.
+
+    Rooms use axis-aligned quarter-turn placements. Test projections on the
+    room and moving box axes with a 1 mm tolerance. This can reject a near miss
+    and does not establish continuous collision freedom.
+    """
+    base = station.arm.base
+    rig = station.arm.rig
+    centers, half, names = [], [], []
+    for p in station.places:
+        if p.name == ITEM:
+            mug = p
+            continue
+        if p.name == base.name:
+            continue
+        R = p.root[:3, :3]
+        for b in p.asset.parts:
+            if b.visible or (b.collision and not p.asset.movable):
+                centers.append(R @ b.center + p.root[:3, 3])
+                half.append(abs(R) @ b.half)
+                names.append(p.name)
+    c, h = np.array(centers), np.array(half)
+    links = {name: j.name for j in rig.joints for name in j.members}
+    parts = [b for b in rig.asset.parts if b.name in links and b.visible]
+    inverse = np.linalg.inv(body_frame(mug.asset)[0])
+    for i in range(0, len(data["q"]), 10):
+        q = np.clip(data["q"][i], *station.model.limits.T)
+        poses = rig.transforms(dict(zip(station.model.joint_names, q, strict=True)))
+        transforms = {key: base.root @ value for key, value in poses.items()}
+        root = np.eye(4)
+        root[:3, 3] = data["position"][i, 0]
+        root[:3, :3] = data["rotation"][i, 0]
+        m = root @ inverse
+        for obj, transform in [(parts, None), (mug.asset.parts, m)]:
+            for part in obj:
+                if not part.visible:
+                    continue
+                mat = transforms[links[part.name]] if transform is None else transform
+                r = mat[:3, :3]
+                center = r @ part.center + mat[:3, 3]
+                near = np.flatnonzero(
+                    np.all(abs(c - center) < h + abs(r) @ part.half - 0.001, axis=1)
+                )
+                for j in near:
+                    if transform is not None and names[j] == station.support:
+                        # Mug contact with this worktop is resolved by the solver.
+                        continue
+                    if np.all(abs((center - c[j]) @ r) < h[j] @ abs(r) + part.half - 0.001):
+                        return False
+    return True

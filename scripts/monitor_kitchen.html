@@ -439,7 +439,7 @@
     <div class="flex title">
       <div>
         <h1>Kitchen demonstrations</h1>
-        <p>Six-axis arm &nbsp;·&nbsp; Parallel gripper &nbsp;·&nbsp; 10 Hz cameras</p>
+        <p>Parked mobile arm &nbsp;·&nbsp; Parallel gripper &nbsp;·&nbsp; 10 Hz cameras</p>
       </div>
       <div class="sub" id="timing"></div>
     </div>
@@ -620,6 +620,10 @@
         $("instruction").textContent = r.text;
         $("details").textContent =
           label(r.task) +
+          "  ·  " +
+          r.room +
+          "  ·  " +
+          r.robot +
           "  ·  Seed " +
           r.seed +
           "  ·  " +
@@ -627,11 +631,12 @@
           "  ·  " +
           (r.pairs + 1) +
           " frames" +
-          (r.reserved ? "  ·  Held-out instruction" : "");
+          (r.reserved ? "  ·  Held-out layout" : "");
         $("seek").max = r.pairs;
         $("seek").disabled = $("play").disabled = false;
         $("events").replaceChildren(el("small", "Events"));
         for (const [name, tick] of Object.entries(r.events).sort((a, b) => a[1] - b[1])) {
+          if (tick == null) continue;
           const b = el("button", label(name) + "  " + (tick / 250).toFixed(2) + " s");
           b.onclick = () => seek(Math.min(r.pairs, Math.round(tick / 25)));
           $("events").append(b);
@@ -680,7 +685,7 @@
         const b = el("button", "", "row"),
           txt = el("span", "");
         b.dataset.id = r.i;
-        const task = label(r.task) + (r.text?.includes(r.item + " carton") ? " · " + label(r.item) : "");
+        const task = label(r.task) + " · " + label(r.room);
         txt.append(
           el("strong", task),
           el("small", r.seed + " · " + label(r.split) + (control ? " · " + label(r.controller) : "")),
@@ -759,11 +764,11 @@
       $("bar").style.width = (100 * n) / total + "%";
       $("attempts").textContent = num(n) + " of " + num(total) + " attempts";
       $("pairs").textContent = num(accepted.reduce((a, r) => a + r.pairs, 0));
+      const manipulations = accepted.filter(demo).length;
+      const holds = accepted.length - manipulations;
       $("episodes").textContent =
-        num(accepted.filter(demo).length) +
-        " manipulations · " +
-        accepted.filter((r) => !demo(r)).length +
-        " holds";
+        num(manipulations) + (manipulations === 1 ? " manipulation · " : " manipulations · ") +
+        num(holds) + (holds === 1 ? " hold" : " holds");
       $("failures").textContent = rows.filter(
         (r) => !r.error && !r.passed && r.controller === "teacher",
       ).length;
@@ -786,7 +791,7 @@
           line = el("div", "", "flex"),
           track = el("div", "", "track"),
           bar = el("i", "");
-        bar.style.width = (100 * ok) / all + "%";
+        bar.style.width = all ? (100 * ok) / all + "%" : "0%";
         track.append(bar);
         line.append(el("b", label(split)), el("small", num(ok) + " / " + num(all) + " accepted"));
         part.append(line, track);

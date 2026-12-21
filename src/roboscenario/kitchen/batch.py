@@ -8,50 +8,39 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 from .cameras import capture
-from .station import COLORS, TASKS
+from .station import ITEM, ROOMS, TASKS
 from .trials import collect, replay
 
 
 def plan(first_seed, train, validation, test):
+    counts = (train, validation, test)
     if (
-        any(type(x) is not int or x < 1 for x in (train, validation, test))
+        any(type(x) is not int or x < 0 for x in counts)
+        or not sum(counts)
         or type(first_seed) is not int
-        or not 0 <= first_seed <= 2**32 - train - validation - test
+        or not 0 <= first_seed <= 2**32 - sum(counts)
     ):
-        raise ValueError("Choose valid layout counts for three nonempty splits and uint32 seeds")
+        raise ValueError("Choose nonnegative layout counts, at least one start and uint32 seeds")
     rows = []
     seed = first_seed
-    for split, count in (("train", train), ("validation", validation), ("test", test)):
+    controls = [(task, "teacher") for task in TASKS] + [("lift", "weak")]
+    for split, room, count in zip(("train", "validation", "test"), ROOMS, counts, strict=True):
         for _ in range(count):
-            for task, text in TASKS.items():
-                for item in COLORS if "{item}" in text else ("red",):
-                    reserved = item == "green" and task in ("stow", "store")
-                    if reserved and split != "test":
-                        continue
-                    rows.append(
-                        dict(
-                            split=split,
-                            seed=seed,
-                            task=task,
-                            item=item,
-                            controller="teacher",
-                            reserved=reserved,
-                        )
-                    )
-            for task, controller in (("pack", "weak"), ("open", "stationary")):
+            for task, controller in controls:
                 rows.append(
                     dict(
                         split=split,
+                        room=room,
                         seed=seed,
                         task=task,
-                        item="red",
+                        item=ITEM,
                         controller=controller,
-                        reserved=False,
+                        reserved=split == "test",
                     )
                 )
             seed += 1
     return dict(
-        format="roboscenario.kitchen-plan/1",
+        format="roboscenario.kitchen-plan/2",
         first_seed=first_seed,
         train=train,
         validation=validation,
@@ -61,7 +50,7 @@ def plan(first_seed, train, validation, test):
 
 
 def name(row):
-    return "{seed}-{task}-{item}-{controller}".format(**row)
+    return "{room}-{seed}-{task}-{controller}".format(**row)
 
 
 def _read(path):
@@ -74,11 +63,13 @@ def _verify(folder, row):
     source = folder / "source"
     sensors = folder / "sensors"
     info = _read(source / "manifest.json")
-    if any(info[key] != row[key] for key in ("seed", "task", "item", "controller")):
+    if any(info[key] != row[key] for key in ("seed", "room", "task", "item", "controller")):
         raise ValueError("Wrong trial at planned location")
     if row["controller"] == "teacher" and info["outcome"]["passed"]:
         audit(source, sensors)
         (trial,) = _read(sensors / "manifest.json")["trials"]
+        if trial["frames_without_coverage"].get(ITEM) != 0:
+            raise ValueError("Mug not visible in either camera on at least one tick")
         pairs = len(trial["frames"]) - 1
         group = trial["start_group"]
     else:
@@ -104,7 +95,7 @@ def _attempt(job):
             return _verify(folder, row)
         # Keep interrupted attempts outside the accepted set for diagnosis.
         path = Path(mkdtemp(dir=root, prefix=".trial-" + name(row) + "-"))
-        spec = {key: row[key] for key in ("seed", "task", "item", "controller")}
+        spec = {key: row[key] for key in ("seed", "room", "task", "controller")}
         info = collect(path / "source", **spec)
         if row["controller"] == "teacher" and info["outcome"]["passed"]:
             capture(path / "source", path / "sensors")
@@ -118,7 +109,13 @@ def _attempt(job):
 
 def _check_groups(rows):
     seen = {}
+    matched = {}
     for row in rows:
+        if "error" in row:
+            continue
+        key = (row["room"], row["seed"])
+        if matched.setdefault(key, row["start"]) != row["start"]:
+            raise ValueError("Commands did not use the same physical start")
         for key in ("start", "group"):
             value = row.get(key)
             if value and seen.setdefault(value, row["split"]) != row["split"]:

@@ -39,7 +39,7 @@ class Monitor:
         path = self.root / name(job)
         source = path / "source/manifest.json"
         row = json.loads(source.read_bytes())
-        if any(row[key] != job[key] for key in ("seed", "task", "item", "controller")):
+        if any(row[key] != job[key] for key in ("seed", "task", "room", "item", "controller")):
             raise ValueError("Attempt disagrees with plan")
         outcome = row["outcome"]
         control = job["controller"] != "teacher"
@@ -50,6 +50,7 @@ class Monitor:
         return dict(
             i=i,
             text=row["instruction"],
+            robot=row["robot"],
             passed=passed,
             reason=outcome["failure"],
             events=outcome["events"],

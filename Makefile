@@ -1,7 +1,8 @@
 .DEFAULT_GOAL := help
 PORT ?= 8766
 MONITOR_PORT ?= 8791
-BATCH ?= runs/kitchen-v2
+BATCH ?= runs/kitchen-catalog-01
+OUTPUT ?= $(BATCH)-pairs
 MONITOR_STAGE ?= $(patsubst runs/kitchen-%,runs/kitchen-monitor-%,$(BATCH))/stage
 ARGS ?=
 ROOM ?= studio_apartment
@@ -19,6 +20,8 @@ help:
 	    'make describe    List tasks in ROOM=$(ROOM) with PAYLOAD_KG=$(PAYLOAD_KG)' \
 	    'make generate    Record a CPU task batch and replay it' \
 	    'make vla         Record missing scene examples and check replay and VLA exports' \
+	    'make vla VLA_TASK=kitchen  Record matched catalog mug trials with cameras' \
+	    'make vla VLA_TASK=kitchen-export  Export accepted trials to OUTPUT=$(OUTPUT)' \
 	    'make monitor     Start or reuse the kitchen batch dashboard on port $(MONITOR_PORT)' \
 	    'make monitor REMOTE=user@host  Forward the remote dashboard to this computer' \
 	    'make test        Run the local test suite' \
@@ -51,9 +54,15 @@ ifeq ($(VLA_TASK),scenes)
 vla:
 	@./roboscenario --background --no-browser --port "$(PORT)"
 	@./roboscenario check-workspace --port "$(PORT)" --populate $(ARGS)
+else ifeq ($(VLA_TASK),kitchen)
+vla:
+	@./roboscenario kitchen batch "$(BATCH)" --first-seed 7 --train 1 --validation 0 --test 0 --workers 2 $(ARGS)
+else ifeq ($(VLA_TASK),kitchen-export)
+vla:
+	@./roboscenario kitchen export "$(BATCH)" "$(OUTPUT)"
 else
 vla:
-	@echo 'Only scene collections are supported. Use ARGS="--scene NAME" to select a scene.' >&2
+	@echo 'Choose VLA_TASK=scenes, kitchen or kitchen-export.' >&2
 	@exit 2
 endif
 test:

@@ -29,7 +29,9 @@ def write_attempt(monitor, i, passed):
     path = monitor.root / (".trial-" + name(job))
     (path / "source").mkdir(parents=True)
     outcome = dict(passed=passed, failure=None if passed else "no_grasped_lift", events={})
-    source = dict(**job, steps=25, instruction="Lift the red carton.", outcome=outcome)
+    source = dict(
+        **job, robot="mobile_panda", steps=25, instruction="Lift the cortado mug.", outcome=outcome
+    )
     (path / "source/manifest.json").write_text(json.dumps(source))
     return path
 
@@ -44,7 +46,8 @@ def test_monitor_sees_committed_attempts_and_paired_frames(monitor):
         np.savez(views / f"{tick:06}.npz", front_rgb=front, wrist_rgb=front + 80)
     assert not monitor.snapshot()["rows"]
     path.rename(monitor.root / name(monitor.jobs[0]))
-    assert monitor.snapshot()["rows"][0]["pairs"] == 1
+    (row,) = monitor.snapshot()["rows"]
+    assert row["pairs"] == 1 and row["robot"] == "mobile_panda"
     sheet = Image.open(BytesIO(monitor.sheet(0)))
     for x, expected in [(10, 0), (234, 80), (458, 25), (682, 105)]:
         assert abs(sheet.getpixel((x, 10))[0] - expected) <= 1

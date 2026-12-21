@@ -1,4 +1,4 @@
-"""Collect and replay six-axis countertop demonstrations in RoboPhysics."""
+"""Collect and replay RoboAssets kitchen demonstrations in RoboPhysics."""
 
 import argparse
 import json
@@ -8,19 +8,19 @@ from zipfile import BadZipFile
 
 import numpy as np
 
-from .station import COLORS, TASKS
+from .station import ROOMS, TASKS
 from .trials import collect, replay
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="roboscenario kitchen", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("tasks", help="List countertop instructions")
+    sub.add_parser("tasks", help="List catalog kitchen instructions")
     run = sub.add_parser("collect", help="Record a new physical attempt")
     run.add_argument("path", type=Path)
     run.add_argument("--seed", type=int, default=0)
     run.add_argument("--task", choices=TASKS, required=True)
-    run.add_argument("--item", choices=COLORS, default="red")
+    run.add_argument("--room", choices=ROOMS, default=ROOMS[0])
     controls = run.add_mutually_exclusive_group()
     controls.add_argument("--control", choices=("weak", "stationary"))
     controls.add_argument("--efforts", type=Path, help="NumPy array of 250 Hz joint efforts")
@@ -69,13 +69,22 @@ def main(argv=None):
                     args.path,
                     seed=args.seed,
                     task=args.task,
-                    item=args.item,
+                    room=args.room,
                     controller="supplied" if args.efforts else args.control or "teacher",
                     efforts=np.load(args.efforts, allow_pickle=False) if args.efforts else None,
                 )
             result = {
                 key: row[key]
-                for key in ("task", "instruction", "seed", "controller", "steps", "outcome")
+                for key in (
+                    "room",
+                    "robot",
+                    "task",
+                    "instruction",
+                    "seed",
+                    "controller",
+                    "steps",
+                    "outcome",
+                )
             }
             result["verified"] = args.command == "replay"
         print(json.dumps(result, indent=2, allow_nan=False))

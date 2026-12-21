@@ -50,7 +50,13 @@ class MountedArm:
             joint = next(j for j in self.rig.joints if site.part in j.members)
             index = self.physics.body_names.index(joint.name)
             radius = pad.half[0]
-            if abs(site.offset[0]) != 1 or min(pad.half[1:]) < 3 * radius:
+            # A slightly rotated pad can put its site just inside the
+            # local bounding face. Reject offsets away from that face.
+            if (
+                abs(site.offset[0]) < 0.99
+                or max(map(abs, site.offset[1:])) > 0.01
+                or min(pad.half[1:]) < 3 * radius
+            ):
                 return ()
             for y, z in product((-2 / 3, 2 / 3), repeat=2):
                 local = np.subtract(pad.center, joint.origin) + pad.half * (0, y, z)
@@ -172,9 +178,11 @@ def fixed_arm(name, *, center=(0, 0, 0), yaw=0.0):
     return mount_tree(ra.Place(name, rig.asset, center, yaw), rig)
 
 
-def mount_tree(base, rig):
+def mount_tree(base, rig, *, parked=False):
     """Build a fixed-base solver from a neutral placement and its validated joint tree."""
-    if base.asset != rig.asset or base.asset.movable:
+    if parked and not {"left_axle", "right_axle"} <= rig.interaction_points().keys():
+        raise ValueError("Parking requires a wheeled robot")
+    if base.asset != rig.asset or (base.asset.movable and not parked):
         raise ValueError("Expected a matching fixed-base robot assembly")
     model = load_urdf(ElementTree.fromstring(rig.urdf()), geometry="none")
     index = model.body_names.index("base")

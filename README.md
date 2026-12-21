@@ -15,20 +15,23 @@ single scene, follow the [VLA collection guide](docs/vla-generation.md).
 Run `make vla` to check the whole catalog. The [recording guide](docs/robot-sensors.md)
 describes each controller and the data available to a learner.
 
-## Run a countertop task
+## Collect kitchen demonstrations
 
-[Collect six-axis kitchen demonstrations](docs/kitchen.md) with a parallel
-gripper. Open a drawer, put the requested carton inside and close it in one
-continuous simulation. Record front and wrist RGB-D, replay joint efforts
-and export separate training, validation and test data.
-Use [`make monitor`](docs/kitchen.md#watch-collection-in-a-browser) to watch
-a running batch and replay its front and wrist cameras on port 8791.
+The [kitchen collector](docs/kitchen.md) loads the furnished room, its
+`mobile_panda` and the cortado mug from RoboAssets. The wheeled base
+parks before recording. Compare lifting the mug, setting it down in front
+of the grinder and holding still from the same start.
 
-~~~sh
-./roboscenario kitchen tasks
-./roboscenario kitchen collect runs/kitchen-store --task store --item green --seed 7
-./roboscenario kitchen replay runs/kitchen-store
-~~~
+```sh
+make vla VLA_TASK=kitchen
+make monitor
+make vla VLA_TASK=kitchen-export
+```
+
+Open the [batch dashboard](http://localhost:8791/) and select **place**
+to inspect both cameras. See [remote monitoring](docs/kitchen.md#watch-collection-in-a-browser)
+for the SSH command. The export contains successful teacher episodes.
+The batch retains a weak-grip control for comparison.
 
 ## Discover tasks and collect data
 

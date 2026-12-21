@@ -1,210 +1,115 @@
-# Collect six-axis countertop demonstrations
+# Kitchen demonstrations from RoboAssets
 
-Ask the same robot to move the red carton or the green one, or to leave both
-alone. Check the grasp through contact and watch where the carton settles.
-The countertop uses a RoboAssets six-axis arm with parallel jaws, a table
-and simple box fixtures in RoboPhysics. Run this suite from the checkout
-CLI. It has its own inventory, separate from the browser scene catalog.
+Run these commands inside RoboScenario. In the parent checkout use
+`make roboscenario/vla` and `make roboscenario/monitor` with the same
+arguments. All relative batch and export paths start inside RoboScenario.
 
-## Record and check one attempt
+## Collect a matched start
 
-Use fresh output paths. The launcher prepares the assets environment for
-physics and the camera environment for RGB-D.
+```sh
+make vla VLA_TASK=kitchen
+make vla VLA_TASK=kitchen-export
+```
 
-~~~sh
-./roboscenario kitchen tasks
-./roboscenario kitchen collect runs/store --task store --item red --seed 21
-./roboscenario kitchen replay runs/store
-./roboscenario kitchen capture runs/store runs/store-views
-./roboscenario sensors verify runs/store runs/store-views
-~~~
+The first command creates `runs/kitchen-catalog-01/plan.json`, records four
+attempts from seed 7 in `home_kitchen` and checks them by replay. A repeated
+command verifies existing attempts and collects missing ones. Keep the
+same Vulkan driver for byte-exact sensor verification. The initial pilot
+used SwiftShader. Choose a new `BATCH` path for a different driver or plan.
 
-Collection and physics replay use a CPU. Rendering needs
-RoboGraphics and a Vulkan adapter on Linux. Replay in the same package and
-renderer environment. Keep the source directory alongside its sensors.
-Each outcome includes the observed event ticks and any failure reason.
+The second command exports the successful teacher episodes to
+`runs/kitchen-catalog-01-pairs`. Use `OUTPUT=runs/my-pairs` to choose
+another fresh directory. Both commands accept the same `BATCH` path.
 
-| Task | What to look for |
+| Attempt | What the scorer checks |
 | --- | --- |
-| lift | Both fingers support the requested carton at least 80 mm above its start through the final 100 ms |
-| place | Release onto the yellow mat |
-| pack, unpack | Put a carton in the blue bin or take one out and place it on the mat |
-| stow, retrieve | Start with the top drawer open and transfer in or out |
-| open, close | Move the drawer by contacting its projecting pull with one finger |
-| cabinet | Sweep the hinged panel open using its knob |
-| press | Push the sliding appliance key to its travel limit |
-| store | Open, lift, deposit, close and retain the requested carton inside |
-| sort | Put the requested carton in the bin, then the other in the open drawer |
-| return | Deposit in the bin, grasp again and return to the starting position |
-| hold | Keep the arm, cartons and drawer still |
+| Lift | Both jaws exert force and the mug stays at least 8 cm above the counter without support for the final 100 ms. |
+| Place | After a lift, both jaws maintain a grasp through arrival. The mug ends upright, released and supported within 2.5 cm of the goal in front of the grinder for 100 ms. |
+| Hold | The arm stays still, the mug moves at most 2 mm and the jaws leave it alone. Count this separately from manipulation. |
+| Weak lift | The grip drops from 4 N to 0.05 N per jaw. Keep this control in the batch and exclude it from training. |
 
-Store, sort and return run in one simulation each without intermediate
-resets. The scorer reads the trajectory independently of the teacher's
-waypoints. Transfers require sustained two-jaw support, release, upright
-settling, support from the environment and a final position within 18 mm
-horizontally and 2 mm vertically of the intended center. Except in sort,
-the other carton must stay within 3 mm and avoid jaw contact. Fixture tasks
-require fingertip contact and at least 95% travel toward the goal. Closing
-alone cannot pass store. The last 25 samples cover 100 ms.
+## Watch collection in a browser
 
-## Compare commands and controls
+Once the plan exists, run the monitor in a second terminal on the server.
+Use the same `BATCH` for collection and monitoring.
 
-~~~sh
-./roboscenario kitchen collect runs/red --seed 7 --task pack --item red
-./roboscenario kitchen collect runs/green --seed 7 --task pack --item green
-./roboscenario kitchen collect runs/still --seed 7 --task hold
-./roboscenario kitchen collect runs/weak --seed 7 --task pack --control weak
-./roboscenario kitchen collect runs/no-push --seed 7 --task open --control stationary
-~~~
+```sh
+make monitor
+```
 
-Compare the complete initial state in the manifests. A seed can yield
-different starts across tasks, for instance when a carton starts inside
-a bin. The teacher uses known coordinates, inverse kinematics, a smooth
-joint trajectory, the mass matrix and bias terms. It closes at up to 3 N
-per jaw. The weak control uses 0.05 N. The stationary control maintains
-the initial joint pose. For a custom attempt use --efforts with an NPY
-array shaped (steps, 8) matching the task's control budget. Each step is
-4 ms. The six rotary axes use N m and the two jaw slides use N.
+On a different computer with this checkout, run the following command
+with your SSH destination and keep the terminal open.
 
-## Collect a split dataset
-
-~~~sh
-./roboscenario kitchen batch runs/kitchen-01 --first-seed 41000 --train 3 --validation 1 --test 1 --workers 4
-./roboscenario kitchen export runs/kitchen-01 runs/kitchen-pairs
-~~~
-
-The counts specify layout seeds. The batch writes plan.json before
-collection. Each seed belongs to one split. Green stow and green store
-are reserved for test. Vary the carton positions, widths, masses and
-fixture positions by changing seeds. Inspect color order in every split
-because a few seeds can accidentally put one color always on the same side.
-The five-seed example exercises the pipeline. Use additional independent
-starts to estimate success rates.
-
-Repeat the same batch command after interruption. It checks existing
-attempts, runs missing ones and refuses a changed plan. A completed
-physical failure remains in its source folder. A simulation or integrity
-error blocks export. Inspect index.json and any incomplete .trial-
-directories before retrying. Only successful teacher episodes receive
-front and wrist cameras and enter the portable dataset. Report holds
-separately from manipulation. The batch checks start hashes and scene
-groups across splits. Keep the original plan, index and recordings for audit.
-
-Training inputs are the instruction, front and wrist RGB, joint positions
-and velocities at 10 Hz. Observations include the terminal frame in the
-NumPy files. Each preceding observation predicts a 25 by 8 chunk of
-subsequent 250 Hz joint efforts. Keep filenames, hashes, split labels,
-object state, phase events, contacts and evaluation labels outside the
-model. Depth and calibration remain in the full sensor archive. The
-sensor archive also supports the [sensor dataset adapter](robot-sensors.md).
-
-### Watch collection in a browser
-
-Once the batch has written `plan.json`, start or reuse the read-only
-dashboard. From the RoboScenario checkout run the command below. Omit
-`BATCH` for the default collection at `runs/kitchen-v2`.
-
-~~~sh
-make monitor BATCH=runs/kitchen-01
-~~~
-
-Open [the dashboard](http://127.0.0.1:8791/). From the parent repository
-the equivalent command is `make roboscenario/monitor` with the same options.
-The monitor binds to loopback and runs in the background independently
-of collection. Set `MONITOR_PORT` to choose another port.
-
-For remote work, start the monitor on the server. If your editor already
-forwards port 8791, open the link above. Otherwise run the following in
-a checkout **on your own computer** using your normal SSH destination.
-Keep that terminal open while viewing. Ctrl+C closes only the tunnel.
-
-~~~sh
+```sh
 make monitor REMOTE=user@host
-~~~
+```
 
-For a foreground server, use
-`./roboscenario python scripts/monitor_kitchen.py runs/kitchen-01`.
+Open [localhost:8791](http://localhost:8791/). Select **Place** under
+**Activity** and scrub the front and wrist views through lift, arrival and
+settling. The monitor lists finished attempts as they become available.
+Failed trials and controls have scores without camera previews. To watch
+a different batch on another port, set `MONITOR_PORT=8792` on both ends.
 
-**Follow latest** plays the newest completed recording after each replay.
-Filter the activity list by task, split or outcome. Choose a recording
-to pin it, then scrub the two synchronized views or select an event to
-jump to its nearest camera frame. After collection, **Play all** cycles
-through the matching recordings. Camera previews use JPEG for display.
-The recorded arrays are unchanged.
+## Vary starts and reserve rooms
 
-Batch progress includes negative controls and holds. Split totals count
-successful manipulations only. Select a failed attempt to see the reason.
-Only completed teacher successes have camera replays. The monitor reads
-completed directories and the final index. An interrupted attempt cannot
-count toward the total. If a separate script drives exports, pass
-`MONITOR_STAGE=path/to/stage` to Make or `--stage PATH` to the foreground server to display its stage file, for example `collecting`,
-`numpy`, `lerobot-train`, `complete` or `failed`.
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/kitchen-layouts \
+  ARGS="--first-seed 21 --train 2 --validation 1 --test 1 --workers 2"
+make vla VLA_TASK=kitchen-export BATCH=runs/kitchen-layouts
+```
 
-### Optional LeRobot export
+Counts specify starts. This example plans 16 attempts. Training uses
+`home_kitchen`, validation uses `galley_kitchen` and testing uses
+`corner_kitchen`. The plan keeps each group of commands together and
+reserves test episodes. The layouts share coffee station geometry.
+Variation within a room covers the mug position (±25 mm) and starting
+torso height (±15 mm). More seeds alone provide limited diversity.
 
-Run the converter from an environment with LeRobot 0.7.0 installed.
-Use distinct output directories for train, validation and test.
+## Simulation scope
 
-~~~sh
-python scripts/export_kitchen_lerobot.py runs/kitchen-pairs runs/kitchen-train --split train
-~~~
+The collector loads placements and the room's robot from RoboAssets.
+The current kitchens supply a single-arm `mobile_panda` with parallel
+jaws. During reset the model rolls forward 42 cm to align with the mug.
+The wheels stay parked throughout recording. The teacher uses catalog
+poses, the reset mug position and inverse dynamics to command the arm.
 
-The converter writes local LeRobot v3 image data and reloads it to compare
-every image, timestamp, instruction, state and action. Each row uses the
-pre-action image and state. Reshape the 200 float32 action values to
-(25, 8) in time-major order. The final observation has no action and stays
-in the NumPy source. A completed conversion writes kitchen.json.
+RoboPhysics simulates the articulated arm, jaw contacts, free cortado mug
+and supporting cabinet. The cameras show the furnished room. Other
+objects remain static. A 25 Hz bounding-box check screens for overlap with
+the scenery and can miss contact between samples. These trials cover
+countertop manipulation. Driving and full-room contact dynamics remain
+outside their scope.
 
-## Interpretation
+## Inspect a single trial
 
-The carton, drawer, open shelf with hinged door and button are simplified
-practice fixtures. The arm's contact model uses four spheres on each pad.
-The remaining links and self-collisions are outside the contact model.
-The button measures travel only. The open and close controllers push on
-opposite sides of the pull. These experiments establish simulated contact
-under this model and cannot certify hardware clearance, handle grasping,
-whole-room transfer or a learned language policy.
+```sh
+./roboscenario kitchen tasks
+./roboscenario kitchen collect runs/mug --room home_kitchen --task place --seed 7
+./roboscenario kitchen replay runs/mug
+./roboscenario kitchen capture runs/mug runs/mug-views
+./roboscenario sensors verify runs/mug runs/mug-views
+```
 
-## Reference run and shortcut check
+Use `--control weak` or `--control stationary` for comparison. The
+`--efforts` option accepts a NumPy array of bounded joint efforts with
+one row per physics step in manifest order. Lift and hold take 525 steps.
+Placement takes 1,400.
 
-The five seeds in the batch example produced 117 physical attempts on
-one workcell design. The 107 successful scripted references include
-102 manipulation episodes and five holds. All five weak grasps failed
-the supported lift check. All five stationary controls failed to open
-the drawer. No simulation errors were recorded. These counts describe
-teacher feasibility on the chosen layouts.
+## Files and checks
 
-| Split | Seeds | Successful episodes | Observation and action pairs |
-| --- | --- | ---: | ---: |
-| Train | 41000–41002 | 63 | 3,588 |
-| Validation | 41003 | 21 | 1,196 |
-| Test | 41004 | 23 | 1,360 |
+Each attempt has a source manifest and a 250 Hz trace. Replay reconstructs
+the scene, compares the reset, checks the actions and rescores the motion.
+The batch audits RGB-D observations on successful teacher episodes and
+requires mug coverage in at least one camera at every recorded frame.
+See `index.json` for physical failures, verification errors and pair counts.
 
-All 6,144 pairs passed the NumPy and LeRobot reload checks. The run used
-the pinned asset-camera environment and SwiftShader Vulkan on CPU.
+The export checks hashes, timestamps, action alignment and split membership.
+The manifest records the robot, joint ordering, effort units and episode
+hashes. Each NPZ includes the instruction, time in seconds, front and wrist
+RGB images (224 × 160), joint positions and velocities at 10 Hz. Each
+observation except the final one has a following chunk of 25 effort
+commands for 12 joints. The last observation has no action target.
 
-In all three training bin layouts, red happened to start on the right.
-To check how much a fixed pick location could explain, run this separate
-experiment from the same checkout and graphics environment.
-
-~~~sh
-./roboscenario python scripts/check_kitchen_rgb.py runs/kitchen-01 runs/pack-check --first-seed 41200 --workers 4
-~~~
-
-The script fits a mean pick and release position per color and a camera
-correction from the six training bin transfers. It selects three fresh
-starts with red on each side before running either command. The RGB
-controller thresholds known colors in the first front image, projects
-centroids using calibration and nominal heights, then applies the fitted
-correction. It reuses the scripted arm primitive. Swapping the color
-request changes the controller input while keeping the original score.
-
-| Bin transfer controller | Successes on six paired starts |
-| --- | ---: |
-| Front RGB and requested color | 12/12 |
-| Fixed mean positions per color | 1/12 |
-| Front RGB and opposite color | 0/12 |
-
-All 36 attempts replayed from their recorded efforts. The two commands
-share each start. This check uses known color tokens and a single task.
-It establishes no general language or learned VLA capability.
+These files use version 2 of the kitchen formats. For historical version 1
+carton trials, use the corresponding code at revision `f7b0efa` in a separate
+checkout. The new collector rejects those records.
