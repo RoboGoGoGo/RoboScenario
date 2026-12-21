@@ -54,6 +54,35 @@ Select **Place** under **Activity** and scrub the front and wrist views
 through lift, arrival and settling. Select **Workspace** to return to
 your scene. The same port serves both tabs and **Archives**.
 
+## Inspect the same instant from four cameras
+
+The default **Front + wrist** player previews the two recorded policy
+channels at 224 × 160. Select **Render HD** to prepare one attempt.
+To render all successful teacher episodes in a completed batch, run
+
+```sh
+make vla VLA_TASK=kitchen-hd BATCH=runs/kitchen-catalog-01
+```
+
+Select an event or pause playback and change cameras. The timeline stays
+at the same recorded tick. Use **Full screen** for a larger player and
+**Save frame** for a 1920 × 1080 JPEG from the selected HD camera.
+
+| Camera | What the frame shows |
+| --- | --- |
+| Room | A fixed wide shot of the robot, worktop and kitchen layout |
+| Onboard | A virtual camera attached to the moving lift plate, looking toward the gripper |
+| Front | The original external camera pose looking across the counter |
+| Wrist | The original camera pose on the moving end effector |
+
+The HD renderer reconstructs each 10 Hz frame from the saved motion with
+studio lighting and four samples per pixel. Front and wrist retain the
+recorded vertical field of view and include a wider horizontal field for
+16:9. Room and onboard are additional inspection angles. The renderer
+stores the JPEGs, calibrations and hashes under each attempt's `hd/`
+directory. The training export still uses the original observations.
+For large collections, render individual attempts to limit disk usage.
+
 ## Vary starts and reserve rooms
 
 ```sh

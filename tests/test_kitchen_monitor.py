@@ -91,3 +91,87 @@ def test_workspace_discovers_only_valid_batches(tmp_path):
     batches.catalog()
     with pytest.raises(ValueError):
         batches.request(url + "/status")
+
+
+def test_hd_views_follow_saved_motion_and_reject_changes(tmp_path, monkeypatch):
+    from hashlib import sha256
+    from types import SimpleNamespace
+
+    from roboscenario.kitchen import review
+
+    profiles = pytest.importorskip("robographics.profiles")
+    batch = tmp_path / "kitchen"
+    batch.mkdir()
+    spec = plan(7, 1, 0, 0)
+    (batch / "plan.json").write_text(json.dumps(spec))
+    monitor = Monitor(batch)
+    folder = batch / name(monitor.jobs[0])
+    write_attempt(monitor, 0, True).rename(folder)
+    sensors = folder / "sensors"
+    sensors.mkdir()
+    source = (folder / "source/manifest.json").read_bytes()
+    front = review._lens(np.eye(4), (1, 1, 1), (0, 0, 0), 45)
+    wrist = review._lens(np.eye(4), (1, 0, 1), (0, 0, 0), 70)
+    frames = [
+        dict(
+            tick=i * 25,
+            time_s=i / 10,
+            sensors=dict(front={"calibration": front}, wrist={"calibration": wrist}),
+        )
+        for i in range(2)
+    ]
+    doc = dict(
+        source_sha256=sha256(source).hexdigest(),
+        trials=[dict(instance="arm", frames=frames, control_hz=250)],
+    )
+    header = sensors / "manifest.json"
+    header.write_text(json.dumps(doc))
+    before = header.read_bytes()
+    cameras = np.array([[front["camera_to_world_cv"], wrist["camera_to_world_cv"]]] * 26)
+    initial = np.eye(4)[None]
+    moved = initial.copy()
+    moved[0, 2, 3] += 0.12
+    motion = dict(
+        initial=initial, offsets=[0] * 26 + [1], indices=[0], changes=moved, cameras=cameras
+    )
+    world = SimpleNamespace(transforms=lambda: initial)
+    plate = SimpleNamespace(name="mount_plate", center=[0, 0, 0])
+    base = SimpleNamespace(name="arm", asset=SimpleNamespace(parts=[plate]), root=np.eye(4))
+    monkeypatch.setattr(
+        review, "load_trajectory", lambda *args: (world, [base], ["front", "wrist"], motion)
+    )
+
+    class Fake:
+        def __init__(self, size, samples):
+            assert size == (1920, 1080) and samples == 4
+
+        def render(self, world, pose, lens):
+            return np.full((4, 8, 3), round(pose[0, 2, 3] * 100), np.uint8)
+
+    monkeypatch.setattr(profiles, "DemoRenderer", Fake)
+    batches = Batches(tmp_path)
+    (entry,) = batches.catalog()
+    url = "/api/batches/" + entry["id"]
+    assert not batches.request(url + "/status")["rows"][0]["hd"]
+    with pytest.raises(ValueError):
+        batches.render(entry["id"], -1)
+    cameras[25, 0, 0, 3] += 1
+    with pytest.raises(ValueError, match="pose"):
+        batches.render(entry["id"], 0)
+    assert not (folder / "hd").exists()
+    cameras[25, 0] = front["camera_to_world_cv"]
+    assert batches.render(entry["id"], 0)["frames"] == 2
+    assert batches.request(url + "/status")["rows"][0]["hd"]
+    assert header.read_bytes() == before
+    start, end = review.metadata(folder)["frames"]
+    assert start["cameras"]["room"] == end["cameras"]["room"]
+    assert start["cameras"]["onboard"] != end["cameras"]["onboard"]
+    for view in review.VIEWS:
+        raw = batches.request(url + f"/hd/0/{view}/1.jpg")
+        assert Image.open(BytesIO(raw)).getpixel((0, 0)) == (12, 12, 12)
+    (folder / "hd/000025-room.jpg").write_bytes(b"bad")
+    with pytest.raises(ValueError, match="Changed"):
+        batches.request(url + "/hd/0/room/1.jpg")
+    header.write_bytes(before + b" ")
+    with pytest.raises(ValueError, match="Mismatched"):
+        batches.request(url + "/hd/0/front/1.jpg")

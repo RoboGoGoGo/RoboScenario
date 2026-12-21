@@ -102,11 +102,10 @@ def _write_png(path, rgb):
     return sha256(png).hexdigest()
 
 
-def _render_trial(root, folder, trial, index, renderer, rate, views, pool):
-
+def load_trajectory(root, trial, index):
+    """Reconstruct the original scene and verify its saved sparse motion."""
     import roboassets as ra
     import robographics as rg
-    from robographics.profiles import resized
 
     payload = local_file(root, f"trajectory/{index:03}.npz").read_bytes()
     if sha256(payload).hexdigest() != trial["trajectory_sha256"]:
@@ -122,7 +121,20 @@ def _render_trial(root, folder, trial, index, renderer, rate, views, pool):
     world = rg.WorldBatch([scene.scene])
     if scene.labels != trial["instances"] or world.transforms().shape != data["initial"].shape:
         raise ValueError("Incompatible visual scene layout")
-    names = layout["cameras"]
+    return world, places, layout["cameras"], data
+
+
+def pose_at(data, tick):
+    clip = slice(*data["offsets"][tick : tick + 2])
+    pose = data["initial"].copy()
+    pose[data["indices"][clip]] = data["changes"][clip]
+    return pose
+
+
+def _render_trial(root, folder, trial, index, renderer, rate, views, pool):
+    from robographics.profiles import resized
+
+    world, _, names, data = load_trajectory(root, trial, index)
     selected = names if views is None else views
     if not selected or len(set(selected)) != len(selected) or set(selected) - set(names):
         raise ValueError(f"Choose unique cameras from {names}")
@@ -152,9 +164,7 @@ def _render_trial(root, folder, trial, index, renderer, rate, views, pool):
         hashes.append(future.result())
 
     for tick in ticks:
-        clip = slice(*data["offsets"][tick : tick + 2])
-        pose = data["initial"].copy()
-        pose[data["indices"][clip]] = data["changes"][clip]
+        pose = pose_at(data, tick)
         hashes = []
         for i, name in enumerate(selected):
             camera = data["cameras"][tick, names.index(name)]

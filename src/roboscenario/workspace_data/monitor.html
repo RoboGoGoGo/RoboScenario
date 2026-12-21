@@ -183,6 +183,80 @@
     font-size: 13px;
     margin-bottom: 15px;
   }
+  #player {
+    scroll-margin: 72px 0 16px;
+  }
+  .views,
+  #angles {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .views {
+    margin: 0 0 12px;
+  }
+  .views button,
+  #save {
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .views small {
+    font-weight: 600;
+    color: var(--accent);
+    margin: 0 3px 0 6px;
+  }
+  #save {
+    text-decoration: none;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  #expand {
+    margin-left: auto;
+  }
+  #hd {
+    aspect-ratio: 16 / 9;
+  }
+  #hd canvas {
+    height: 100%;
+    object-fit: contain;
+  }
+  #hd.buffering figcaption::after {
+    content: " · Loading…";
+  }
+  #player:fullscreen {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: white;
+    padding: 12px 18px;
+    overflow: auto;
+  }
+  #player:fullscreen #hd,
+  #player:fullscreen .cams {
+    min-height: 0;
+    flex: 1;
+  }
+  #player:fullscreen canvas {
+    height: 100%;
+    object-fit: contain;
+  }
+  @media (max-width: 640px) {
+    #angles {
+      order: 3;
+      width: 100%;
+      gap: 4px;
+    }
+    .views button,
+    #save {
+      padding: 6px;
+      font-size: 11px;
+    }
+    .views small {
+      margin-left: 0;
+    }
+  }
   .cams {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -447,29 +521,50 @@
         </nav>
         <div id="instruction">Waiting for the first recording…</div>
         <div id="details"></div>
-        <div class="cams">
-          <figure>
-            <canvas id="front" width="224" height="160"></canvas>
-            <figcaption>Front</figcaption>
+        <div id="player">
+          <div class="views" role="group" aria-label="Replay camera" hidden>
+            <button data-camera="pair" aria-pressed="true">Front + wrist</button>
+            <button id="render">Render HD</button>
+            <div id="angles" hidden>
+              <small>1080p</small>
+              <button data-camera="room">Room</button>
+              <button data-camera="onboard" title="Virtual camera on the moving lift column">
+                Onboard
+              </button>
+              <button data-camera="front">Front</button>
+              <button data-camera="wrist">Wrist</button>
+            </div>
+            <a id="save" download hidden>Save frame</a>
+            <button id="expand">Full screen</button>
+          </div>
+          <figure id="hd" hidden>
+            <canvas id="studio" width="1920" height="1080"></canvas>
+            <figcaption id="angle"></figcaption>
           </figure>
-          <figure>
-            <canvas id="wrist" width="224" height="160"></canvas>
-            <figcaption>Wrist</figcaption>
-          </figure>
+          <div id="pair" class="cams">
+            <figure>
+              <canvas id="front" width="224" height="160"></canvas>
+              <figcaption>Front</figcaption>
+            </figure>
+            <figure>
+              <canvas id="wrist" width="224" height="160"></canvas>
+              <figcaption>Wrist</figcaption>
+            </figure>
+          </div>
+          <div class="controls">
+            <button id="play" aria-label="Pause" disabled></button
+            ><input id="seek" type="range" aria-label="Frame" min="0" max="0" value="0" disabled /><span
+              id="clock"
+              >0.0 / 0.0 s</span
+            ><select id="speed" aria-label="Playback speed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+          <div id="events"></div>
+          <div id="notice" role="alert"></div>
         </div>
-        <div class="controls">
-          <button id="play" aria-label="Pause" disabled></button
-          ><input id="seek" type="range" aria-label="Frame" min="0" max="0" value="0" disabled /><span
-            id="clock"
-            >0.0 / 0.0 s</span
-          ><select id="speed" aria-label="Playback speed">
-            <option value="0.5">0.5×</option>
-            <option value="1" selected>1×</option>
-            <option value="2">2×</option>
-          </select>
-        </div>
-        <div id="events"></div>
-        <div id="notice" role="alert"></div>
       </section>
       <aside class="card">
         <nav>

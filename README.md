@@ -29,7 +29,10 @@ make vla VLA_TASK=kitchen-export
 ```
 
 Open [Monitor](http://localhost:8766/#monitor) in the workspace and select **Place**
-to inspect both cameras. See [remote monitoring](docs/kitchen.md#watch-collection-in-a-browser)
+to inspect both cameras. Switch to **Room**, **Onboard**, **Front** or
+**Wrist** for synchronized 1080p replay. Use **Render HD** on a new
+recording, or run `make vla VLA_TASK=kitchen-hd` for an entire batch.
+See [remote monitoring](docs/kitchen.md#watch-collection-in-a-browser)
 for the SSH command. The export contains successful teacher episodes.
 The batch retains a weak-grip control for comparison.
 

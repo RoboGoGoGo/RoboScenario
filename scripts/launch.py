@@ -96,7 +96,7 @@ def main():
     root = Path(__file__).resolve().parents[1]
     args = sys.argv[1:]
     command = args[0] if args else ""
-    if args[:2] in (["kitchen", "capture"], ["kitchen", "batch"]):
+    if args[:2] in (["kitchen", "capture"], ["kitchen", "batch"], ["kitchen", "hd"]):
         command = "kitchen-camera"
     if args[:2] == ["mobile", "camera"]:
         command = "mobile-camera"

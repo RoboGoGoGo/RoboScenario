@@ -1,4 +1,4 @@
-"""Read-only batch discovery and camera replays for the local workspace."""
+"""Batch discovery and camera replays for the local workspace."""
 
 import json
 import re
@@ -39,7 +39,6 @@ class Monitor:
 
     def read(self, i):
         job = self.jobs[i]
-        path = self.root / name(job)
         source = local_file(self.root, name(job) + "/source/manifest.json")
         row = json.loads(source.read_bytes())
         if any(row[key] != job[key] for key in ("seed", "task", "room", "item", "controller")):
@@ -48,8 +47,9 @@ class Monitor:
         control = job["controller"] != "teacher"
         passed = outcome["passed"]
         recorded = not control and passed
-        if recorded:
-            local_file(self.root, name(job) + "/sensors/manifest.json")
+        published = (
+            local_file(self.root, name(job) + "/sensors/manifest.json") if recorded else source
+        )
         return dict(
             i=i,
             text=row["instruction"],
@@ -58,7 +58,7 @@ class Monitor:
             reason=outcome["failure"],
             events=outcome["events"],
             pairs=row["steps"] // 25 if recorded else 0,
-            when=path.stat().st_ctime,
+            when=published.stat().st_mtime,
         )
 
     def snapshot(self):
@@ -80,6 +80,9 @@ class Monitor:
                     elif i not in self.done or "error" in self.done[i]:
                         self.done[i] = self.read(i)
                 self.index_time = index.stat().st_mtime_ns
+            for i, row in self.done.items():
+                if row.get("pairs"):
+                    row["hd"] = (self.root / name(self.jobs[i]) / "hd/manifest.json").is_file()
             stage = "collected" if finished else "collecting"
             return dict(
                 stage=stage,
@@ -88,6 +91,14 @@ class Monitor:
                 now=time.time(),
                 rows=sorted(self.done.values(), key=lambda r: -r["when"]),
             )
+
+    def recording(self, i):
+        if type(i) is not int or not 0 <= i < len(self.jobs) or not self.read(i)["pairs"]:
+            raise ValueError("Choose a successful recorded attempt")
+        folder = self.root / name(self.jobs[i])
+        if folder.is_symlink() or (folder / "sensors").is_symlink():
+            raise ValueError("Invalid recording directory")
+        return folder
 
     @lru_cache(maxsize=12)
     def sheet(self, i):
@@ -155,19 +166,35 @@ class Batches:
                 reverse=True,
             )
 
-    def request(self, path):
-        if path == "/api/batches":
-            return self.catalog()
-        match = re.fullmatch(
-            r"/api/batches/([a-f0-9]{64})/(jobs|status|preview/([0-9]{1,8})\.jpg)", path
-        )
-        if not match:
-            raise ValueError("Unknown batch request")
-        key, kind, attempt = match.groups()
+    def _monitor(self, key):
         with self.lock:
             monitor = self.index.get(key)
         if not monitor or self.root.is_symlink() or monitor.root.is_symlink():
             raise ValueError("Unknown batch")
+        return monitor
+
+    def render(self, batch, attempt):
+        from .review import render
+
+        folder = self._monitor(batch).recording(attempt)
+        return {"frames": render(folder)}
+
+    def request(self, path):
+        if path == "/api/batches":
+            return self.catalog()
+        match = re.fullmatch(
+            r"/api/batches/([a-f0-9]{64})/(jobs|status|preview/([0-9]{1,8})\.jpg"
+            r"|hd/([0-9]{1,8})/([a-z]+)/([0-9]{1,4})\.jpg)",
+            path,
+        )
+        if not match:
+            raise ValueError("Unknown batch request")
+        key, kind, attempt, hd, view, frame = match.groups()
+        monitor = self._monitor(key)
+        if hd is not None:
+            from .review import image
+
+            return image(monitor.recording(int(hd)), int(frame), view)
         if kind == "jobs":
             return monitor.jobs
         if kind == "status":

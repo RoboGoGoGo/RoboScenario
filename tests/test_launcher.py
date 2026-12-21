@@ -99,6 +99,9 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         assert b'data-view="vla"' in page and b'href="/vla"' not in page
         assert b'href="#monitor"' in page
         assert local_request("/api/batches/unknown/status", alias)[0] == 404
+        request_hd = {"batch": "0" * 64, "attempt": 1}
+        assert local_request("/api/batches/render", alias, url, request_hd)[0] == 403
+        assert local_request("/api/batches/render", alias, f"http://{alias}", request_hd)[0] == 400
         for retired in ("/vla", "/vla.css", "/vla.js", "/api/vla", "/api/vla/unknown"):
             assert local_request(retired, alias)[0] == 404
         assert local_request("/api/sensors", alias, f"http://{alias}")[0] == 403

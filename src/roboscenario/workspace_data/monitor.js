@@ -28,17 +28,129 @@ export function watch(root, signal, requested, reload) {
     follow = v;
     $("follow").setAttribute("aria-pressed", String(v));
   }
-  function draw(i) {
-    if (!image) return;
-    frame = i;
-    for (const [k, id] of ["front", "wrist"].entries()) {
-      $(id)
-        .getContext("2d")
-        .drawImage(image, (i % 6) * 448 + k * 224, Math.floor(i / 6) * 160, 224, 160, 0, 0, 224, 160);
+  let camera = "pair",
+    generation = 0,
+    loading = false;
+  const cache = new Map();
+  const buttons = root.querySelectorAll("[data-camera]");
+  function viewControls() {
+    root.querySelector(".views").hidden = false;
+    $("angles").hidden = !current.hd;
+    $("render").hidden = current.hd;
+    $("pair").hidden = camera !== "pair";
+    $("hd").hidden = camera === "pair";
+    for (const b of buttons) b.setAttribute("aria-pressed", b.dataset.camera === camera);
+  }
+  function frameImage(i) {
+    // Keep only a few decoded frames on the client. Reuse the browser's HTTP cache on replay.
+    const url = endpoint + "/hd/" + current.i + "/" + camera + "/" + i + ".jpg";
+    if (!cache.has(url)) {
+      const img = new Image();
+      img.src = url;
+      cache.set(url, img);
+      if (cache.size > 6) cache.delete(cache.keys().next().value);
     }
+    return cache.get(url);
+  }
+  function clock(i) {
     $("seek").value = i;
     $("clock").textContent = (i / 10).toFixed(1) + " / " + (current.pairs / 10).toFixed(1) + " s";
   }
+  async function draw(i) {
+    if (!image) return;
+    frame = i;
+    const token = ++generation;
+    $("notice").textContent = "";
+    if (camera === "pair") {
+      loading = false;
+      for (const [k, id] of ["front", "wrist"].entries()) {
+        $(id)
+          .getContext("2d")
+          .drawImage(image, (i % 6) * 448 + k * 224, Math.floor(i / 6) * 160, 224, 160, 0, 0, 224, 160);
+      }
+      clock(i);
+      return;
+    }
+    loading = true;
+    $("hd").classList.remove("buffering");
+    $("hd").setAttribute("aria-busy", "true");
+    const img = frameImage(i);
+    const delayed = setTimeout(() => {
+      if (token === generation) $("hd").classList.add("buffering");
+    }, 250);
+    if (playing) {
+      for (let j = i + 1; j <= Math.min(i + 3, current.pairs); j++) frameImage(j);
+    }
+    try {
+      await img.decode();
+      if (token !== generation) return;
+      $("studio").getContext("2d").drawImage(img, 0, 0);
+      $("save").href = img.src;
+      $("save").download = [current.room, current.seed, current.task, camera, i * 25].join("-") + ".jpg";
+      $("save").hidden = false;
+      clock(i);
+    } catch {
+      if (token !== generation) return;
+      cache.delete(img.src);
+      play(false);
+      $("save").hidden = true;
+      $("notice").textContent = "HD frame unavailable. Try again or select Front + wrist.";
+    } finally {
+      clearTimeout(delayed);
+      if (token === generation) {
+        $("hd").classList.remove("buffering");
+        $("hd").setAttribute("aria-busy", "false");
+        loading = false;
+      }
+    }
+  }
+  function switchCamera(name, i) {
+    camera = name;
+    $("angle").textContent = name === "onboard" ? "Onboard · lift column" : label(name);
+    $("save").hidden = true;
+    $("studio").getContext("2d").clearRect(0, 0, 1920, 1080);
+    $("notice").textContent = "";
+    viewControls();
+    draw(i);
+  }
+  function chooseCamera(name) {
+    switchCamera(name, frame);
+    $("player").scrollIntoView({ block: "nearest" });
+  }
+  for (const b of buttons) b.onclick = () => chooseCamera(b.dataset.camera);
+  $("expand").hidden = !document.fullscreenEnabled;
+  $("expand").onclick = () =>
+    root.fullscreenElement ? document.exitFullscreen() : $("player").requestFullscreen();
+  $("player").onfullscreenchange = () => {
+    $("expand").textContent = root.fullscreenElement ? "Exit full screen" : "Full screen";
+  };
+  $("render").onclick = async () => {
+    setFollow(false);
+    play(false);
+    const attempt = current;
+    $("render").disabled = true;
+    $("render").textContent = "Rendering…";
+    try {
+      const response = await fetch("/api/batches/render", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal,
+        body: JSON.stringify({ batch: batch.value, attempt: attempt.i }),
+      });
+      if (!response.ok) throw Error();
+      if (signal.aborted || current !== attempt) return;
+      attempt.hd = true;
+      chooseCamera("room");
+    } catch {
+      if (!signal.aborted && current === attempt)
+        $("notice").textContent = "Could not render HD. Check the graphics server and retry.";
+    } finally {
+      if (!signal.aborted) {
+        $("render").disabled = false;
+        $("render").textContent = "Render HD";
+      }
+    }
+  };
   function play(v) {
     clearInterval(timer);
     playing = v;
@@ -50,7 +162,7 @@ export function watch(root, signal, requested, reload) {
     if (!v) return;
     timer = setInterval(
       () => {
-        if (document.hidden || !current) return;
+        if (document.hidden || !current || loading) return;
         if (frame === current.pairs && follow && latest) {
           const playlist = filtered.filter((r) => r.pairs);
           const next = completed
@@ -74,6 +186,8 @@ export function watch(root, signal, requested, reload) {
   function show(r) {
     if (!r) return;
     const id = ++request;
+    ++generation;
+    cache.clear();
     clearInterval(timer);
     $("play").disabled = $("seek").disabled = true;
     $("notice").textContent = "Loading camera frames…";
@@ -108,7 +222,7 @@ export function watch(root, signal, requested, reload) {
         $("events").append(b);
       }
       if (!$("events").querySelector("button")) $("events").append(el("small", "No marked events"));
-      draw(0);
+      switchCamera(r.hd ? camera : "pair", 0);
       play(true);
       highlight();
     };
@@ -228,11 +342,21 @@ export function watch(root, signal, requested, reload) {
       rows.length === n &&
       n &&
       data.rows.every(
-        (r, i) => r.i === rows[i].i && r.when === rows[i].when && r.error === rows[i].error,
+        (r, i) =>
+          r.i === rows[i].i &&
+          r.when === rows[i].when &&
+          r.error === rows[i].error &&
+          r.hd === rows[i].hd,
       )
     )
       return;
     rows = data.rows.map((r) => ({ ...jobs[r.i], ...r }));
+    const updated = current && rows.find((r) => r.i === current.i);
+    if (updated && current.hd !== updated.hd) {
+      current.hd = updated.hd;
+      if (!current.hd) switchCamera("pair", frame);
+      else viewControls();
+    }
     const accepted = rows.filter((r) => r.pairs),
       controls = rows.filter((r) => r.controller !== "teacher");
     const errors = rows.filter((r) => r.error).length;
@@ -293,6 +417,8 @@ export function watch(root, signal, requested, reload) {
   };
   signal.addEventListener("abort", () => {
     request++;
+    generation++;
+    cache.clear();
     clearInterval(timer);
     clearTimeout(poll);
   });

@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v17"
+API_REVISION = "roboscenario-workspace-v18"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -103,7 +103,9 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             if download:
                 self.send_header("Content-Disposition", f'attachment; filename="{download}"')
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header(
+                "Cache-Control", "private, max-age=600" if mime == "image/jpeg" else "no-store"
+            )
             frame = "SAMEORIGIN" if self.path == "/sensors" else "DENY"
             self.send_header("X-Frame-Options", frame)
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -187,7 +189,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         def do_POST(self):
             if (
                 not self._local_request(post=True)
-                or self.path not in ("/api/trials", "/api/trials/render")
+                or self.path not in ("/api/trials", "/api/trials/render", "/api/batches/render")
                 or self.headers.get_content_type() != "application/json"
             ):
                 return self.send_error(403)
@@ -201,7 +203,10 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 request = json.loads(self.rfile.read(size))
                 if not isinstance(request, dict):
                     raise ValueError
-                if self.path == "/api/trials/render":
+                if self.path == "/api/batches/render":
+                    if set(request) != {"batch", "attempt"}:
+                        raise ValueError
+                elif self.path == "/api/trials/render":
                     if set(request) != {"id"}:
                         raise ValueError
                 elif set(request) not in (
@@ -216,7 +221,9 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             try:
                 from .workspace import run_trial
 
-                if self.path == "/api/trials/render" or "record" in request:
+                if self.path == "/api/batches/render":
+                    result = batches().render(**request)
+                elif self.path == "/api/trials/render" or "record" in request:
                     from . import workspace_runs
 
                     if self.path == "/api/trials/render":

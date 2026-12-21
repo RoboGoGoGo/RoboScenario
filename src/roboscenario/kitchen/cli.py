@@ -35,6 +35,9 @@ def main(argv=None):
     batch.add_argument("--first-seed", type=int, required=True)
     for flag in ("train", "validation", "test", "workers"):
         batch.add_argument("--" + flag, type=int, default=1)
+    sub.add_parser(
+        "hd", help="Render synchronized 1080p batch views from saved motion"
+    ).add_argument("path", type=Path)
     export = sub.add_parser(
         "export", help="Export verified batch successes as split NumPy episodes"
     )
@@ -42,7 +45,11 @@ def main(argv=None):
     export.add_argument("output", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command == "export":
+        if args.command == "hd":
+            from .review import render_batch
+
+            result = render_batch(args.path)
+        elif args.command == "export":
             from .dataset import export as write_dataset
 
             result = write_dataset(args.path, args.output)
