@@ -8,3 +8,8 @@ dist/
 build/
 runs/
 .venv-launcher/
+
+# Local simulation diagnostics and tetrahedralization intermediates
+/MUJOCO_LOG.TXT
+/_skipped.face
+/_skipped.node
