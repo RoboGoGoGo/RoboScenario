@@ -1,10 +1,13 @@
 .DEFAULT_GOAL := help
 PORT ?= 8766
+MONITOR_PORT ?= 8791
+BATCH ?= runs/kitchen-v2
+MONITOR_STAGE ?= $(patsubst runs/kitchen-%,runs/kitchen-monitor-%,$(BATCH))/stage
 ARGS ?=
 ROOM ?= studio_apartment
 PAYLOAD_KG ?= 0.5
 VLA_TASK ?= scenes
-.PHONY: help roboscenario run foreground stop setup check describe generate vla test lint
+.PHONY: help roboscenario run foreground stop setup check describe generate vla monitor test lint
 
 help:
 	@printf '%s\n' \
@@ -16,11 +19,21 @@ help:
 	    'make describe    List tasks in ROOM=$(ROOM) with PAYLOAD_KG=$(PAYLOAD_KG)' \
 	    'make generate    Record a CPU task batch and replay it' \
 	    'make vla         Record missing scene examples and check replay and VLA exports' \
+	    'make monitor     Start or reuse the kitchen batch dashboard on port $(MONITOR_PORT)' \
+	    'make monitor REMOTE=user@host  Forward the remote dashboard to this computer' \
 	    'make test        Run the local test suite' \
 	    'make lint        Check Python formatting and lint'
 
 roboscenario run:
 	@./roboscenario --background --port "$(PORT)" $(ARGS)
+monitor:
+ifneq ($(strip $(REMOTE)),)
+	@echo "Open http://127.0.0.1:$(MONITOR_PORT)/ after SSH connects. Keep this terminal open."
+	@ssh -o ExitOnForwardFailure=yes -N -L "127.0.0.1:$(MONITOR_PORT):127.0.0.1:$(MONITOR_PORT)" -- "$(REMOTE)"
+else
+	@./roboscenario python scripts/monitor_kitchen.py "$(BATCH)" --port "$(MONITOR_PORT)" --stage "$(MONITOR_STAGE)" --background
+	@echo "To forward from your computer, run make monitor REMOTE=$$(id -un)@$$(hostname -s) in RoboScenario using your SSH host."
+endif
 foreground:
 	@./roboscenario --port "$(PORT)" $(ARGS)
 stop:

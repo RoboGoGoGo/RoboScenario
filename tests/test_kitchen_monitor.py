@@ -62,3 +62,33 @@ def test_monitor_control_failure_and_final_errors(monitor):
     report = monitor.snapshot()
     assert report["stage"] == "collected"
     assert any(row.get("error") == "camera failed" for row in report["rows"])
+
+
+def test_monitor_launch_reuses_only_the_requested_run(monitor, monkeypatch, capsys):
+    import monitor_kitchen as app
+
+    status = monitor.snapshot()
+
+    class Connection:
+        def __init__(self, host, port, timeout):
+            assert (host, port) == ("127.0.0.1", 8791)
+
+        def request(self, method, path):
+            assert (method, path) == ("GET", "/status")
+
+        def getresponse(self):
+            return self
+
+        def read(self, limit):
+            return json.dumps(status).encode()
+
+        def close(self):
+            pass
+
+    Connection.status = 200
+    monkeypatch.setattr(app, "HTTPConnection", Connection)
+    app.background(monitor.root, 8791, None)
+    assert "127.0.0.1:8791" in capsys.readouterr().out
+    status["started"] += 1
+    with pytest.raises(ValueError, match="occupied"):
+        app.background(monitor.root, 8791, None)

@@ -3,8 +3,11 @@
 import argparse
 import json
 import re
+import subprocess
+import sys
 import time
 from functools import lru_cache
+from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
@@ -144,12 +147,77 @@ def handler(monitor):
     return Handler
 
 
+def running(root, port):
+    """Recognize the same run by its name and the time its plan was frozen."""
+    connection = HTTPConnection("127.0.0.1", port, timeout=4)
+    try:
+        connection.request("GET", "/status")
+        response = connection.getresponse()
+        status = json.loads(response.read(8 << 20))
+        if (
+            response.status == 200
+            and isinstance(status, dict)
+            and status.get("name") == root.name
+            and status.get("started") == (root / "plan.json").stat().st_mtime
+        ):
+            return status
+    except ConnectionRefusedError:
+        return None
+    except (OSError, HTTPException, ValueError):
+        pass
+    finally:
+        connection.close()
+    raise ValueError(f"Port {port} is occupied or unavailable. Choose another MONITOR_PORT.")
+
+
+def background(root, port, stage):
+    if not (root / "plan.json").is_file():
+        raise ValueError(f"No collection plan under {root}. Use BATCH=path/to/your/batch.")
+    status = running(root, port)
+    if status is None:
+        log = root.parent / f"{root.name}-monitor-{port}.log"
+        cmd = [sys.executable, __file__, str(root), "--port", str(port)]
+        if stage:
+            cmd.extend(["--stage", str(stage)])
+        with log.open("a") as stream:
+            child = subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=stream,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+        for _ in range(100):
+            time.sleep(0.1)
+            status = running(root, port)
+            if status or child.poll() is not None:
+                break
+        if not status:
+            if child.poll() is None:
+                child.terminate()
+            raise ValueError(f"Dashboard did not become ready. See {log}.")
+    print(
+        f"http://127.0.0.1:{port}/  {root.name}  {status['stage']}  {len(status['rows'])} completed attempts"
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--port", type=int, default=8791)
     parser.add_argument("--stage", type=Path, help="Optional collection and export stage file")
+    parser.add_argument(
+        "--background", action="store_true", help="Start or reuse the batch monitor"
+    )
     args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("Port must be between 1 and 65535")
+    if args.background:
+        try:
+            background(args.root, args.port, args.stage)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        sys.exit(0)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(Monitor(args.root, args.stage)))
     print(f"http://127.0.0.1:{server.server_port}/", flush=True)
     server.serve_forever()

@@ -100,16 +100,30 @@ sensor archive also supports the [sensor dataset adapter](robot-sensors.md).
 
 ### Watch collection in a browser
 
-Once the batch has written `plan.json`, start the read-only monitor in
-another terminal from the same checkout.
+Once the batch has written `plan.json`, start or reuse the read-only
+dashboard. From the RoboScenario checkout run the command below. Omit
+`BATCH` for the default collection at `runs/kitchen-v2`.
 
 ~~~sh
-./roboscenario python scripts/monitor_kitchen.py runs/kitchen-01 --port 8791
+make monitor BATCH=runs/kitchen-01
 ~~~
 
-Open [the local dashboard](http://127.0.0.1:8791/). For a remote machine,
-forward port 8791 to your computer using your editor or SSH. The server
-binds to loopback. Stopping it leaves the collection running.
+Open [the dashboard](http://127.0.0.1:8791/). From the parent repository
+the equivalent command is `make roboscenario/monitor` with the same options.
+The monitor binds to loopback and runs in the background independently
+of collection. Set `MONITOR_PORT` to choose another port.
+
+For remote work, start the monitor on the server. If your editor already
+forwards port 8791, open the link above. Otherwise run the following in
+a checkout **on your own computer** using your normal SSH destination.
+Keep that terminal open while viewing. Ctrl+C closes only the tunnel.
+
+~~~sh
+make monitor REMOTE=user@host
+~~~
+
+For a foreground server, use
+`./roboscenario python scripts/monitor_kitchen.py runs/kitchen-01`.
 
 **Follow latest** plays the newest completed recording after each replay.
 Filter the activity list by task, split or outcome. Choose a recording
@@ -123,7 +137,7 @@ successful manipulations only. Select a failed attempt to see the reason.
 Only completed teacher successes have camera replays. The monitor reads
 completed directories and the final index. An interrupted attempt cannot
 count toward the total. If a separate script drives exports, pass
-`--stage PATH` to display its stage file, for example `collecting`,
+`MONITOR_STAGE=path/to/stage` to Make or `--stage PATH` to the foreground server to display its stage file, for example `collecting`,
 `numpy`, `lerobot-train`, `complete` or `failed`.
 
 ### Optional LeRobot export

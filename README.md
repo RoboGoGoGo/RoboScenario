@@ -21,6 +21,8 @@ describes each controller and the data available to a learner.
 gripper. Open a drawer, put the requested carton inside and close it in one
 continuous simulation. Record front and wrist RGB-D, replay joint efforts
 and export separate training, validation and test data.
+Use [`make monitor`](docs/kitchen.md#watch-collection-in-a-browser) to watch
+a running batch and replay its front and wrist cameras on port 8791.
 
 ~~~sh
 ./roboscenario kitchen tasks
