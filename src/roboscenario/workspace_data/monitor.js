@@ -14,7 +14,6 @@ export function watch(root, signal, requested, reload) {
     frame = 0,
     playing = true,
     follow = true,
-    request = 0,
     timer,
     shown = 60,
     filtered = [];
@@ -28,17 +27,35 @@ export function watch(root, signal, requested, reload) {
     follow = v;
     $("follow").setAttribute("aria-pressed", String(v));
   }
-  let camera = "pair",
+  let preferred = "grid",
+    camera = "pair",
     generation = 0,
     loading = false;
   const cache = new Map();
   const buttons = root.querySelectorAll("[data-camera]");
+  // Row-major order matches the server's single synchronized preview frame.
+  const tiles = ["room", "onboard", "front", "wrist"].map((name) => {
+    const tile = el("button");
+    const canvas = el("canvas");
+    canvas.width = 960;
+    canvas.height = 540;
+    tile.title = "Open " + label(name) + " in 1080p";
+    tile.setAttribute("aria-label", tile.title);
+    tile.append(canvas, el("span", label(name)));
+    tile.onclick = () => {
+      chooseCamera(name);
+      $("all").focus({ preventScroll: true });
+    };
+    $("grid").append(tile);
+    return canvas;
+  });
   function viewControls() {
     root.querySelector(".views").hidden = false;
-    $("angles").hidden = !current.hd;
+    $("all").hidden = $("angles").hidden = !current.hd;
     $("render").hidden = current.hd;
     $("pair").hidden = camera !== "pair";
-    $("hd").hidden = camera === "pair";
+    $("grid").hidden = camera !== "grid";
+    $("hd").hidden = camera === "pair" || camera === "grid";
     for (const b of buttons) b.setAttribute("aria-pressed", b.dataset.camera === camera);
   }
   function frameImage(i) {
@@ -57,11 +74,27 @@ export function watch(root, signal, requested, reload) {
     $("clock").textContent = (i / 10).toFixed(1) + " / " + (current.pairs / 10).toFixed(1) + " s";
   }
   async function draw(i) {
-    if (!image) return;
+    if (!current) return;
     frame = i;
     const token = ++generation;
     $("notice").textContent = "";
     if (camera === "pair") {
+      if (!image) {
+        loading = true;
+        const next = new Image();
+        next.src = endpoint + "/preview/" + current.i + ".jpg";
+        try {
+          await next.decode();
+          if (token !== generation) return;
+          image = next;
+        } catch {
+          if (token !== generation) return;
+          loading = false;
+          play(false);
+          $("notice").textContent = "Preview unavailable. Select another attempt or retry.";
+          return;
+        }
+      }
       loading = false;
       for (const [k, id] of ["front", "wrist"].entries()) {
         $(id)
@@ -72,11 +105,12 @@ export function watch(root, signal, requested, reload) {
       return;
     }
     loading = true;
-    $("hd").classList.remove("buffering");
-    $("hd").setAttribute("aria-busy", "true");
+    const display = $(camera === "grid" ? "grid" : "hd");
+    display.classList.remove("buffering");
+    display.setAttribute("aria-busy", "true");
     const img = frameImage(i);
     const delayed = setTimeout(() => {
-      if (token === generation) $("hd").classList.add("buffering");
+      if (token === generation) display.classList.add("buffering");
     }, 250);
     if (playing) {
       for (let j = i + 1; j <= Math.min(i + 3, current.pairs); j++) frameImage(j);
@@ -84,7 +118,26 @@ export function watch(root, signal, requested, reload) {
     try {
       await img.decode();
       if (token !== generation) return;
-      $("studio").getContext("2d").drawImage(img, 0, 0);
+      if (camera === "grid") {
+        tiles.forEach((tile, index) => {
+          const { width, height } = tile;
+          tile
+            .getContext("2d")
+            .drawImage(
+              img,
+              (index % 2) * width,
+              Math.floor(index / 2) * height,
+              width,
+              height,
+              0,
+              0,
+              width,
+              height,
+            );
+        });
+      } else {
+        $("studio").getContext("2d").drawImage(img, 0, 0);
+      }
       $("save").href = img.src;
       $("save").download = [current.room, current.seed, current.task, camera, i * 25].join("-") + ".jpg";
       $("save").hidden = false;
@@ -98,8 +151,8 @@ export function watch(root, signal, requested, reload) {
     } finally {
       clearTimeout(delayed);
       if (token === generation) {
-        $("hd").classList.remove("buffering");
-        $("hd").setAttribute("aria-busy", "false");
+        display.classList.remove("buffering");
+        display.setAttribute("aria-busy", "false");
         loading = false;
       }
     }
@@ -108,12 +161,15 @@ export function watch(root, signal, requested, reload) {
     camera = name;
     $("angle").textContent = name === "onboard" ? "Onboard · lift column" : label(name);
     $("save").hidden = true;
-    $("studio").getContext("2d").clearRect(0, 0, 1920, 1080);
+    const canvases =
+      name === "grid" ? tiles : name === "pair" ? [$("front"), $("wrist")] : [$("studio")];
+    for (const canvas of canvases) canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
     $("notice").textContent = "";
     viewControls();
     draw(i);
   }
   function chooseCamera(name) {
+    preferred = name;
     switchCamera(name, frame);
     $("player").scrollIntoView({ block: "nearest" });
   }
@@ -122,7 +178,7 @@ export function watch(root, signal, requested, reload) {
   $("expand").onclick = () =>
     root.fullscreenElement ? document.exitFullscreen() : $("player").requestFullscreen();
   $("player").onfullscreenchange = () => {
-    $("expand").textContent = root.fullscreenElement ? "Exit full screen" : "Full screen";
+    $("expand-text").textContent = root.fullscreenElement ? "Exit full screen" : "Full screen";
   };
   $("render").onclick = async () => {
     setFollow(false);
@@ -140,7 +196,7 @@ export function watch(root, signal, requested, reload) {
       if (!response.ok) throw Error();
       if (signal.aborted || current !== attempt) return;
       attempt.hd = true;
-      chooseCamera("room");
+      chooseCamera("grid");
     } catch {
       if (!signal.aborted && current === attempt)
         $("notice").textContent = "Could not render HD. Check the graphics server and retry.";
@@ -185,54 +241,39 @@ export function watch(root, signal, requested, reload) {
   }
   function show(r) {
     if (!r) return;
-    const id = ++request;
-    ++generation;
     cache.clear();
     clearInterval(timer);
-    $("play").disabled = $("seek").disabled = true;
-    $("notice").textContent = "Loading camera frames…";
-    const next = new Image();
-    next.onload = () => {
-      if (id !== request) return;
-      image = next;
-      current = r;
-      $("notice").textContent = "";
-      $("instruction").textContent = r.text;
-      $("details").textContent =
-        label(r.task) +
-        "  ·  " +
-        r.room +
-        "  ·  " +
-        r.robot +
-        "  ·  Seed " +
-        r.seed +
-        "  ·  " +
-        label(r.split) +
-        "  ·  " +
-        (r.pairs + 1) +
-        " frames" +
-        (r.reserved ? "  ·  Held-out layout" : "");
-      $("seek").max = r.pairs;
-      $("seek").disabled = $("play").disabled = false;
-      $("events").replaceChildren(el("small", "Events"));
-      for (const [name, tick] of Object.entries(r.events).sort((a, b) => a[1] - b[1])) {
-        if (tick == null) continue;
-        const b = el("button", label(name) + "  " + (tick / 250).toFixed(2) + " s");
-        b.onclick = () => seek(Math.min(r.pairs, Math.round(tick / 25)));
-        $("events").append(b);
-      }
-      if (!$("events").querySelector("button")) $("events").append(el("small", "No marked events"));
-      switchCamera(r.hd ? camera : "pair", 0);
-      play(true);
-      highlight();
-    };
-    next.onerror = () => {
-      if (id === request) {
-        $("notice").textContent = "Preview unavailable. Select another attempt or retry.";
-        play(false);
-      }
-    };
-    next.src = endpoint + "/preview/" + r.i + ".jpg";
+    image = null;
+    current = r;
+    $("notice").textContent = "";
+    $("instruction").textContent = r.text;
+    $("details").textContent =
+      label(r.task) +
+      "  ·  " +
+      r.room +
+      "  ·  " +
+      r.robot +
+      "  ·  Seed " +
+      r.seed +
+      "  ·  " +
+      label(r.split) +
+      "  ·  " +
+      (r.pairs + 1) +
+      " frames" +
+      (r.reserved ? "  ·  Held-out layout" : "");
+    $("seek").max = r.pairs;
+    $("seek").disabled = $("play").disabled = false;
+    $("events").replaceChildren(el("small", "Events"));
+    for (const [name, tick] of Object.entries(r.events).sort((a, b) => a[1] - b[1])) {
+      if (tick == null) continue;
+      const b = el("button", label(name) + "  " + (tick / 250).toFixed(2) + " s");
+      b.onclick = () => seek(Math.min(r.pairs, Math.round(tick / 25)));
+      $("events").append(b);
+    }
+    if (!$("events").querySelector("button")) $("events").append(el("small", "No marked events"));
+    switchCamera(r.hd ? preferred : "pair", 0);
+    play(true);
+    highlight();
   }
   function highlight() {
     for (const n of root.querySelectorAll(".row"))
@@ -354,8 +395,7 @@ export function watch(root, signal, requested, reload) {
     const updated = current && rows.find((r) => r.i === current.i);
     if (updated && current.hd !== updated.hd) {
       current.hd = updated.hd;
-      if (!current.hd) switchCamera("pair", frame);
-      else viewControls();
+      switchCamera(current.hd ? preferred : "pair", frame);
     }
     const accepted = rows.filter((r) => r.pairs),
       controls = rows.filter((r) => r.controller !== "teacher");
@@ -416,7 +456,6 @@ export function watch(root, signal, requested, reload) {
     location.hash = "monitor/" + batch.value;
   };
   signal.addEventListener("abort", () => {
-    request++;
     generation++;
     cache.clear();
     clearInterval(timer);

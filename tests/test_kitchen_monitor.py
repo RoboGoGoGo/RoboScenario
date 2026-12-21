@@ -1,4 +1,4 @@
-"""Keep provisional attempts, controls, and both camera streams distinct."""
+"""Keep provisional attempts, controls, and synchronized camera streams distinct."""
 
 import json
 from io import BytesIO
@@ -169,9 +169,25 @@ def test_hd_views_follow_saved_motion_and_reject_changes(tmp_path, monkeypatch):
     for view in review.VIEWS:
         raw = batches.request(url + f"/hd/0/{view}/1.jpg")
         assert Image.open(BytesIO(raw)).getpixel((0, 0)) == (12, 12, 12)
+    # The four quadrants must display the same tick in row-major camera order.
+    manifest = folder / "hd/manifest.json"
+    doc = json.loads(manifest.read_bytes())
+    for i, camera in enumerate(("room", "onboard", "front", "wrist")):
+        path = folder / f"hd/000025-{camera}.jpg"
+        Image.new("RGB", review.SIZE, (50 * i,) * 3).save(path)
+        doc["frames"][1]["sha256"][camera] = sha256(path.read_bytes()).hexdigest()
+    manifest.write_text(json.dumps(doc))
+    grid = Image.open(BytesIO(batches.request(url + "/hd/0/grid/1.jpg")))
+    assert grid.size == review.SIZE
+    for i, xy in enumerate([(480, 270), (1440, 270), (480, 810), (1440, 810)]):
+        assert abs(grid.getpixel(xy)[0] - 50 * i) <= 1
+    with pytest.raises(ValueError, match="Unknown camera frame"):
+        batches.request(url + "/hd/0/grid/2.jpg")
     (folder / "hd/000025-room.jpg").write_bytes(b"bad")
     with pytest.raises(ValueError, match="Changed"):
         batches.request(url + "/hd/0/room/1.jpg")
+    with pytest.raises(ValueError, match="Changed"):
+        batches.request(url + "/hd/0/grid/1.jpg")
     header.write_bytes(before + b" ")
     with pytest.raises(ValueError, match="Mismatched"):
         batches.request(url + "/hd/0/front/1.jpg")

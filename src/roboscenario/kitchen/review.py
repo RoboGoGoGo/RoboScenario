@@ -2,6 +2,7 @@
 
 import json
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -124,18 +125,39 @@ def metadata(folder):
     return doc
 
 
-def image(folder, frame, view):
-    if view not in VIEWS or frame < 0:
-        raise ValueError("Unknown camera or frame")
-    frames = metadata(folder)["frames"]
-    if frame >= len(frames):
-        raise ValueError("Unknown camera frame")
-    item = frames[frame]
+def _jpeg(folder, item, view):
     path = local_file(folder, f"hd/{item['tick']:06}-{view}.jpg")
     raw = path.read_bytes()
     if sha256(raw).hexdigest() != item["sha256"][view] or not raw.startswith(b"\xff\xd8"):
         raise ValueError("Changed kitchen HD frame")
     return raw
+
+
+def image(folder, frame, view):
+    if view not in (*VIEWS, "grid") or frame < 0:
+        raise ValueError("Unknown camera or frame")
+    frames = metadata(folder)["frames"]
+    if frame >= len(frames):
+        raise ValueError("Unknown camera frame")
+    item = frames[frame]
+    if view != "grid":
+        return _jpeg(folder, item, view)
+
+    # One request per tick over the SSH tunnel. Decode the four verified
+    # originals at half resolution and publish only a complete, aligned grid.
+    from PIL import Image
+
+    width, height = SIZE[0] // 2, SIZE[1] // 2
+    grid = Image.new("RGB", SIZE)
+    for i, camera in enumerate(VIEWS):
+        with Image.open(BytesIO(_jpeg(folder, item, camera))) as tile:
+            if tile.size != SIZE:
+                raise ValueError("Unexpected camera dimensions")
+            tile.draft("RGB", (width, height))
+            grid.paste(tile, ((i % 2) * width, (i // 2) * height))
+    out = BytesIO()
+    grid.save(out, format="JPEG", quality=88)
+    return out.getvalue()
 
 
 def render_batch(root):

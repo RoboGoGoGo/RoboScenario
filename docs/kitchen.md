@@ -56,8 +56,14 @@ your scene. The same port serves both tabs and **Archives**.
 
 ## Inspect the same instant from four cameras
 
-The default **Front + wrist** player previews the two recorded policy
-channels at 224 × 160. Select **Render HD** to prepare one attempt.
+Episodes with HD footage open in **All views**. The 2 × 2 grid shows four
+960 × 540 previews from the same tick. Play, pause, speed and event controls
+apply to all four. Select a tile to inspect that view at 1080p. Select
+**All views** to return to the grid at the same point.
+
+**Front + wrist** previews the two recorded policy channels at 224 × 160.
+This pair appears first when HD footage is unavailable. Select **Render HD**
+to prepare the grid for that attempt.
 To render all successful teacher episodes in a completed batch, run
 
 ```sh
@@ -66,7 +72,7 @@ make vla VLA_TASK=kitchen-hd BATCH=runs/kitchen-catalog-01
 
 Select an event or pause playback and change cameras. The timeline stays
 at the same recorded tick. Use **Full screen** for a larger player and
-**Save frame** for a 1920 × 1080 JPEG from the selected HD camera.
+**Save frame** for a 1920 × 1080 JPEG of the grid or the selected HD camera.
 
 | Camera | What the frame shows |
 | --- | --- |

@@ -29,8 +29,8 @@ make vla VLA_TASK=kitchen-export
 ```
 
 Open [Monitor](http://localhost:8766/#monitor) in the workspace and select **Place**
-to inspect both cameras. Switch to **Room**, **Onboard**, **Front** or
-**Wrist** for synchronized 1080p replay. Use **Render HD** on a new
+to compare **Room**, **Onboard**, **Front** and **Wrist** in the synchronized
+**All views** grid. Select a tile for 1080p replay. Use **Render HD** on a new
 recording, or run `make vla VLA_TASK=kitchen-hd` for an entire batch.
 See [remote monitoring](docs/kitchen.md#watch-collection-in-a-browser)
 for the SSH command. The export contains successful teacher episodes.
@@ -109,7 +109,7 @@ environment and **Objects** to inspect its parts. Drag to orbit, scroll
 to zoom, or choose the top view. Browsers without WebGL 2 use a plan view.
 The preview camera and task markers are for inspection only.
 
-Select **Monitor** to watch data collection and replay both cameras.
+Select **Monitor** to watch data collection and compare camera views.
 For a remote server, start `make run ARGS=--no-browser` there, then keep
 `make run REMOTE=user@host` open on your computer to forward the workspace.
 
