@@ -45,6 +45,37 @@ TASKS = {
 }
 
 
+# Stable short identifiers for the workspace, plan and recorded instructions.
+INGREDIENTS = {"tomato": "salad_tomato", "egg": "egg", "lime": "lime", "plum": "plum"}
+FOOD_SETS = (("tomato", "egg"), ("lime", "plum"))
+FOOD_GOALS = {
+    goal: (asset, landmark)
+    for key, asset in INGREDIENTS.items()
+    for goal, landmark in [(f"lift_{key}", None), (f"{key}_bowl", "bowl")]
+}
+TARGETS = {**CHOICES, **FOOD_GOALS}
+for key in INGREDIENTS:
+    TASKS[f"lift_{key}"] = f"Pick up the {key} and keep it raised."
+    TASKS[f"{key}_bowl"] = f"Put the {key} in the bowl."
+
+
+def food_goals(ingredients):
+    if (
+        not isinstance(ingredients, (list, tuple))
+        or not 1 <= len(ingredients) <= 2
+        or any(not isinstance(k, str) or k not in INGREDIENTS for k in ingredients)
+        or len(set(ingredients)) != len(ingredients)
+    ):
+        raise ValueError("Choose one or two distinct kitchen ingredients")
+    return tuple(goal for k in ingredients for goal in (f"lift_{k}", f"{k}_bowl"))
+
+
+def default_ingredients(task):
+    if task not in FOOD_GOALS:
+        return None
+    return next(pair for pair in FOOD_SETS if task in food_goals(pair))
+
+
 def _adjust(rig, pose, offset):
     """Solve a small lateral change in the wrist position at fixed orientation."""
     q = dict(pose)
@@ -65,23 +96,30 @@ def _adjust(rig, pose, offset):
         delta = np.linalg.lstsq(jac, target - current, rcond=1e-5)[0]
         for k, d in zip(axes, delta, strict=True):
             q[k] = float(q.get(k, 0) + d)
-    raise ValueError("Mug outside wrist adjustment range")
+    raise ValueError("Object outside wrist adjustment range")
 
 
 class Station:
-    """The complete room is visible. The solver couples the robot, mug and supporting cabinet."""
+    """The solver couples the parked robot, counter and selected objects."""
 
-    def __init__(self, seed, task, room="home_kitchen"):
+    def __init__(self, seed, task, room="home_kitchen", *, ingredients=None):
         if type(seed) is not int or not 0 <= seed < 2**32 or room not in ROOMS or task not in TASKS:
             raise ValueError("Expected a uint32 seed, catalog kitchen and supported task")
         self.seed, self.task, self.room = seed, task, room
         self.instruction = TASKS[task]
         self.paired = task not in SINGLE_TASKS
         self.items = CUPS if self.paired else (ITEM,)
-        self.item, self.landmark = CHOICES.get(task, (ITEM, None))
+        if ingredients is None:
+            ingredients = default_ingredients(task)
+        if ingredients is not None:
+            if room != "home_kitchen" or task not in food_goals(ingredients):
+                raise ValueError("Food task requires its ingredient in Home kitchen")
+            self.items = (*(INGREDIENTS[k] for k in ingredients), "bowl")
+        self.ingredients = tuple(ingredients) if ingredients else None
+        self.item, self.landmark = TARGETS.get(task, (ITEM, None))
         self.skill = (
             ("place" if self.landmark else "lift")
-            if task in CHOICES
+            if task in TARGETS
             else ("hold" if task == "cups_hold" else task)
         )
         (model,) = ra.environment_info(room)["robots"]
@@ -103,7 +141,20 @@ class Station:
         self.arm = mount_tree(base, rig, parked=True)
         self.model = self.arm.physics
         rng = np.random.default_rng(seed)
-        if self.paired:
+        if self.ingredients:
+            # Replace the coffee service on the worktop. Move the existing island
+            # bowl here and give it a hollow collision model and its own free body.
+            del layout[ITEM]
+            for i, name in enumerate(self.items):
+                x = (
+                    0
+                    if name == "bowl"
+                    else (1 if (i + seed) % 2 else -1) * rng.uniform(0.17, 0.215)
+                )
+                point = mug.center + base.root[:3, 0] * (x + 0.16)
+                layout[name] = ra.Place(name, ra.load(name, fidelity="L1"), point, mug.yaw)
+            mug = layout[self.item]
+        elif self.paired:
             # Geometry and body ordering never depend on the requested object.
             layout[CUP] = ra.Place(CUP, ra.load(CUP, fidelity="L1"), mug.center, mug.yaw)
             for i, name in enumerate(CUPS):
@@ -137,10 +188,14 @@ class Station:
                 mug.interaction_points()[side + "_side"],
                 atol=1e-7,
             ):
-                raise ValueError("Finger sites do not match the placed mug")
+                raise ValueError("Finger sites do not match the placed object")
         # The front strip is clear between the two pickup positions.
         destination = support.root @ [-0.16, -0.205, 0.90, 1.0]
-        if self.landmark:
+        if self.landmark == "bowl":
+            destination = layout["bowl"].root[:, 3]
+            release, above = self._poses(mug, 0.0)
+            release["torso"] += 0.048
+        elif self.landmark:
             landmark = layout[self.landmark]
             local = np.linalg.inv(support.root) @ landmark.root[:, 3]
             destination = support.root @ [np.clip(local[0], -0.075, 0.075), -0.205, 0.90, 1.0]
@@ -185,7 +240,7 @@ class Station:
         self.steps = sum(n for _, n, _ in self.moves)
 
     def _poses(self, item, x):
-        """Fit catalog wrist templates to the selected vessel's opposing sites."""
+        """Fit catalog wrist templates to the selected object's opposing sites."""
         rig = self.arm.rig
         near, high, origin = ("grasp", "lift", -0.16) if x < 0 else ("serve", "lower", 0.16)
         low = _adjust(rig, rig.poses[near], x - origin)

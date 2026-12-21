@@ -38,6 +38,8 @@ class Workspace:
         for row in history:
             if (row["scene"], row["task"], row["control"]) != (scene, task["id"], control):
                 continue
+            if row.get("ingredients") != task.get("ingredients"):
+                continue
             if not row["vla"] or not row["passed"]:
                 continue
             if task["kind"] == "kitchen" and row.get("seed") != task["seed"]:
@@ -157,6 +159,8 @@ def main():
             continue
         counts["scenes"] += 1
         tasks = client.request("scenes/" + name)["tasks"]
+        for foods in scene.get("food_sets", []):
+            tasks.extend(client.request("scenes/" + name + "/items/" + ",".join(foods))["tasks"])
         if len(tasks) != scene["tasks"] or not tasks:
             raise ValueError(f"Task count mismatch for {name}")
         for task in tasks:

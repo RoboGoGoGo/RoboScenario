@@ -4,6 +4,76 @@ Run these commands inside RoboScenario. In the parent checkout use
 `make roboscenario/vla` and `make roboscenario/run` with the same
 arguments. All relative batch and export paths start inside RoboScenario.
 
+## Change counter items
+
+Open [Home kitchen](http://localhost:8766/?scene=home_kitchen&task=egg_bowl&items=tomato,egg).
+In **Counter items**, select a food, then **+ Add item** to add a different one.
+Choose the empty option again to remove the second item. The robot can
+lift any selected item or put it in the bowl. Use **Focus** to inspect
+the counter. **Start seed** changes the positions, and successive seeds
+swap the two sides. **Run trial & record** saves the selected setup.
+Select **Coffee cups** to restore the coffee tasks.
+
+| Ingredient | RoboAssets model | Pick up | Put in the bowl |
+| --- | --- | --- | --- |
+| Tomato | `salad_tomato` | `lift_tomato` | `tomato_bowl` |
+| Egg | `egg` | `lift_egg` | `egg_bowl` |
+| Lime | `lime` | `lift_lime` | `lime_bowl` |
+| Plum | `plum` | `lift_plum` | `plum_bowl` |
+
+Use the same one or two ingredient names with the batch collector.
+Choose a fresh directory to change the recipe, seed range or renderer.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/home-tomato-egg-01 \
+  ARGS="--ingredients tomato egg --first-seed 100 --train 2 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-tomato-egg-01
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-tomato-egg-01
+```
+
+Here `--train` counts Home kitchen resets and names the export split.
+Each start runs two commands per ingredient. The collector simulates each
+instruction separately, verifies the reset, replays recorded controls
+and checks both camera streams before publishing. **Batch cameras** shows
+recordings by batch and seed. The HD step is optional. Export includes only
+successful attempts. Food collection uses Home kitchen exclusively.
+
+The parked robot works on the existing cabinet. The kitchen's bowl moves
+from the island to the center of the pickup area during setup. All selected
+foods and the hollow bowl are dynamic. Each command moves one object.
+A lift needs bilateral contact and at least 80 mm of rise. A transfer
+also needs a supported, released object inside the bowl for the last 100 ms.
+The scorer checks the bowl's upward contact force, the food's footprint
+and height, and its final speed. It rejects incidental jaw contact and
+more than 5 mm of motion by another object. The food models use rigid
+cylindrical collision envelopes. They approximate grasping and placement
+and do not model rolling like an egg, bruising or shell breakage.
+
+### Home ingredient collection
+
+Seven batches covered 26 starts. Each start had two foods and four
+commands, with identical initial observations across those commands.
+The collector accepted 103 of 104 attempts, yielding 6,489 pairs.
+The tomato placement at seed 140 exceeded the 20 mm/s settling limit
+and stays in the raw traces. Rescoring each accepted trace against
+the three other commands produced zero passes in 309 checks.
+
+| Batch | Seeds | Accepted |
+| --- | --- | ---: |
+| `home-tomato-egg-01` | 100–101 | 8 |
+| `home-lime-plum-01` | 110–113 | 16 |
+| `home-tomato-lime-01` | 120–123 | 16 |
+| `home-egg-plum-01` | 130–133 | 16 |
+| `home-tomato-plum-01` | 140–143 | 15 |
+| `home-egg-lime-01` | 150–153 | 16 |
+| `home-tomato-egg-02` | 160–163 | 16 |
+
+The collection server stores a combined NumPy export under
+`runs/home-ingredients-01-pairs/`. Each row in `manifest.json`
+identifies its source batch and seed. The eight demonstrations in
+`home-tomato-egg-01` also have synchronized 1080p review views.
+The data stays local to the server.
+
 ## Compare two cups
 
 ```sh

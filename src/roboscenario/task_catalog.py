@@ -70,7 +70,10 @@ def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
             name = entry["id"]
             if scene is not None and scene != name:
                 continue
-            for task in manipulation(name)["tasks"]:
+            tasks = manipulation(name)["tasks"]
+            for foods in entry.get("food_sets", ()):
+                tasks.extend(manipulation(name, ingredients=foods)["tasks"])
+            for task in tasks:
                 result["workspace"].append(
                     dict(
                         scene=name,

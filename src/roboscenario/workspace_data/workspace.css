@@ -154,6 +154,10 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 .select-wrap span:first-child { left: 11px }
 .select-wrap span:last-child { right: 10px }
 .select-wrap span:last-child svg { width: 15px }
+#worktop { margin-bottom: 16px }
+.item-fields { display:flex; gap:6px; margin-top:8px }
+.item-fields select { flex:1; padding:8px 5px; color:#192e3b; background:white; border:1px solid #d6dfe4; border-radius:7px; font-size:13px }
+#vessel { font-size:12px; color:#607281; margin:6px 0 0 }
 #tasks { display: grid; gap: 7px; margin-top: 9px }
 #tasks button { gap: 11px; min-height: 45px; padding: 10px 12px; justify-content: flex-start; border: 1px solid #dce2e8; text-align: left; font-size: 13px; font-weight: 520; color: #354456 }
 #tasks button svg { color: #637081 }

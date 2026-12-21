@@ -28,6 +28,7 @@ def episode(folder, row):
     if (
         row["controller"] != "teacher"
         or not row["outcome"]["passed"]
+        or info.get("ingredients") != row.get("ingredients")
         or info["format"] != FORMAT
         or info["sha256"] != row["sha256"]
         or sha256(trace) != row["sha256"]
@@ -142,6 +143,7 @@ def export(root, output, *, include_holds=False):
                     task=row["task"],
                     item=row["item"],
                     landmark=info.get("landmark"),
+                    **(dict(ingredients=row["ingredients"]) if "ingredients" in row else {}),
                     seed=row["seed"],
                     split=row["split"],
                     start=row["start"],

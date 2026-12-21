@@ -1,5 +1,5 @@
 // One collection belongs to the selected scene. Keep original attempt indices for replay.
-export function watch(root, signal, room, requested, reload, progress, selectedTask, selectedSeed) {
+export function watch(root, signal, room, requested, reload, progress, selectedTask, selectedSeed, ingredients) {
   const $ = (id) => root.getElementById(id),
     num = (v) => v.toLocaleString("en-US");
   const taskNames = {
@@ -8,6 +8,10 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     mug_grinder: "Mug by grinder",
     cup_grinder: "Porcelain cup by grinder",
     mug_beans: "Mug by coffee beans",
+    tomato_bowl: "Tomato in bowl",
+    lime_bowl: "Lime in bowl",
+    plum_bowl: "Plum in bowl",
+    egg_bowl: "Egg in bowl",
     cups_hold: "Hold still",
   };
   const label = (s) => taskNames[s] || s[0].toUpperCase() + s.slice(1).replaceAll("_", " ");
@@ -396,6 +400,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       total = roomJobs.length;
     completed = n === total;
     $("state").textContent = completed ? "Collected" : n ? "Collecting" : "Queued";
+    if (data.stage === "paused") $("state").textContent = "Paused";
     $("follow").textContent = completed ? "Play all" : "Follow latest";
     if (
       !completed &&
@@ -497,12 +502,17 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     try {
       const batches = (await load("/api/batches")).filter((b) => b.rooms.includes(room));
       if (signal.aborted) return;
-      const selected = batches.find((b) => b.id === requested) || batches[0];
+      const matching = batches.filter(
+        b => !b.paused && String(b.ingredients || "") === String(ingredients || ""),
+      );
+      const selected = batches.find((b) => b.id === requested) ||
+        matching.find(b => b.first_seed === selectedSeed) || matching[0] ||
+        (!ingredients && batches.find(b => !b.ingredients));
       // Follow newly started batches until the user picks a batch or pauses replay.
       if (
         endpoint &&
         (!batches.some((b) => b.id === batch.value) ||
-          (!requested && follow && selected.id !== batch.value))
+          (!requested && follow && selected?.id !== batch.value))
       ) {
         reload();
         return;

@@ -8,7 +8,7 @@ from zipfile import BadZipFile
 
 import numpy as np
 
-from .station import ROOMS, TASKS
+from .station import INGREDIENTS, ROOMS, TASKS
 from .trials import collect, replay
 
 
@@ -35,9 +35,18 @@ def main(argv=None):
     batch.add_argument(
         "--paired", action="store_true", help="Collect matched two-cup tasks and controls"
     )
+    for command in (run, batch):
+        command.add_argument(
+            "--ingredients",
+            nargs="+",
+            choices=INGREDIENTS,
+            help="One or two ingredients for the Home kitchen bowl",
+        )
     batch.add_argument("--first-seed", type=int, required=True)
-    for flag in ("train", "validation", "test", "workers"):
+    for flag in ("train", "workers"):
         batch.add_argument("--" + flag, type=int, default=1)
+    for flag in ("validation", "test"):
+        batch.add_argument("--" + flag, type=int)
     sub.add_parser(
         "hd", help="Render synchronized 1080p batch views from saved motion"
     ).add_argument("path", type=Path)
@@ -72,9 +81,17 @@ def main(argv=None):
             from .batch import plan
             from .batch import run as batch_run
 
+            extra_starts = 0 if args.ingredients else 1
             result = batch_run(
                 args.path,
-                plan(args.first_seed, args.train, args.validation, args.test, paired=args.paired),
+                plan(
+                    args.first_seed,
+                    args.train,
+                    extra_starts if args.validation is None else args.validation,
+                    extra_starts if args.test is None else args.test,
+                    paired=args.paired,
+                    ingredients=args.ingredients,
+                ),
                 args.workers,
             )
         elif args.command == "capture":
@@ -89,6 +106,7 @@ def main(argv=None):
                     args.path,
                     seed=args.seed,
                     task=args.task,
+                    ingredients=args.ingredients,
                     room=args.room,
                     controller="supplied" if args.efforts else args.control or "teacher",
                     efforts=np.load(args.efforts, allow_pickle=False) if args.efforts else None,

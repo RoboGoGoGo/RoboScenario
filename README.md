@@ -17,8 +17,13 @@ describes each controller and the data available to a learner.
 
 ## Collect kitchen demonstrations
 
-In [Home kitchen](http://localhost:8766/?scene=home_kitchen) choose the
-cortado mug or the porcelain cup. The RoboAssets Mobile Panda can lift
+In [Home kitchen](http://localhost:8766/?scene=home_kitchen&task=egg_bowl&items=tomato,egg)
+use **Counter items** to set out a tomato, egg, lime or plum. Add a second
+ingredient to compare instructions from the same start. Choose a pickup
+or a transfer into the kitchen bowl. See [ingredient batches](docs/kitchen.md#change-counter-items)
+to collect multiple starts and replay them in the same workspace.
+
+Select **Coffee cups** to use the cortado mug and porcelain cup. The RoboAssets Mobile Panda can lift
 either object, place either in front of the grinder, or place the mug
 in front of the coffee beans. Both objects participate in the simulation.
 The wheeled base stays parked.
@@ -48,10 +53,9 @@ for the learning experiment and reserved combination.
 ```
 
 The workspace, task list and `make vla` use the same manipulation catalog.
-Home kitchen has five commands. Galley and Corner have two single-mug
+Home kitchen has eight food commands and five coffee commands. Galley and Corner have two single-mug
 commands each. The SCARA bench supports four relay transfers. These
-thirteen combinations reuse skills
-and objects. The kitchen base stays parked during each trial.
+21 combinations reuse skills and objects. The kitchen base stays parked during each trial.
 
 Use `./roboscenario tasks --diagnostics` for the older controller tests
 and proposed interactions. Saved diagnostic links and raw captures remain

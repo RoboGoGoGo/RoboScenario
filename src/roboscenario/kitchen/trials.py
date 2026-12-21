@@ -36,6 +36,9 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
     jaw = np.zeros((steps + 1, len(station.items), 2))
     support = np.zeros((steps + 1, len(station.items)))
     contact = np.zeros(steps + 1)
+    if station.ingredients:
+        bowl = station.items.index("bowl")
+        bowl_support = np.zeros_like(support)
     for tick, effort in enumerate(controls, 1):
         if check_teacher and not np.array_equal(effort, next(expected)):
             raise ValueError("Recorded effort differs from the declared teacher")
@@ -47,6 +50,11 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
                     contact[tick] += force
                 if hit.body is not None:
                     jaw[tick, hit.body, hit.sphere // 4] += force
+            elif station.ingredients and hit.other is not None and bowl in (hit.body, hit.other):
+                if hit.other == bowl:
+                    bowl_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+                else:
+                    bowl_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
             elif hit.body is not None and (hit.fixed is not None or hit.fixture is not None):
                 support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
     data = dict(
@@ -58,6 +66,8 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         jaw_n=jaw,
         support_n=support,
     )
+    if station.ingredients:
+        data["bowl_support_n"] = bowl_support
     for field in ("position", "rotation", "velocity", "angular_momentum"):
         keys = [world.key(name + ".body", field) for name in station.items]
         data[field] = np.array([[s[k] for k in keys] for s in states])
@@ -77,6 +87,7 @@ def _manifest(station, controller, data, digest):
         item=station.item,
         room=station.room,
         **(dict(items=list(station.items), landmark=station.landmark) if station.paired else {}),
+        **(dict(ingredients=list(station.ingredients)) if station.ingredients else {}),
         layout_sha256=station.layout_hash,
         placements=len(station.places),
         physics=dict(
@@ -88,7 +99,11 @@ def _manifest(station, controller, data, digest):
         parked_center_m=list(station.arm.base.center),
         privileged_teacher=[
             "catalog grasp and transfer poses",
-            "cup reset positions" if station.paired else "mug reset position",
+            "ingredient reset positions"
+            if station.ingredients
+            else "cup reset positions"
+            if station.paired
+            else "mug reset position",
             "inverse dynamics",
         ],
         effort_units=[units[k] for k in station.model.joint_names],
@@ -121,7 +136,15 @@ def _run(station, controller, efforts=None):
 
 
 def collect(
-    path, *, seed, task, room="home_kitchen", controller="teacher", efforts=None, sensors=None
+    path,
+    *,
+    seed,
+    task,
+    room="home_kitchen",
+    controller="teacher",
+    efforts=None,
+    sensors=None,
+    ingredients=None,
 ):
     """One attempt per directory, with a commit marker written only after simulation."""
     path = Path(path)
@@ -129,7 +152,7 @@ def collect(
         raise FileExistsError(f"Choose a fresh directory: {path}")
     if efforts is not None and controller != "supplied":
         raise ValueError("External efforts require the supplied controller")
-    station = Station(seed, task, room)
+    station = Station(seed, task, room, ingredients=ingredients)
     data = _run(station, controller, efforts)
     path.mkdir(parents=True)
     with (path / "trace.npz").open("xb") as stream:
@@ -157,7 +180,9 @@ def replay(path):
     digest = sha256(trace)
     if saved.get("format") != FORMAT or saved.get("sha256") != digest:
         raise ValueError("Invalid kitchen recording or trace hash")
-    station = Station(saved["seed"], saved["task"], saved["room"])
+    station = Station(
+        saved["seed"], saved["task"], saved["room"], ingredients=saved.get("ingredients")
+    )
     if saved["initial"] != station.initial:
         raise ValueError("Kitchen model or initial state changed")
     with np.load(trace, allow_pickle=False) as arrays:

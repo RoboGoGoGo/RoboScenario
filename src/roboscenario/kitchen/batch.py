@@ -8,11 +8,11 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 from .cameras import covered
-from .station import CHOICES, ITEM, ROOMS, SINGLE_TASKS
+from .station import CHOICES, ITEM, ROOMS, SINGLE_TASKS, TARGETS, food_goals
 from .trials import collect, replay
 
 
-def plan(first_seed, train, validation, test, *, paired=False):
+def plan(first_seed, train, validation, test, *, paired=False, ingredients=None):
     counts = (train, validation, test)
     if (
         any(type(x) is not int or x < 0 for x in counts)
@@ -23,7 +23,12 @@ def plan(first_seed, train, validation, test, *, paired=False):
         raise ValueError("Choose nonnegative layout counts, at least one start and uint32 seeds")
     rows = []
     seed = first_seed
-    if paired:
+    if ingredients is not None:
+        if paired or validation or test:
+            raise ValueError("Ingredients require a Home-only batch without --paired")
+        controls = [(task, "teacher") for task in food_goals(ingredients)]
+        ingredients = list(ingredients)
+    elif paired:
         controls = [(task, "teacher") for task in CHOICES] + [
             ("cups_hold", "teacher"),
             ("lift_mug", "weak"),
@@ -39,7 +44,8 @@ def plan(first_seed, train, validation, test, *, paired=False):
                         room=room,
                         seed=seed,
                         task=task,
-                        item=CHOICES.get(task, (ITEM, None))[0],
+                        **(dict(ingredients=ingredients) if ingredients else {}),
+                        item=TARGETS.get(task, (ITEM, None))[0],
                         controller=controller,
                         reserved=split == "test",
                     )
@@ -48,6 +54,7 @@ def plan(first_seed, train, validation, test, *, paired=False):
     return dict(
         format="roboscenario.kitchen-plan/2",
         **({"paired": True} if paired else {}),
+        **(dict(ingredients=ingredients) if ingredients else {}),
         first_seed=first_seed,
         train=train,
         validation=validation,
@@ -65,7 +72,12 @@ def validate_plan(spec):
         or any(type(spec.get(k)) is not int for k in keys)
         or sum(spec[k] for k in keys[1:]) > len(spec["attempts"])
         or type(spec.get("paired", False)) is not bool
-        or spec != plan(**{k: spec[k] for k in keys}, paired=spec.get("paired", False))
+        or spec
+        != plan(
+            **{k: spec[k] for k in keys},
+            paired=spec.get("paired", False),
+            ingredients=spec.get("ingredients"),
+        )
     ):
         raise ValueError("Invalid kitchen split plan")
 
@@ -86,11 +98,13 @@ def _verify(folder, row):
     info = _read(source / "manifest.json")
     if any(info[key] != row[key] for key in ("seed", "room", "task", "item", "controller")):
         raise ValueError("Wrong trial at planned location")
+    if info.get("ingredients") != row.get("ingredients"):
+        raise ValueError("Wrong kitchen ingredients")
     if row["controller"] == "teacher" and info["outcome"]["passed"]:
         audit(source, sensors)
         (trial,) = _read(sensors / "manifest.json")["trials"]
         if not covered(trial, row["item"], info.get("items", [])):
-            raise ValueError("Missing target or initial cup visibility")
+            raise ValueError("Missing target or initial object visibility")
         pairs = len(trial["frames"]) - 1
         group = trial["start_group"]
         reset = trial["frames"][0]["observation_sha256"]
@@ -119,7 +133,9 @@ def _attempt(job):
         # Keep interrupted attempts outside the accepted set for diagnosis.
         path = Path(mkdtemp(dir=root, prefix=".trial-" + name(row) + "-"))
         spec = {key: row[key] for key in ("seed", "room", "task", "controller")}
-        collect(path / "source", sensors=path / "sensors", **spec)
+        collect(
+            path / "source", ingredients=row.get("ingredients"), sensors=path / "sensors", **spec
+        )
         result = _verify(path, row)
         path.rename(folder)
         return result
@@ -163,6 +179,7 @@ def run(root, protocol, workers):
         if any(root.iterdir()):
             raise ValueError("Choose an empty or matching kitchen directory")
         spec.write_text(json.dumps(protocol, indent=2) + "\n")
+    (root / ".collection-paused").unlink(missing_ok=True)
     rows = []
     jobs = ((root, row) for row in protocol["attempts"])
     with ProcessPoolExecutor(workers) as pool:

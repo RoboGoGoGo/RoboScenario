@@ -25,6 +25,8 @@ class Monitor:
         doc = json.loads(spec.read_bytes())
         validate_plan(doc)
         self.jobs = doc["attempts"]
+        self.ingredients = doc.get("ingredients")
+        self.first_seed = doc["first_seed"]
         self.rooms = list(dict.fromkeys(job["room"] for job in self.jobs))
         self.ids = {name(job): i for i, job in enumerate(self.jobs)}
         self.done = {}
@@ -37,6 +39,8 @@ class Monitor:
         row = json.loads(source.read_bytes())
         if any(row[key] != job[key] for key in ("seed", "task", "room", "item", "controller")):
             raise ValueError("Attempt disagrees with plan")
+        if row.get("ingredients") != job.get("ingredients"):
+            raise ValueError("Attempt uses different ingredients")
         outcome = row["outcome"]
         control = job["controller"] != "teacher"
         passed = outcome["passed"]
@@ -78,6 +82,8 @@ class Monitor:
                 if row.get("pairs"):
                     row["hd"] = (self.root / name(self.jobs[i]) / "hd/manifest.json").is_file()
             stage = "collected" if finished else "collecting"
+            if not finished and (self.root / ".collection-paused").is_file():
+                stage = "paused"
             return dict(
                 stage=stage,
                 name=self.root.name,
@@ -156,7 +162,15 @@ class Batches:
             self.index = index
             return sorted(
                 [
-                    dict(id=k, name=m.root.name, started=m.started, rooms=m.rooms)
+                    dict(
+                        id=k,
+                        name=m.root.name,
+                        started=m.started,
+                        rooms=m.rooms,
+                        ingredients=m.ingredients,
+                        first_seed=m.first_seed,
+                        paused=(m.root / ".collection-paused").is_file(),
+                    )
                     for k, m in index.items()
                 ],
                 key=lambda item: item["started"],

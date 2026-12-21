@@ -54,7 +54,7 @@ def mounts(base, center):
 
 
 def covered(trial, item, items):
-    """Require a visible target throughout and both choices at the start."""
+    """Require a visible target throughout and all active objects at the start."""
     if trial["frames_without_coverage"].get(item) != 0:
         return False
     first = trial["frames"][0]

@@ -49,7 +49,27 @@ def score(station, data):
         still = np.linalg.norm(data["velocity"][:, index], axis=1) < 0.02
         delivered = held & (distance < 0.04) & (z > 0.06)
         release = (jaws == 0).all(axis=1)
-        settled = release & supported & upright & still & (distance < 0.025) & (abs(z) < 0.002)
+        if station.landmark == "bowl":
+            # The solver reports upward impulse from the actual hollow bowl.
+            # Check the bottom contact height and clearance in the moving bowl frame too.
+            bowl = station.items.index("bowl")
+            objects = {p.name: p.asset for p in station.places}
+            vessel = objects["bowl"].radial
+            bottom, _, inner = vessel.sections[0]
+            radius = objects[station.item].radial.foot
+            delta = data["position"][:, bowl] - data["position"][0, bowl]
+            radial = np.linalg.norm(change[:, :2] - station.goal[:2] - delta[:, :2], axis=1)
+            inside = (radial + radius < inner) & (abs(z - delta[:, 2] - bottom) < 0.002)
+            settled = (
+                release
+                & ~supported
+                & upright
+                & still
+                & inside
+                & (data["bowl_support_n"][:, index] > 0.1)
+            )
+        else:
+            settled = release & supported & upright & still & (distance < 0.025) & (abs(z) < 0.002)
         arrived = _first(delivered, lifted)
         events["arrival"] = arrived
         if arrived is None or not held[lifted : arrived + 1].all():
@@ -59,7 +79,17 @@ def score(station, data):
         else:
             events["settled"] = _first(settled, arrived)
     extra = {}
-    if station.paired:
+    if station.ingredients:
+        shifts = {}
+        for j, name in enumerate(station.items):
+            if j == index:
+                continue
+            pos = data["position"][:, j]
+            shifts[name] = float(np.linalg.norm(pos - pos[0], axis=1).max())
+            if shifts[name] > 0.005 or (data["jaw_n"][:, j] > 0.1).any():
+                error = "disturbed_" + name
+        extra = dict(other_shift_m=max(shifts.values()), shifts_m=shifts)
+    elif station.paired:
         other = 1 - index
         pos = data["position"][:, other]
         shift = float(np.linalg.norm(pos - pos[0], axis=1).max())
@@ -107,6 +137,11 @@ def _clear(station, data):
     parts = [b for b in rig.asset.parts if b.name in links and b.visible]
     index = station.items.index(station.item)
     inverse = np.linalg.inv(body_frame(mug.asset)[0])
+    if station.ingredients:
+        bowl = next(p for p in station.places if p.name == "bowl")
+        profile = np.array(bowl.asset.radial.sections)
+        bowl_index = station.items.index("bowl")
+        inverse_bowl = np.linalg.inv(body_frame(bowl.asset)[0])
     for i in range(0, len(data["q"]), 10):
         q = np.clip(data["q"][i], *station.model.limits.T)
         poses = rig.transforms(dict(zip(station.model.joint_names, q, strict=True)))
@@ -126,6 +161,27 @@ def _clear(station, data):
                     np.all(abs(c - center) < h + abs(r) @ part.half - 0.001, axis=1)
                 )
                 for j in near:
+                    if station.ingredients and names[j] == "bowl":
+                        # Its bounding box fills the cavity. The dynamic bowl
+                        # instead collides with the food and finger probes.
+                        if transform is not None:
+                            continue
+                        # Test the entire link box against the inscribed cavity,
+                        # using its lowest point and the narrowest wall section.
+                        rotation = data["rotation"][i, bowl_index] @ inverse_bowl[:3, :3]
+                        origin = (
+                            data["position"][i, bowl_index]
+                            + data["rotation"][i, bowl_index] @ inverse_bowl[:3, 3]
+                        )
+                        far = abs(rotation.T @ (center - origin)) + abs(rotation.T @ r) @ part.half
+                        low = (rotation.T @ (center - origin))[2] - (
+                            abs(rotation.T @ r) @ part.half
+                        )[2]
+                        radius = np.interp(low, profile[:, 0], profile[:, 2], left=0.0)
+                        if low > profile[-1, 0] or np.linalg.norm(far[:2]) < radius * np.cos(
+                            np.pi / bowl.asset.radial.sides
+                        ):
+                            continue
                     if transform is not None and names[j] == station.support:
                         # Mug contact with this worktop is resolved by the solver.
                         continue

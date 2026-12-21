@@ -395,6 +395,11 @@ export class Stage {
     this.yaw=this.mode==="top"||!this.orbit?0:.54;
     this.pitch=this.mode==="top"||!this.orbit?Math.PI/2:.52;
     this.z=1; this.pan=[0,0];this.dirty=true;
+    if(this.mode==="focus" && !this.isolated && this.task?.ingredients && this.orbit) {
+      // Look across the bowl from the counter side so the forearm cannot hide a pickup.
+      this.yaw=2.83;
+      this.pitch=.74;
+    }
     if(this.mode==="focus" && !this.isolated && this.task?.kind==="fixture" && this.orbit) {
       const obj=this.items.find(item=>item.name===this.task.subject);
       this.yaw=Math.atan2(obj.pose[4],obj.pose[0])+.38;
@@ -449,7 +454,8 @@ export class Stage {
       }
       label(p.name==="tray_service_robot"?"Tray robot":"Robot",a);
     } else if(t.kind==="kitchen"){
-      label(t.target==="porcelain_demitasse"?"Porcelain cup":"Cortado mug",cam.project(top));
+      const title={salad_tomato:"Tomato",porcelain_demitasse:"Porcelain cup",cortado_mug:"Cortado mug"};
+      label(title[t.target] || t.target[0].toUpperCase()+t.target.slice(1),cam.project(top));
     } else if(t.kind==="fixture"){
       const link=groups.find(g=>g.id===t.id);
       const m=p.pose;

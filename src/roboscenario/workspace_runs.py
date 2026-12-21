@@ -76,6 +76,7 @@ def history(workspace):
 def run(workspace, scene, task, control, record):
     if not isinstance(record, dict) or record.keys() - {
         "seed",
+        "ingredients",
         "mount",
         "target",
         "rate",
@@ -103,12 +104,19 @@ def run(workspace, scene, task, control, record):
     spec = dict(scene=scene, task=task, control=control)
     kitchen = manipulation_control(scene, task) == "teacher"
     if kitchen:
-        if record.keys() - {"seed", "demo"}:
+        from .kitchen.station import default_ingredients
+
+        if record.keys() - {"seed", "demo", "ingredients"}:
             raise ValueError("Kitchen trials use fixed front and wrist cameras")
+        ingredients = record.get("ingredients", default_ingredients(task))
+        if ingredients is not None:
+            spec["ingredients"] = (
+                list(ingredients) if isinstance(ingredients, tuple) else ingredients
+            )
         spec["seed"] = record.get("seed", kitchen_seed(task))
         if spec["seed"] is None:
             raise ValueError("Expected a kitchen seed")
-    elif "seed" in record:
+    elif "seed" in record or "ingredients" in record:
         raise ValueError("Only kitchen trials accept a seed")
     elif task == "inspection":
         spec.update(mount=record.get("mount", "left"), target=record.get("target"))
