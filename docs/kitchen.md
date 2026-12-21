@@ -1,7 +1,7 @@
 # Kitchen demonstrations from RoboAssets
 
 Run these commands inside RoboScenario. In the parent checkout use
-`make roboscenario/vla` and `make roboscenario/monitor` with the same
+`make roboscenario/vla` and `make roboscenario/run` with the same
 arguments. All relative batch and export paths start inside RoboScenario.
 
 ## Collect a matched start
@@ -30,25 +30,29 @@ another fresh directory. Both commands accept the same `BATCH` path.
 
 ## Watch collection in a browser
 
-Once the plan exists, run the monitor in a second terminal on the server.
-Use the same `BATCH` for collection and monitoring.
+Start the workspace before or during collection. On a remote server run
 
 ```sh
-make monitor
+make run ARGS=--no-browser
 ```
 
-On a different computer with this checkout, run the following command
-with your SSH destination and keep the terminal open.
+On your computer, use your SSH destination and keep the terminal open.
 
 ```sh
-make monitor REMOTE=user@host
+make run REMOTE=user@host
 ```
 
-Open [localhost:8791](http://localhost:8791/). Select **Place** under
-**Activity** and scrub the front and wrist views through lift, arrival and
-settling. The monitor lists finished attempts as they become available.
-Failed trials and controls have scores without camera previews. To watch
-a different batch on another port, set `MONITOR_PORT=8792` on both ends.
+For local use, run `make run` on your computer. Open
+[Monitor](http://localhost:8766/#monitor) in the workspace. The batch
+selector discovers version 2 kitchen plans in direct subdirectories of
+`runs/`. For example, use `BATCH=runs/kitchen-layouts` during collection.
+The monitor initially follows the newest batch. Pick a batch from the
+selector to stay with it. Failed trials and controls have scores without
+camera previews.
+
+Select **Place** under **Activity** and scrub the front and wrist views
+through lift, arrival and settling. Select **Workspace** to return to
+your scene. The same port serves both tabs and **Archives**.
 
 ## Vary starts and reserve rooms
 

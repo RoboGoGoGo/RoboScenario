@@ -1,0 +1,375 @@
+// Mounted inside the workspace. Leaving the tab cancels polling and playback.
+export function watch(root, signal, requested, reload) {
+  const $ = (id) => root.getElementById(id),
+    num = (v) => v.toLocaleString("en-US");
+  const label = (s) => s[0].toUpperCase() + s.slice(1).replaceAll("_", " ");
+  const demo = (r) => r.controller === "teacher" && r.task !== "hold";
+  const failed = (r) => r.error || (r.controller === "teacher" ? !r.passed : r.passed);
+  let completed = false,
+    jobs,
+    rows = [],
+    current,
+    latest,
+    image,
+    frame = 0,
+    playing = true,
+    follow = true,
+    request = 0,
+    timer,
+    shown = 60,
+    filtered = [];
+  function el(tag, text, cls) {
+    const n = document.createElement(tag);
+    n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function setFollow(v) {
+    follow = v;
+    $("follow").setAttribute("aria-pressed", String(v));
+  }
+  function draw(i) {
+    if (!image) return;
+    frame = i;
+    for (const [k, id] of ["front", "wrist"].entries()) {
+      $(id)
+        .getContext("2d")
+        .drawImage(image, (i % 6) * 448 + k * 224, Math.floor(i / 6) * 160, 224, 160, 0, 0, 224, 160);
+    }
+    $("seek").value = i;
+    $("clock").textContent = (i / 10).toFixed(1) + " / " + (current.pairs / 10).toFixed(1) + " s";
+  }
+  function play(v) {
+    clearInterval(timer);
+    playing = v;
+    $("play").setAttribute("aria-label", v ? "Pause" : "Play");
+    $("play").innerHTML =
+      '<svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor"><path d="' +
+      (v ? "M4 3h4v14H4zM12 3h4v14h-4z" : "M5 2l13 8-13 8z") +
+      '"/></svg>';
+    if (!v) return;
+    timer = setInterval(
+      () => {
+        if (document.hidden || !current) return;
+        if (frame === current.pairs && follow && latest) {
+          const playlist = filtered.filter((r) => r.pairs);
+          const next = completed
+            ? playlist[(playlist.findIndex((r) => r.i === current.i) + 1) % playlist.length]
+            : latest;
+          if (next.i !== current.i) {
+            show(next);
+            return;
+          }
+        }
+        draw((frame + 1) % (current.pairs + 1));
+      },
+      100 / Number($("speed").value),
+    );
+  }
+  function seek(i) {
+    setFollow(false);
+    play(false);
+    draw(i);
+  }
+  function show(r) {
+    if (!r) return;
+    const id = ++request;
+    clearInterval(timer);
+    $("play").disabled = $("seek").disabled = true;
+    $("notice").textContent = "Loading camera frames…";
+    const next = new Image();
+    next.onload = () => {
+      if (id !== request) return;
+      image = next;
+      current = r;
+      $("notice").textContent = "";
+      $("instruction").textContent = r.text;
+      $("details").textContent =
+        label(r.task) +
+        "  ·  " +
+        r.room +
+        "  ·  " +
+        r.robot +
+        "  ·  Seed " +
+        r.seed +
+        "  ·  " +
+        label(r.split) +
+        "  ·  " +
+        (r.pairs + 1) +
+        " frames" +
+        (r.reserved ? "  ·  Held-out layout" : "");
+      $("seek").max = r.pairs;
+      $("seek").disabled = $("play").disabled = false;
+      $("events").replaceChildren(el("small", "Events"));
+      for (const [name, tick] of Object.entries(r.events).sort((a, b) => a[1] - b[1])) {
+        if (tick == null) continue;
+        const b = el("button", label(name) + "  " + (tick / 250).toFixed(2) + " s");
+        b.onclick = () => seek(Math.min(r.pairs, Math.round(tick / 25)));
+        $("events").append(b);
+      }
+      if (!$("events").querySelector("button")) $("events").append(el("small", "No marked events"));
+      draw(0);
+      play(true);
+      highlight();
+    };
+    next.onerror = () => {
+      if (id === request) {
+        $("notice").textContent = "Preview unavailable. Select another attempt or retry.";
+        play(false);
+      }
+    };
+    next.src = endpoint + "/preview/" + r.i + ".jpg";
+  }
+  function highlight() {
+    for (const n of root.querySelectorAll(".row"))
+      n.classList.toggle("active", Number(n.dataset.id) === current?.i);
+  }
+  function historyList(reset = false) {
+    const f = $("filter").value,
+      s = $("split").value,
+      t = $("task").value,
+      h = $("history");
+    if (reset) {
+      shown = 60;
+      h.scrollTop = 0;
+    }
+    filtered = rows.filter(
+      (r) =>
+        (s === "all" || r.split === s) &&
+        (t === "all" || r.task === t) &&
+        (f === "all" ||
+          (f === "demo" && demo(r) && r.pairs) ||
+          (f === "control" && r.controller !== "teacher") ||
+          (f === "failed" && failed(r)) ||
+          (f === "hold" && r.task === "hold")),
+    );
+    latest = filtered.find((r) => r.pairs);
+    $("matches").textContent = num(filtered.length) + " results";
+    const frag = document.createDocumentFragment();
+    for (const r of filtered.slice(0, shown)) {
+      const control = r.controller !== "teacher";
+      const b = el("button", "", "row"),
+        txt = el("span", "");
+      b.dataset.id = r.i;
+      const task = label(r.task) + " · " + label(r.room);
+      txt.append(
+        el("strong", task),
+        el("small", r.seed + " · " + label(r.split) + (control ? " · " + label(r.controller) : "")),
+      );
+      const reason = r.error
+        ? "Error"
+        : control
+          ? r.passed
+            ? "Unexpected pass"
+            : "Rejected"
+          : r.passed
+            ? (r.pairs / 10).toFixed(1) + " s"
+            : "Failed";
+      b.append(
+        el("i", "", "dot " + (failed(r) ? "bad" : control ? "muted" : "")),
+        txt,
+        el("span", reason),
+      );
+      b.onclick = () => {
+        $("selection").hidden = !!r.pairs;
+        if (r.pairs) {
+          setFollow(false);
+          show(r);
+        } else
+          $("selection").textContent =
+            task +
+            " · " +
+            r.seed +
+            " — " +
+            (r.error || r.reason?.replaceAll("_", " ") || reason) +
+            ". No camera recording.";
+      };
+      frag.append(b);
+    }
+    if (!filtered.length) frag.append(el("p", "No matching attempts yet.", "metric sub"));
+    if (shown < filtered.length) {
+      const b = el("button", "Show more", "row");
+      b.onclick = () => {
+        shown += 60;
+        historyList();
+      };
+      frag.append(b);
+    }
+    h.replaceChildren(frag);
+    highlight();
+  }
+  function duration(seconds) {
+    const m = Math.max(1, Math.round(seconds / 60));
+    return (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
+  }
+  function render(data) {
+    $("state").className = "";
+    $("state").textContent = data.stage === "collected" ? "Collected" : "Collecting";
+
+    const n = data.rows.length,
+      total = jobs.length;
+    completed = n === total;
+    $("follow").textContent = completed ? "Play all" : "Follow latest";
+    if (
+      !completed &&
+      data.stage === "collecting" &&
+      data.now - (data.rows[0]?.when || data.started) > 180
+    ) {
+      $("state").className = "bad";
+      $("state").textContent = "No progress for 3 min";
+    }
+    const elapsed = data.now - data.started;
+    const eta =
+      n >= 15 && n < total && data.stage === "collecting"
+        ? "Collection ETA ~" + duration((elapsed * (total - n)) / n) + " · "
+        : "";
+    $("timing").textContent = eta + "Updated " + new Date().toLocaleTimeString();
+    if (
+      rows.length === n &&
+      n &&
+      data.rows.every(
+        (r, i) => r.i === rows[i].i && r.when === rows[i].when && r.error === rows[i].error,
+      )
+    )
+      return;
+    rows = data.rows.map((r) => ({ ...jobs[r.i], ...r }));
+    const accepted = rows.filter((r) => r.pairs),
+      controls = rows.filter((r) => r.controller !== "teacher");
+    const errors = rows.filter((r) => r.error).length;
+    $("progress").textContent = (n === total ? 100 : Math.floor((1000 * n) / total) / 10) + "%";
+    $("bar").style.width = (100 * n) / total + "%";
+    $("attempts").textContent = num(n) + " of " + num(total) + " attempts";
+    $("pairs").textContent = num(accepted.reduce((a, r) => a + r.pairs, 0));
+    const manipulations = accepted.filter(demo).length;
+    const holds = accepted.length - manipulations;
+    $("episodes").textContent =
+      num(manipulations) +
+      (manipulations === 1 ? " manipulation · " : " manipulations · ") +
+      num(holds) +
+      (holds === 1 ? " hold" : " holds");
+    $("failures").textContent = rows.filter(
+      (r) => !r.error && !r.passed && r.controller === "teacher",
+    ).length;
+    $("controls").textContent =
+      controls.filter((r) => !r.error && !r.passed).length +
+      " of " +
+      controls.length +
+      " controls rejected";
+    $("splits").replaceChildren();
+    for (const split of ["train", "validation", "test"]) {
+      const belongs = (r) => r.split === split && demo(r);
+      const ok = accepted.filter(belongs).length,
+        all = jobs.filter(belongs).length;
+      if (split === "train")
+        $("train").replaceChildren(
+          document.createTextNode(num(ok)),
+          el("span", " / " + num(all) + " planned"),
+        );
+      const part = el("div", ""),
+        line = el("div", "", "flex"),
+        track = el("div", "", "track"),
+        bar = el("i", "");
+      bar.style.width = all ? (100 * ok) / all + "%" : "0%";
+      track.append(bar);
+      line.append(el("b", label(split)), el("small", num(ok) + " / " + num(all) + " accepted"));
+      part.append(line, track);
+      $("splits").append(part);
+    }
+    $("foot").textContent =
+      errors +
+      " pipeline errors · " +
+      new Set(rows.map((r) => r.seed)).size +
+      " of " +
+      new Set(jobs.map((r) => r.seed)).size +
+      " seeds observed · Holds and negative controls are excluded from split counts.";
+    historyList();
+    if (!current && latest) show(latest);
+  }
+
+  let endpoint, poll;
+  const batch = $("batch");
+  batch.onchange = () => {
+    location.hash = "monitor/" + batch.value;
+  };
+  signal.addEventListener("abort", () => {
+    request++;
+    clearInterval(timer);
+    clearTimeout(poll);
+  });
+  async function load(path) {
+    const resp = await fetch(path, { signal });
+    if (!resp.ok) throw Error("Unavailable");
+    return resp.json();
+  }
+  async function refresh() {
+    let delay = 4000;
+    try {
+      const batches = await load("/api/batches");
+      if (signal.aborted) return;
+      const selected = batches.find((b) => b.id === requested) || batches[0];
+      // Follow newly started batches until the user picks a batch or pauses replay.
+      if (
+        endpoint &&
+        (!batches.some((b) => b.id === batch.value) ||
+          (!requested && follow && selected.id !== batch.value))
+      ) {
+        reload();
+        return;
+      }
+      if (!selected) {
+        $("empty").hidden = false;
+        $("state").className = "";
+        $("state").textContent = "Waiting for a batch";
+        return;
+      }
+      const id = endpoint ? batch.value : selected.id;
+      endpoint = "/api/batches/" + id;
+      const options = batches.map((b) => b.id).join(",");
+      if (batch.dataset.options !== options) {
+        batch.replaceChildren(...batches.map((b) => new Option(b.name, b.id)));
+        batch.value = id;
+        batch.dataset.options = options;
+      }
+      batch.hidden = false;
+      $("empty").hidden = true;
+      if (!jobs) {
+        jobs = await load(endpoint + "/jobs");
+        if (signal.aborted) return;
+        for (const task of new Set(jobs.map((r) => r.task)))
+          $("task").add(new Option(label(task), task));
+      }
+      const data = await load(endpoint + "/status");
+      if (signal.aborted) return;
+      $("report").hidden = false;
+      render(data);
+      if (completed) delay = 10000;
+    } catch {
+      if (signal.aborted) return;
+      $("state").textContent = "Disconnected · retrying";
+      $("state").className = "bad";
+    } finally {
+      if (!signal.aborted) poll = setTimeout(refresh, delay);
+    }
+  }
+  $("follow").onclick = () => {
+    setFollow(!follow);
+    if (follow) {
+      $("selection").hidden = true;
+      show(latest);
+    }
+  };
+  $("seek").oninput = (e) => seek(Number(e.target.value));
+  $("play").onclick = () => {
+    setFollow(false);
+    play(!playing);
+  };
+  $("speed").onchange = () => play(playing);
+  for (const id of ["split", "filter", "task"])
+    $(id).onchange = () => {
+      $("selection").hidden = true;
+      historyList(true);
+      if (follow && latest) show(latest);
+    };
+  play(false);
+  refresh();
+}

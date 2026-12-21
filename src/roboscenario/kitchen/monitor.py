@@ -1,0 +1,178 @@
+"""Read-only batch discovery and camera replays for the local workspace."""
+
+import json
+import re
+import time
+from functools import lru_cache
+from hashlib import sha256
+from io import BytesIO
+from threading import Lock
+from zipfile import BadZipFile
+
+import numpy as np
+
+from ..room_rgbd_capture import local_file
+from .batch import name, plan
+
+_ERRORS = (ValueError, TypeError, KeyError, IndexError, OSError, OverflowError, RecursionError)
+
+
+class Monitor:
+    def __init__(self, root):
+        self.root = root
+        spec = local_file(root, "plan.json")
+        self.started = spec.stat().st_mtime
+        doc = json.loads(spec.read_bytes())
+        if (
+            not isinstance(doc, dict)
+            or doc.get("format") != "roboscenario.kitchen-plan/2"
+            or not isinstance(doc.get("attempts"), list)
+            or sum(doc[k] for k in ("train", "validation", "test")) > len(doc["attempts"])
+            or doc != plan(doc["first_seed"], doc["train"], doc["validation"], doc["test"])
+        ):
+            raise ValueError("Expected a frozen kitchen batch plan")
+        self.jobs = doc["attempts"]
+        self.ids = {name(job): i for i, job in enumerate(self.jobs)}
+        self.done = {}
+        self.lock = Lock()
+        self.index_time = None
+
+    def read(self, i):
+        job = self.jobs[i]
+        path = self.root / name(job)
+        source = local_file(self.root, name(job) + "/source/manifest.json")
+        row = json.loads(source.read_bytes())
+        if any(row[key] != job[key] for key in ("seed", "task", "room", "item", "controller")):
+            raise ValueError("Attempt disagrees with plan")
+        outcome = row["outcome"]
+        control = job["controller"] != "teacher"
+        passed = outcome["passed"]
+        recorded = not control and passed
+        if recorded:
+            local_file(self.root, name(job) + "/sensors/manifest.json")
+        return dict(
+            i=i,
+            text=row["instruction"],
+            robot=row["robot"],
+            passed=passed,
+            reason=outcome["failure"],
+            events=outcome["events"],
+            pairs=row["steps"] // 25 if recorded else 0,
+            when=path.stat().st_ctime,
+        )
+
+    def snapshot(self):
+        with self.lock:
+            for path in self.root.iterdir():
+                i = self.ids.get(path.name)
+                if i is not None and i not in self.done:
+                    try:
+                        self.done[i] = self.read(i)
+                    except _ERRORS:
+                        self.done[i] = dict(i=i, error="Invalid attempt", when=time.time())
+            index = self.root / "index.json"
+            finished = index.is_file() and not index.is_symlink()
+            if finished and index.stat().st_mtime_ns != self.index_time:
+                report = json.loads(index.read_bytes())
+                for i, attempt in enumerate(report["attempts"]):
+                    if "error" in attempt:
+                        self.done[i] = dict(i=i, error=attempt["error"], when=index.stat().st_mtime)
+                    elif i not in self.done or "error" in self.done[i]:
+                        self.done[i] = self.read(i)
+                self.index_time = index.stat().st_mtime_ns
+            stage = "collected" if finished else "collecting"
+            return dict(
+                stage=stage,
+                name=self.root.name,
+                started=self.started,
+                now=time.time(),
+                rows=sorted(self.done.values(), key=lambda r: -r["when"]),
+            )
+
+    @lru_cache(maxsize=12)
+    def sheet(self, i):
+        from PIL import Image
+
+        with self.lock:
+            count = self.done.get(i, {}).get("pairs", 0)
+        if not 0 < count <= 300:
+            raise ValueError("No recorded preview")
+        base = name(self.jobs[i]) + "/sensors/observations/000"
+        canvas = Image.new("RGB", (448 * 6, 160 * (count // 6 + 1)))
+        for j in range(count + 1):
+            with np.load(
+                local_file(self.root, f"{base}/{j * 25:06}.npz"), allow_pickle=False
+            ) as frame:
+                for k, key in enumerate(("front_rgb", "wrist_rgb")):
+                    canvas.paste(
+                        Image.fromarray(frame[key]), (448 * (j % 6) + 224 * k, 160 * (j // 6))
+                    )
+        buffer = BytesIO()
+        canvas.save(buffer, format="JPEG", quality=92, subsampling=0)
+        return buffer.getvalue()
+
+
+@lru_cache(maxsize=512)
+def _load(folder, stamp):
+    """Skip older experiments without parsing large historical plan files."""
+    with (folder / "plan.json").open("rb") as stream:
+        if b'roboscenario.kitchen-plan/2"' not in stream.read(256):
+            return None
+    return Monitor(folder)
+
+
+class Batches:
+    """Only enumerate direct children of the workspace's recording root."""
+
+    def __init__(self, root):
+        self.root = root
+        self.index = {}
+        self.lock = Lock()
+
+    def catalog(self):
+        with self.lock:
+            index = {}
+            if self.root.is_dir() and not self.root.is_symlink():
+                for folder in self.root.iterdir():
+                    if folder.name.startswith(".") or folder.is_symlink():
+                        continue
+                    spec = folder / "plan.json"
+                    try:
+                        if not spec.is_file() or spec.is_symlink():
+                            continue
+                        stat = spec.stat()
+                        stamp = (stat.st_ino, stat.st_mtime_ns, stat.st_size)
+                        monitor = _load(folder, stamp)
+                    except _ERRORS:
+                        continue
+                    if monitor:
+                        key = sha256(f"{folder.name}:{stamp}".encode()).hexdigest()
+                        index[key] = monitor
+            self.index = index
+            return sorted(
+                [dict(id=k, name=m.root.name, started=m.started) for k, m in index.items()],
+                key=lambda item: item["started"],
+                reverse=True,
+            )
+
+    def request(self, path):
+        if path == "/api/batches":
+            return self.catalog()
+        match = re.fullmatch(
+            r"/api/batches/([a-f0-9]{64})/(jobs|status|preview/([0-9]{1,8})\.jpg)", path
+        )
+        if not match:
+            raise ValueError("Unknown batch request")
+        key, kind, attempt = match.groups()
+        with self.lock:
+            monitor = self.index.get(key)
+        if not monitor or self.root.is_symlink() or monitor.root.is_symlink():
+            raise ValueError("Unknown batch")
+        if kind == "jobs":
+            return monitor.jobs
+        if kind == "status":
+            return monitor.snapshot()
+        try:
+            return monitor.sheet(int(attempt))
+        except BadZipFile as exc:
+            raise ValueError("Invalid camera frame") from exc

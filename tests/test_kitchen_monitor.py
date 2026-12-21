@@ -2,7 +2,6 @@
 
 import json
 from io import BytesIO
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -13,13 +12,11 @@ pytest.importorskip("PIL.Image")
 from PIL import Image
 
 from roboscenario.kitchen.batch import name, plan
+from roboscenario.kitchen.monitor import Batches, Monitor
 
 
 @pytest.fixture
-def monitor(tmp_path, monkeypatch):
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
-    from monitor_kitchen import Monitor
-
+def monitor(tmp_path):
     (tmp_path / "plan.json").write_text(json.dumps(plan(12, 1, 1, 1)))
     return Monitor(tmp_path)
 
@@ -67,31 +64,30 @@ def test_monitor_control_failure_and_final_errors(monitor):
     assert any(row.get("error") == "camera failed" for row in report["rows"])
 
 
-def test_monitor_launch_reuses_only_the_requested_run(monitor, monkeypatch, capsys):
-    import monitor_kitchen as app
-
-    status = monitor.snapshot()
-
-    class Connection:
-        def __init__(self, host, port, timeout):
-            assert (host, port) == ("127.0.0.1", 8791)
-
-        def request(self, method, path):
-            assert (method, path) == ("GET", "/status")
-
-        def getresponse(self):
-            return self
-
-        def read(self, limit):
-            return json.dumps(status).encode()
-
-        def close(self):
-            pass
-
-    Connection.status = 200
-    monkeypatch.setattr(app, "HTTPConnection", Connection)
-    app.background(monitor.root, 8791, None)
-    assert "127.0.0.1:8791" in capsys.readouterr().out
-    status["started"] += 1
-    with pytest.raises(ValueError, match="occupied"):
-        app.background(monitor.root, 8791, None)
+def test_workspace_discovers_only_valid_batches(tmp_path):
+    batches = Batches(tmp_path)
+    assert batches.request("/api/batches") == []
+    for folder in ["active", "other", ".trial", "obsolete", "partial"]:
+        path = tmp_path / folder
+        path.mkdir()
+        spec = plan(7, 1, 0, 0)
+        if folder == "obsolete":
+            spec["format"] = "roboscenario.kitchen-plan/1"
+        (path / "plan.json").write_text(json.dumps(spec) if folder != "partial" else "{")
+    (tmp_path / "alias").symlink_to(tmp_path / "active")
+    catalog = batches.request("/api/batches")
+    assert {b["name"] for b in catalog} == {"other", "active"}
+    url = "/api/batches/" + next(b["id"] for b in catalog if b["name"] == "active")
+    assert batches.request(url + "/status")["rows"] == []
+    jobs = batches.request(url + "/jobs")
+    assert jobs == plan(7, 1, 0, 0)["attempts"]
+    attempt = write_attempt(Monitor(tmp_path / "active"), 3, False)
+    attempt.rename(attempt.parent / name(jobs[3]))
+    assert batches.request(url + "/status")["rows"][0]["reason"] == "no_grasped_lift"
+    for path in ["/api/batches/../jobs", url + "/preview/3.jpg", url + "/preview/../../file"]:
+        with pytest.raises(ValueError):
+            batches.request(path)
+    (tmp_path / "active").rename(tmp_path / ".removed")
+    batches.catalog()
+    with pytest.raises(ValueError):
+        batches.request(url + "/status")

@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v16"
+API_REVISION = "roboscenario-workspace-v17"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -18,6 +18,8 @@ _STATIC = {
     "/sensors.css": ("sensors.css", "text/css"),
     "/workspace.css": ("workspace.css", "text/css"),
     "/workspace.js": ("workspace.js", "text/javascript"),
+    "/monitor.html": ("monitor.html", "text/html"),
+    "/monitor.js": ("monitor.js", "text/javascript"),
     "/stage.js": ("stage.js", "text/javascript"),
 }
 
@@ -50,6 +52,12 @@ def make_server(port, workspace, server_instance=None, checkout=None):
 
     sensors = SensorReview(workspace, checkout)
     simulation = Lock()
+
+    @lru_cache(maxsize=1)
+    def batches():
+        from .kitchen.monitor import Batches
+
+        return Batches(sensors.root)
 
     @lru_cache(maxsize=1)
     def scene_list():
@@ -88,7 +96,9 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             self.send_response(status)
             self.send_header(
                 "Content-Type",
-                mime if mime in ("image/png", "application/zip") else mime + "; charset=utf-8",
+                mime
+                if mime in ("image/png", "image/jpeg", "application/zip")
+                else mime + "; charset=utf-8",
             )
             if download:
                 self.send_header("Content-Disposition", f'attachment; filename="{download}"')
@@ -137,6 +147,11 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                         404, "Sensor frame unavailable. Refresh the list or verify the recording."
                     )
             try:
+                if self.path == "/api/batches" or self.path.startswith("/api/batches/"):
+                    result = batches().request(self.path)
+                    if isinstance(result, bytes):
+                        return self._send(result, "image/jpeg")
+                    return self._send(_encode(result))
                 if self.path == "/api/trials" or self.path.startswith("/api/trials/"):
                     from . import workspace_runs
 

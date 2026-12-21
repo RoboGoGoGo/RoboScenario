@@ -331,3 +331,12 @@ body:not(.sensors) main { background:white }
 #deck.folded #stream {display:none}
 #deck #channels:has(> .sensor:only-child), #deck #channels:has(> .sensor[hidden]):not([data-profile=compare]) {grid-template-columns:minmax(0,1fr)}
 @media(max-width:780px){ #stream {max-width:118px;font-size:11px} }
+
+.mast .vla-link { border-radius: 0 }
+.mast:has(#monitor-tab[aria-current]) { gap: clamp(14px, 3vw, 20px) }
+#batch-panel { background: #f5f7f8; min-height: calc(100dvh - var(--top)); display: flow-root }
+@media (max-width: 390px) {
+  .mast { gap: 5px; padding: 0 7px }
+  .mast .vla-link { font-size: 11px }
+  .history-toggle b { display: none }
+}

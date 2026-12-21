@@ -19,7 +19,8 @@
         <path fill="#fff" d="M18 7 22.4 9.4 18 11.9 13.6 9.4Z"/>
       </svg>RoboScenario
     </a>
-    <span class="separator"></span><span class="workspace-label" aria-current="page">Workspace</span>
+    <span class="separator"></span><a class="vla-link" id="workspace-tab" href="#" aria-current="page">Workspace</a>
+    <a class="vla-link" id="monitor-tab" href="#monitor">Monitor</a>
     <button class="vla-link" id="archives">Archives</button>
     <div class="tools">
       <span class="local" id="status"><i></i>Local</span>
@@ -29,7 +30,8 @@
     </div>
   </header>
 
-  <main>
+  <div id="batch-panel" hidden></div>
+  <main id="workspace-panel">
     <div id="curtain" hidden></div>
     <aside class="library" id="library" aria-label="Scene library">
       <div class="library-heading">

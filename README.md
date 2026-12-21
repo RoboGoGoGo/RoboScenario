@@ -23,12 +23,12 @@ parks before recording. Compare lifting the mug, setting it down in front
 of the grinder and holding still from the same start.
 
 ```sh
+make run
 make vla VLA_TASK=kitchen
-make monitor
 make vla VLA_TASK=kitchen-export
 ```
 
-Open the [batch dashboard](http://localhost:8791/) and select **place**
+Open [Monitor](http://localhost:8766/#monitor) in the workspace and select **Place**
 to inspect both cameras. See [remote monitoring](docs/kitchen.md#watch-collection-in-a-browser)
 for the SSH command. The export contains successful teacher episodes.
 The batch retains a weak-grip control for comparison.
@@ -105,6 +105,10 @@ Open [RoboScenario on localhost](http://localhost:8766/) or
 environment and **Objects** to inspect its parts. Drag to orbit, scroll
 to zoom, or choose the top view. Browsers without WebGL 2 use a plan view.
 The preview camera and task markers are for inspection only.
+
+Select **Monitor** to watch data collection and replay both cameras.
+For a remote server, start `make run ARGS=--no-browser` there, then keep
+`make run REMOTE=user@host` open on your computer to forward the workspace.
 
 ![Recorded motion, arm camera and synchronized HD replay](docs/scene-replay.png)
 

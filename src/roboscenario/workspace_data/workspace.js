@@ -97,7 +97,7 @@ const mm = (n) => +(n * 1000).toFixed(2) + " mm";
 const angle = (n) => +((n * 180) / Math.PI).toFixed(1) + "°";
 const tasksTab = $("tasks-tab"),
   objectsTab = $("objects-tab");
-const stage = new Stage();
+let stage;
 let trials = [],
   times = [],
   cursor = 0,
@@ -272,7 +272,7 @@ function setURL() {
     const tick = Math.round(times[frame] * trial.hz);
     if (tick > 0) params.set("tick", tick);
   }
-  history.replaceState(null, "", "/?" + params);
+  history.replaceState(null, "", "/?" + params + location.hash);
 }
 function taskDetails(t) {
   const kind = t.kind;
@@ -927,4 +927,46 @@ async function start() {
     message(err.message, true);
   }
 }
-start();
+
+const panel = $("batch-panel");
+const monitor = panel.attachShadow({ mode: "open" });
+let controller;
+async function switchView() {
+  const active = location.hash === "#monitor" || location.hash.startsWith("#monitor/");
+  controller?.abort();
+  window.scrollTo(0, 0);
+  monitor.replaceChildren();
+  panel.hidden = !active;
+  $("workspace-panel").hidden = active;
+  $("menu").hidden = active;
+  $("history").hidden = active;
+  for (const tab of [$("workspace-tab"), $("monitor-tab")]) {
+    if (tab === $(active ? "monitor-tab" : "workspace-tab")) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  document.title = "RoboScenario · " + (active ? "Monitor" : "Workspace");
+  if (!active) {
+    if (!stage) {
+      stage = new Stage();
+      start();
+    }
+    return;
+  }
+  pause();
+  showLibrary(false);
+  controller = new AbortController();
+  const { signal } = controller;
+  monitor.textContent = "Loading batch monitor…";
+  try {
+    const [module, response] = await Promise.all([import("./monitor.js"), fetch("/monitor.html", { signal })]);
+    if (!response.ok) throw Error();
+    const template = await response.text();
+    if (signal.aborted) return;
+    monitor.innerHTML = template;
+    module.watch(monitor, signal, location.hash.split("/")[1], switchView);
+  } catch {
+    if (!signal.aborted) monitor.textContent = "Monitor unavailable. Reload the workspace to retry.";
+  }
+}
+window.addEventListener("hashchange", switchView);
+switchView();

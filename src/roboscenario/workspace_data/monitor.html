@@ -1,0 +1,505 @@
+<style>
+  * {
+    box-sizing: border-box;
+  }
+
+  :host {
+    --gray: var(--muted);
+    --green: #087a55;
+    --ink: #192430;
+    font-variant-numeric: tabular-nums;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  main {
+    max-width: 1460px;
+    margin: auto;
+    padding: 0 3.5vw;
+  }
+  #batch {
+    max-width: 100%;
+    text-overflow: ellipsis;
+  }
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  #empty {
+    padding: 24px;
+    line-height: 2;
+  }
+  .flex,
+  nav,
+  .row,
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  #state {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--green);
+    letter-spacing: 0;
+  }
+  #state:before,
+  .dot {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  h1 {
+    font-size: clamp(23px, 2vw, 30px);
+    letter-spacing: -1px;
+    line-height: 1.2;
+  }
+  h2 {
+    font-size: 16px;
+    letter-spacing: -0.3px;
+  }
+  small,
+  .sub {
+    font-size: 12px;
+    color: var(--gray);
+  }
+  .title {
+    flex-wrap: wrap;
+    margin: 20px 0 16px;
+    justify-content: space-between;
+  }
+  .title p {
+    color: var(--gray);
+    margin-top: 5px;
+  }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: white;
+    overflow: hidden;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr 1fr 1fr;
+    margin-bottom: 18px;
+  }
+  .metric {
+    padding: 17px 22px;
+  }
+  .metric + .metric {
+    border-left: 1px solid var(--line);
+  }
+  .metric > div {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gray);
+  }
+  .metric b {
+    font-size: 26px;
+    letter-spacing: -0.9px;
+    font-weight: 650;
+  }
+  .metric b span {
+    color: var(--gray);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  .metric small {
+    display: block;
+  }
+  .track {
+    margin: 7px 0 4px;
+    height: 6px;
+    border-radius: 6px;
+    background: #e9edf2;
+    overflow: hidden;
+  }
+  .track i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.4s;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2.45fr) minmax(310px, 1fr);
+    gap: 18px;
+    align-items: stretch;
+  }
+  .viewer {
+    padding: 19px 20px;
+  }
+  nav {
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  button,
+  select {
+    border-radius: 7px;
+    padding: 7px 11px;
+    background: white;
+    color: var(--ink);
+    border: 1px solid #ccd4dc;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  button:hover,
+  select:hover {
+    background: #eff8f6;
+    border-color: #98cac3;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  button[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--soft);
+    border-color: #b5dcd6;
+  }
+  #instruction {
+    font-size: clamp(17px, 1.4vw, 22px);
+    letter-spacing: -0.45px;
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+  #details {
+    color: var(--gray);
+    font-size: 13px;
+    margin-bottom: 15px;
+  }
+  .cams {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  figure {
+    margin: 0;
+    position: relative;
+    background: #1c2532;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  canvas {
+    width: 100%;
+    display: block;
+  }
+  figcaption {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: #101824da;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 5px;
+    letter-spacing: 0.2px;
+    font-size: 12px;
+  }
+  .controls {
+    margin: 14px 0;
+  }
+  .controls button {
+    width: 38px;
+    height: 34px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+  input {
+    min-width: 40px;
+    flex: 1;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  #clock {
+    font:
+      12px ui-monospace,
+      monospace;
+  }
+  #events {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: 41px;
+  }
+  #events button {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+  aside {
+    display: flex;
+    flex-direction: column;
+  }
+  aside nav {
+    padding: 18px 17px 0;
+  }
+  .filters {
+    padding: 0 12px 14px;
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .filters select {
+    flex: 1;
+    min-width: 86px;
+    width: 100%;
+    padding: 7px 3px;
+    font-size: 12px;
+  }
+  #history {
+    height: 0;
+    flex: 1;
+    overflow: auto;
+    border-top: 1px solid var(--line);
+    scrollbar-width: thin;
+  }
+  .row {
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid #edf0f2;
+    border-radius: 0;
+    justify-content: space-between;
+    text-align: left;
+    min-height: 60px;
+    padding: 11px 17px;
+    gap: 9px;
+  }
+  .row.active {
+    background: var(--soft);
+    box-shadow: inset 3px 0 var(--accent);
+  }
+  .row small {
+    display: block;
+    margin-top: 3px;
+    font-weight: 400;
+  }
+  .row strong {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .row > span:last-child {
+    font-size: 12px;
+    margin-left: auto;
+    white-space: nowrap;
+    color: var(--gray);
+  }
+  .dot {
+    color: var(--green);
+    flex: none;
+  }
+  .bad,
+  .bad small,
+  #state.bad {
+    color: #b6331d;
+  }
+  .muted {
+    color: #94a0ad;
+  }
+  #notice {
+    font-size: 13px;
+    color: #aa321d;
+  }
+  .bottom {
+    margin: 18px 0 30px;
+    padding: 18px 21px;
+  }
+  .splits {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 30px;
+    margin: 12px 0 16px;
+  }
+  .splits .flex {
+    justify-content: space-between;
+  }
+  .splits i {
+    background: var(--green);
+  }
+  #selection {
+    overflow-wrap: anywhere;
+    padding: 12px 17px;
+    background: #fff6e2;
+    font-size: 13px;
+  }
+  #timing {
+    text-align: left;
+  }
+  @media (max-width: 920px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+    #history {
+      flex: none;
+      height: 320px;
+    }
+    .metric {
+      padding: 14px;
+    }
+    .metrics {
+      grid-template-columns: 1fr 1fr;
+    }
+    .metric:nth-child(3) {
+      border-left: 0;
+    }
+    .metric:nth-child(n + 3) {
+      border-top: 1px solid var(--line);
+    }
+  }
+  @media (max-width: 580px) {
+    .tools {
+      margin-top: 12px;
+      gap: 8px;
+    }
+    .title {
+      display: block;
+      margin: 18px 0 12px;
+    }
+    #timing {
+      text-align: left;
+      margin-top: 8px;
+    }
+    .metric b {
+      font-size: 22px;
+    }
+    .viewer,
+    .bottom {
+      padding: 12px;
+    }
+    .controls {
+      gap: 6px;
+    }
+    .splits {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    figcaption {
+      top: 4px;
+      left: 4px;
+      font-size: 10px;
+      padding: 2px 4px;
+    }
+    .controls select {
+      padding: 6px;
+    }
+  }
+</style>
+
+<main>
+  <div class="flex title">
+    <div>
+      <h1>Batch monitor</h1>
+      <p id="timing" class="sub"></p>
+    </div>
+    <div class="tools">
+      <span id="state" role="status">Connecting</span>
+      <select id="batch" aria-label="Collection batch" hidden></select>
+    </div>
+  </div>
+  <div id="empty" class="card" hidden>
+    <h2>No kitchen batches yet</h2>
+    Start a collection with <code>make vla VLA_TASK=kitchen</code> in RoboScenario. New batches under
+    <code>runs/</code> appear here automatically.
+  </div>
+  <div id="report" hidden>
+    <div class="metrics card">
+      <div class="metric">
+        <div>Batch progress</div>
+        <b id="progress">—</b>
+        <div class="track"><i id="bar" style="width: 0"></i></div>
+        <small id="attempts"></small>
+      </div>
+      <div class="metric">
+        <div>Training manipulations</div>
+        <b id="train">—</b><small id="eligible">Successful attempts</small>
+      </div>
+      <div class="metric">
+        <div>Observation–action pairs</div>
+        <b id="pairs">—</b><small id="episodes">All splits</small>
+      </div>
+      <div class="metric">
+        <div>Failed demonstrations</div>
+        <b id="failures">—</b><small id="controls"></small>
+      </div>
+    </div>
+    <div class="layout">
+      <section class="viewer card">
+        <nav>
+          <h2>Camera replay</h2>
+          <button id="follow" aria-pressed="true">Follow latest</button>
+        </nav>
+        <div id="instruction">Waiting for the first recording…</div>
+        <div id="details"></div>
+        <div class="cams">
+          <figure>
+            <canvas id="front" width="224" height="160"></canvas>
+            <figcaption>Front</figcaption>
+          </figure>
+          <figure>
+            <canvas id="wrist" width="224" height="160"></canvas>
+            <figcaption>Wrist</figcaption>
+          </figure>
+        </div>
+        <div class="controls">
+          <button id="play" aria-label="Pause" disabled></button
+          ><input id="seek" type="range" aria-label="Frame" min="0" max="0" value="0" disabled /><span
+            id="clock"
+            >0.0 / 0.0 s</span
+          ><select id="speed" aria-label="Playback speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+        </div>
+        <div id="events"></div>
+        <div id="notice" role="alert"></div>
+      </section>
+      <aside class="card">
+        <nav>
+          <h2>Activity</h2>
+          <small id="matches"></small>
+        </nav>
+        <div class="filters">
+          <select id="filter" aria-label="Outcome">
+            <option value="all">All results</option>
+            <option value="demo">Demos</option>
+            <option value="failed">Failures</option>
+            <option value="control">Controls</option>
+            <option value="hold">Holds</option></select
+          ><select id="split" aria-label="Split">
+            <option value="all">All splits</option>
+            <option value="train">Train</option>
+            <option value="validation">Validation</option>
+            <option value="test">Test</option></select
+          ><select id="task" aria-label="Task">
+            <option value="all">All tasks</option>
+          </select>
+        </div>
+        <div id="selection" hidden></div>
+        <div id="history"></div>
+      </aside>
+    </div>
+    <section class="bottom card">
+      <h2>Manipulations by split</h2>
+      <div class="splits" id="splits"></div>
+      <div class="sub" id="foot"></div>
+    </section>
+  </div>
+</main>
