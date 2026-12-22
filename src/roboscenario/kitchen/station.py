@@ -1,4 +1,4 @@
-"""Park the layout's mobile manipulator at the kitchen counter for contact trials."""
+"""Set up counter manipulation and mobile deliveries in the Home kitchen."""
 
 from dataclasses import replace
 from itertools import combinations
@@ -9,7 +9,7 @@ from robophysics.arm import dynamics
 
 from ..asset_arm import mount_tree
 from ..sensor_rig import start_group
-from . import counter
+from . import counter, drive
 
 DT = 0.004
 ROOMS = ("home_kitchen", "galley_kitchen", "corner_kitchen")
@@ -77,13 +77,14 @@ for left, right in BOARD_SETS:
         )
 BOARD_GOALS = {key: (moves[0][0], BOARD) for key, moves in BOARD_MOVES.items()}
 TASKS.update(counter.TASKS)
-TARGETS = {**CHOICES, **FOOD_GOALS, **BOARD_GOALS, **counter.GOALS}
+TASKS.update(drive.TASKS)
+TARGETS = {**CHOICES, **FOOD_GOALS, **BOARD_GOALS, **counter.GOALS, **drive.GOALS}
 for key in INGREDIENTS:
     TASKS[f"lift_{key}"] = f"Pick up the {key} and keep it raised."
     TASKS[f"{key}_bowl"] = f"Put the {key} in the bowl."
 
 
-def food_goals(ingredients, *, board=False, bare=False):
+def food_goals(ingredients, *, board=False, bare=False, mobile=False):
     available = counter.OBJECTS if bare else INGREDIENTS
     if (
         not isinstance(ingredients, (list, tuple))
@@ -92,6 +93,8 @@ def food_goals(ingredients, *, board=False, bare=False):
         or len(set(ingredients)) != len(ingredients)
     ):
         raise ValueError("Choose one or two distinct kitchen ingredients")
+    if mobile:
+        return drive.goals(ingredients)
     if bare:
         return counter.goals(ingredients)
     if board:
@@ -103,6 +106,8 @@ def food_goals(ingredients, *, board=False, bare=False):
 
 
 def default_ingredients(task):
+    if task in drive.GOALS:
+        return next(pair for pair in FOOD_SETS if task in drive.goals(pair))
     if task in counter.GOALS:
         return counter.default_items(task)
     if task in BOARD_GOALS:
@@ -137,7 +142,7 @@ def _adjust(rig, pose, offset):
 
 
 class Station:
-    """The solver couples the parked robot, counter and selected objects."""
+    """Couple the robot, work surfaces and selected objects in the contact solver."""
 
     def __init__(self, seed, task, room="home_kitchen", *, ingredients=None):
         if type(seed) is not int or not 0 <= seed < 2**32 or room not in ROOMS or task not in TASKS:
@@ -147,13 +152,14 @@ class Station:
         self.paired = task not in SINGLE_TASKS
         self.items = CUPS if self.paired else (ITEM,)
         self.board_moves = BOARD_MOVES.get(task, ())
+        self.mobile = task in drive.GOALS
         self.bare = task in counter.GOALS
-        self.surface = None if self.bare else BOARD if self.board_moves else "bowl"
+        self.surface = None if self.bare or self.mobile else BOARD if self.board_moves else "bowl"
         if ingredients is None:
             ingredients = default_ingredients(task)
         if ingredients is not None:
             if room != "home_kitchen" or task not in food_goals(
-                ingredients, board=bool(self.board_moves), bare=self.bare
+                ingredients, board=bool(self.board_moves), bare=self.bare, mobile=self.mobile
             ):
                 raise ValueError("Food task requires its ingredient in Home kitchen")
             self.items = tuple(counter.OBJECTS[k] for k in ingredients)
@@ -176,7 +182,7 @@ class Station:
         if park.asset != ra.load(model, fidelity="L1"):
             raise ValueError("Unexpected robot geometry")
         rig = replace(rig, asset=park.asset)
-        # Align the parked axle to the authored pick sites. Driving is outside the trial.
+        # Align the initial axle to the authored pick sites before recording.
         mug = layout[ITEM]
         sites = mug.interaction_points()
         grip = rig.interaction_points(rig.poses["grasp"])
@@ -240,7 +246,9 @@ class Station:
                 raise ValueError("Finger sites do not match the placed object")
         # The front strip is clear between the two pickup positions.
         destination = support.root @ [-0.16, -0.205, 0.90, 1.0]
-        if self.board_moves:
+        if self.mobile:
+            destination = np.r_[drive.target(self.landmark), 1.0]
+        elif self.board_moves:
             destination = (
                 layout[BOARD].root[:, 3] + BOARD_X[self.board_moves[0][1]] * base.root[:, 0]
             )
@@ -259,14 +267,22 @@ class Station:
         self.start = self.arm.coordinates("carry" if self.paired else "lift")
         self.start[self.jaws] = 0
         self.start[self.model.joint_names.index("torso")] += rng.uniform(-0.015, 0.015)
-        session = self.arm.connect(
-            [base, support, *(layout[name] for name in self.items)],
-            pose=dict(zip(self.model.joint_names, self.start, strict=True)),
-            dt=DT,
-        )
-        self.world = session.world
+        if self.mobile:
+            self.island_bounds = layout[drive.ISLAND].bounds
+            self.drive = drive.Drive(
+                self, [support, layout[drive.ISLAND], *(layout[k] for k in self.items)], DT
+            )
+            self.world = self.drive.world
+            self.contact_parts = tuple(name for name, _ in self.arm._pads())
+        else:
+            session = self.arm.connect(
+                [base, support, *(layout[name] for name in self.items)],
+                pose=dict(zip(self.model.joint_names, self.start, strict=True)),
+                dt=DT,
+            )
+            self.world = session.world
+            self.contact_parts = session.contact_parts
         self.initial = self.world.state_dict()
-        self.contact_parts = session.contact_parts
         self.moves = []
 
         def move(q, n, closed):
@@ -275,7 +291,9 @@ class Station:
                 target[self.jaws] = 0
             self.moves.append((target, n, closed))
 
-        if self.bare:
+        if self.mobile:
+            self.drive.trajectory(self, layout, pose, raised, move)
+        elif self.bare:
             counter.trajectory(self, layout, move)
         elif self.board_moves:
             self._board_trajectory(layout, move)
@@ -343,8 +361,11 @@ class Station:
                 rate = (end - start) * (30 * u * u * (1 - u) ** 2 / (n * DT))
                 state = self.world.observe()
                 q, v = state["arm.q"], state["arm.v"]
-                mass, bias, *_ = dynamics(self.model.arm, q, v)
-                effort = bias + mass @ (85**2 * (ref - q) + 170 * (rate - v))
+                if self.mobile:
+                    effort = self.drive.control(state, ref, rate)
+                else:
+                    mass, bias, *_ = dynamics(self.model.arm, q, v)
+                    effort = bias + mass @ (85**2 * (ref - q) + 170 * (rate - v))
                 if grasp:
                     effort[self.jaws] = [-grip_n, grip_n]
                 yield np.clip(effort, -self.model.effort, self.model.effort)

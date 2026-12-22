@@ -1,5 +1,5 @@
 // One collection belongs to the selected scene. Keep original attempt indices for replay.
-export function watch(root, signal, room, requested, reload, progress, selectedTask, selectedSeed, ingredients, board, bare) {
+export function watch(root, signal, room, requested, reload, progress, selectedTask, selectedSeed, ingredients, board, bare, delivery) {
   const $ = (id) => root.getElementById(id),
     num = (v) => v.toLocaleString("en-US");
   const taskNames = {
@@ -15,7 +15,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     cups_hold: "Hold still",
   };
   function label(key) {
-    const s = key.replace("_board_", " → ").replace(/^salad_tomato_/, "tomato_");
+    const s = key.replace(/^deliver_(\w+)_(cup|bowl)$/, "$1 → island by $2").replace("_board_", " → ").replace(/^salad_tomato_/, "tomato_");
     return taskNames[key] || s[0].toUpperCase() + s.slice(1).replaceAll("_", " ");
   }
   const hold = (r) => ["hold", "cups_hold"].includes(r.task);
@@ -506,7 +506,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       const batches = (await load("/api/batches")).filter((b) => b.rooms.includes(room));
       if (signal.aborted) return;
       const matching = batches.filter(
-        b => !b.paused && !!b.board === !!board && !!b.bare === !!bare && String(b.ingredients || "") === String(ingredients || ""),
+        b => !b.paused && !!b.board === !!board && !!b.bare === !!bare && !!b.mobile === !!delivery && String(b.ingredients || "") === String(ingredients || ""),
       );
       const selected = batches.find((b) => b.id === requested) ||
         matching.find(b => b.first_seed === selectedSeed) || matching[0] ||

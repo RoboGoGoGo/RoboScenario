@@ -4,6 +4,44 @@ Run these commands inside RoboScenario. In the parent checkout use
 `make roboscenario/vla` and `make roboscenario/run` with the same
 arguments. All relative batch and export paths start inside RoboScenario.
 
+## Drive to island
+
+Choose **Home kitchen → Counter setup → Drive to island**. Select one or
+two foods from tomato, egg, lime and plum. Each has two destinations on
+the island countertop, beside the existing bowl or cup. For example, compare
+[tomato by the bowl](http://localhost:8766/?scene=home_kitchen&task=deliver_tomato_bowl#monitor)
+with [tomato by the cup](http://localhost:8766/?scene=home_kitchen&task=deliver_tomato_cup#monitor)
+from the same start. Use **Focus** to see the target. In **Batch cameras**,
+choose seed 100 and use **Play all** to follow the transfer across four views.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/home-island-tomato-egg \
+  ARGS="--island --ingredients tomato egg --first-seed 100 --train 2 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-island-tomato-egg
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-island-tomato-egg
+```
+
+The teacher grasps the selected food, lifts it, retracts the arm, backs up
+45 cm, pivots 180°, advances 45 cm and stops before setting the food down.
+Each 14.5 s episode has 145 action chunks with 25 samples of 12 joint
+efforts each. The first two channels command the left and right wheels.
+The source trace also stores the measured base transform and island support
+forces. Front and wrist observations move with the robot.
+
+Scoring checks wheel odometry against the chassis pose, both finger forces,
+80 mm of lift throughout the drive, arrival at the island and release
+within 20 mm of the requested target. The food must settle upright on the
+island for the final 100 ms. The other ingredient must stay within 5 mm
+of its start. The arm and free objects use contact dynamics. The base
+uses ideal differential rolling on a flat floor. This fixed route does
+not model tire slip or plan around new obstacles.
+
+The local collection combines tomato/egg and lime/plum at seeds 100 and
+101 in `runs/home-island-01-pairs`. All 16 demonstrations passed, yielding
+2,320 pairs. Each trace failed the three other instructions for its start
+in 48 cross-checks. Seed 100 has synchronized 1080p review views for every
+delivery. Both seeds have policy observations. All examples use the train split.
+
 ## Change counter items
 
 Open [Home kitchen](http://localhost:8766/?scene=home_kitchen&task=egg_bowl&items=tomato,egg).
@@ -170,68 +208,6 @@ and motion over 5 mm by the board, an untouched ingredient or an item
 already placed. Both targets in a sequence must remain visible in at
 least one policy view at each sampled frame. This is a placement task.
 The simulator does not model food preparation or cutting.
-
-### Open counter
-
-Choose **Open counter** under **Counter setup**. The available objects
-are tomato, egg, lime, plum, baby food jar and tomato paste tin.
-Choose one item for three commands, or two different items for eight.
-The jar and tin together add two stacking directions. The catalog counts
-each command once across compatible setups.
-
-| Example recording | What the scorer checks | Seconds |
-| --- | --- | ---: |
-| [Slide tomato](http://localhost:8766/?scene=home_kitchen&task=slide_tomato#monitor) | Push with one finger, maintaining counter support throughout | 5.2 |
-| [Carry tomato](http://localhost:8766/?scene=home_kitchen&task=carry_tomato#monitor) | Lift at least 80 mm with both fingers and release at the same center target | 6.3 |
-| [Show and return egg](http://localhost:8766/?scene=home_kitchen&task=show_egg#monitor) | Pause at least 0.5 s above the center at over 150 mm of lift and return to the pickup spot | 8.5 |
-| [Swap starting with lime](http://localhost:8766/?scene=home_kitchen&task=swap_lime#monitor) | Transfer lime to center, move plum to the original lime spot, then transfer lime to the original plum spot | 20.1 |
-| [Stack tin on jar](http://localhost:8766/?scene=home_kitchen&task=stack_tin#monitor) | Release upright at the correct height with measured support from the jar | 6.3 |
-
-All 26 commands use the same parked Mobile Panda. Each swap is one
-continuous simulation. The scorer measures order from bilateral contact,
-lift, arrival and supported release. Final positions must be within
-15 mm of the target. Untouched items must stay within 5 mm of their
-starts. Every moved object must be visible in at least one policy camera
-at each sample, as must the lower object in stacking.
-
-The RoboAssets jar uses its authored grasp sites. The paste tin uses
-opposing contacts 40% up its cylindrical collision model. The solver
-uses rigid objects. These trials measure simulated handling and do
-not establish the stability of real food or containers.
-
-```sh
-make vla VLA_TASK=kitchen BATCH=runs/home-counter-jar-tin \
-  ARGS="--counter --ingredients jar tin --first-seed 100 --train 2 --workers 4"
-make vla VLA_TASK=kitchen-export BATCH=runs/home-counter-jar-tin
-make vla VLA_TASK=kitchen-hd BATCH=runs/home-counter-jar-tin
-```
-
-Use a fresh batch directory for another pairing or seed range.
-The `--train` argument sets the number of recorded starts. It does
-not launch model training.
-
-### Open counter collection
-
-The collection server stores two exports under `runs/`. Each includes a
-manifest mapping each episode to a source batch and a summary with any
-rejections. For a given pair and seed, commands share their initial
-observations and physical state.
-
-| Export | Pairs of items | Seeds | Episodes | Observation–action pairs |
-| --- | --- | --- | ---: | ---: |
-| `home-counter-01-pairs` | Tomato and egg, lime and plum, jar and tin | 100 and 101 for each pair | 52/52 | 5,064 |
-| `home-mixed-01-pairs` | Egg and jar, lime and tin, tomato and plum | 117, 124, 131 respectively | 23/24 | 2,354 |
-
-Rescoring each accepted trace against the other instructions for
-that start produced zero passes in 565 checks. This tests instruction
-discrimination on the recorded traces.
-
-The egg slide at seed 117 missed the center by 28 mm. The failed
-trace stays in the source batch. Choose seed 100 with the first three
-pairings for four synchronized 1080p review views of all 26 commands.
-All successful episodes include front and wrist policy observations.
-The nine starts cover six item pairings. Other pairings available in
-the workspace have no recorded examples in these exports.
 
 ## Cutting board collection
 
@@ -415,15 +391,15 @@ either side of the center. More seeds alone provide limited diversity.
 The collector loads placements and the room's robot from RoboAssets.
 The current kitchens supply a single-arm `mobile_panda` with parallel
 jaws. During reset the model rolls forward 42 cm to align with the mug.
-The wheels stay parked throughout recording. The teacher uses catalog
+The wheels stay parked during recording except for island deliveries. The teacher uses catalog
 poses, the reset mug position and inverse dynamics to command the arm.
 
 RoboPhysics simulates the articulated arm, jaw contacts, one or two free
-cups and the supporting cabinet. The cameras show the furnished room. Other
+cups or ingredients and the supporting cabinets. The cameras show the furnished room. Other
 objects remain static. A 25 Hz bounding-box check screens for overlap with
-the scenery and can miss contact between samples. These trials cover
-countertop manipulation. Driving and full-room contact dynamics remain
-outside their scope.
+the scenery and can miss contact between samples. The [island route](#drive-to-island) also
+checks moving chassis and payload clearance. Full-room contact dynamics
+remain outside the simulation.
 
 ## Inspect a single trial
 

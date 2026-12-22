@@ -40,6 +40,9 @@ def main(argv=None):
         "--board", action="store_true", help="Collect cutting board placements and sequences"
     )
     batch.add_argument("--counter", action="store_true", help="Open counter with one or two items")
+    batch.add_argument(
+        "--island", action="store_true", help="Drive from the coffee counter to the kitchen island"
+    )
     for command in (run, batch):
         command.add_argument(
             "--ingredients",
@@ -97,6 +100,7 @@ def main(argv=None):
                     paired=args.paired,
                     board=args.board,
                     bare=args.counter,
+                    mobile=args.island,
                     ingredients=args.ingredients,
                 ),
                 args.workers,

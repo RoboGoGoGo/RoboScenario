@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v28"
+API_REVISION = "roboscenario-workspace-v29"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -67,7 +67,14 @@ def make_server(port, workspace, server_instance=None, checkout=None):
 
     @lru_cache(maxsize=8)
     def scene_detail(
-        name, diagnostics=False, single=False, seed=None, ingredients=None, board=False, bare=False
+        name,
+        diagnostics=False,
+        single=False,
+        seed=None,
+        ingredients=None,
+        board=False,
+        bare=False,
+        mobile=False,
     ):
         from .scene_trials import describe, manipulation
 
@@ -75,7 +82,13 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             describe(name)
             if diagnostics
             else manipulation(
-                name, single=single, seed=seed, ingredients=ingredients, board=board, bare=bare
+                name,
+                single=single,
+                seed=seed,
+                ingredients=ingredients,
+                board=board,
+                bare=bare,
+                mobile=mobile,
             )
         )
 
@@ -187,7 +200,9 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                         scene_detail(
                             setup.removesuffix("/single")
                             .removesuffix("/board")
-                            .removesuffix("/counter"),
+                            .removesuffix("/counter")
+                            .removesuffix("/island"),
+                            mobile=setup.endswith("/island"),
                             bare=setup.endswith("/counter"),
                             board=setup.endswith("/board"),
                             single=setup.endswith("/single"),

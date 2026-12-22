@@ -163,6 +163,9 @@ def main():
         tasks = client.request("scenes/" + name)["tasks"]
         for foods in scene.get("food_sets", []):
             tasks.extend(client.request("scenes/" + name + "/items/" + ",".join(foods))["tasks"])
+            tasks.extend(
+                client.request("scenes/" + name + "/island/items/" + ",".join(foods))["tasks"]
+            )
         for foods in scene.get("board_sets", []):
             board = client.request("scenes/" + name + "/board/items/" + ",".join(foods))
             tasks.extend(t for t in board["tasks"] if scene["board_goals"][t["id"]] == foods)

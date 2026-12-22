@@ -20,18 +20,33 @@ def capture(source, output, *, episode=None):
         output,
         rate=10,
         select=["front", "wrist"],
-        extra=mounts(base, info["parked_center_m"]),
+        extra=mounts(
+            base,
+            info.get("parked_center_m"),
+            mobile=info["physics"]["base"] == "differential_drive",
+        ),
         policy_size=[224, 160],
         _episode=episode,
     )
 
 
-def mounts(base, center):
+def mounts(base, center, *, mobile=False):
     def point(x, y, z):
         return (np.asarray(center) + base.root[:3, :3] @ [x, y, z]).tolist()
 
     return [
         dict(
+            kind="rgbd",
+            name="front",
+            site="base",
+            on_link=True,
+            eye_m=[-0.44, -0.075, 1.52],
+            target_m=[0, -0.52, 1.02],
+            up=[0, 0, 1],
+            fovy_deg=56,
+        )
+        if mobile
+        else dict(
             kind="rgbd",
             instance="@world",
             name="front",

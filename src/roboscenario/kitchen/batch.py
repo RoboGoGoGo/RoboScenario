@@ -13,7 +13,16 @@ from .trials import collect, replay
 
 
 def plan(
-    first_seed, train, validation, test, *, paired=False, ingredients=None, board=False, bare=False
+    first_seed,
+    train,
+    validation,
+    test,
+    *,
+    paired=False,
+    ingredients=None,
+    board=False,
+    bare=False,
+    mobile=False,
 ):
     counts = (train, validation, test)
     if (
@@ -25,6 +34,8 @@ def plan(
         raise ValueError("Choose nonnegative layout counts, at least one start and uint32 seeds")
     rows = []
     seed = first_seed
+    if type(mobile) is not bool or (mobile and (bare or board or not ingredients)):
+        raise ValueError("Island deliveries require ingredients without board or counter options")
     if type(bare) is not bool or (bare and (board or not ingredients)):
         raise ValueError("Open counter requires items and no board")
     if type(board) is not bool or (board and not ingredients):
@@ -32,7 +43,10 @@ def plan(
     if ingredients is not None:
         if paired or validation or test:
             raise ValueError("Ingredients require a Home-only batch without --paired")
-        controls = [(task, "teacher") for task in food_goals(ingredients, board=board, bare=bare)]
+        controls = [
+            (task, "teacher")
+            for task in food_goals(ingredients, board=board, bare=bare, mobile=mobile)
+        ]
         ingredients = list(ingredients)
     elif paired:
         controls = [(task, "teacher") for task in CHOICES] + [
@@ -60,6 +74,7 @@ def plan(
     return dict(
         format="roboscenario.kitchen-plan/2",
         **({"paired": True} if paired else {}),
+        **({"mobile": True} if mobile else {}),
         **({"bare": True} if bare else {}),
         **({"board": True} if board else {}),
         **(dict(ingredients=ingredients) if ingredients else {}),
@@ -86,6 +101,7 @@ def validate_plan(spec):
             paired=spec.get("paired", False),
             board=spec.get("board", False),
             bare=spec.get("bare", False),
+            mobile=spec.get("mobile", False),
             ingredients=spec.get("ingredients"),
         )
     ):

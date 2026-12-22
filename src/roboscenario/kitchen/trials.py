@@ -36,7 +36,9 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
     jaw = np.zeros((steps + 1, len(station.items), 2))
     support = np.zeros((steps + 1, len(station.items)))
     contact = np.zeros(steps + 1)
-    if station.bare:
+    if station.mobile:
+        island_support = np.zeros_like(support)
+    if station.bare or station.mobile:
         item_support = np.zeros_like(support)
     elif station.ingredients:
         surface = station.items.index(station.surface)
@@ -44,7 +46,9 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
     for tick, effort in enumerate(controls, 1):
         if check_teacher and not np.array_equal(effort, next(expected)):
             raise ValueError("Recorded effort differs from the declared teacher")
-        states.append(world.step({"arm.effort": effort}))
+        states.append(
+            station.drive.step(effort) if station.mobile else world.step({"arm.effort": effort})
+        )
         for hit in world.contacts:
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
@@ -52,7 +56,7 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
                     contact[tick] += force
                 if hit.body is not None:
                     jaw[tick, hit.body, hit.sphere // 4] += force
-            elif station.bare and hit.other is not None:
+            elif (station.bare or station.mobile) and hit.other is not None:
                 item_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
                 item_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
             elif station.ingredients and hit.other is not None and surface in (hit.body, hit.other):
@@ -62,6 +66,13 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
                     surface_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
             elif hit.body is not None and (hit.fixed is not None or hit.fixture is not None):
                 support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+                if (
+                    station.mobile
+                    and hit.fixed is not None
+                    and np.all(hit.point >= station.island_bounds[0] - 0.002)
+                    and np.all(hit.point <= station.island_bounds[1] + 0.002)
+                ):
+                    island_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
     data = dict(
         time_s=np.arange(steps + 1) * DT,
         effort=np.array([s["arm.effort"] for s in states[1:]]),
@@ -71,7 +82,12 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         jaw_n=jaw,
         support_n=support,
     )
-    if station.bare:
+    if station.mobile:
+        data["island_support_n"] = island_support
+        data["base_pose"] = station.drive.roots(data["q"])
+        data["q"] = data["q"][:, 3:]
+        data["v"] = data["v"][:, 3:]
+    if station.bare or station.mobile:
         data["item_support_n"] = item_support
     elif station.ingredients:
         data["board_support_n" if station.board_moves else "bowl_support_n"] = surface_support
@@ -98,12 +114,23 @@ def _manifest(station, controller, data, digest):
         layout_sha256=station.layout_hash,
         placements=len(station.places),
         physics=dict(
-            base="parked",
+            base="differential_drive" if station.mobile else "parked",
+            **(
+                dict(destination=station.drive.destination, rolling="ideal planar")
+                if station.mobile
+                else {}
+            ),
             contact_parts=list(station.contact_parts),
             support=station.support,
             object=station.item,
         ),
-        parked_center_m=list(station.arm.base.center),
+        **(
+            {
+                "initial_center_m" if station.mobile else "parked_center_m": list(
+                    station.arm.base.center
+                )
+            }
+        ),
         privileged_teacher=[
             "catalog grasp and transfer poses",
             "ingredient reset positions"

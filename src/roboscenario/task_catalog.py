@@ -73,6 +73,7 @@ def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
             tasks = manipulation(name)["tasks"]
             for foods in entry.get("food_sets", ()):
                 tasks.extend(manipulation(name, ingredients=foods)["tasks"])
+                tasks.extend(manipulation(name, ingredients=foods, mobile=True)["tasks"])
             for foods in entry.get("board_sets", ()):
                 tasks.extend(
                     t

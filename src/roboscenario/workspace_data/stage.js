@@ -469,6 +469,10 @@ export class Stage {
         const goal=sub(start,mul(axis,dot(axis,sub(start,translation(base)))));
         targetMark(cam,goal,.037);
       }
+      if (t.delivery && this.mode==="focus") {
+        targetMark(cam,t.target_m,.05);
+        label("Island · "+t.landmark,cam.project(t.target_m),true);
+      }
       if (t.moves && this.mode==="focus") {
         t.moves.forEach(([name,side],i)=>{
           const item=groups.find(g=>g.item.name===name);

@@ -95,6 +95,7 @@ function counterName(t) {
   }[t.skill];
 }
 const taskName = (t) =>
+  t.delivery ? pretty(t.id.split("_")[1]) + " → island by " + t.landmark :
   t.skill && t.kind === "kitchen" ? counterName(t) :
   t.moves ? pretty(t.id.replace("_board_", " → ")) :
   t.kind === "kitchen"
@@ -242,7 +243,7 @@ function counter(row, data) {
   const one = $("item-one"), two = $("item-two");
   const surface = $("surface");
   const available = data.bare ? row.counter_items : row.ingredients;
-  surface.value = data.bare ? "counter" : data.board ? "board" : first ? "bowl" : "coffee";
+  surface.value = data.delivery ? "island" : data.bare ? "counter" : data.board ? "board" : first ? "bowl" : "coffee";
   $("foods").hidden = !first;
   surface.onchange = () => {
     const valid = surface.value === "counter" ? row.counter_items : row.ingredients;
@@ -283,16 +284,18 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
       row?.kind === "kitchen" && ["lift", "place"].includes(taskId) && !row.goals.includes(taskId);
     const diagnostics =
       !row || (taskId && !single && !row.goals.includes(taskId)) || saved?.control === "weak";
+    const islandItems = row?.island_goals?.[taskId];
+    const delivery = setup === "island" || !!islandItems;
     const boardItems = row?.board_goals?.[taskId];
     const counterItems = row?.counter_goals?.[taskId];
     const board = setup === "board" || !!boardItems;
     const bare = setup === "counter" || !!counterItems;
-    const ingredients = saved?.ingredients ?? items ?? counterItems ?? boardItems ?? row?.food_sets?.find(
+    const ingredients = saved?.ingredients ?? items ?? islandItems ?? counterItems ?? boardItems ?? row?.food_sets?.find(
       pair => pair.some(k => taskId === "lift_" + k || taskId === k + "_bowl"),
     );
     const path =
       (diagnostics ? "/api/diagnostics/" : "/api/scenes/") +
-      encodeURIComponent(id) + (bare ? "/counter" : board ? "/board" : "") +
+      encodeURIComponent(id) + (delivery ? "/island" : bare ? "/counter" : board ? "/board" : "") +
       (single ? "/single" : ingredients?.length ? "/items/" + ingredients.map(encodeURIComponent).join(",") : "");
     const startSeed = saved?.seed ?? seed;
     const data = await api(path + (Number.isInteger(startSeed) ? "/start/" + startSeed : ""));
@@ -317,7 +320,7 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     }
     if (rid !== requestId) return;
     const refocus = scene?.id === id && stage.mode === "focus" && !stage.isolated;
-    const changed = scene?.id !== id || scene?.board !== data.board || scene?.bare !== data.bare || String(scene?.ingredients || "") !== String(data.ingredients || "");
+    const changed = scene?.id !== id || scene?.delivery !== data.delivery || scene?.board !== data.board || scene?.bare !== data.bare || String(scene?.ingredients || "") !== String(data.ingredients || "");
     if (scene && changed) history.replaceState(null, "", location.search);
     scene = data;
     counter(row, data);
@@ -391,7 +394,10 @@ function taskDetails(t) {
     $("method").textContent = "Contact";
     const paired = !["lift", "place"].includes(t.id);
     const lift = t.id.startsWith("lift");
-    $("criteria").textContent = t.skill
+    $("criteria").textContent = t.delivery
+      ? t.instruction + " Hold the food through the half-turn. Stop before release and land within 20 mm of the target." +
+        (t.ingredients.length === 2 ? " Leave the other ingredient in place." : "")
+      : t.skill
       ? t.instruction + " " + {
         slide: "Keep the item supported and use one finger.",
         carry: "Lift at least 80 mm and release upright.",
@@ -414,7 +420,7 @@ function taskDetails(t) {
           " with both fingers and keep it raised at least 80 mm."
         : t.instruction + " Lift at least 80 mm and release upright within 25 mm of the target.") +
       (paired ? " Leave the other cup in place." : "");
-    row("Base", "Parked");
+    row("Base", t.delivery ? "Differential drive" : "Parked");
     row("Control", "Joint efforts · 250 Hz");
   } else if (kind === "inspection") {
     $("method").textContent = "Joint positions";
@@ -777,6 +783,9 @@ function downloadButton(data) {
 }
 function describeResult(data) {
   const o = data.outcome;
+  if (o.travel_m !== undefined && o.turn_deg !== undefined)
+    return (o.failure ? pretty(o.failure) + " · " : "") +
+      o.travel_m.toFixed(2) + " m driven · " + Math.round(o.turn_deg) + "° turn · Peak lift " + mm(o.peak_rise_m);
   if (o.peak_rise_m !== undefined)
     return (
       (o.failure ? pretty(o.failure) + " · " : "") +
@@ -1299,6 +1308,7 @@ async function attachCollection() {
       scene.ingredients,
       scene.board,
       scene.bare,
+      scene.delivery,
     );
   } catch {
     if (!signal.aborted) monitor.textContent = "Camera recordings unavailable. Reload to retry.";

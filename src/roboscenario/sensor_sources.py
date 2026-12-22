@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import roboassets as ra
@@ -121,10 +122,23 @@ class Relay:
             body = np.eye(4)
             body[:3, 3], body[:3, :3] = a["position"][tick, i], a["rotation"][tick, i]
             self.roots[name] = body @ self.inverse[name]
+        root = a["base_pose"][tick] if "base_pose" in a else self.base.root
         if view is not None:
             view.update(self.world, state)
-            view.set_robot(self.base.name, self.rig, positions)
-        return self.base.root, positions, {"q": q, "v": a["v"][tick]}
+            rig = self.rig
+            if "base_pose" in a:
+                # Visuals.set_robot multiplies every link by the initial placement.
+                # Include the measured change of base pose for the chassis as well.
+                delta = self.inverse_base @ root
+                rig = SimpleNamespace(
+                    asset=rig.asset,
+                    joints=rig.joints,
+                    transforms=lambda pose: {
+                        k: delta @ t for k, t in self.rig.transforms(pose).items()
+                    },
+                )
+            view.set_robot(self.base.name, rig, positions)
+        return root, positions, {"q": q, "v": a["v"][tick]}
 
 
 class KitchenArm(Relay):
@@ -137,6 +151,7 @@ class KitchenArm(Relay):
         self.world = ra.make_world(station.places, dt=DT)
         self.rig = station.arm.rig
         self.base = station.arm.base
+        self.inverse_base = np.linalg.inv(self.base.root)
         self.places = station.places
         self.stationary = [p for p in self.places if p != self.base and p.name not in station.items]
         self.focus = list(station.items)

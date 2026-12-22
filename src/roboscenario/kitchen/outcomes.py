@@ -18,6 +18,10 @@ def _first(mask, after=0, window=WINDOW):
 
 def score(station, data):
     """Measure object motion, bilateral forces, release and support without teacher targets."""
+    if station.mobile:
+        from .drive import score as delivery_score
+
+        return delivery_score(station, data)
     if station.bare:
         from .counter import evaluate
 
@@ -143,7 +147,7 @@ def _clear(station, data, item=None):
                 names.append(p.name)
     c, h = np.array(centers), np.array(half)
     links = {name: j.name for j in rig.joints for name in j.members}
-    parts = [b for b in rig.asset.parts if b.name in links and b.visible]
+    parts = [b for b in rig.asset.parts if (station.mobile or b.name in links) and b.visible]
     index = station.items.index(item)
     inverse = np.linalg.inv(body_frame(mug.asset)[0])
     if station.ingredients and station.surface == "bowl":
@@ -153,8 +157,13 @@ def _clear(station, data, item=None):
         inverse_bowl = np.linalg.inv(body_frame(bowl.asset)[0])
     for i in range(0, len(data["q"]), 10):
         q = np.clip(data["q"][i], *station.model.limits.T)
+        if station.mobile:
+            # The bounding square of a spinning cylindrical tire would cut into the floor.
+            # Screen the round wheel assembly at its fixed axle instead.
+            q[:2] = 0
         poses = rig.transforms(dict(zip(station.model.joint_names, q, strict=True)))
-        transforms = {key: base.root @ value for key, value in poses.items()}
+        mount = data["base_pose"][i] if station.mobile else base.root
+        transforms = {key: mount @ value for key, value in poses.items()}
         root = np.eye(4)
         root[:3, 3] = data["position"][i, index]
         root[:3, :3] = data["rotation"][i, index]
@@ -163,7 +172,7 @@ def _clear(station, data, item=None):
             for part in obj:
                 if not part.visible:
                     continue
-                mat = transforms[links[part.name]] if transform is None else transform
+                mat = transforms[links.get(part.name, "base")] if transform is None else transform
                 r = mat[:3, :3]
                 center = r @ part.center + mat[:3, 3]
                 near = np.flatnonzero(
@@ -193,6 +202,7 @@ def _clear(station, data, item=None):
                             continue
                     if transform is not None and (
                         names[j] == station.support
+                        or (station.mobile and names[j] == station.drive.destination)
                         or (station.board_moves and names[j] == station.surface)
                         or (station.skill == "stack" and names[j] in station.items)
                     ):
