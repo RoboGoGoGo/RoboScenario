@@ -18,6 +18,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     const s = key.replace(/^fetch_milk_(left|right)$/, "Milk → table $1").replace(/^deliver_(\w+)_(cup|bowl)$/, "$1 → island by $2").replace("_board_", " → ").replace(/^salad_tomato_/, "tomato_");
     return taskNames[key] || s[0].toUpperCase() + s.slice(1).replaceAll("_", " ");
   }
+  const refrigeratorName = r => label(r.refrigerator.replace(/^refrigerator_/, ""));
   const hold = (r) => ["hold", "cups_hold"].includes(r.task);
   const demo = (r) => r.controller === "teacher" && !hold(r);
   const failed = (r) => r.error || (r.controller === "teacher" ? !r.passed : r.passed);
@@ -285,7 +286,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     $("instruction").textContent = r.text;
     $("details").textContent =
       label(r.task) +
-      (r.refrigerator ? "  ·  " + label(r.refrigerator.replace(/^refrigerator_/, "")) : "") +
+      (r.refrigerator ? "  ·  " + refrigeratorName(r) : "") +
       "  ·  " +
       r.room +
       "  ·  " +
@@ -346,7 +347,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       const b = el("button", "", "row"),
         txt = el("span", "");
       b.dataset.id = r.i;
-      const task = label(r.task) + " · " + label(r.room);
+      const task = label(r.task) + " · " + (r.refrigerator ? refrigeratorName(r) : label(r.room));
       txt.append(
         el("strong", task),
         el("small", r.seed + " · " + label(r.split) + (control ? " · " + label(r.controller) : "")),
@@ -557,7 +558,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
           const seed = jobs[r.i].seed;
           const option = Array.from($("start-seed").options).find(o => o.value === String(seed));
           if (option && r.refrigerator)
-            option.textContent = label(r.refrigerator.replace(/^refrigerator_/, "")) + " · " + seed;
+            option.textContent = refrigeratorName(r) + " · " + seed;
         }
       }
       render({

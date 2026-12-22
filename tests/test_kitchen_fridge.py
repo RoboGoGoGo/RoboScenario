@@ -77,6 +77,13 @@ def test_refrigerator_layout(seed, model):
     s = Station(seed, "fetch_milk_left")
     name = "refrigerator_" + model
     assert s.cold.asset.name == name
+    handles = fridge.handle_layout(model)
+    if model in {"french_door", "four_door", "side_by_side", "multi_zone"}:
+        assert handles == "paired"
+    elif model in {"column", "panel_ready"}:
+        assert handles == "right"
+    else:
+        assert handles == "left"
     assert s.door.name == ("door_right" if model == "side_by_side" else "door")
     assert s.pull.name == s.door.name + "_pull"
     left = model in {"top_freezer", "bottom_freezer", "side_by_side", "retro", "undercounter"}

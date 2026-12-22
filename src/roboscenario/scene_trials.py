@@ -60,6 +60,9 @@ def manipulation_catalog():
                         food_sets=FOOD_SETS,
                         fridge_goals=tuple(fridge.GOALS),
                         refrigerators=fridge.MODELS,
+                        refrigerator_handles={
+                            key: fridge.handle_layout(key) for key in fridge.MODELS
+                        },
                         island_goals={key: default_ingredients(key) for key in drive.GOALS},
                         counter_items=counter.OBJECTS,
                         counter_sets=counter.SETS,

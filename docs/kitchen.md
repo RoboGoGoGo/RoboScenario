@@ -24,20 +24,24 @@ make vla VLA_TASK=kitchen-hd BATCH=runs/home-fridge-10
 Choose a [RoboAssets refrigerator](http://localhost:3019/?category=kitchen&family=refrigerators)
 in **Counter setup**. The last digit of the seed selects the model.
 Changing the model keeps the other digits and updates the room and the
-matching recording. The handle side is independent of the destination.
+matching recording. The picker shows the handle layout. The handle side
+is independent of the destination. The workspace URL includes the seed,
+so you can bookmark a setup or share a link to the same start.
+
+Choose a model below to open its left-table delivery in **Batch cameras**.
 
 | Seed | Model | Handle pulled when facing the appliance |
 | --- | --- | --- |
-| 100 | Column | Right |
-| 101 | Top freezer | Left |
-| 102 | Bottom freezer | Left |
-| 103 | French door | Right edge of left door |
-| 104 | Four door | Right edge of upper left door |
-| 105 | Side by side | Left edge of right door |
-| 106 | Retro | Left |
-| 107 | Panel ready | Right |
-| 108 | Undercounter | Left |
-| 109 | Multi zone | Right edge of left door |
+| 100 | [Column](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=100#monitor) | Right |
+| 101 | [Top freezer](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=101#monitor) | Left |
+| 102 | [Bottom freezer](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=102#monitor) | Left |
+| 103 | [French door](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=103#monitor) | Right edge of left door |
+| 104 | [Four door](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=104#monitor) | Right edge of upper left door |
+| 105 | [Side by side](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=105#monitor) | Left edge of right door |
+| 106 | [Retro](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=106#monitor) | Left |
+| 107 | [Panel ready](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=107#monitor) | Right |
+| 108 | [Undercounter](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=108#monitor) | Left |
+| 109 | [Multi zone](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=109#monitor) | Right edge of left door |
 
 The Mobile Panda starts within reach of the closed door. The teacher
 solves arm poses along the handle arc while backing up. The door moves

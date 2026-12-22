@@ -82,6 +82,15 @@ MODELS = (
 )
 
 
+def handle_layout(model):
+    """Describe the fresh-food handles as seen from the aisle."""
+    joints = ra.load("refrigerator_" + model).joints
+    if any(j.name == "door_right" for j in joints):
+        return "paired"
+    door = next(j for j in joints if j.name == "door")
+    return "left" if door.handle[0] < door.pivot[0] else "right"
+
+
 def opening(name):
     """The fresh-food compartment is on the right in a side-by-side."""
     return int(name == "refrigerator_side_by_side")

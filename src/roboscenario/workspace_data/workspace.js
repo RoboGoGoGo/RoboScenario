@@ -250,8 +250,10 @@ function counter(row, data) {
   if (data.refrigerated) {
     const fridge = $("refrigerator");
     const models = row.refrigerators;
-    fridge.replaceChildren(...models.map((name, i) => new Option(pretty(name), i)));
-    fridge.selectedIndex = data.tasks[0].seed % models.length;
+    fridge.replaceChildren(...models.map((name, i) => {
+      const side = row.refrigerator_handles[name];
+      return new Option(pretty(name) + " · " + (side === "paired" ? "paired handles" : side + " handle"), i);
+    }));
     fridge.onchange = () => {
       const seed = $("seed");
       const start = seed.valueAsNumber - seed.valueAsNumber % models.length;
@@ -390,6 +392,8 @@ function setURL() {
   const params = new URLSearchParams({ scene: scene.id });
   if (task) params.set("task", task.id);
   if (scene.ingredients) params.set("items", scene.ingredients.join(","));
+  if (!trial && task?.kind === "kitchen" && !scene.diagnostics)
+    params.set("seed", scene.nextSeed ?? task.seed);
   if (trial) {
     params.set("trial", trial.id);
     params.set("mode", mode);
@@ -685,6 +689,10 @@ function configure(saved) {
   $("hd").checked = saved?.settings.demo || false;
   if (kitchen) {
     $("seed").value = saved?.seed ?? scene.nextSeed ?? task.seed;
+    if (scene.refrigerated) {
+      const fridge = $("refrigerator");
+      fridge.selectedIndex = $("seed").valueAsNumber % fridge.options.length;
+    }
     preview(saved);
     recent();
     return;
@@ -729,6 +737,7 @@ $("seed").onchange = async () => {
     }
     scene.instances = start.instances;
     scene.start_motion = start.start_motion;
+    setURL();
     inspectObjects();
     preview();
     message("");
@@ -1222,7 +1231,10 @@ async function start() {
       const batch = batches.find((b) => b.id === location.hash.split("/")[1]) || batches[0];
       selected = catalog.find((r) => r.id === batch?.rooms[0]) || catalog.find((r) => r.collection);
     }
-    await openScene(id || selected?.id || catalog[0].id, params.get("task"), null, params.get("items")?.split(","));
+    const rawSeed = params.get("seed");
+    const seed = selected?.kind === "kitchen" && selected.goals.includes(params.get("task")) &&
+      /^[0-9]{1,10}$/.test(rawSeed) && Number(rawSeed) < 2 ** 32 ? Number(rawSeed) : null;
+    await openScene(id || selected?.id || catalog[0].id, params.get("task"), null, params.get("items")?.split(","), seed);
   } catch (err) {
     $("status").className = "local lost";
     message(err.message, true);
