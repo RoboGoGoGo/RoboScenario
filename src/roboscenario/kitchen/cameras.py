@@ -107,12 +107,9 @@ def covered(trial, item, items):
             return False
         activity = trial["outcome"].get("activity")
         if activity and trial["outcome"].get("storage"):
-            second = next(n for n in items if n != item)
-            pickups = (
-                (item, second, second, item)
-                if activity.startswith(("organize_", "rearrange_", "reset_"))
-                else (item, second)
-            )
+            from .storage import pickup_order
+
+            pickups = pickup_order(activity, item, items)
             return all(
                 visible_during(name, events[f"trip_{j}_lift"] - 100, events[f"trip_{j}_settled"])
                 for j, name in enumerate(pickups, 1)

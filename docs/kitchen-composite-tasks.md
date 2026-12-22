@@ -79,8 +79,8 @@ conditions on the kitchen at the end.
 
 Use `make vla VLA_TASK=home-inventory` in RoboScenario for the current
 [export inventory](kitchen.md#count-local-home-demonstrations). It counts
-distinct traces across the kitchen catalog. A separate activity identifier
-will be needed to report progress toward the proposed composite collection.
+distinct traces across the kitchen catalog. The [activity index](kitchen.md#inspect-activity-stages)
+groups multi-trip exports by job and labels the action intervals.
 
 ## First activity — prepare a fruit bowl
 

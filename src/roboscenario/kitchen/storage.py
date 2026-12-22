@@ -148,6 +148,13 @@ def target(task, seed=0):
     return positions(PROFILES[task], seed)[1][int(GOALS[task][1] == "right")]
 
 
+def pickup_order(profile, first, items):
+    second = next(n for n in items if n != first)
+    if profile.startswith(("organize_", "rearrange_", "reset_")):
+        return first, second, second, first
+    return first, second
+
+
 def transfers(s, task=None):
     """Ordered (object, source, destination, stowing) legs in the same world."""
     verb, kind = s.storage.split("_")

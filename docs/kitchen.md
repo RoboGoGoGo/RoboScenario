@@ -82,6 +82,42 @@ individual outcomes before interpreting yield. The three meals and 16
 routes measure coverage of setups. They do not establish 131 independent
 activities or 131 successful demonstrations.
 
+### Inspect activity stages
+
+Run `make vla VLA_TASK=activity-index` to refresh
+`runs/activity-index.json` after exports finish. For a different collection
+directory pass `ARGS="--root path/to/runs"`. The command scans sibling
+source and `-pairs` directories. It checks the exported NPZ and source
+trace digests, counts each trace once and rejects starts shared across
+splits. Active batches appear after export.
+
+Each episode includes the activity, full instruction, task, seed, split,
+relative NPZ path and stages. Stage labels are stored separately from
+policy inputs. The half-open interval `[start_tick, stop_tick)` uses 250 Hz
+simulation ticks. The corresponding 10 Hz slice `[start_pair:stop_pair]`
+assigns each group of 25 controls to the stage at its first observation.
+For example, the following reads the first loaded transfer in an episode.
+
+```python
+import json
+from pathlib import Path
+
+import numpy as np
+
+root = Path("runs")
+index = json.loads((root / "activity-index.json").read_text())
+episode = index["episodes"][0]
+carry = next(s for s in episode["stages"] if s["skill"] == "carry")
+samples = slice(carry["start_pair"], carry["stop_pair"])
+with np.load(root / episode["file"]) as demo:
+    print(carry["item"], demo["front_rgb"][samples].shape, demo["action"][samples].shape)
+```
+
+Meal labels follow observed pickup times. Storage labels use the verified
+trip order. The approach to the next pickup includes any empty return
+drive. The labels describe the recorded trajectory and use simulator
+events that a policy would have to infer.
+
 ## Refrigerator
 
 In **Home kitchen → Counter setup → Refrigerator**, select the appliance and **Shelf contents**,

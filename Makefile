@@ -17,6 +17,7 @@ help:
 	    'make describe    List Home Kitchen tasks' \
 	    'make generate    Collect a Home Kitchen batch and verify it' \
 	    'make vla         Record and verify Home Kitchen manipulation examples' \
+	    'make vla VLA_TASK=activity-index  Label verified multi-trip demonstrations by skill and item in runs/activity-index.json' \
 	    'make vla VLA_TASK=activities BATCH=runs/activities  Collect all multi-trip commands. Use ARGS=--status for progress' \
 	    'make vla VLA_TASK=home-inventory  Count distinct local Home demonstrations and splits. Pass ARGS=--verify to check files' \
 	    'make vla VLA_TASK=home BATCH=runs/vla4100  Collect matched Home kitchen starts. Pass ARGS=--status to inspect progress' \
@@ -54,6 +55,9 @@ vla:
 else ifeq ($(VLA_TASK),home)
 vla:
 	@./roboscenario python scripts/collect_home.py "$(BATCH)" $(ARGS)
+else ifeq ($(VLA_TASK),activity-index)
+vla:
+	@./roboscenario python -m roboscenario.kitchen.stages $(ARGS)
 else ifeq ($(VLA_TASK),activities)
 vla:
 	@./roboscenario python -m roboscenario.kitchen.activities "$(BATCH)" $(ARGS)
@@ -71,7 +75,7 @@ vla:
 	@./roboscenario kitchen export "$(BATCH)" "$(OUTPUT)" $(ARGS)
 else
 vla:
-	@echo 'Choose VLA_TASK=scenes, home, home-inventory, activities, kitchen, kitchen-qualify, kitchen-hd or kitchen-export.' >&2
+	@echo 'Choose VLA_TASK=scenes, home, home-inventory, activities, activity-index, kitchen, kitchen-qualify, kitchen-hd or kitchen-export.' >&2
 	@exit 2
 endif
 test:
