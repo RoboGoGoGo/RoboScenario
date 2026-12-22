@@ -19,6 +19,7 @@ help:
 	    'make describe    List tasks in ROOM=$(ROOM) with PAYLOAD_KG=$(PAYLOAD_KG)' \
 	    'make generate    Record a CPU task batch and replay it' \
 	    'make vla         Record and verify kitchen and SCARA manipulation examples' \
+	    'make vla VLA_TASK=home-inventory  Count distinct local Home demonstrations and splits. Pass ARGS=--verify to check files' \
 	    'make vla VLA_TASK=home BATCH=runs/vla4100  Collect matched Home kitchen starts. Pass ARGS=--status to inspect progress' \
 	    'make vla VLA_TASK=kitchen  Record kitchen trials with cameras, using ARGS="--ingredients tomato egg" for the bowl or add --board, --counter or --island. Use --fridge alone for grocery delivery' \
 	    'make vla VLA_TASK=kitchen-qualify  Rescore a 12-start two-cup pilot' \
@@ -51,6 +52,9 @@ ifeq ($(VLA_TASK),scenes)
 vla:
 	@./roboscenario --background --no-browser --port "$(PORT)"
 	@./roboscenario check-workspace --port "$(PORT)" --populate $(ARGS)
+else ifeq ($(VLA_TASK),home-inventory)
+vla:
+	@./roboscenario python -m roboscenario.kitchen.inventory $(ARGS)
 else ifeq ($(VLA_TASK),home)
 vla:
 	@./roboscenario python scripts/collect_home.py "$(BATCH)" $(ARGS)
@@ -68,7 +72,7 @@ vla:
 	@./roboscenario kitchen export "$(BATCH)" "$(OUTPUT)" $(ARGS)
 else
 vla:
-	@echo 'Choose VLA_TASK=scenes, home, kitchen, kitchen-qualify, kitchen-hd or kitchen-export.' >&2
+	@echo 'Choose VLA_TASK=scenes, home, home-inventory, kitchen, kitchen-qualify, kitchen-hd or kitchen-export.' >&2
 	@exit 2
 endif
 test:

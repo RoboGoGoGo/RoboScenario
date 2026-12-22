@@ -668,3 +668,19 @@ For a single setup, add `--home-only --train 8 --validation 1 --test 1` to
 the kitchen batch arguments. Without `--home-only`, the original room
 assignments still apply. A held-out seed tests another start in the same
 room and does not establish generalization to unseen rooms.
+
+## Count local Home demonstrations
+
+```sh
+make vla VLA_TASK=home-inventory
+make vla VLA_TASK=home-inventory ARGS="--details --verify"
+```
+
+The inventory reads published kitchen export manifests one level below
+`runs/`. It counts Home kitchen Mobile Panda tasks in the current catalog
+once per recorded trace. Multiple exports of the same trace count once.
+Queued attempts, raw recordings, holds and missing files are excluded.
+Use `--details` to identify commands with little or no data. Use `--verify`
+to check the exported episode files against their recorded SHA-256 digests.
+The command reports missing files and rejects conflicting labels and physical
+starts shared across splits. Replay and camera checks run at collection time.
