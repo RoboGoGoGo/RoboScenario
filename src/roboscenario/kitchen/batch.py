@@ -23,6 +23,7 @@ def plan(
     board=False,
     bare=False,
     mobile=False,
+    refrigerated=False,
 ):
     counts = (train, validation, test)
     if (
@@ -40,7 +41,15 @@ def plan(
         raise ValueError("Open counter requires items and no board")
     if type(board) is not bool or (board and not ingredients):
         raise ValueError("Board requires ingredients")
-    if ingredients is not None:
+    if type(refrigerated) is not bool or (
+        refrigerated and (ingredients is not None or paired or validation or test)
+    ):
+        raise ValueError("Use the Home refrigerator setup by itself")
+    if refrigerated:
+        from .fridge import GOALS
+
+        controls = [(key, "teacher") for key in GOALS]
+    elif ingredients is not None:
         if paired or validation or test:
             raise ValueError("Ingredients require a Home-only batch without --paired")
         controls = [
@@ -74,6 +83,7 @@ def plan(
     return dict(
         format="roboscenario.kitchen-plan/2",
         **({"paired": True} if paired else {}),
+        **({"refrigerated": True} if refrigerated else {}),
         **({"mobile": True} if mobile else {}),
         **({"bare": True} if bare else {}),
         **({"board": True} if board else {}),
@@ -102,6 +112,7 @@ def validate_plan(spec):
             board=spec.get("board", False),
             bare=spec.get("bare", False),
             mobile=spec.get("mobile", False),
+            refrigerated=spec.get("refrigerated", False),
             ingredients=spec.get("ingredients"),
         )
     ):

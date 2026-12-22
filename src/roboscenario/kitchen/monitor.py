@@ -17,6 +17,10 @@ from .batch import name, validate_plan
 _ERRORS = (ValueError, TypeError, KeyError, IndexError, OSError, OverflowError, RecursionError)
 
 
+# Bound image allocation for up to one minute of 10 Hz playback.
+MAX_PAIRS = 600
+
+
 class Monitor:
     def __init__(self, root):
         self.root = root
@@ -28,6 +32,7 @@ class Monitor:
         self.ingredients = doc.get("ingredients")
         self.board = doc.get("board", False)
         self.bare = doc.get("bare", False)
+        self.refrigerated = doc.get("refrigerated", False)
         self.mobile = doc.get("mobile", False)
         self.first_seed = doc["first_seed"]
         self.rooms = list(dict.fromkeys(job["room"] for job in self.jobs))
@@ -109,7 +114,7 @@ class Monitor:
 
         with self.lock:
             count = self.done.get(i, {}).get("pairs", 0)
-        if not 0 < count <= 300:
+        if not 0 < count <= MAX_PAIRS:
             raise ValueError("No recorded preview")
         base = name(self.jobs[i]) + "/sensors/observations/000"
         canvas = Image.new("RGB", (448 * 6, 160 * (count // 6 + 1)))
@@ -174,6 +179,7 @@ class Batches:
                         board=m.board,
                         bare=m.bare,
                         mobile=m.mobile,
+                        refrigerated=m.refrigerated,
                         first_seed=m.first_seed,
                         paused=(m.root / ".collection-paused").is_file(),
                     )

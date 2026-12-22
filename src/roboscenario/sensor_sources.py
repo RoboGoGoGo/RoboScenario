@@ -111,14 +111,17 @@ class Relay:
         bounded = np.clip(q, *self.bench.arm.physics.limits.T)
         positions = dict(zip(self.joints, bounded, strict=True))
         state = self.world.observe()
-        for i, name in enumerate(self.focus):
+        moving = self.bench.items if "door_q" in a else self.focus
+        for i, name in enumerate(moving):
             for channel in ("position", "rotation"):
                 state[self.world.key(name + ".body", channel)] = a[channel][tick, i]
+        if "door_q" in a:
+            state[self.world.key(self.bench.support + ".door", "q")] = a["door_q"][tick]
         if "fixture" in a:
             state[self.bench.joint_key] = a["fixture"][tick]
         self.state = state
         self.roots = {}
-        for i, name in enumerate(self.focus):
+        for i, name in enumerate(moving):
             body = np.eye(4)
             body[:3, 3], body[:3, :3] = a["position"][tick, i], a["rotation"][tick, i]
             self.roots[name] = body @ self.inverse[name]
@@ -155,6 +158,8 @@ class KitchenArm(Relay):
         self.places = station.places
         self.stationary = [p for p in self.places if p != self.base and p.name not in station.items]
         self.focus = list(station.items)
+        if station.fridge:
+            self.focus.append(station.support)
         self.inverse = {
             p.name: np.linalg.inv(body_frame(p.asset)[0])
             for p in self.places

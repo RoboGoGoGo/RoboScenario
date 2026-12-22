@@ -131,7 +131,7 @@ def run(workspace, scene, task, control, record):
     if kitchen:
         from .kitchen.cameras import mounts
 
-        extra = mounts(s.base, s.base.center, mobile=s.bench.mobile)
+        extra = mounts(s.base, s.base.center, mobile=s.bench.mobile, refrigerated=s.bench.fridge)
         installed = [m["name"] for m in extra]
         size = (224, 160)
     selected = record.get("sensors", installed)

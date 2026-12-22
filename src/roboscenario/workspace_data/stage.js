@@ -458,7 +458,7 @@ export class Stage {
       }
       label(p.name==="tray_service_robot"?"Tray robot":"Robot",a);
     } else if(t.kind==="kitchen"){
-      const title={baby_food_jar:"Baby food jar",tomato_paste:"Tomato paste tin",salad_tomato:"Tomato",porcelain_demitasse:"Porcelain cup",cortado_mug:"Cortado mug"};
+      const title={milk_carton:"Milk carton",baby_food_jar:"Baby food jar",tomato_paste:"Tomato paste tin",salad_tomato:"Tomato",porcelain_demitasse:"Porcelain cup",cortado_mug:"Cortado mug"};
       const itemName=name=>title[name] || name[0].toUpperCase()+name.slice(1);
       if (this.mode==="focus" && ["slide","carry","show","swap"].includes(t.skill)) {
         // Work area center on the pickup line, in the parked robot frame.
@@ -469,9 +469,9 @@ export class Stage {
         const goal=sub(start,mul(axis,dot(axis,sub(start,translation(base)))));
         targetMark(cam,goal,.037);
       }
-      if (t.delivery && this.mode==="focus") {
+      if ((t.delivery || t.refrigerated) && this.mode==="focus") {
         targetMark(cam,t.target_m,.05);
-        label("Island · "+t.landmark,cam.project(t.target_m),true);
+        label((t.refrigerated ? "Table · " : "Island · ")+t.landmark,cam.project(t.target_m),true);
       }
       if (t.moves && this.mode==="focus") {
         t.moves.forEach(([name,side],i)=>{

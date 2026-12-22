@@ -161,6 +161,8 @@ def main():
             continue
         counts["scenes"] += 1
         tasks = client.request("scenes/" + name)["tasks"]
+        if scene.get("fridge_goals"):
+            tasks.extend(client.request("scenes/" + name + "/fridge")["tasks"])
         for foods in scene.get("food_sets", []):
             tasks.extend(client.request("scenes/" + name + "/items/" + ",".join(foods))["tasks"])
             tasks.extend(

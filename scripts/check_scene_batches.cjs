@@ -64,6 +64,13 @@ async function main() {
     assert.match(await page.innerText("#criteria"), /coffee grinder/);
     assert.equal(await panel.locator("#pairs").innerText(), "0");
     assert.equal(await panel.locator(".row").count(), 1);
+    await page.selectOption("#surface", "fridge");
+    await page.click('[data-task="fetch_milk_right"]');
+    await page.reload();
+    await page.waitForSelector('[data-task="fetch_milk_right"][aria-pressed=true]');
+    assert.equal(await page.inputValue("#surface"), "fridge");
+    assert.equal(await page.locator("#tasks button").count(), 2);
+    assert.match(await page.innerText("#criteria"), /right of the napkin dispenser/);
     await page.selectOption("#surface", "island");
     await page.click('[data-task="deliver_tomato_cup"]');
     await page.reload();

@@ -38,10 +38,12 @@ def _mount(world, base):
 
 
 def _timeline(trial):
+    from .monitor import MAX_PAIRS
+
     frames = trial["frames"]
     if (
         trial["control_hz"] != 250
-        or not 1 < len(frames) <= 301
+        or not 1 < len(frames) <= MAX_PAIRS + 1
         or any(f["tick"] != 25 * i or f["time_s"] != i / 10 for i, f in enumerate(frames))
     ):
         raise ValueError("Expected a 10 Hz kitchen timeline")
@@ -74,8 +76,10 @@ def render(folder):
         raise ValueError("Incomplete kitchen motion")
     (base,) = [p for p in places if p.name == trial["instance"]]
     plate = _mount(world, base)
-    # The base is parked. The room camera stays fixed in world coordinates.
+    # The room camera stays fixed in world coordinates.
     room = _lens(base.root, (-1.70, 1.46, 2.45), (0.54, 0.11, 0.74), 54)
+    if "door_deg" in trial.get("outcome", {}):
+        room = _lens(np.eye(4), (0.03, -0.56, 1.86), (-1.88, 0.89, 0.92), 54)
     renderer = DemoRenderer(SIZE, SAMPLES)
     output = dict(
         format=FORMAT, capture_sha256=digest, samples=SAMPLES, views=VIEWS, size=SIZE, frames=[]

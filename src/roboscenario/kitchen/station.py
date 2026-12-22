@@ -9,7 +9,7 @@ from robophysics.arm import dynamics
 
 from ..asset_arm import mount_tree
 from ..sensor_rig import start_group
-from . import counter, drive
+from . import counter, drive, fridge
 
 DT = 0.004
 ROOMS = ("home_kitchen", "galley_kitchen", "corner_kitchen")
@@ -78,7 +78,8 @@ for left, right in BOARD_SETS:
 BOARD_GOALS = {key: (moves[0][0], BOARD) for key, moves in BOARD_MOVES.items()}
 TASKS.update(counter.TASKS)
 TASKS.update(drive.TASKS)
-TARGETS = {**CHOICES, **FOOD_GOALS, **BOARD_GOALS, **counter.GOALS, **drive.GOALS}
+TASKS.update(fridge.TASKS)
+TARGETS = {**CHOICES, **FOOD_GOALS, **BOARD_GOALS, **counter.GOALS, **drive.GOALS, **fridge.GOALS}
 for key in INGREDIENTS:
     TASKS[f"lift_{key}"] = f"Pick up the {key} and keep it raised."
     TASKS[f"{key}_bowl"] = f"Put the {key} in the bowl."
@@ -152,7 +153,8 @@ class Station:
         self.paired = task not in SINGLE_TASKS
         self.items = CUPS if self.paired else (ITEM,)
         self.board_moves = BOARD_MOVES.get(task, ())
-        self.mobile = task in drive.GOALS
+        self.fridge = task in fridge.GOALS
+        self.mobile = task in drive.GOALS or self.fridge
         self.bare = task in counter.GOALS
         self.surface = None if self.bare or self.mobile else BOARD if self.board_moves else "bowl"
         if ingredients is None:
@@ -182,6 +184,11 @@ class Station:
         if park.asset != ra.load(model, fidelity="L1"):
             raise ValueError("Unexpected robot geometry")
         rig = replace(rig, asset=park.asset)
+        if self.fridge:
+            if room != "home_kitchen":
+                raise ValueError("Milk retrieval requires Home kitchen")
+            fridge.setup(self, layout, park, rig, DT)
+            return
         # Align the initial axle to the authored pick sites before recording.
         mug = layout[ITEM]
         sites = mug.interaction_points()
@@ -268,7 +275,7 @@ class Station:
         self.start[self.jaws] = 0
         self.start[self.model.joint_names.index("torso")] += rng.uniform(-0.015, 0.015)
         if self.mobile:
-            self.island_bounds = layout[drive.ISLAND].bounds
+            self.destination_bounds = layout[drive.ISLAND].bounds
             self.drive = drive.Drive(
                 self, [support, layout[drive.ISLAND], *(layout[k] for k in self.items)], DT
             )
@@ -367,6 +374,7 @@ class Station:
                     mass, bias, *_ = dynamics(self.model.arm, q, v)
                     effort = bias + mass @ (85**2 * (ref - q) + 170 * (rate - v))
                 if grasp:
-                    effort[self.jaws] = [-grip_n, grip_n]
+                    force = min(grip_n * grasp, 20.0) if self.fridge else grip_n
+                    effort[self.jaws] = [-force, force]
                 yield np.clip(effort, -self.model.effort, self.model.effort)
             start = end

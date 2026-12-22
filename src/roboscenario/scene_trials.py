@@ -10,7 +10,7 @@ from robophysics.mounted_sensors import probe_loads
 
 from . import mobile, scara, workspace
 from .asset_room import FurnishedRoom
-from .kitchen import counter, drive
+from .kitchen import counter, drive, fridge
 from .kitchen.station import (
     BOARD_GOALS,
     BOARD_MOVES,
@@ -58,6 +58,7 @@ def manipulation_catalog():
                     dict(
                         ingredients=INGREDIENTS,
                         food_sets=FOOD_SETS,
+                        fridge_goals=tuple(fridge.GOALS),
                         island_goals={key: default_ingredients(key) for key in drive.GOALS},
                         counter_items=counter.OBJECTS,
                         counter_sets=counter.SETS,
@@ -86,8 +87,20 @@ def manipulation_control(scene, task):
 
 
 def manipulation(
-    name, *, single=False, seed=None, ingredients=None, board=False, bare=False, mobile=False
+    name,
+    *,
+    single=False,
+    seed=None,
+    ingredients=None,
+    board=False,
+    bare=False,
+    mobile=False,
+    refrigerated=False,
 ):
+    if refrigerated and (
+        name != "home_kitchen" or ingredients is not None or single or mobile or board or bare
+    ):
+        raise ValueError("Refrigerator retrieval requires the Home kitchen fridge setup")
     if mobile and (not ingredients or board or bare):
         raise ValueError("Select ingredients for the island route")
     if bare and (not ingredients or board):
@@ -108,6 +121,8 @@ def manipulation(
     if name not in ROOMS:
         raise ValueError("No manipulation tasks for this scene")
     goals = SINGLE_GOALS if single or name != "home_kitchen" else tuple(CHOICES)
+    if refrigerated:
+        goals = tuple(fridge.GOALS)
     if ingredients is not None:
         goals = food_goals(ingredients, board=board, bare=bare, mobile=mobile)
     if seed is None:
@@ -121,6 +136,7 @@ def manipulation(
         board=board,
         bare=bare,
         delivery=mobile,
+        refrigerated=refrigerated,
         start_motion={
             arm.base.name + "." + key: [workspace._matrix(arm.base.root @ transform)]
             for key, transform in arm.rig.transforms(reset).items()
@@ -143,13 +159,24 @@ def manipulation(
                     *station.items,
                     station.support,
                     *([drive.ISLAND, "cup", "bowl"] if mobile else []),
-                    *([] if ingredients else ["coffee_grinder", "espresso_beans"]),
+                    *(
+                        [fridge.TABLE, "napkin_dispenser"]
+                        if refrigerated
+                        else []
+                        if ingredients
+                        else ["coffee_grinder", "espresso_beans"]
+                    ),
                 ],
                 **(dict(ingredients=station.ingredients) if ingredients else {}),
                 **(dict(moves=BOARD_MOVES[goal]) if board else {}),
                 **(
                     dict(delivery=True, target_m=drive.target(drive.GOALS[goal][1]))
                     if mobile
+                    else {}
+                ),
+                **(
+                    dict(refrigerated=True, target_m=fridge.target(fridge.GOALS[goal][1]))
+                    if refrigerated
                     else {}
                 ),
                 **(dict(skill=goal.split("_")[0]) if bare else {}),
@@ -557,6 +584,11 @@ def replay_motion(s, steps):
             motion[s.base.name + ".body"].append(workspace._matrix(root))
         for name, t in s.roots.items():
             motion[name + ".body"].append(workspace._matrix(t))
+        if isinstance(s, KitchenArm) and s.bench.fridge:
+            p = s.bench.cold
+            motion[p.name + ".door"].append(
+                workspace._matrix(p.root @ p.asset.joints[0].transform(s.arrays["door_q"][tick]))
+            )
         if getattr(s, "component", None):
             p, j = s.component
             motion[p.name + "." + j.name].append(

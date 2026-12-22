@@ -18,6 +18,10 @@ def _first(mask, after=0, window=WINDOW):
 
 def score(station, data):
     """Measure object motion, bilateral forces, release and support without teacher targets."""
+    if station.fridge:
+        from .fridge import score as fetch_score
+
+        return fetch_score(station, data)
     if station.mobile:
         from .drive import score as delivery_score
 
@@ -131,6 +135,7 @@ def _clear(station, data, item=None):
     base = station.arm.base
     rig = station.arm.rig
     centers, half, names = [], [], []
+    door = {}
     for p in station.places:
         if p.name == item:
             mug = p
@@ -142,6 +147,9 @@ def _clear(station, data, item=None):
         R = p.root[:3, :3]
         for b in p.asset.parts:
             if b.visible or (b.collision and not p.asset.movable):
+                if station.fridge and p.name == station.support and b.link == "door":
+                    door[len(names)] = b
+                    fridge = p
                 centers.append(R @ b.center + p.root[:3, 3])
                 half.append(abs(R) @ b.half)
                 names.append(p.name)
@@ -156,6 +164,11 @@ def _clear(station, data, item=None):
         bowl_index = station.items.index("bowl")
         inverse_bowl = np.linalg.inv(body_frame(bowl.asset)[0])
     for i in range(0, len(data["q"]), 10):
+        if door:
+            leaf = fridge.root @ fridge.asset.joints[0].transform(data["door_q"][i])
+            for j, b in door.items():
+                c[j] = leaf[:3, :3] @ b.center + leaf[:3, 3]
+                h[j] = abs(leaf[:3, :3]) @ b.half
         q = np.clip(data["q"][i], *station.model.limits.T)
         if station.mobile:
             # The bounding square of a spinning cylindrical tire would cut into the floor.
@@ -179,6 +192,23 @@ def _clear(station, data, item=None):
                     np.all(abs(c - center) < h + abs(r) @ part.half - 0.001, axis=1)
                 )
                 for j in near:
+                    if j in door:
+                        # The solver handles finger contact with the pull bar.
+                        if door[j].name == "door_pull" and part.name in ("left_pad", "right_pad"):
+                            continue
+                        local = leaf[:3, :3].T
+                        # Project both oriented boxes onto face normals and all edge cross products.
+                        u = local @ r
+                        axes = np.vstack(
+                            (np.eye(3), u.T, np.cross(np.eye(3)[:, None], u.T).reshape(-1, 3))
+                        )
+                        axes = axes[np.linalg.norm(axes, axis=1) > 1e-7]
+                        axes /= np.linalg.norm(axes, axis=1)[:, None]
+                        if np.any(
+                            abs(axes @ local @ (center - c[j]))
+                            >= abs(axes) @ door[j].half + abs(axes @ u) @ part.half - 0.001
+                        ):
+                            continue
                     if station.ingredients and station.surface == "bowl" and names[j] == "bowl":
                         # Its bounding box fills the cavity. The dynamic bowl
                         # instead collides with the food and finger probes.

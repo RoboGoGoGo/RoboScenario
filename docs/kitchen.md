@@ -4,6 +4,51 @@ Run these commands inside RoboScenario. In the parent checkout use
 `make roboscenario/vla` and `make roboscenario/run` with the same
 arguments. All relative batch and export paths start inside RoboScenario.
 
+## Refrigerator
+
+In **Home kitchen → Counter setup → Refrigerator**, choose which side of
+the napkin dispenser to use. Left and right are from the robot's perspective
+as it faces the dining table. Compare [milk on the left](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left#monitor)
+with [milk on the right](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_right#monitor).
+Both commands start from the same closed door and carton placement for a
+given seed. Use the event buttons under **Batch cameras** to jump to the
+handle grasp, opening, lift, extraction, turn, arrival or settled carton.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/home-fridge-04 \
+  ARGS="--fridge --first-seed 100 --train 2 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-fridge-04
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-fridge-04
+```
+
+The Mobile Panda begins within reach of the refrigerator handle. The
+teacher solves arm poses along the handle arc while backing up. The
+door moves under finger contact, hinge friction and the return spring.
+The robot releases the handle, changes grip, drives up to the shelf and
+lifts the RoboAssets one-liter milk carton. It backs out, turns 180° and
+places the carton upright on the table. The door remains open.
+
+The setup uses the Home kitchen assets with three changes for clearance
+and single-arm operation. The pantry drawers move 42 cm along the wall,
+the shelf above the milk is removed, and hinge resistance increases to
+0.92 N·m so the door can stay open after release. The carton is a rigid
+1.06 kg object. The simulation uses ideal wheel rolling and checks
+surrounding geometry at 25 Hz. It does not simulate liquid sloshing.
+
+The scorer requires two-finger handle contact, at least 0.9 radians of
+door opening, a held lift over 55 mm, clearance of the refrigerator,
+a loaded turn and an upright release within 20 mm of the target. The
+carton must settle on the table for the last 100 ms. Before opening, at
+least one policy view must see the refrigerator. After opening, at least
+one must see the milk in every sample. The threshold is eight pixels.
+
+Each 35.6-second episode contains 8,900 effort commands and 357 paired
+front and wrist observations at 10 Hz. The two seeds and two destinations
+give four demonstrations and 1,424 action chunks for the train split.
+The source traces include the door angle, finger forces on the handle,
+base pose and table support forces. The policy observations exclude
+these scoring signals.
+
 ## Drive to island
 
 Choose **Home kitchen → Counter setup → Drive to island**. Select one or
@@ -390,12 +435,14 @@ either side of the center. More seeds alone provide limited diversity.
 
 The collector loads placements and the room's robot from RoboAssets.
 The current kitchens supply a single-arm `mobile_panda` with parallel
-jaws. During reset the model rolls forward 42 cm to align with the mug.
-The wheels stay parked during recording except for island deliveries. The teacher uses catalog
-poses, the reset mug position and inverse dynamics to command the arm.
+jaws. The counter setups roll forward 42 cm at reset. Refrigerator
+trials start by the handle. Island and refrigerator deliveries use
+the wheels during recording. The teacher uses catalog poses, the
+reset object positions and inverse dynamics to command the arm.
 
 RoboPhysics simulates the articulated arm, jaw contacts, one or two free
-cups or ingredients and the supporting cabinets. The cameras show the furnished room. Other
+cups or ingredients and the supporting cabinets. Refrigerator trials
+also simulate the door and table contacts. The cameras show the furnished room. Other
 objects remain static. A 25 Hz bounding-box check screens for overlap with
 the scenery and can miss contact between samples. The [island route](#drive-to-island) also
 checks moving chassis and payload clearance. Full-room contact dynamics

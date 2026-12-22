@@ -155,10 +155,7 @@ class Drive:
         segment(above, 75, False)
 
 
-def score(station, data):
-    """Check wheel odometry, held transport and island contact independently of segment timing."""
-    from .outcomes import WINDOW, _clear, _first
-
+def odometry(station, data):
     drive = station.drive
     roots = data["base_pose"]
     axle = roots[:, :3, 3] + roots[:, :3, :3] @ drive.axle
@@ -171,6 +168,20 @@ def score(station, data):
         [np.sin(heading[:-1]), -np.cos(heading[:-1])], axis=1
     )
     residual = np.linalg.norm(axle[1:, :2] - axle[0, :2] - np.cumsum(delta, axis=0), axis=1)
+    invalid = (
+        abs(yaw - turn).max() > 0.005
+        or residual.max() > 0.003
+        or not np.allclose(roots[0], station.arm.base.root)
+        or not (abs(data["effort"][:, :2]).max(axis=0) > 0.1).all()
+    )
+    return axle, yaw, wheels, travel, residual, invalid
+
+
+def score(station, data):
+    """Check wheel odometry, held transport and island contact independently of segment timing."""
+    from .outcomes import WINDOW, _clear, _first
+
+    axle, yaw, wheels, travel, residual, invalid = odometry(station, data)
     i = station.items.index(station.item)
     pos = data["position"][:, i]
     rise = pos[:, 2] - pos[0, 2]
@@ -192,12 +203,7 @@ def score(station, data):
             final_delta_m=(pos[-1] - pos[0]).tolist(),
         )
 
-    if (
-        abs(yaw - turn).max() > 0.005
-        or residual.max() > 0.003
-        or not np.allclose(roots[0], station.arm.base.root)
-        or not (abs(data["effort"][:, :2]).max(axis=0) > 0.1).all()
-    ):
+    if invalid:
         return outcome("inconsistent_wheel_motion")
     for k, name in enumerate(station.items):
         if k == i:

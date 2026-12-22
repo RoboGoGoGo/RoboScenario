@@ -36,8 +36,11 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
     jaw = np.zeros((steps + 1, len(station.items), 2))
     support = np.zeros((steps + 1, len(station.items)))
     contact = np.zeros(steps + 1)
+    if station.fridge:
+        handle = np.zeros((steps + 1, 2))
+        door_key = world.key("refrigerator.door", "q")
     if station.mobile:
-        island_support = np.zeros_like(support)
+        destination_support = np.zeros_like(support)
     if station.bare or station.mobile:
         item_support = np.zeros_like(support)
     elif station.ingredients:
@@ -52,7 +55,16 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         for hit in world.contacts:
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
-                if hit.fixture is not None or hit.fixed is not None:
+                if station.fridge and hit.fixture == 0:
+                    leaf = station.cold.root @ station.cold.asset.joints[0].transform(
+                        states[-2][door_key]
+                    )
+                    local = leaf[:3, :3].T @ (hit.point - leaf[:3, 3])
+                    if np.all(abs(local - station.pull.center) <= station.pull.half + 0.004):
+                        handle[tick, hit.sphere // 4] += force
+                    else:
+                        contact[tick] += force
+                elif hit.fixture is not None or hit.fixed is not None:
                     contact[tick] += force
                 if hit.body is not None:
                     jaw[tick, hit.body, hit.sphere // 4] += force
@@ -69,10 +81,10 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
                 if (
                     station.mobile
                     and hit.fixed is not None
-                    and np.all(hit.point >= station.island_bounds[0] - 0.002)
-                    and np.all(hit.point <= station.island_bounds[1] + 0.002)
+                    and np.all(hit.point >= station.destination_bounds[0] - 0.002)
+                    and np.all(hit.point <= station.destination_bounds[1] + 0.002)
                 ):
-                    island_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+                    destination_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
     data = dict(
         time_s=np.arange(steps + 1) * DT,
         effort=np.array([s["arm.effort"] for s in states[1:]]),
@@ -83,7 +95,10 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         support_n=support,
     )
     if station.mobile:
-        data["island_support_n"] = island_support
+        if station.fridge:
+            data["handle_n"] = handle
+            data["door_q"] = np.array([state[door_key] for state in states])
+        data["table_support_n" if station.fridge else "island_support_n"] = destination_support
         data["base_pose"] = station.drive.roots(data["q"])
         data["q"] = data["q"][:, 3:]
         data["v"] = data["v"][:, 3:]

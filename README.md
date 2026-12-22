@@ -17,6 +17,12 @@ describes each controller and the data available to a learner.
 
 ## Collect kitchen demonstrations
 
+Choose **Refrigerator** under **Counter setup** in Home kitchen.
+[Watch the Mobile Panda fetch milk](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left#monitor)
+from a closed fridge, turn to face the dining table and set the carton beside
+the napkin dispenser. The [refrigerator guide](docs/kitchen.md#refrigerator)
+explains how to collect both destinations from matched starts.
+
 Select **Drive to island** in Home kitchen for
 [mobile deliveries](http://localhost:8766/?scene=home_kitchen&task=deliver_tomato_bowl#monitor).
 The Mobile Panda grasps a tomato, egg, lime or plum, backs away from the
@@ -67,10 +73,12 @@ for the learning experiment and reserved combination.
 ```
 
 The workspace, task list and `make vla` use the same manipulation catalog.
-Home kitchen has 67 commands across island delivery (8), open counter (26), cutting board (20), bowl (8)
+Home kitchen has 69 commands across the refrigerator (2), island delivery (8),
+open counter (26), cutting board (20), bowl (8)
 and coffee cups (5). Galley and Corner have two single-mug
 commands each. The SCARA bench supports four relay transfers. These
-75 combinations reuse skills and objects. Only island deliveries move the kitchen base during recording.
+77 combinations reuse skills and objects. Island and refrigerator deliveries
+move the kitchen base during recording.
 
 Use `./roboscenario tasks --diagnostics` for the older controller tests
 and proposed interactions. Saved diagnostic links and raw captures remain

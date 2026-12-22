@@ -23,6 +23,7 @@ def capture(source, output, *, episode=None):
         extra=mounts(
             base,
             info.get("parked_center_m"),
+            refrigerated="door_deg" in info["outcome"],
             mobile=info["physics"]["base"] == "differential_drive",
         ),
         policy_size=[224, 160],
@@ -30,7 +31,7 @@ def capture(source, output, *, episode=None):
     )
 
 
-def mounts(base, center, *, mobile=False):
+def mounts(base, center, *, mobile=False, refrigerated=False):
     def point(x, y, z):
         return (np.asarray(center) + base.root[:3, :3] @ [x, y, z]).tolist()
 
@@ -40,7 +41,7 @@ def mounts(base, center, *, mobile=False):
             name="front",
             site="base",
             on_link=True,
-            eye_m=[-0.44, -0.075, 1.52],
+            eye_m=[-0.55, -0.075, 1.47] if refrigerated else [-0.44, -0.075, 1.52],
             target_m=[0, -0.52, 1.02],
             up=[0, 0, 1],
             fovy_deg=56,
@@ -70,6 +71,18 @@ def mounts(base, center, *, mobile=False):
 
 def covered(trial, item, items):
     """Require a visible target throughout and all active objects at the start."""
+    if item == "milk_carton" and "opened" in trial["outcome"]["events"]:
+        # A closed refrigerator occludes its contents. Require the appliance until
+        # opening and the carton from opening through placement.
+        opened = trial["outcome"]["events"]["opened"]
+        return all(
+            max(
+                v["visible_pixels"].get("refrigerator" if f["tick"] < opened else item, 0)
+                for v in f["sensors"].values()
+            )
+            >= 8
+            for f in trial["frames"]
+        )
     targets = [p["item"] for p in trial.get("outcome", {}).get("placements", [])] or [item]
     targets = trial.get("outcome", {}).get("targets", targets)
     if any(trial["frames_without_coverage"].get(name) != 0 for name in targets):
