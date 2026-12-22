@@ -101,6 +101,7 @@ def test_two_camera_coverage_requires_both_choices_at_reset():
 
     pixels = {ITEM: 12, CUP: 9}
     trial = dict(
+        outcome={"events": {}},
         frames_without_coverage={ITEM: 0, CUP: 3},
         frames=[dict(sensors=dict(front=dict(visible_pixels=pixels)))],
     )

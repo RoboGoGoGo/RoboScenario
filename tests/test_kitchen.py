@@ -112,7 +112,7 @@ def test_learner_chunk_alignment_and_tamper_detection(tmp_path):
         item=ITEM,
         room=ROOMS[0],
         robot="mobile_panda",
-        outcome={"passed": True},
+        outcome={"passed": True, "events": {}},
         group="example",
         pairs=1,
         sha256=sha256(raw / "trace.npz"),
