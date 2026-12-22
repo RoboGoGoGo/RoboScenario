@@ -485,6 +485,21 @@ export class Stage {
         const goal=sub(start,mul(axis,dot(axis,sub(start,translation(base)))));
         targetMark(cam,goal,.037);
       }
+      if (t.shuttle && this.mode==="focus") {
+        t.stops.forEach((point,i)=>{
+          targetMark(cam,point,.045);
+          const order=t.stops.length>1 ? (i+1)+". " : "";
+          const name=point[1]<0 ? t.ingredients[0] : t.ingredients[1];
+          label(order+itemName(name)+(point[1]<0 ? " → island" : " → counter"),cam.project(point),true);
+        });
+        return;
+      }
+      if (t.shuttle && t.landmark==="exchange") {
+        const second=groups.find(g=>g.item.name===t.payload[1]);
+        if(second) label("2. "+itemName(second.item.name),cam.project(objectTop(second)));
+        label("1. "+itemName(t.target),cam.project(top));
+        return;
+      }
       if ((t.delivery || t.refrigerated) && this.mode==="focus") {
         targetMark(cam,t.target_m,.05);
         label((t.refrigerated ? "Table · " : "Island · ")+t.landmark,cam.project(t.target_m),true);

@@ -109,6 +109,46 @@ The source traces include the door angle, finger forces on the handle,
 base pose and table support forces. The policy observations exclude
 these scoring signals.
 
+## Island shuttle
+
+Choose **Home kitchen → Counter setup → Island shuttle**. The first item
+starts on the coffee counter in front of the robot. The second waits on
+the island behind it. Choose tomato and egg, plum and lime, or baby food
+jar and tomato paste tin. You can reverse the starting sides for any pair.
+A fixed pair and seed give the same physical start and initial images
+across the available instructions.
+
+| Instruction | What the Mobile Panda does |
+| --- | --- |
+| [Bring the egg back](http://localhost:8766/?scene=home_kitchen&task=gather_tomato_egg&seed=100#monitor) | Drive empty to the island, retrieve the egg and leave the tomato in place. |
+| [Exchange the plum for the lime](http://localhost:8766/?scene=home_kitchen&task=exchange_plum_lime&seed=100#monitor) | Set the plum by the island cup, then bring the lime back to the plum's original spot. |
+| [Stack on the island](http://localhost:8766/?scene=home_kitchen&task=stack_island_jar_tin&seed=100#monitor) | Carry the jar across the aisle and release it on top of the tin. |
+| [Stack on the counter](http://localhost:8766/?scene=home_kitchen&task=stack_counter_jar_tin&seed=100#monitor) | Drive empty to the island and bring the tin back to stack it on the jar. |
+
+Both directions support gathering and exchanging. Only the jar and tin
+support stacking. This gives six gathering commands, six exchanges and
+four stacking commands. One seed in the example below produces four trials.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/home-shuttle-example \
+  ARGS="--shuttle --ingredients jar tin --first-seed 100 --train 1 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-shuttle-example
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-shuttle-example
+```
+
+The scorer checks wheel odometry, stops at the two surfaces, a two-finger
+grasp and at least 80 mm of lift during each loaded drive. A placement
+must settle upright within 15 mm of its target. For a stack the lower
+item must support the upper one while remaining on the worktop. In an
+exchange the first item must stay placed throughout the return trip.
+
+Front and wrist cameras face the work surface the robot approaches.
+Visibility checks require the counter item at reset, the outgoing load
+through placement and the returning item from the island stop or first
+release through the end. During an empty drive the next object can be
+behind the robot. Each required item must occupy at least eight pixels
+in one of the two policy views at every checked sample.
+
 ## Drive to island
 
 Choose **Home kitchen → Counter setup → Drive to island**. Select one or

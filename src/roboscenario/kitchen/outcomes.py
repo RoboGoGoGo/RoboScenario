@@ -18,6 +18,10 @@ def _first(mask, after=0, window=WINDOW):
 
 def score(station, data):
     """Measure object motion, bilateral forces, release and support without teacher targets."""
+    if station.shuttle:
+        from .shuttle import score as shuttle_score
+
+        return shuttle_score(station, data)
     if station.fridge:
         from .fridge import score as fetch_score
 
@@ -140,7 +144,9 @@ def _clear(station, data, item=None):
         if p.name == item:
             mug = p
             continue
-        if station.bare and station.skill == "swap" and p.name in station.items:
+        if (
+            station.skill == "swap" or (station.shuttle and station.landmark == "exchange")
+        ) and p.name in station.items:
             continue
         if p.name == base.name or any(p.name == name for name, _ in station.board_moves):
             continue
@@ -237,7 +243,10 @@ def _clear(station, data, item=None):
                         names[j] == station.support
                         or (station.mobile and names[j] == station.drive.destination)
                         or (station.board_moves and names[j] == station.surface)
-                        or (station.skill == "stack" and names[j] in station.items)
+                        or (
+                            (station.skill == "stack" or station.shuttle)
+                            and names[j] in station.items
+                        )
                     ):
                         # Mug contact with this worktop is resolved by the solver.
                         continue

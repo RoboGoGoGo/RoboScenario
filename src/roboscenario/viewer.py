@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v37"
+API_REVISION = "roboscenario-workspace-v38"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -75,6 +75,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         board=False,
         bare=False,
         mobile=False,
+        two_way=False,
         refrigerated=False,
         shelf="groceries",
     ):
@@ -91,6 +92,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 board=board,
                 bare=bare,
                 mobile=mobile,
+                two_way=two_way,
                 refrigerated=refrigerated,
                 shelf=shelf,
             )
@@ -207,10 +209,12 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                             .removesuffix("/board")
                             .removesuffix("/counter")
                             .removesuffix("/island")
+                            .removesuffix("/shuttle")
                             .removesuffix("/fridge"),
                             refrigerated=bool(fridge_path) or setup.endswith("/fridge"),
                             shelf=shelf if fridge_path else "groceries",
                             mobile=setup.endswith("/island"),
+                            two_way=setup.endswith("/shuttle"),
                             bare=setup.endswith("/counter"),
                             board=setup.endswith("/board"),
                             single=setup.endswith("/single"),

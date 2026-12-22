@@ -82,8 +82,28 @@ def mounts(base, center, *, mobile=False, refrigerated=False, refrigerator=None)
 
 
 def covered(trial, item, items):
-    """Require a visible target throughout and all active objects at the start."""
-    if "opened" in trial["outcome"]["events"]:
+    """Check policy visibility for the objects required in each phase."""
+    events = trial["outcome"]["events"]
+    if "back_lift" in events or "out_lift" in events:
+        # The two work surfaces face opposite directions. Check the outgoing
+        # object up to release and the returning one from island pickup onward.
+        def visible(frame, name):
+            return max(v["visible_pixels"].get(name, 0) for v in frame["sensors"].values()) >= 8
+
+        if not visible(trial["frames"][0], items[0]):
+            return False
+        for frame in trial["frames"]:
+            tick = frame["tick"]
+            if "out_lift" in events and (
+                "back_lift" not in events or tick <= events["out_settled"]
+            ):
+                if not visible(frame, items[0]):
+                    return False
+            if "back_lift" in events and tick >= events.get("at_island", events.get("out_settled")):
+                if not visible(frame, items[1]):
+                    return False
+        return True
+    if "opened" in events:
         # A closed refrigerator occludes its contents. Require the appliance until
         # opening and the requested item from opening through placement.
         opened = trial["outcome"]["events"]["opened"]

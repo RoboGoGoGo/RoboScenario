@@ -94,7 +94,17 @@ function counterName(t) {
     stack: pretty(key) + " on " + t.ingredients.find(k => k !== key),
   }[t.skill];
 }
+function shuttleName(t) {
+  const [a, b] = t.ingredients;
+  return {
+    gather: "Bring " + b + " back",
+    exchange: "Exchange " + a + " for " + b,
+    stack_island: pretty(a) + " on " + b + " · island",
+    stack_counter: pretty(b) + " on " + a + " · counter",
+  }[t.landmark];
+}
 const taskName = (t) =>
+  t.shuttle ? shuttleName(t) :
   t.refrigerated ? pretty(t.id.split("_")[1]) + (t.landmark === "bowl" ? " → bowl" : " → table " + t.landmark) :
   t.delivery ? pretty(t.id.split("_")[1]) + " → island by " + t.landmark :
   t.skill && t.kind === "kitchen" ? counterName(t) :
@@ -244,8 +254,16 @@ function counter(row, data) {
   const one = $("item-one"), two = $("item-two");
   const surface = $("surface");
   const available = data.bare ? row.counter_items : row.ingredients;
-  surface.value = data.refrigerated ? "fridge" : data.delivery ? "island" : data.bare ? "counter" : data.board ? "board" : first ? "bowl" : "coffee";
-  $("foods").hidden = !first;
+  surface.value = data.shuttle ? "shuttle" : data.refrigerated ? "fridge" : data.delivery ? "island" : data.bare ? "counter" : data.board ? "board" : first ? "bowl" : "coffee";
+  $("foods").hidden = !first || data.shuttle;
+  $("shuttle-options").hidden = !data.shuttle;
+  if (data.shuttle) {
+    const selector = $("shuttle-items");
+    selector.replaceChildren(...row.shuttle_pairs.map(([a, b]) =>
+      new Option("Counter " + a + " · Island " + b, [a, b].join(","))));
+    selector.value = data.ingredients.join(",");
+    selector.onchange = () => openScene(row.id, null, null, selector.value.split(","), $("seed").valueAsNumber, "shuttle");
+  }
   $("fridge-options").hidden = !data.refrigerated;
   if (data.refrigerated) {
     const fridge = $("refrigerator");
@@ -272,7 +290,9 @@ function counter(row, data) {
   surface.onchange = () => {
     const valid = surface.value === "counter" ? row.counter_items : row.ingredients;
     const keep = data.ingredients?.filter(key => valid[key]);
-    const foods = ["coffee", "fridge"].includes(surface.value) ? [] : keep?.length ? keep : row.food_sets[0];
+    const foods = surface.value === "shuttle"
+      ? row.shuttle_pairs.find(pair => String(pair) === String(data.ingredients)) || row.shuttle_pairs[0]
+      : ["coffee", "fridge"].includes(surface.value) ? [] : keep?.length ? keep : row.food_sets[0];
     openScene(row.id, null, null, foods, $("seed").valueAsNumber, surface.value);
   };
   one.replaceChildren();
@@ -311,18 +331,20 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     const refrigerated = setup === "fridge" || row?.fridge_goals?.includes(taskId);
     const shelf = Object.keys(row?.fridge_shelves || {}).find(key => row.fridge_shelves[key].includes(taskId));
     const fridgePath = shelf && shelf !== "groceries" ? "/fridge/" + encodeURIComponent(shelf) : "/fridge";
+    const shuttleItems = row?.shuttle_goals?.[taskId];
+    const shuttle = setup === "shuttle" || !!shuttleItems;
     const islandItems = row?.island_goals?.[taskId];
     const delivery = setup === "island" || !!islandItems;
     const boardItems = row?.board_goals?.[taskId];
     const counterItems = row?.counter_goals?.[taskId];
     const board = setup === "board" || !!boardItems;
     const bare = setup === "counter" || !!counterItems;
-    const ingredients = saved?.ingredients ?? items ?? islandItems ?? counterItems ?? boardItems ?? row?.food_sets?.find(
+    const ingredients = saved?.ingredients ?? items ?? shuttleItems ?? islandItems ?? counterItems ?? boardItems ?? row?.food_sets?.find(
       pair => pair.some(k => taskId === "lift_" + k || taskId === k + "_bowl"),
     );
     const path =
       (diagnostics ? "/api/diagnostics/" : "/api/scenes/") +
-      encodeURIComponent(id) + (refrigerated ? fridgePath : delivery ? "/island" : bare ? "/counter" : board ? "/board" : "") +
+      encodeURIComponent(id) + (refrigerated ? fridgePath : shuttle ? "/shuttle" : delivery ? "/island" : bare ? "/counter" : board ? "/board" : "") +
       (single ? "/single" : ingredients?.length ? "/items/" + ingredients.map(encodeURIComponent).join(",") : "");
     const startSeed = saved?.seed ?? seed;
     const data = await api(path + (Number.isInteger(startSeed) ? "/start/" + startSeed : ""));
@@ -347,7 +369,7 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     }
     if (rid !== requestId) return;
     const refocus = scene?.id === id && stage.mode === "focus" && !stage.isolated;
-    const changed = scene?.id !== id || scene?.refrigerated !== data.refrigerated || scene?.shelf !== data.shelf || scene?.delivery !== data.delivery || scene?.board !== data.board || scene?.bare !== data.bare || String(scene?.ingredients || "") !== String(data.ingredients || "");
+    const changed = scene?.id !== id || scene?.refrigerated !== data.refrigerated || scene?.shelf !== data.shelf || scene?.shuttle !== data.shuttle || scene?.delivery !== data.delivery || scene?.board !== data.board || scene?.bare !== data.bare || String(scene?.ingredients || "") !== String(data.ingredients || "");
     if (scene && changed) history.replaceState(null, "", location.search);
     scene = data;
     counter(row, data);
@@ -426,6 +448,8 @@ function taskDetails(t) {
     $("criteria").textContent = t.refrigerated
       ? t.instruction + " Pull the handle with both fingers. Leave the other groceries in place. Hold the item through the turn. " +
         (t.landmark === "bowl" ? "Let it settle inside the bowl without moving the bowl." : "Release it upright within 20 mm of the target.")
+      : t.shuttle
+      ? t.instruction + " Keep the load at least 80 mm above the worktop while driving. Stop before release and land within 15 mm of the target."
       : t.delivery
       ? t.instruction + " Hold the food through the half-turn. Stop before release and land within 20 mm of the target." +
         (t.ingredients.length === 2 ? " Leave the other ingredient in place." : "")
@@ -452,7 +476,7 @@ function taskDetails(t) {
           " with both fingers and keep it raised at least 80 mm."
         : t.instruction + " Lift at least 80 mm and release upright within 25 mm of the target.") +
       (paired ? " Leave the other cup in place." : "");
-    row("Base", t.delivery || t.refrigerated ? "Differential drive" : "Parked");
+    row("Base", t.shuttle || t.delivery || t.refrigerated ? "Differential drive" : "Parked");
     row("Control", "Joint efforts · 250 Hz");
   } else if (kind === "inspection") {
     $("method").textContent = "Joint positions";
@@ -1358,6 +1382,7 @@ async function attachCollection() {
       scene.delivery,
       scene.refrigerated,
       scene.shelf,
+      scene.shuttle,
     );
   } catch {
     if (!signal.aborted) monitor.textContent = "Camera recordings unavailable. Reload to retry.";

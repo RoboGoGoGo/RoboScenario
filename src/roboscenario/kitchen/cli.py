@@ -40,6 +40,11 @@ def main(argv=None):
     batch.add_argument(
         "--board", action="store_true", help="Collect cutting board placements and sequences"
     )
+    batch.add_argument(
+        "--shuttle",
+        action="store_true",
+        help="One ingredient on the coffee counter, one on the island",
+    )
     batch.add_argument("--counter", action="store_true", help="Open counter with one or two items")
     batch.add_argument(
         "--island", action="store_true", help="Drive from the coffee counter to the kitchen island"
@@ -108,6 +113,7 @@ def main(argv=None):
                     board=args.board,
                     bare=args.counter,
                     mobile=args.island,
+                    shuttle=args.shuttle,
                     refrigerated=args.fridge,
                     shelf=args.shelf,
                     ingredients=args.ingredients,

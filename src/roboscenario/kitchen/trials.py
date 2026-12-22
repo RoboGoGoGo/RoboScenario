@@ -136,7 +136,12 @@ def _manifest(station, controller, data, digest):
         physics=dict(
             base="differential_drive" if station.mobile else "parked",
             **(
-                dict(destination=station.drive.destination, rolling="ideal planar")
+                dict(
+                    destination=station.support
+                    if station.shuttle and station.landmark != "stack_island"
+                    else station.drive.destination,
+                    rolling="ideal planar",
+                )
                 if station.mobile
                 else {}
             ),

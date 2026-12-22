@@ -23,6 +23,7 @@ def plan(
     board=False,
     bare=False,
     mobile=False,
+    shuttle=False,
     refrigerated=False,
     shelf=None,
 ):
@@ -36,6 +37,8 @@ def plan(
         raise ValueError("Choose nonnegative layout counts, at least one start and uint32 seeds")
     rows = []
     seed = first_seed
+    if type(shuttle) is not bool or (shuttle and (bare or board or mobile or not ingredients)):
+        raise ValueError("Use --shuttle with a counter item and island item")
     if type(mobile) is not bool or (mobile and (bare or board or not ingredients)):
         raise ValueError("Island deliveries require ingredients without board or counter options")
     if type(bare) is not bool or (bare and (board or not ingredients)):
@@ -55,10 +58,13 @@ def plan(
     elif ingredients is not None:
         if paired or validation or test:
             raise ValueError("Ingredients require a Home-only batch without --paired")
-        controls = [
-            (task, "teacher")
-            for task in food_goals(ingredients, board=board, bare=bare, mobile=mobile)
-        ]
+        if shuttle:
+            from .shuttle import goals
+
+            tasks = goals(ingredients)
+        else:
+            tasks = food_goals(ingredients, board=board, bare=bare, mobile=mobile)
+        controls = [(task, "teacher") for task in tasks]
         ingredients = list(ingredients)
     elif paired:
         controls = [(task, "teacher") for task in CHOICES] + [
@@ -88,6 +94,7 @@ def plan(
         **({"paired": True} if paired else {}),
         **({"refrigerated": True, "stocked": True} if refrigerated else {}),
         **({"shelf": shelf} if shelf and shelf != "groceries" else {}),
+        **({"shuttle": True} if shuttle else {}),
         **({"mobile": True} if mobile else {}),
         **({"bare": True} if bare else {}),
         **({"board": True} if board else {}),
@@ -117,6 +124,7 @@ def validate_plan(spec):
         board=spec.get("board", False),
         bare=spec.get("bare", False),
         mobile=spec.get("mobile", False),
+        shuttle=spec.get("shuttle", False),
         refrigerated=spec.get("refrigerated", False),
         ingredients=spec.get("ingredients"),
         shelf=spec.get("shelf"),

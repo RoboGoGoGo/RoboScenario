@@ -9,7 +9,7 @@ from robophysics.arm import dynamics
 
 from ..asset_arm import mount_tree
 from ..sensor_rig import start_group
-from . import counter, drive, fridge
+from . import counter, drive, fridge, shuttle
 
 DT = 0.004
 ROOMS = ("home_kitchen", "galley_kitchen", "corner_kitchen")
@@ -79,7 +79,16 @@ BOARD_GOALS = {key: (moves[0][0], BOARD) for key, moves in BOARD_MOVES.items()}
 TASKS.update(counter.TASKS)
 TASKS.update(drive.TASKS)
 TASKS.update(fridge.TASKS)
-TARGETS = {**CHOICES, **FOOD_GOALS, **BOARD_GOALS, **counter.GOALS, **drive.GOALS, **fridge.GOALS}
+TASKS.update(shuttle.TASKS)
+TARGETS = {
+    **CHOICES,
+    **FOOD_GOALS,
+    **BOARD_GOALS,
+    **counter.GOALS,
+    **drive.GOALS,
+    **fridge.GOALS,
+    **shuttle.GOALS,
+}
 for key in INGREDIENTS:
     TASKS[f"lift_{key}"] = f"Pick up the {key} and keep it raised."
     TASKS[f"{key}_bowl"] = f"Put the {key} in the bowl."
@@ -107,6 +116,8 @@ def food_goals(ingredients, *, board=False, bare=False, mobile=False):
 
 
 def default_ingredients(task):
+    if task in shuttle.ITEMS:
+        return shuttle.ITEMS[task]
     if task in drive.GOALS:
         return next(pair for pair in FOOD_SETS if task in drive.goals(pair))
     if task in counter.GOALS:
@@ -164,15 +175,21 @@ class Station:
         self.items = CUPS if self.paired else (ITEM,)
         self.board_moves = BOARD_MOVES.get(task, ())
         self.fridge = task in fridge.GOALS
-        self.mobile = task in drive.GOALS or self.fridge
+        self.shuttle = task in shuttle.GOALS
+        self.mobile = task in drive.GOALS or self.fridge or self.shuttle
         self.bare = task in counter.GOALS
         self.surface = None if self.bare or self.mobile else BOARD if self.board_moves else "bowl"
         if ingredients is None:
             ingredients = default_ingredients(task)
         if ingredients is not None:
-            if room != "home_kitchen" or task not in food_goals(
-                ingredients, board=bool(self.board_moves), bare=self.bare, mobile=self.mobile
-            ):
+            goals = (
+                shuttle.goals(ingredients)
+                if self.shuttle
+                else food_goals(
+                    ingredients, board=bool(self.board_moves), bare=self.bare, mobile=self.mobile
+                )
+            )
+            if room != "home_kitchen" or task not in goals:
                 raise ValueError("Food task requires its ingredient in Home kitchen")
             self.items = tuple(counter.OBJECTS[k] for k in ingredients)
             if self.surface:
@@ -230,10 +247,12 @@ class Station:
                     else (1 if (i + seed) % 2 else -1) * rng.uniform(*limits)
                 )
                 point = mug.center + base.root[:3, 0] * (x + 0.16)
+                if self.shuttle and i == 1:
+                    point = drive.target("bowl")
                 layout[name] = ra.Place(
                     name, ra.load(name, fidelity="L0" if name == BOARD else "L1"), point, mug.yaw
                 )
-            mug = layout[self.item]
+            mug = layout[self.items[0] if self.shuttle else self.item]
         elif self.paired:
             # Geometry and body ordering never depend on the requested object.
             layout[CUP] = ra.Place(CUP, ra.load(CUP, fidelity="L1"), mug.center, mug.yaw)
@@ -271,7 +290,9 @@ class Station:
                 raise ValueError("Finger sites do not match the placed object")
         # The front strip is clear between the two pickup positions.
         destination = support.root @ [-0.16, -0.205, 0.90, 1.0]
-        if self.mobile:
+        if self.shuttle:
+            destination = np.r_[shuttle.destinations(self.landmark, mug.center)[0], 1.0]
+        elif self.mobile:
             destination = np.r_[drive.target(self.landmark), 1.0]
         elif self.board_moves:
             destination = (
@@ -287,7 +308,7 @@ class Station:
             destination = support.root @ [np.clip(local[0], -0.075, 0.075), -0.205, 0.90, 1.0]
             x_goal = float((destination[:3] - base.root[:3, 3]) @ base.root[:3, 0])
             release, above = self._poses(mug, x_goal)
-        self.goal = destination[:3] - mug.root[:3, 3]
+        self.goal = destination[:3] - layout[self.item].root[:3, 3]
         self.jaws = [self.model.joint_names.index(k) for k in ("finger_joint1", "finger_joint2")]
         self.start = self.arm.coordinates("carry" if self.paired else "lift")
         self.start[self.jaws] = 0
@@ -316,7 +337,9 @@ class Station:
                 target[self.jaws] = 0
             self.moves.append((target, n, closed))
 
-        if self.mobile:
+        if self.shuttle:
+            shuttle.trajectory(self, layout, move)
+        elif self.mobile:
             self.drive.trajectory(self, layout, pose, raised, move)
         elif self.bare:
             counter.trajectory(self, layout, move)

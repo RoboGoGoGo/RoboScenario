@@ -10,7 +10,7 @@ from robophysics.mounted_sensors import probe_loads
 
 from . import mobile, scara, workspace
 from .asset_room import FurnishedRoom
-from .kitchen import counter, drive, fridge
+from .kitchen import counter, drive, fridge, shuttle
 from .kitchen.station import (
     BOARD_GOALS,
     BOARD_MOVES,
@@ -65,6 +65,8 @@ def manipulation_catalog():
                             key: fridge.handle_layout(key) for key in fridge.MODELS
                         },
                         island_goals={key: default_ingredients(key) for key in drive.GOALS},
+                        shuttle_goals=shuttle.ITEMS,
+                        shuttle_pairs=shuttle.PAIRS,
                         counter_items=counter.OBJECTS,
                         counter_sets=counter.SETS,
                         counter_goals={key: default_ingredients(key) for key in counter.GOALS},
@@ -100,6 +102,7 @@ def manipulation(
     board=False,
     bare=False,
     mobile=False,
+    two_way=False,
     refrigerated=False,
     shelf="groceries",
 ):
@@ -107,6 +110,8 @@ def manipulation(
         name != "home_kitchen" or ingredients is not None or single or mobile or board or bare
     ):
         raise ValueError("Refrigerator retrieval requires the Home kitchen fridge setup")
+    if two_way and (not ingredients or board or bare or mobile or refrigerated):
+        raise ValueError("Choose two items for the island shuttle")
     if mobile and (not ingredients or board or bare):
         raise ValueError("Select ingredients for the island route")
     if bare and (not ingredients or board):
@@ -129,12 +134,16 @@ def manipulation(
     goals = SINGLE_GOALS if single or name != "home_kitchen" else tuple(CHOICES)
     if refrigerated:
         goals = fridge.goals(shelf)
-    if ingredients is not None:
+    if two_way:
+        goals = shuttle.goals(ingredients)
+    elif ingredients is not None:
         goals = food_goals(ingredients, board=board, bare=bare, mobile=mobile)
     if seed is None:
         seed = kitchen_seed(goals[0])
     station = Station(seed, goals[0], name, ingredients=ingredients)
     arm = station.arm
+    if two_way:
+        origin = next(p.center for p in station.places if p.name == station.items[0])
     reset = dict(zip(station.model.joint_names, station.start, strict=True))
     return dict(
         id=name,
@@ -142,6 +151,7 @@ def manipulation(
         board=board,
         bare=bare,
         delivery=mobile,
+        shuttle=two_way,
         refrigerated=refrigerated,
         **(dict(shelf=shelf) if refrigerated else {}),
         start_motion={
@@ -166,7 +176,7 @@ def manipulation(
                     *(station.stock if refrigerated else station.items),
                     station.support,
                     *([station.surface] if refrigerated and station.surface else []),
-                    *([drive.ISLAND, "cup", "bowl"] if mobile else []),
+                    *([drive.ISLAND, "cup", "bowl"] if mobile or two_way else []),
                     *(
                         [fridge.TABLE, "napkin_dispenser"]
                         if refrigerated
@@ -178,7 +188,9 @@ def manipulation(
                 **(dict(ingredients=station.ingredients) if ingredients else {}),
                 **(dict(moves=BOARD_MOVES[goal]) if board else {}),
                 **(
-                    dict(delivery=True, target_m=drive.target(drive.GOALS[goal][1]))
+                    dict(shuttle=True, stops=shuttle.destinations(shuttle.GOALS[goal][1], origin))
+                    if two_way
+                    else dict(delivery=True, target_m=drive.target(drive.GOALS[goal][1]))
                     if mobile
                     else {}
                 ),
@@ -511,6 +523,7 @@ def execute(scene, task, control, mount=None, target=None, seed=None, ingredient
         and task not in BOARD_GOALS
         and task not in counter.GOALS
         and task not in drive.GOALS
+        and task not in shuttle.GOALS
     ):
         raise ValueError("Unexpected kitchen ingredients")
     if manipulation_control(scene, task) == "teacher":

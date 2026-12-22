@@ -30,6 +30,11 @@ deliver a plum or choose between
 [an egg](http://localhost:8766/?scene=home_kitchen&task=fetch_egg_left&seed=101#monitor)
 and a tomato paste tin.
 
+Use **Island shuttle** to [exchange a jar for a tin](http://localhost:8766/?scene=home_kitchen&task=exchange_jar_tin&seed=100#monitor)
+across the aisle. From the same start the robot can bring the tin back
+alone or build a stack on either work surface. See the
+[shuttle collection guide](docs/kitchen.md#island-shuttle) for the six item arrangements.
+
 Select **Drive to island** in Home kitchen for
 [mobile deliveries](http://localhost:8766/?scene=home_kitchen&task=deliver_tomato_bowl#monitor).
 The Mobile Panda grasps a tomato, egg, lime or plum, backs away from the
@@ -80,11 +85,12 @@ for the learning experiment and reserved combination.
 ```
 
 The workspace, task list and `make vla` use the same manipulation catalog.
-Home kitchen has 81 commands across the refrigerator (14), island delivery (8),
+Home kitchen has 97 commands across the refrigerator (14), island delivery (8),
+island shuttle (16),
 open counter (26), cutting board (20), bowl (8)
 and coffee cups (5). Galley and Corner have two single-mug
 commands each. The SCARA bench supports four relay transfers. These
-89 combinations reuse skills and objects. Island and refrigerator deliveries
+105 combinations reuse skills and objects. Island and refrigerator deliveries
 move the kitchen base during recording.
 
 Use `./roboscenario tasks --diagnostics` for the older controller tests
