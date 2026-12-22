@@ -4,6 +4,10 @@ Run these commands inside RoboScenario. In the parent checkout use
 `make roboscenario/vla` and `make roboscenario/run` with the same
 arguments. All relative batch and export paths start inside RoboScenario.
 
+For the RoboCasa365 comparison and proposed multi-object activities, see
+the [Home Kitchen composite task plan](kitchen-composite-tasks.md).
+The sections below cover the runnable collection setups.
+
 ## Refrigerator
 
 In **Home kitchen → Counter setup → Refrigerator**, select the appliance and **Shelf contents**,

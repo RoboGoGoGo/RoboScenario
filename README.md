@@ -103,6 +103,10 @@ commands each. The SCARA bench supports four relay transfers. These
 177 combinations reuse skills and objects. Island and refrigerator deliveries
 move the kitchen base during recording.
 
+The [Home Kitchen composite task plan](docs/kitchen-composite-tasks.md)
+compares these commands with RoboCasa365 and proposes a continuous
+three-fruit retrieval as the next activity.
+
 Use `./roboscenario tasks --diagnostics` for the older controller tests
 and proposed interactions. Saved diagnostic links and raw captures remain
 available. The workspace excludes these tests from VLA exports.

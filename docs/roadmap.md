@@ -8,7 +8,10 @@ planning. The exit tests below still require physical and learning evidence.
 
 The [VLA data generation roadmap](vla-generation.md) develops steps 3–5
 below. It describes how to test reusable manipulation skills in authored
-rooms before evaluating them in an unfamiliar room.
+rooms before evaluating them in an unfamiliar room. The
+[Home Kitchen composite task plan](kitchen-composite-tasks.md) applies
+this approach to repeated deliveries, object containment and appliance
+state in one continuous trial.
 
 ## From reusable rooms to verified tasks
 

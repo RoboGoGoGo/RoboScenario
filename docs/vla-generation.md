@@ -16,9 +16,10 @@ commands. The launcher prepares the required dependencies on first use.
 ./roboscenario tasks --json > tasks.json
 ```
 
-The workspace offers 121 scene and goal combinations. In Home kitchen
+The workspace offers 177 scene and goal combinations. In Home kitchen
 [choose one or two ingredients](kitchen.md#change-counter-items).
-Its 113 commands include [14 refrigerator deliveries](kitchen.md#refrigerator), [eight island deliveries](kitchen.md#drive-to-island),
+Its 169 commands include [56 storage transfers](kitchen.md#storage-transfers),
+[14 refrigerator deliveries](kitchen.md#refrigerator), [eight island deliveries](kitchen.md#drive-to-island),
 [16 island shuttle commands](kitchen.md#island-shuttle),
 [16 stacked pantry commands](kitchen.md#stacked-pantry-items), eight pickups and bowl transfers, five two-cup
 commands, [20 cutting board commands](kitchen.md#cutting-board)
@@ -75,7 +76,12 @@ compares two braking profiles.
 
 ## What RoboCasa365 illustrates
 
-The [RoboCasa365 paper](https://arxiv.org/abs/2603.04356) describes 65
+The [Home Kitchen composite task plan](kitchen-composite-tasks.md)
+compares the two catalogs and their success checks. It proposes 30
+activities with 50 verified demonstrations each, starting with a fruit
+bowl assembled over multiple trips.
+
+The [RoboCasa365 paper](https://robocasa.ai/assets/robocasa365_iclr26.pdf) describes 65
 atomic tasks and 300 composite tasks across 2,500 kitchen environments.
 The authors used language models to propose activities and task blueprints,
 then implemented the tasks in code. Their [dataset overview](https://robocasa.ai/docs/build/html/datasets/datasets_overview.html)
@@ -167,7 +173,7 @@ closing a drawer, opening and closing a cabinet, pushing an item into a
 region and pressing a button. Report coverage per family so easy tasks
 cannot hide missing skills.
 
-Before expanding the collection, repeat the mug transfer with a
+Before expanding to more rooms, repeat the mug transfer with a
 different fixture in a second room. Track which parts required new code
 or manual adjustment. That is the first test of whether the generator can
 support the [wider research roadmap](roadmap.md).

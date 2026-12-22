@@ -51,6 +51,13 @@
       "description": "Discover scene tasks, verify robot actions and plan evaluation splits for household demonstrations.",
       "group": "roboscenario",
       "source": "docs/vla-generation.md"
+    },
+    {
+      "slug": "roboscenario/kitchen-composite-tasks",
+      "title": "Home Kitchen composite tasks",
+      "description": "Compare Home Kitchen with RoboCasa365 and plan multi-object demonstrations with measurable outcomes.",
+      "group": "roboscenario",
+      "source": "docs/kitchen-composite-tasks.md"
     }
   ]
 }
