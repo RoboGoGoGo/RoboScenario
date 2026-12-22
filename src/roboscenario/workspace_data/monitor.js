@@ -478,7 +478,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       document.createTextNode(num(manipulations)),
       el("span", " / " + num(roomJobs.filter(demo).length) + " planned"),
     );
-    $("split").textContent = label(roomJobs[0].split) + " split";
+    $("split").textContent = [...new Set(roomJobs.map(r => label(r.split)))].join(" · ");
     $("foot").textContent =
       errors +
       " pipeline errors · " +

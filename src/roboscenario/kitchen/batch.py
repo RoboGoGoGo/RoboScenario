@@ -19,6 +19,7 @@ def plan(
     test,
     *,
     paired=False,
+    home_only=False,
     ingredients=None,
     board=False,
     bare=False,
@@ -36,6 +37,9 @@ def plan(
         or not 0 <= first_seed <= 2**32 - sum(counts)
     ):
         raise ValueError("Choose nonnegative layout counts, at least one start and uint32 seeds")
+    if type(home_only) is not bool:
+        raise ValueError("Expected a boolean Home kitchen split flag")
+    cross_room = (validation or test) and not home_only
     rows = []
     seed = first_seed
     if type(stacked) is not bool or (
@@ -51,7 +55,7 @@ def plan(
     if type(board) is not bool or (board and not ingredients):
         raise ValueError("Board requires ingredients")
     if type(refrigerated) is not bool or (
-        refrigerated and (ingredients is not None or paired or validation or test)
+        refrigerated and (ingredients is not None or paired or cross_room)
     ):
         raise ValueError("Use the Home refrigerator setup by itself")
     if shelf is not None and (not refrigerated or not isinstance(shelf, str)):
@@ -61,7 +65,7 @@ def plan(
 
         controls = [(key, "teacher") for key in goals("groceries" if shelf is None else shelf)]
     elif ingredients is not None:
-        if paired or validation or test:
+        if paired or cross_room:
             raise ValueError("Ingredients require a Home-only batch without --paired")
         if stacked:
             from .pantry import goals
@@ -82,7 +86,8 @@ def plan(
         ]
     else:
         controls = [(task, "teacher") for task in SINGLE_TASKS] + [("lift", "weak")]
-    for split, room, count in zip(("train", "validation", "test"), ROOMS, counts, strict=True):
+    rooms = ("home_kitchen",) * 3 if home_only else ROOMS
+    for split, room, count in zip(("train", "validation", "test"), rooms, counts, strict=True):
         for _ in range(count):
             for task, controller in controls:
                 rows.append(
@@ -100,6 +105,7 @@ def plan(
             seed += 1
     return dict(
         format="roboscenario.kitchen-plan/2",
+        **({"home_only": True} if home_only else {}),
         **({"paired": True} if paired else {}),
         **({"refrigerated": True, "stocked": True} if refrigerated else {}),
         **({"shelf": shelf} if shelf and shelf != "groceries" else {}),
@@ -131,6 +137,7 @@ def validate_plan(spec):
     expected = plan(
         **{k: spec[k] for k in keys},
         paired=spec.get("paired", False),
+        home_only=spec.get("home_only", False),
         board=spec.get("board", False),
         bare=spec.get("bare", False),
         mobile=spec.get("mobile", False),

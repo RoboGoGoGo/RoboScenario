@@ -65,6 +65,11 @@ def main(argv=None):
             choices=OBJECTS,
             help="One or two ingredients for the Home kitchen",
         )
+    batch.add_argument(
+        "--home-only",
+        action="store_true",
+        help="Reserve validation and test starts within Home kitchen",
+    )
     batch.add_argument("--first-seed", type=int, required=True)
     for flag in ("train", "workers"):
         batch.add_argument("--" + flag, type=int, default=1)
@@ -113,6 +118,7 @@ def main(argv=None):
                     extra_starts if args.validation is None else args.validation,
                     extra_starts if args.test is None else args.test,
                     paired=args.paired,
+                    home_only=args.home_only,
                     board=args.board,
                     bare=args.counter,
                     mobile=args.island,

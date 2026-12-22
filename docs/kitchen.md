@@ -615,3 +615,26 @@ commands for 12 joints. The last observation has no action target.
 These files use version 2 of the kitchen formats. For historical version 1
 carton trials, use the corresponding code at revision `f7b0efa` in a separate
 checkout. The new collector rejects those records.
+
+## Matched Home kitchen collection
+
+From the RoboScenario checkout, run the collector or inspect the same prefix.
+
+```sh
+make vla VLA_TASK=home BATCH=runs/vla4100 ARGS="--workers 8"
+make vla VLA_TASK=home BATCH=runs/vla4100 ARGS=--status
+```
+
+The collector runs one setup at a time and uses seeds 4100–4107 for training,
+4108 for validation and 4109 for testing. Use a fresh prefix and
+`--first-seed` for a different range. The same split applies to every
+instruction at a given start. A repeated command resumes existing batches.
+Open Batch cameras to monitor a batch. A completed export appears next to
+that batch in a directory ending in `-pairs`. Front and wrist policy images
+are captured for every successful trial. HD review views can be rendered
+separately. The status command reports exported episodes, not queued attempts.
+
+For a single setup, add `--home-only --train 8 --validation 1 --test 1` to
+the kitchen batch arguments. Without `--home-only`, the original room
+assignments still apply. A held-out seed tests another start in the same
+room and does not establish generalization to unseen rooms.
