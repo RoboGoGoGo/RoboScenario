@@ -55,7 +55,8 @@ def mounts(base, center):
 
 def covered(trial, item, items):
     """Require a visible target throughout and all active objects at the start."""
-    if trial["frames_without_coverage"].get(item) != 0:
+    targets = [p["item"] for p in trial.get("outcome", {}).get("placements", [])] or [item]
+    if any(trial["frames_without_coverage"].get(name) != 0 for name in targets):
         return False
     first = trial["frames"][0]
     return all(

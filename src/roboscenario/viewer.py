@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v26"
+API_REVISION = "roboscenario-workspace-v27"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -66,13 +66,15 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         return _encode(manipulation_catalog())
 
     @lru_cache(maxsize=8)
-    def scene_detail(name, diagnostics=False, single=False, seed=None, ingredients=None):
+    def scene_detail(
+        name, diagnostics=False, single=False, seed=None, ingredients=None, board=False
+    ):
         from .scene_trials import describe, manipulation
 
         return _encode(
             describe(name)
             if diagnostics
-            else manipulation(name, single=single, seed=seed, ingredients=ingredients)
+            else manipulation(name, single=single, seed=seed, ingredients=ingredients, board=board)
         )
 
     @lru_cache(maxsize=1)
@@ -181,7 +183,8 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     setup, sep, foods = setup.partition("/items/")
                     return self._send(
                         scene_detail(
-                            setup.removesuffix("/single"),
+                            setup.removesuffix("/single").removesuffix("/board"),
+                            board=setup.endswith("/board"),
                             single=setup.endswith("/single"),
                             ingredients=tuple(foods.split(",")) if sep else None,
                             seed=int(seed) if seed else None,

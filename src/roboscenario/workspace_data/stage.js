@@ -396,7 +396,7 @@ export class Stage {
     this.pitch=this.mode==="top"||!this.orbit?Math.PI/2:.52;
     this.z=1; this.pan=[0,0];this.dirty=true;
     if(this.mode==="focus" && !this.isolated && this.task?.ingredients && this.orbit) {
-      // Look across the bowl from the counter side so the forearm cannot hide a pickup.
+      // Look across the counter from the counter side so the forearm cannot hide a pickup.
       this.yaw=2.83;
       this.pitch=.74;
     }
@@ -441,9 +441,13 @@ export class Stage {
     const t=this.task;
     const group=groups.find(g=>g.item.name===(t.kind==="kitchen"?t.target:t.item||t.subject));
     if(!group) return;
-    const p=group.item;
-    const top=add(center(p.bounds),sub(translation(group.pose),translation(p.pose)));
-    top[2]+=(p.bounds[1][2]-p.bounds[0][2])*.5;
+    function objectTop(g) {
+      const p=g.item;
+      const top=add(center(p.bounds),sub(translation(g.pose),translation(p.pose)));
+      top[2]+=(p.bounds[1][2]-p.bounds[0][2])*.5;
+      return top;
+    }
+    const p=group.item, top=objectTop(group);
     if(t.kind==="mobile"){
       const base=translation(group.pose);
       const a=cam.project(top),b=cam.project(t.target_m);
@@ -455,7 +459,14 @@ export class Stage {
       label(p.name==="tray_service_robot"?"Tray robot":"Robot",a);
     } else if(t.kind==="kitchen"){
       const title={salad_tomato:"Tomato",porcelain_demitasse:"Porcelain cup",cortado_mug:"Cortado mug"};
-      label(title[t.target] || t.target[0].toUpperCase()+t.target.slice(1),cam.project(top));
+      const itemName=name=>title[name] || name[0].toUpperCase()+name.slice(1);
+      if (t.moves && this.mode==="focus") {
+        t.moves.forEach(([name,side],i)=>{
+          const item=groups.find(g=>g.item.name===name);
+          const order=t.moves.length>1 ? (i+1)+". " : "";
+          if(item) label(order+itemName(name)+" → "+side,cam.project(objectTop(item)));
+        });
+      } else label(itemName(t.target),cam.project(top));
     } else if(t.kind==="fixture"){
       const link=groups.find(g=>g.id===t.id);
       const m=p.pose;

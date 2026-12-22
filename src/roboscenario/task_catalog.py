@@ -73,6 +73,12 @@ def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
             tasks = manipulation(name)["tasks"]
             for foods in entry.get("food_sets", ()):
                 tasks.extend(manipulation(name, ingredients=foods)["tasks"])
+            for foods in entry.get("board_sets", ()):
+                tasks.extend(
+                    t
+                    for t in manipulation(name, ingredients=foods, board=True)["tasks"]
+                    if entry["board_goals"][t["id"]] == foods
+                )
             for task in tasks:
                 result["workspace"].append(
                     dict(

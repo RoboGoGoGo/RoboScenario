@@ -18,6 +18,8 @@ def _first(mask, after=0):
 
 def score(station, data):
     """Measure object motion, bilateral forces, release and support without teacher targets."""
+    if station.board_moves:
+        return _score_board(station, data)
     index = station.items.index(station.item)
     position = data["position"][:, index]
     change = position - position[0]
@@ -110,21 +112,22 @@ def score(station, data):
     )
 
 
-def _clear(station, data):
+def _clear(station, data, item=None):
     """Conservative 25 Hz box screen for overlaps with frozen room geometry.
 
     Rooms use axis-aligned quarter-turn placements. Test projections on the
     room and moving box axes with a 1 mm tolerance. This can reject a near miss
     and does not establish continuous collision freedom.
     """
+    item = item or station.item
     base = station.arm.base
     rig = station.arm.rig
     centers, half, names = [], [], []
     for p in station.places:
-        if p.name == station.item:
+        if p.name == item:
             mug = p
             continue
-        if p.name == base.name:
+        if p.name == base.name or any(p.name == name for name, _ in station.board_moves):
             continue
         R = p.root[:3, :3]
         for b in p.asset.parts:
@@ -135,9 +138,9 @@ def _clear(station, data):
     c, h = np.array(centers), np.array(half)
     links = {name: j.name for j in rig.joints for name in j.members}
     parts = [b for b in rig.asset.parts if b.name in links and b.visible]
-    index = station.items.index(station.item)
+    index = station.items.index(item)
     inverse = np.linalg.inv(body_frame(mug.asset)[0])
-    if station.ingredients:
+    if station.ingredients and not station.board_moves:
         bowl = next(p for p in station.places if p.name == "bowl")
         profile = np.array(bowl.asset.radial.sections)
         bowl_index = station.items.index("bowl")
@@ -161,7 +164,7 @@ def _clear(station, data):
                     np.all(abs(c - center) < h + abs(r) @ part.half - 0.001, axis=1)
                 )
                 for j in near:
-                    if station.ingredients and names[j] == "bowl":
+                    if station.ingredients and not station.board_moves and names[j] == "bowl":
                         # Its bounding box fills the cavity. The dynamic bowl
                         # instead collides with the food and finger probes.
                         if transform is not None:
@@ -182,9 +185,96 @@ def _clear(station, data):
                             np.pi / bowl.asset.radial.sides
                         ):
                             continue
-                    if transform is not None and names[j] == station.support:
+                    if transform is not None and (
+                        names[j] == station.support
+                        or (station.board_moves and names[j] == station.surface)
+                    ):
                         # Mug contact with this worktop is resolved by the solver.
                         continue
                     if np.all(abs((center - c[j]) @ r) < h[j] @ abs(r) + part.half - 0.001):
                         return False
     return True
+
+
+def _score_board(station, data):
+    """Check transfers in instruction order, independent of teacher timing."""
+    from .station import BOARD, BOARD_X
+
+    pos = data["position"]
+    change = pos - pos[0]
+    b = station.items.index(BOARD)
+    board = next(p for p in station.places if p.name == BOARD)
+    height = board.bounds[1, 2] - board.bounds[0, 2]
+    targets = dict(station.board_moves)
+    events, shifts = {}, {}
+    first = station.items.index(station.item)
+
+    def result(error=None):
+        return dict(
+            passed=error is None,
+            failure=error,
+            events=events,
+            placements=[dict(item=k, side=v) for k, v in station.board_moves],
+            shifts_m=shifts,
+            other_shift_m=max(shifts.values(), default=0.0),
+            peak_rise_m=float(change[:, first, 2].max()),
+            final_delta_m=change[-1, first].tolist(),
+        )
+
+    if (data["contact_n"] > 0.1).any():
+        return result("jaw_hit_fixture")
+    for j, name in enumerate(station.items):
+        if name not in targets:
+            shifts[name] = float(np.linalg.norm(change[:, j], axis=1).max())
+            if shifts[name] > 0.005 or (data["jaw_n"][:, j] > 0.1).any():
+                return result("disturbed_" + name)
+
+    previous = 0
+    for name, side in station.board_moves:
+        j = station.items.index(name)
+        jaws = data["jaw_n"][:, j]
+        if (jaws[: previous + 1] > 0.1).any() or np.linalg.norm(
+            change[: previous + 1, j], axis=1
+        ).max() > 0.005:
+            return result("wrong_order")
+        counter = data["support_n"][:, j] > 0.1
+        on_board = data["board_support_n"][:, j] > 0.1
+        held = (jaws > 0.2).all(axis=1) & ~counter & ~on_board
+        z = change[:, j, 2]
+        lift = _first(held & (z >= 0.08), previous)
+        events[name + "_lift"] = lift
+        if lift is None:
+            return result("no_grasped_lift")
+        offset = station.arm.base.root[:2, 0] * BOARD_X[side]
+        distance = np.linalg.norm(pos[:, j, :2] - pos[:, b, :2] - offset, axis=1)
+        arrival = _first(held & (distance < 0.04) & (z > 0.06), lift)
+        events[name + "_arrival"] = arrival
+        if arrival is None or not held[lift : arrival + 1].all():
+            return result("lost_during_transfer")
+        rotation = data["rotation"][:, j]
+        upright = (rotation @ rotation[0].T)[:, 2, 2] > 0.985
+        placed = (
+            (jaws == 0).all(axis=1)
+            & ~counter
+            & on_board
+            & upright
+            & (distance < 0.02)
+            & (abs(z - change[:, b, 2] - height) < 0.002)
+        )
+        settled = _first(placed, arrival)
+        events[name + "_settled"] = settled
+        # Measure residual motion over 100 ms to tolerate sub-tick contact jitter.
+        if (
+            settled is None
+            or not placed[-WINDOW:].all()
+            or np.ptp(pos[-WINDOW:, j], axis=0).max() > 0.001
+        ):
+            return result("not_settled_at_destination")
+        if (jaws[settled:] > 0.1).any() or np.linalg.norm(
+            pos[settled:, j] - pos[settled, j], axis=1
+        ).max() > 0.005:
+            return result("disturbed_" + name)
+        previous = settled
+    if not all(_clear(station, data, name) for name in targets):
+        return result("scenery_overlap")
+    return result()

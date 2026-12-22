@@ -11,6 +11,9 @@ from robophysics.mounted_sensors import probe_loads
 from . import mobile, scara, workspace
 from .asset_room import FurnishedRoom
 from .kitchen.station import (
+    BOARD_GOALS,
+    BOARD_MOVES,
+    BOARD_SETS,
     CHOICES,
     FOOD_GOALS,
     FOOD_SETS,
@@ -20,6 +23,7 @@ from .kitchen.station import (
     TARGETS,
     TASKS,
     Station,
+    default_ingredients,
     food_goals,
 )
 from .sensor_sources import KitchenArm, Mobile, Relay
@@ -50,7 +54,12 @@ def manipulation_catalog():
                 collection="kitchen",
                 tasks=len(KITCHEN_GOALS[room]),
                 **(
-                    dict(ingredients=INGREDIENTS, food_sets=FOOD_SETS)
+                    dict(
+                        ingredients=INGREDIENTS,
+                        food_sets=FOOD_SETS,
+                        board_sets=BOARD_SETS,
+                        board_goals={key: default_ingredients(key) for key in BOARD_GOALS},
+                    )
                     if room == "home_kitchen"
                     else {}
                 ),
@@ -71,7 +80,9 @@ def manipulation_control(scene, task):
     return None
 
 
-def manipulation(name, *, single=False, seed=None, ingredients=None):
+def manipulation(name, *, single=False, seed=None, ingredients=None, board=False):
+    if board and not ingredients:
+        raise ValueError("Choose ingredients for the cutting board")
     if ingredients is not None and (single or name != "home_kitchen"):
         raise ValueError("Ingredients require Home kitchen")
     if name == workspace.BENCH:
@@ -87,7 +98,7 @@ def manipulation(name, *, single=False, seed=None, ingredients=None):
         raise ValueError("No manipulation tasks for this scene")
     goals = SINGLE_GOALS if single or name != "home_kitchen" else tuple(CHOICES)
     if ingredients is not None:
-        goals = food_goals(ingredients)
+        goals = food_goals(ingredients, board=board)
     if seed is None:
         seed = kitchen_seed(goals[0])
     station = Station(seed, goals[0], name, ingredients=ingredients)
@@ -96,6 +107,7 @@ def manipulation(name, *, single=False, seed=None, ingredients=None):
     return dict(
         id=name,
         ingredients=station.ingredients,
+        board=board,
         start_motion={
             arm.base.name + "." + key: [workspace._matrix(arm.base.root @ transform)]
             for key, transform in arm.rig.transforms(reset).items()
@@ -120,6 +132,7 @@ def manipulation(name, *, single=False, seed=None, ingredients=None):
                     *([] if ingredients else ["coffee_grinder", "espresso_beans"]),
                 ],
                 **(dict(ingredients=station.ingredients) if ingredients else {}),
+                **(dict(moves=BOARD_MOVES[goal]) if board else {}),
                 controls=["teacher"],
                 sensors=["front", "wrist"],
                 seed=seed,
@@ -433,7 +446,7 @@ def _push(room, p, j, task, control):
 
 
 def execute(scene, task, control, mount=None, target=None, seed=None, ingredients=None):
-    if ingredients is not None and task not in FOOD_GOALS:
+    if ingredients is not None and task not in FOOD_GOALS and task not in BOARD_GOALS:
         raise ValueError("Unexpected kitchen ingredients")
     if manipulation_control(scene, task) == "teacher":
         from .kitchen.outcomes import score

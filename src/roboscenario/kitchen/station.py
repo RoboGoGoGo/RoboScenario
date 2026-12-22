@@ -1,6 +1,7 @@
-"""Park the layout's mobile manipulator at its coffee station for contact trials."""
+"""Park the layout's mobile manipulator at the kitchen counter for contact trials."""
 
 from dataclasses import replace
+from itertools import combinations
 
 import numpy as np
 import roboassets as ra
@@ -53,13 +54,34 @@ FOOD_GOALS = {
     for key, asset in INGREDIENTS.items()
     for goal, landmark in [(f"lift_{key}", None), (f"{key}_bowl", "bowl")]
 }
-TARGETS = {**CHOICES, **FOOD_GOALS}
+# Board sides are from the parked robot's perspective (it faces local -Y).
+BOARD = "cutting_board"
+BOARD_X = {"left": 0.075, "right": -0.075}
+BOARD_SETS = tuple(combinations(INGREDIENTS, 2))
+BOARD_MOVES = {}
+for key, asset in INGREDIENTS.items():
+    for side in BOARD_X:
+        goal = f"{key}_board_{side}"
+        BOARD_MOVES[goal] = ((asset, side),)
+        TASKS[goal] = f"Put the {key} on the {side} side of the cutting board."
+for left, right in BOARD_SETS:
+    # The same final arrangement can be produced in either order.
+    for first, second in ((left, right), (right, left)):
+        goal = f"{first}_then_{second}"
+        sides = {left: "left", right: "right"}
+        BOARD_MOVES[goal] = tuple((INGREDIENTS[k], sides[k]) for k in (first, second))
+        TASKS[goal] = (
+            f"On the cutting board, put the {first} on the {sides[first]}, "
+            f"then the {second} on the {sides[second]}."
+        )
+BOARD_GOALS = {key: (moves[0][0], BOARD) for key, moves in BOARD_MOVES.items()}
+TARGETS = {**CHOICES, **FOOD_GOALS, **BOARD_GOALS}
 for key in INGREDIENTS:
     TASKS[f"lift_{key}"] = f"Pick up the {key} and keep it raised."
     TASKS[f"{key}_bowl"] = f"Put the {key} in the bowl."
 
 
-def food_goals(ingredients):
+def food_goals(ingredients, *, board=False):
     if (
         not isinstance(ingredients, (list, tuple))
         or not 1 <= len(ingredients) <= 2
@@ -67,10 +89,18 @@ def food_goals(ingredients):
         or len(set(ingredients)) != len(ingredients)
     ):
         raise ValueError("Choose one or two distinct kitchen ingredients")
+    if board:
+        assets = {INGREDIENTS[k] for k in ingredients}
+        return tuple(
+            key for key, moves in BOARD_MOVES.items() if all(a in assets for a, _ in moves)
+        )
     return tuple(goal for k in ingredients for goal in (f"lift_{k}", f"{k}_bowl"))
 
 
 def default_ingredients(task):
+    if task in BOARD_GOALS:
+        pairs = BOARD_SETS if len(BOARD_MOVES[task]) == 2 else FOOD_SETS
+        return next(pair for pair in pairs if task in food_goals(pair, board=True))
     if task not in FOOD_GOALS:
         return None
     return next(pair for pair in FOOD_SETS if task in food_goals(pair))
@@ -109,12 +139,16 @@ class Station:
         self.instruction = TASKS[task]
         self.paired = task not in SINGLE_TASKS
         self.items = CUPS if self.paired else (ITEM,)
+        self.board_moves = BOARD_MOVES.get(task, ())
+        self.surface = BOARD if self.board_moves else "bowl"
         if ingredients is None:
             ingredients = default_ingredients(task)
         if ingredients is not None:
-            if room != "home_kitchen" or task not in food_goals(ingredients):
+            if room != "home_kitchen" or task not in food_goals(
+                ingredients, board=bool(self.board_moves)
+            ):
                 raise ValueError("Food task requires its ingredient in Home kitchen")
-            self.items = (*(INGREDIENTS[k] for k in ingredients), "bowl")
+            self.items = (*(INGREDIENTS[k] for k in ingredients), self.surface)
         self.ingredients = tuple(ingredients) if ingredients else None
         self.item, self.landmark = TARGETS.get(task, (ITEM, None))
         self.skill = (
@@ -142,17 +176,20 @@ class Station:
         self.model = self.arm.physics
         rng = np.random.default_rng(seed)
         if self.ingredients:
-            # Replace the coffee service on the worktop. Move the existing island
-            # bowl here and give it a hollow collision model and its own free body.
+            # Bring the existing island bowl or cutting board to the pickup area.
+            # The board needs more room for the open fingers on each side.
             del layout[ITEM]
+            limits = (0.218, 0.232) if self.board_moves else (0.17, 0.215)
             for i, name in enumerate(self.items):
                 x = (
                     0
-                    if name == "bowl"
-                    else (1 if (i + seed) % 2 else -1) * rng.uniform(0.17, 0.215)
+                    if name == self.surface
+                    else (1 if (i + seed) % 2 else -1) * rng.uniform(*limits)
                 )
                 point = mug.center + base.root[:3, 0] * (x + 0.16)
-                layout[name] = ra.Place(name, ra.load(name, fidelity="L1"), point, mug.yaw)
+                layout[name] = ra.Place(
+                    name, ra.load(name, fidelity="L0" if name == BOARD else "L1"), point, mug.yaw
+                )
             mug = layout[self.item]
         elif self.paired:
             # Geometry and body ordering never depend on the requested object.
@@ -191,7 +228,11 @@ class Station:
                 raise ValueError("Finger sites do not match the placed object")
         # The front strip is clear between the two pickup positions.
         destination = support.root @ [-0.16, -0.205, 0.90, 1.0]
-        if self.landmark == "bowl":
+        if self.board_moves:
+            destination = (
+                layout[BOARD].root[:, 3] + BOARD_X[self.board_moves[0][1]] * base.root[:, 0]
+            )
+        elif self.landmark == "bowl":
             destination = layout["bowl"].root[:, 3]
             release, above = self._poses(mug, 0.0)
             release["torso"] += 0.048
@@ -222,22 +263,48 @@ class Station:
                 target[self.jaws] = 0
             self.moves.append((target, n, closed))
 
-        if self.paired:
-            move(raised, 175, False)
-        move(pose, 200, False)
-        move(pose, 75, True)
-        move(raised, 200, True)
-        move(raised, 50, True)
-        if self.skill == "place":
-            move("carry", 175, True)
-            move(above if self.paired else "lower", 175, True)
-            move(release if self.paired else "serve", 200, True)
-            move(release if self.paired else "serve", 75, False)
-            move(above if self.paired else "lower", 200, False)
-            move(above if self.paired else "lower", 50, False)
-        elif self.paired and self.skill == "lift":
-            move(raised, 875, True)
+        if self.board_moves:
+            self._board_trajectory(layout, move)
+        else:
+            if self.paired:
+                move(raised, 175, False)
+            move(pose, 200, False)
+            move(pose, 75, True)
+            move(raised, 200, True)
+            move(raised, 50, True)
+            if self.skill == "place":
+                move("carry", 175, True)
+                move(above if self.paired else "lower", 175, True)
+                move(release if self.paired else "serve", 200, True)
+                move(release if self.paired else "serve", 75, False)
+                move(above if self.paired else "lower", 200, False)
+                move(above if self.paired else "lower", 50, False)
+            elif self.paired and self.skill == "lift":
+                move(raised, 875, True)
         self.steps = sum(n for _, n, _ in self.moves)
+
+    def _board_trajectory(self, layout, move):
+        base = self.arm.base.root
+        top = layout[BOARD].bounds[1, 2] - layout[self.support].bounds[1, 2]
+        for i, (name, side) in enumerate(self.board_moves):
+            obj = layout[name]
+            x = (obj.root[:3, 3] - base[:3, 3]) @ base[:3, 0]
+            grasp, raised = self._poses(obj, x)
+            release, above = self._poses(obj, BOARD_X[side])
+            release["torso"] += top + 0.004
+            if i:
+                move("carry", 150, False)
+            move(raised, 175, False)
+            move(grasp, 200, False)
+            move(grasp, 75, True)
+            move(raised, 200, True)
+            move(raised, 50, True)
+            move("carry", 175, True)
+            move(above, 175, True)
+            move(release, 200, True)
+            move(release, 75, False)
+            move(above, 200, False)
+            move(above, 50, False)
 
     def _poses(self, item, x):
         """Fit catalog wrist templates to the selected object's opposing sites."""

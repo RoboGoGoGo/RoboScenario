@@ -85,6 +85,7 @@ const names = {
 };
 const pretty = (key) => names[key] || key.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const taskName = (t) =>
+  t.moves ? pretty(t.id.replace("_board_", " → ")) :
   t.kind === "kitchen"
     ? t.ingredients
       ? t.instruction.replace(" and keep it raised.", "").replace(/\.$/, "")
@@ -228,23 +229,30 @@ function counter(row, data) {
   if (!enabled) return;
   const [first = "", second = ""] = data.ingredients || [];
   const one = $("item-one"), two = $("item-two");
-  one.replaceChildren(new Option("Coffee cups", ""));
-  two.replaceChildren(new Option("+ Add item", ""));
+  const surface = $("surface");
+  surface.value = data.board ? "board" : first ? "bowl" : "coffee";
+  $("foods").hidden = !first;
+  surface.onchange = () => {
+    const foods = surface.value === "coffee" ? [] : data.ingredients || row.food_sets[0];
+    openScene(row.id, null, null, foods, $("seed").valueAsNumber, surface.value === "board");
+  };
+  one.replaceChildren();
+  two.replaceChildren(new Option("No second item", ""));
   for (const key of Object.keys(row.ingredients)) {
     one.add(new Option(pretty(key), key));
     if (key !== first) two.add(new Option(pretty(key), key));
   }
   one.value = first;
   two.value = second;
-  two.hidden = $("vessel").hidden = !first;
   one.onchange = two.onchange = () => {
     const items = one.value ? [one.value] : [];
     if (items.length && two.value && two.value !== one.value) items.push(two.value);
-    const keep = items.some(k => row.ingredients[k] === task?.target);
-    openScene(row.id, keep ? task.id : null, null, items, $("seed").valueAsNumber);
+    const targets = task?.moves?.map(([name]) => name) || [task?.target];
+    const keep = targets.every(name => items.some(k => row.ingredients[k] === name));
+    openScene(row.id, keep ? task.id : null, null, items, $("seed").valueAsNumber, data.board);
   };
 }
-async function openScene(id, taskId = null, saved = null, items = null, seed = null) {
+async function openScene(id, taskId = null, saved = null, items = null, seed = null, board = false) {
   if (busy) return;
   const rid = ++requestId;
   const requested = new URLSearchParams(location.search).get("mode");
@@ -258,12 +266,14 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
       row?.kind === "kitchen" && ["lift", "place"].includes(taskId) && !row.goals.includes(taskId);
     const diagnostics =
       !row || (taskId && !single && !row.goals.includes(taskId)) || saved?.control === "weak";
-    const ingredients = saved?.ingredients ?? items ?? row?.food_sets?.find(
+    const boardItems = row?.board_goals?.[taskId];
+    board = board || !!boardItems;
+    const ingredients = saved?.ingredients ?? items ?? boardItems ?? row?.food_sets?.find(
       pair => pair.some(k => taskId === "lift_" + k || taskId === k + "_bowl"),
     );
     const path =
       (diagnostics ? "/api/diagnostics/" : "/api/scenes/") +
-      encodeURIComponent(id) +
+      encodeURIComponent(id) + (board ? "/board" : "") +
       (single ? "/single" : ingredients?.length ? "/items/" + ingredients.map(encodeURIComponent).join(",") : "");
     const startSeed = saved?.seed ?? seed;
     const data = await api(path + (Number.isInteger(startSeed) ? "/start/" + startSeed : ""));
@@ -288,7 +298,7 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     }
     if (rid !== requestId) return;
     const refocus = scene?.id === id && stage.mode === "focus" && !stage.isolated;
-    const changed = scene?.id !== id || String(scene?.ingredients || "") !== String(data.ingredients || "");
+    const changed = scene?.id !== id || scene?.board !== data.board || String(scene?.ingredients || "") !== String(data.ingredients || "");
     if (scene && changed) history.replaceState(null, "", location.search);
     scene = data;
     counter(row, data);
@@ -362,7 +372,11 @@ function taskDetails(t) {
     $("method").textContent = "Contact";
     const paired = !["lift", "place"].includes(t.id);
     const lift = t.id.startsWith("lift");
-    $("criteria").textContent = t.ingredients
+    $("criteria").textContent = t.moves
+      ? t.instruction + " Use the robot’s left and right. Lift at least 80 mm and release within 20 mm of each target." +
+        (t.moves.length === 2 ? " Let the first item settle before grasping the second." :
+          t.ingredients.length === 2 ? " Leave the other ingredient in place." : "")
+      : t.ingredients
       ? (lift ? t.instruction + " Raise it at least 80 mm with both fingers." :
         t.instruction + " Lift it at least 80 mm, release it and let it settle inside the bowl.") +
         (t.ingredients.length === 2 ? " Leave the other ingredient in place." : "")
@@ -1187,7 +1201,7 @@ function collectionProgress(summary, recording, poster) {
   $("recording-preview").hidden = !recording;
   if (!recording) return;
   if (wasHidden && jump.classList.contains("up")) scrollToCameras();
-  $("preview-title").textContent = "Batch recording · " + pretty(recording.task);
+  $("preview-title").textContent = "Batch recording · " + pretty(recording.task.replace("_board_", " → "));
   $("preview-info").textContent =
     pretty(recording.robot) +
     " · Seed " +
@@ -1243,6 +1257,7 @@ async function attachCollection() {
       task?.id,
       $("seed").valueAsNumber,
       scene.ingredients,
+      scene.board,
     );
   } catch {
     if (!signal.aborted) monitor.textContent = "Camera recordings unavailable. Reload to retry.";

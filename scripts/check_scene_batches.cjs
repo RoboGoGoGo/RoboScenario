@@ -64,7 +64,21 @@ async function main() {
     assert.match(await page.innerText("#criteria"), /coffee grinder/);
     assert.equal(await panel.locator("#pairs").innerText(), "0");
     assert.equal(await panel.locator(".row").count(), 1);
-    await page.selectOption("#item-one", "tomato");
+    await page.selectOption("#surface", "board");
+    await page.click('[data-task="egg_then_tomato"]');
+    assert.equal(await page.locator("#tasks button").count(), 6);
+    assert.match(await page.innerText("#criteria"), /egg on the right, then the tomato on the left/);
+    await page.reload();
+    await page.waitForSelector('[data-task="egg_then_tomato"][aria-pressed="true"]');
+    assert.equal(await page.inputValue("#surface"), "board");
+    await page.click("#focus");
+    assert.deepEqual(await page.locator("#markers span").allTextContents(), [
+      "1. Egg → right", "2. Tomato → left",
+    ]);
+    await page.selectOption("#item-two", "");
+    await page.waitForSelector('[data-task="egg_then_tomato"]', {state:"detached"});
+    assert.equal(await page.locator("#tasks button").count(), 2);
+    await page.selectOption("#surface", "bowl");
     await page.waitForSelector('[data-task="lift_tomato"]');
     assert.equal(await page.locator("#tasks button").count(), 2);
     await page.selectOption("#item-two", "egg");

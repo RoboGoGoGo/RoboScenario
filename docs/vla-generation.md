@@ -16,10 +16,11 @@ commands. The launcher prepares the required dependencies on first use.
 ./roboscenario tasks --json > tasks.json
 ```
 
-The workspace offers 21 scene and goal combinations. In Home kitchen
-[choose one or two ingredients](kitchen.md#change-counter-items) to
-record pickups and placements into the bowl. There are eight ingredient
-commands and five two-cup commands. Galley and Corner each support lifting
+The workspace offers 41 scene and goal combinations. In Home kitchen
+[choose one or two ingredients](kitchen.md#change-counter-items).
+Its 33 commands include eight pickups and bowl transfers, five two-cup
+commands and [20 cutting board commands](kitchen.md#cutting-board).
+Galley and Corner each support lifting
 the cortado mug and placing it by the grinder. The SCARA bench supports moving either relay to either
 target. Count repeated layouts and object choices separately from skills.
 The two robot families have different joints and camera channels.

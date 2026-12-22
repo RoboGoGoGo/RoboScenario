@@ -54,6 +54,8 @@ class Workspace:
                 "Missing passing manipulation recording with demo. Run with --populate."
             )
         options = {"seed": task["seed"]} if task["kind"] == "kitchen" else {"room": True}
+        if task.get("ingredients"):
+            options["ingredients"] = task["ingredients"]
         spec = dict(scene=scene, task=task["id"], control=control, record=dict(options, demo=True))
         result = self.request("trials", spec)
         return self.request("trials/" + result["id"])
@@ -161,6 +163,9 @@ def main():
         tasks = client.request("scenes/" + name)["tasks"]
         for foods in scene.get("food_sets", []):
             tasks.extend(client.request("scenes/" + name + "/items/" + ",".join(foods))["tasks"])
+        for foods in scene.get("board_sets", []):
+            board = client.request("scenes/" + name + "/board/items/" + ",".join(foods))
+            tasks.extend(t for t in board["tasks"] if scene["board_goals"][t["id"]] == foods)
         if len(tasks) != scene["tasks"] or not tasks:
             raise ValueError(f"Task count mismatch for {name}")
         for task in tasks:

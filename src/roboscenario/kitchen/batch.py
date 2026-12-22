@@ -12,7 +12,7 @@ from .station import CHOICES, ITEM, ROOMS, SINGLE_TASKS, TARGETS, food_goals
 from .trials import collect, replay
 
 
-def plan(first_seed, train, validation, test, *, paired=False, ingredients=None):
+def plan(first_seed, train, validation, test, *, paired=False, ingredients=None, board=False):
     counts = (train, validation, test)
     if (
         any(type(x) is not int or x < 0 for x in counts)
@@ -23,10 +23,12 @@ def plan(first_seed, train, validation, test, *, paired=False, ingredients=None)
         raise ValueError("Choose nonnegative layout counts, at least one start and uint32 seeds")
     rows = []
     seed = first_seed
+    if type(board) is not bool or (board and not ingredients):
+        raise ValueError("Board requires ingredients")
     if ingredients is not None:
         if paired or validation or test:
             raise ValueError("Ingredients require a Home-only batch without --paired")
-        controls = [(task, "teacher") for task in food_goals(ingredients)]
+        controls = [(task, "teacher") for task in food_goals(ingredients, board=board)]
         ingredients = list(ingredients)
     elif paired:
         controls = [(task, "teacher") for task in CHOICES] + [
@@ -54,6 +56,7 @@ def plan(first_seed, train, validation, test, *, paired=False, ingredients=None)
     return dict(
         format="roboscenario.kitchen-plan/2",
         **({"paired": True} if paired else {}),
+        **({"board": True} if board else {}),
         **(dict(ingredients=ingredients) if ingredients else {}),
         first_seed=first_seed,
         train=train,
@@ -76,6 +79,7 @@ def validate_plan(spec):
         != plan(
             **{k: spec[k] for k in keys},
             paired=spec.get("paired", False),
+            board=spec.get("board", False),
             ingredients=spec.get("ingredients"),
         )
     ):

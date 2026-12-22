@@ -7,8 +7,9 @@ arguments. All relative batch and export paths start inside RoboScenario.
 ## Change counter items
 
 Open [Home kitchen](http://localhost:8766/?scene=home_kitchen&task=egg_bowl&items=tomato,egg).
-In **Counter items**, select a food, then **+ Add item** to add a different one.
-Choose the empty option again to remove the second item. The robot can
+Under **Counter setup**, choose **Bowl**. Select a food and use the
+second selector to change or remove the other ingredient.
+Choose **No second item** for a single ingredient. The robot can
 lift any selected item or put it in the bowl. Use **Focus** to inspect
 the counter. **Start seed** changes the positions, and successive seeds
 swap the two sides. **Run trial & record** saves the selected setup.
@@ -73,6 +74,57 @@ The collection server stores a combined NumPy export under
 identifies its source batch and seed. The eight demonstrations in
 `home-tomato-egg-01` also have synchronized 1080p review views.
 The data stays local to the server.
+
+## Cutting board
+
+Switch **Counter setup** to **Cutting board**. Use **Focus** to see
+the placement order and sides. Left and right are relative to the robot.
+For example, compare [tomato then egg](http://localhost:8766/?scene=home_kitchen&task=tomato_then_egg#monitor)
+with [egg then tomato](http://localhost:8766/?scene=home_kitchen&task=egg_then_tomato#monitor).
+Both finish with the tomato on the left and the egg on the right. Select
+the same start seed to check that the first grasp changes with the instruction.
+
+Each ingredient has a left and right placement. Each of the six pairs
+adds two ordered tasks. This gives eight single placements and twelve
+sequences. With two ingredients selected, the task list shows the six
+compatible commands. One placement lasts 6.3 s (63 action chunks).
+A sequence takes 13.2 s (132 chunks) with no reset between grasps.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/home-board-tomato-egg \
+  ARGS="--ingredients tomato egg --board --first-seed 100 --train 2 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-board-tomato-egg
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-board-tomato-egg
+```
+
+The station brings the kitchen's RoboAssets cutting board to the cabinet.
+The flat L0 collision envelope avoids contacts with decorative inlays.
+The board and food move under simulated contact. Each transfer needs a
+bilateral grasp, at least 80 mm of lift, a held arrival over the requested
+side and an upright release on the board within 20 mm of the target.
+The scorer checks upward support and at most 1 mm of motion per axis over
+the final 100 ms. It rejects early contact with the second ingredient
+and motion over 5 mm by the board, an untouched ingredient or an item
+already placed. Both targets in a sequence must remain visible in at
+least one policy view at each sampled frame. This is a placement task.
+The simulator does not model food preparation or cutting.
+
+### Cutting board collection
+
+The six ingredient pairs each ran at seeds 100 and 101. All six commands
+per setup started from identical physical states and initial camera
+observations. All 72 episodes passed replay and visibility checks, yielding
+6,192 observation–action pairs. Rescoring each episode against the other
+five instructions at its start produced zero passes in 360 checks.
+This measures how the scorer distinguishes instructions on these traces.
+It does not measure policy generalization.
+
+The collection server keeps the combined export in
+`runs/home-board-01-pairs/`. Each row in `manifest.json` lists the
+source batch and ordered placements. For the HD grid, use seed 100
+and select a pair in the order tomato, egg, lime, plum. For single
+placements, use tomato with egg or lime with plum. All 20 commands
+have one four-camera 1080p recording in their default setup.
 
 ## Compare two cups
 

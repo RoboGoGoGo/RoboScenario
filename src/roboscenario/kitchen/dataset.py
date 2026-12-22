@@ -143,6 +143,11 @@ def export(root, output, *, include_holds=False):
                     task=row["task"],
                     item=row["item"],
                     landmark=info.get("landmark"),
+                    **(
+                        dict(placements=info["outcome"]["placements"])
+                        if "placements" in info["outcome"]
+                        else {}
+                    ),
                     **(dict(ingredients=row["ingredients"]) if "ingredients" in row else {}),
                     seed=row["seed"],
                     split=row["split"],

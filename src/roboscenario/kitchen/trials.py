@@ -37,8 +37,8 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
     support = np.zeros((steps + 1, len(station.items)))
     contact = np.zeros(steps + 1)
     if station.ingredients:
-        bowl = station.items.index("bowl")
-        bowl_support = np.zeros_like(support)
+        surface = station.items.index(station.surface)
+        surface_support = np.zeros_like(support)
     for tick, effort in enumerate(controls, 1):
         if check_teacher and not np.array_equal(effort, next(expected)):
             raise ValueError("Recorded effort differs from the declared teacher")
@@ -50,11 +50,11 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
                     contact[tick] += force
                 if hit.body is not None:
                     jaw[tick, hit.body, hit.sphere // 4] += force
-            elif station.ingredients and hit.other is not None and bowl in (hit.body, hit.other):
-                if hit.other == bowl:
-                    bowl_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+            elif station.ingredients and hit.other is not None and surface in (hit.body, hit.other):
+                if hit.other == surface:
+                    surface_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
                 else:
-                    bowl_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
+                    surface_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
             elif hit.body is not None and (hit.fixed is not None or hit.fixture is not None):
                 support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
     data = dict(
@@ -67,7 +67,7 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         support_n=support,
     )
     if station.ingredients:
-        data["bowl_support_n"] = bowl_support
+        data["board_support_n" if station.board_moves else "bowl_support_n"] = surface_support
     for field in ("position", "rotation", "velocity", "angular_momentum"):
         keys = [world.key(name + ".body", field) for name in station.items]
         data[field] = np.array([[s[k] for k in keys] for s in states])

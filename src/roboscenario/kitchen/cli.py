@@ -35,12 +35,15 @@ def main(argv=None):
     batch.add_argument(
         "--paired", action="store_true", help="Collect matched two-cup tasks and controls"
     )
+    batch.add_argument(
+        "--board", action="store_true", help="Collect cutting board placements and sequences"
+    )
     for command in (run, batch):
         command.add_argument(
             "--ingredients",
             nargs="+",
             choices=INGREDIENTS,
-            help="One or two ingredients for the Home kitchen bowl",
+            help="One or two ingredients for the Home kitchen",
         )
     batch.add_argument("--first-seed", type=int, required=True)
     for flag in ("train", "workers"):
@@ -90,6 +93,7 @@ def main(argv=None):
                     extra_starts if args.validation is None else args.validation,
                     extra_starts if args.test is None else args.test,
                     paired=args.paired,
+                    board=args.board,
                     ingredients=args.ingredients,
                 ),
                 args.workers,

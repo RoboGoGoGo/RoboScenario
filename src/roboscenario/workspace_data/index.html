@@ -118,12 +118,18 @@
             <select id="subject"></select><span data-icon="chevron"></span>
           </div>
           <div id="worktop" hidden>
-            <h3>Counter items</h3>
+            <h3>Counter setup</h3>
             <div class="item-fields">
-              <select id="item-one" aria-label="Counter item or coffee set"></select>
+              <select id="surface" aria-label="Counter setup">
+                <option value="coffee">Coffee cups</option>
+                <option value="bowl">Bowl</option>
+                <option value="board">Cutting board</option>
+              </select>
+            </div>
+            <div id="foods" class="item-fields">
+              <select id="item-one" aria-label="First ingredient"></select>
               <select id="item-two" aria-label="Second ingredient"></select>
             </div>
-            <p id="vessel">Includes the kitchen bowl</p>
           </div>
           <h3>Task</h3>
           <div id="tasks" role="group" aria-label="Task"></div>
