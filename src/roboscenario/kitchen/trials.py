@@ -38,7 +38,7 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
     contact = np.zeros(steps + 1)
     if station.fridge:
         handle = np.zeros((steps + 1, 2))
-        door_key = world.key("refrigerator.door", "q")
+        door_key = world.key("refrigerator." + station.door.name, "q")
     if station.mobile:
         destination_support = np.zeros_like(support)
     if station.bare or station.mobile:
@@ -55,10 +55,8 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         for hit in world.contacts:
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
-                if station.fridge and hit.fixture == 0:
-                    leaf = station.cold.root @ station.cold.asset.joints[0].transform(
-                        states[-2][door_key]
-                    )
+                if station.fridge and hit.fixture == station.leaf:
+                    leaf = station.cold.root @ station.door.transform(states[-2][door_key])
                     local = leaf[:3, :3].T @ (hit.point - leaf[:3, 3])
                     if np.all(abs(local - station.pull.center) <= station.pull.half + 0.004):
                         handle[tick, hit.sphere // 4] += force
@@ -128,7 +126,7 @@ def _manifest(station, controller, data, digest):
         **(dict(ingredients=list(station.ingredients)) if station.ingredients else {}),
         **(
             dict(refrigerator=station.cold.asset.name)
-            if station.fridge and station.cold.asset.name == "refrigerator_column"
+            if station.fridge and station.cold.asset.name != "refrigerator"
             else {}
         ),
         layout_sha256=station.layout_hash,
@@ -240,6 +238,7 @@ def replay(path):
         saved["room"],
         ingredients=saved.get("ingredients"),
         legacy_fridge="refrigerator" not in saved,
+        refrigerator=saved.get("refrigerator"),
     )
     if saved["initial"] != station.initial:
         raise ValueError("Kitchen model or initial state changed")

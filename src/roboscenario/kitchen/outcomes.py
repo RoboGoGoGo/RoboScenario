@@ -147,7 +147,7 @@ def _clear(station, data, item=None):
         R = p.root[:3, :3]
         for b in p.asset.parts:
             if b.visible or (b.collision and not p.asset.movable):
-                if station.fridge and p.name == station.support and b.link == "door":
+                if station.fridge and p.name == station.support and b.link == station.door.name:
                     door[len(names)] = b
                     fridge = p
                 centers.append(R @ b.center + p.root[:3, 3])
@@ -165,7 +165,7 @@ def _clear(station, data, item=None):
         inverse_bowl = np.linalg.inv(body_frame(bowl.asset)[0])
     for i in range(0, len(data["q"]), 10):
         if door:
-            leaf = fridge.root @ fridge.asset.joints[0].transform(data["door_q"][i])
+            leaf = fridge.root @ station.door.transform(data["door_q"][i])
             for j, b in door.items():
                 c[j] = leaf[:3, :3] @ b.center + leaf[:3, 3]
                 h[j] = abs(leaf[:3, :3]) @ b.half
@@ -194,7 +194,10 @@ def _clear(station, data, item=None):
                 for j in near:
                     if j in door:
                         # The solver handles finger contact with the pull bar.
-                        if door[j].name == "door_pull" and part.name in ("left_pad", "right_pad"):
+                        if door[j].name == station.pull.name and part.name in (
+                            "left_pad",
+                            "right_pad",
+                        ):
                             continue
                         local = leaf[:3, :3].T
                         # Project both oriented boxes onto face normals and all edge cross products.

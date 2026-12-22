@@ -24,6 +24,7 @@ def capture(source, output, *, episode=None):
             base,
             info.get("parked_center_m"),
             refrigerated="door_deg" in info["outcome"],
+            refrigerator=info.get("refrigerator"),
             mobile=info["physics"]["base"] == "differential_drive",
         ),
         policy_size=[224, 160],
@@ -31,7 +32,18 @@ def capture(source, output, *, episode=None):
     )
 
 
-def mounts(base, center, *, mobile=False, refrigerated=False):
+def mounts(base, center, *, mobile=False, refrigerated=False, refrigerator=None):
+    # Put the front camera across the aisle from the swinging door so
+    # the gripper and carton remain visible during the extraction.
+    eye_x = -0.55
+    if refrigerated and refrigerator:
+        import roboassets as ra
+
+        from .fridge import opening
+
+        model = ra.load(refrigerator)
+        eye_x = 0.55 * model.joints[opening(refrigerator)].axis[2]
+
     def point(x, y, z):
         return (np.asarray(center) + base.root[:3, :3] @ [x, y, z]).tolist()
 
@@ -41,7 +53,7 @@ def mounts(base, center, *, mobile=False, refrigerated=False):
             name="front",
             site="base",
             on_link=True,
-            eye_m=[-0.55, -0.075, 1.47] if refrigerated else [-0.44, -0.075, 1.52],
+            eye_m=[eye_x, -0.075, 1.47] if refrigerated else [-0.44, -0.075, 1.52],
             target_m=[0, -0.52, 1.02],
             up=[0, 0, 1],
             fovy_deg=56,

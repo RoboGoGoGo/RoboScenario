@@ -116,7 +116,9 @@ class Relay:
             for channel in ("position", "rotation"):
                 state[self.world.key(name + ".body", channel)] = a[channel][tick, i]
         if "door_q" in a:
-            state[self.world.key(self.bench.support + ".door", "q")] = a["door_q"][tick]
+            state[self.world.key(self.bench.support + "." + self.bench.door.name, "q")] = a[
+                "door_q"
+            ][tick]
         if "fixture" in a:
             state[self.bench.joint_key] = a["fixture"][tick]
         self.state = state

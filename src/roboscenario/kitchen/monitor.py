@@ -60,6 +60,7 @@ class Monitor:
             i=i,
             text=row["instruction"],
             robot=row["robot"],
+            **({"refrigerator": row["refrigerator"]} if row.get("refrigerator") else {}),
             passed=passed,
             reason=outcome["failure"],
             events=outcome["events"],

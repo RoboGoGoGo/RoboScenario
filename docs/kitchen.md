@@ -15,30 +15,49 @@ given seed. Use the event buttons under **Batch cameras** to jump to the
 handle grasp, opening, lift, extraction, turn, arrival or settled carton.
 
 ```sh
-make vla VLA_TASK=kitchen BATCH=runs/home-fridge-05 \
-  ARGS="--fridge --first-seed 100 --train 2 --workers 4"
-make vla VLA_TASK=kitchen-export BATCH=runs/home-fridge-05
-make vla VLA_TASK=kitchen-hd BATCH=runs/home-fridge-05
+make vla VLA_TASK=kitchen BATCH=runs/home-fridge-10 \
+  ARGS="--fridge --first-seed 100 --train 10 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-fridge-10
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-fridge-10
 ```
 
-New recordings use the RoboAssets [column refrigerator](http://127.0.0.1:3019/?category=kitchen&family=refrigerators)
-with a brushed steel door, shelf trim and lower produce bins. The source
-manifest records `refrigerator_column`. Replaying older recordings without
-that field selects the original fixture.
+Choose a [RoboAssets refrigerator](http://localhost:3019/?category=kitchen&family=refrigerators)
+in **Counter setup**. The last digit of the seed selects the model.
+Changing the model keeps the other digits and updates the room and the
+matching recording. The handle side is independent of the destination.
 
-The Mobile Panda begins within reach of the refrigerator handle. The
-teacher solves arm poses along the handle arc while backing up. The
-door moves under finger contact, hinge friction and the return spring.
-The robot releases the handle, changes grip, drives up to the shelf and
-lifts the RoboAssets one-liter milk carton. It backs out, turns 180° and
-places the carton upright on the table. The door remains open.
+| Seed | Model | Handle pulled when facing the appliance |
+| --- | --- | --- |
+| 100 | Column | Right |
+| 101 | Top freezer | Left |
+| 102 | Bottom freezer | Left |
+| 103 | French door | Right edge of left door |
+| 104 | Four door | Right edge of upper left door |
+| 105 | Side by side | Left edge of right door |
+| 106 | Retro | Left |
+| 107 | Panel ready | Right |
+| 108 | Undercounter | Left |
+| 109 | Multi zone | Right edge of left door |
 
-The setup uses the Home kitchen assets with three changes for clearance
-and single-arm operation. The pantry drawers move 42 cm along the wall,
-the shelf above the milk is removed, and hinge resistance increases to
-0.92 N·m so the door can stay open after release. The carton is a rigid
-1.06 kg object. The simulation uses ideal wheel rolling and checks
-surrounding geometry at 25 Hz. It does not simulate liquid sloshing.
+The Mobile Panda starts within reach of the closed door. The teacher
+solves arm poses along the handle arc while backing up. The door moves
+under finger contact, hinge friction and the return spring. The robot
+releases the handle, changes grip, approaches the shelf and lifts the
+one-liter carton. It backs out, turns 180° away from the open door and
+places the milk upright on the table. The door remains open. The front
+camera mount changes sides with the hinge to keep the carton in view.
+
+The layout adapts neighboring cabinets and pantry drawers to leave room
+for the arm. The carton rests on a repositioned shelf or freezer divider
+with overhead shelves removed for wrist clearance. The compact model
+sits on a RoboAssets end table to raise its shelf into reach. The active
+hinge uses 0.92 N·m resistance to stay open after release. The carton is
+a rigid 1.06 kg object. The simulation assumes ideal wheel rolling and
+checks surrounding geometry at 25 Hz. It does not simulate liquid sloshing.
+
+Source and export manifests identify the appliance. Replays honor the
+recorded model even when the seed would select a different one. Older
+traces with no appliance field use the original fixture.
 
 The scorer requires two-finger handle contact, at least 0.9 radians of
 door opening, a held lift over 55 mm, clearance of the refrigerator,
@@ -47,9 +66,10 @@ carton must settle on the table for the last 100 ms. Before opening, at
 least one policy view must see the refrigerator. After opening, at least
 one must see the milk in every sample. The threshold is eight pixels.
 
-Each 35.6-second episode contains 8,900 effort commands and 357 paired
-front and wrist observations at 10 Hz. The two seeds and two destinations
-give four demonstrations and 1,424 action chunks for the train split.
+The 20 training demonstrations for seeds 100–109 contain 7,680 action
+chunks. Each episode lasts 35.6–40.1 seconds, with 250 Hz control and
+10 Hz paired front and wrist observations. This covers one matched
+starting position per model and both destinations.
 The source traces include the door angle, finger forces on the handle,
 base pose and table support forces. The policy observations exclude
 these scoring signals.

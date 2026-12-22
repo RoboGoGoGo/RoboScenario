@@ -246,6 +246,20 @@ function counter(row, data) {
   const available = data.bare ? row.counter_items : row.ingredients;
   surface.value = data.refrigerated ? "fridge" : data.delivery ? "island" : data.bare ? "counter" : data.board ? "board" : first ? "bowl" : "coffee";
   $("foods").hidden = !first;
+  $("fridge-options").hidden = !data.refrigerated;
+  if (data.refrigerated) {
+    const fridge = $("refrigerator");
+    const models = row.refrigerators;
+    fridge.replaceChildren(...models.map((name, i) => new Option(pretty(name), i)));
+    fridge.selectedIndex = data.tasks[0].seed % models.length;
+    fridge.onchange = () => {
+      const seed = $("seed");
+      const start = seed.valueAsNumber - seed.valueAsNumber % models.length;
+      const next = start + fridge.selectedIndex;
+      seed.value = next > 4294967295 ? next - models.length : next;
+      seed.dispatchEvent(new Event("change"));
+    };
+  }
   surface.onchange = () => {
     const valid = surface.value === "counter" ? row.counter_items : row.ingredients;
     const keep = data.ingredients?.filter(key => valid[key]);
@@ -709,6 +723,10 @@ $("seed").onchange = async () => {
   try {
     const start = await api(selected.path + "/start/" + seed);
     if (scene !== selected || token !== requestId) return;
+    if (selected.refrigerated) {
+      const fridge = $("refrigerator");
+      fridge.selectedIndex = seed % fridge.options.length;
+    }
     scene.instances = start.instances;
     scene.start_motion = start.start_motion;
     inspectObjects();

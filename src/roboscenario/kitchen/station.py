@@ -145,7 +145,16 @@ def _adjust(rig, pose, offset):
 class Station:
     """Couple the robot, work surfaces and selected objects in the contact solver."""
 
-    def __init__(self, seed, task, room="home_kitchen", *, ingredients=None, legacy_fridge=False):
+    def __init__(
+        self,
+        seed,
+        task,
+        room="home_kitchen",
+        *,
+        ingredients=None,
+        legacy_fridge=False,
+        refrigerator=None,
+    ):
         if type(seed) is not int or not 0 <= seed < 2**32 or room not in ROOMS or task not in TASKS:
             raise ValueError("Expected a uint32 seed, catalog kitchen and supported task")
         self.seed, self.task, self.room = seed, task, room
@@ -187,7 +196,9 @@ class Station:
         if self.fridge:
             if room != "home_kitchen":
                 raise ValueError("Milk retrieval requires Home kitchen")
-            fridge.setup(self, layout, park, rig, DT, legacy_fridge)
+            fridge.setup(
+                self, layout, park, rig, DT, fridge.COLD if legacy_fridge else refrigerator
+            )
             return
         # Align the initial axle to the authored pick sites before recording.
         mug = layout[ITEM]

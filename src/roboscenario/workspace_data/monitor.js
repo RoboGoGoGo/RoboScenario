@@ -285,6 +285,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     $("instruction").textContent = r.text;
     $("details").textContent =
       label(r.task) +
+      (r.refrigerator ? "  ·  " + label(r.refrigerator.replace(/^refrigerator_/, "")) : "") +
       "  ·  " +
       r.room +
       "  ·  " +
@@ -551,6 +552,14 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       if (signal.aborted) return;
       $("report").hidden = false;
       // Job numbers refer to the whole plan, including the other rooms.
+      if (refrigerated) {
+        for (const r of data.rows) {
+          const seed = jobs[r.i].seed;
+          const option = Array.from($("start-seed").options).find(o => o.value === String(seed));
+          if (option && r.refrigerator)
+            option.textContent = label(r.refrigerator.replace(/^refrigerator_/, "")) + " · " + seed;
+        }
+      }
       render({
         ...data,
         lastUpdate: data.rows[0]?.when,

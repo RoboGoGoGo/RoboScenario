@@ -59,6 +59,7 @@ def manipulation_catalog():
                         ingredients=INGREDIENTS,
                         food_sets=FOOD_SETS,
                         fridge_goals=tuple(fridge.GOALS),
+                        refrigerators=fridge.MODELS,
                         island_goals={key: default_ingredients(key) for key in drive.GOALS},
                         counter_items=counter.OBJECTS,
                         counter_sets=counter.SETS,
@@ -586,8 +587,8 @@ def replay_motion(s, steps):
             motion[name + ".body"].append(workspace._matrix(t))
         if isinstance(s, KitchenArm) and s.bench.fridge:
             p = s.bench.cold
-            motion[p.name + ".door"].append(
-                workspace._matrix(p.root @ p.asset.joints[0].transform(s.arrays["door_q"][tick]))
+            motion[p.name + "." + s.bench.door.name].append(
+                workspace._matrix(p.root @ s.bench.door.transform(s.arrays["door_q"][tick]))
             )
         if getattr(s, "component", None):
             p, j = s.component

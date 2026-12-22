@@ -67,34 +67,155 @@ def solve(s, t, q):
     raise ValueError(("Unreachable refrigerator waypoint", q.round(3), t))
 
 
-def setup(s, layout, park, rig, dt, legacy_fridge):
+# A ten-seed cycle covers both swing directions and every cabinet format.
+MODELS = (
+    "column",
+    "top_freezer",
+    "bottom_freezer",
+    "french_door",
+    "four_door",
+    "side_by_side",
+    "retro",
+    "panel_ready",
+    "undercounter",
+    "multi_zone",
+)
+
+
+def opening(name):
+    """The fresh-food compartment is on the right in a side-by-side."""
+    return int(name == "refrigerator_side_by_side")
+
+
+def arrange(layout, name):
+    """Fit the appliance in the back run and return shelf height and approach distances."""
+    if name != COLD and name not in {"refrigerator_" + key for key in MODELS}:
+        raise ValueError("Unknown Home kitchen refrigerator")
+    cold = layout[COLD]
+    if name == COLD:
+        return cold, 0.837, 0.195, 0.204
+    asset = ra.simulation_asset(name)
+    cold = replace(cold, asset=asset)
+    if name == "refrigerator_column":
+        return cold, 0.837, 0.195, 0.204
+    variant = name.removeprefix("refrigerator_")
+    right = opening(name)
+    j = asset.joints[right]
+    sign = -j.axis[2]
+    radius = abs(j.handle[0] - j.pivot[0])
+    split = any(k.name == "door_right" for k in asset.joints)
+    # Fix the front plane so a wider cabinet grows toward the back wall.
+    # Split leaves need a closer base alignment and a wider opening angle.
+    offset = 0.176 if split else 0.204
+    retreat = 0.27 if radius > 0.55 else 0.195
+    x = X - sign * offset - j.handle[0]
+    y = 1.546 + next(p for p in asset.parts if p.name == "cap").size[1] / 2
+    z = 0.0
+    if variant == "undercounter":
+        stand = layout["fridge_stand"] = ra.Place("fridge_stand", ra.load("end_table"), (x, y, 0.0))
+        z = stand.bounds[1, 2]
+
+    # Keep countertop objects on the same modules when rearranging the run.
+    def shift(keys, dx):
+        for k in keys:
+            p = layout[k]
+            layout[k] = replace(p, center=tuple(np.array(p.center) + [dx, 0, 0]))
+
+    if split:
+        shift(["cabinet", "microwave"], -2.535 - layout["cabinet"].center[0])
+        shift(
+            ["worktop_spacer_70mm"],
+            (-2.18 if right else -1.18) - layout["worktop_spacer_70mm"].center[0],
+        )
+    elif sign < 0:
+        shift(["cabinet", "microwave"], -1.92 - layout["cabinet"].center[0])
+        shift(["dishwasher", "dish_soap", "kitchen_towel"], -2.53 - layout["dishwasher"].center[0])
+        shift(["worktop_spacer_70mm"], -0.58 - layout["worktop_spacer_70mm"].center[0])
+    else:
+        shift(["worktop_spacer_70mm"], -2.74 - layout["worktop_spacer_70mm"].center[0])
+        shift(["cabinet", "microwave"], 0.003)
+    # Move a removable shelf to a reachable height with headroom for
+    # the wrist. Where a freezer divider is already high enough use it.
+    parts = []
+    shelf = 0.837
+    if variant in ("retro", "undercounter"):
+        shelf = 0.793 if variant == "retro" else 0.688
+    floor = next((p for p in asset.parts if p.name == "floor_partition"), None)
+    on_floor = floor and floor.center[2] > 0.78
+    if on_floor:
+        shelf = floor.center[2] + floor.half[2]
+    shelves = [p for p in asset.parts if p.collision and p.name.startswith("shelf_")]
+    pick = min(shelves, key=lambda p: abs(p.center[2] + z - shelf))
+    removed = set()
+    for p in asset.parts:
+        group = next(
+            (b for b in shelves if p.name == b.name or p.name.startswith(b.name + "_")), None
+        )
+        if group:
+            if group == pick and not on_floor:
+                p = replace(
+                    p,
+                    center=(
+                        p.center[0],
+                        p.center[1] - 0.024,
+                        shelf - z - group.half[2] + p.center[2] - group.center[2],
+                    ),
+                )
+            elif shelf - 0.08 < group.center[2] + z < shelf + 0.66:
+                removed.add(group.name)
+                continue
+        parts.append(p)
+    asset = replace(
+        asset,
+        parts=tuple(parts),
+        sites=tuple(site for site in asset.sites if site.part not in removed),
+    )
+    return replace(cold, asset=asset, center=(x, y, z)), shelf, retreat, offset
+
+
+def setup(s, layout, park, rig, dt, refrigerator):
     rng = np.random.default_rng(s.seed)
     # Move the freestanding drawers down the same wall to clear the elbow sweep.
     pantry = layout["pantry_drawers"]
-    layout[pantry.name] = replace(pantry, center=tuple(np.array(pantry.center) - [0, 0.42, 0]))
-    cold = layout[COLD]
-    if not legacy_fridge:
-        cold = replace(cold, asset=ra.simulation_asset("refrigerator_column"))
-    (joint,) = cold.asset.joints
+    name = refrigerator or "refrigerator_" + MODELS[s.seed % len(MODELS)]
+    original = name in (COLD, "refrigerator_column")
+    clearance = [0, 0.42, 0] if original else [0.046, 0.495, 0]
+    layout[pantry.name] = replace(pantry, center=tuple(np.array(pantry.center) - clearance))
+    cold, s.shelf, retreat, offset = arrange(layout, name)
+    s.leaf = opening(name)
+    joint = cold.asset.joints[s.leaf]
+    sign = -joint.axis[2]
+
+    def reflect(q):
+        # Mirror the odd arm axes about the sagittal plane for right hinges.
+        return q if sign == 1 else q * np.array([1, -1, 1, -1, 1, -1, 1, -1])
+
     # Configure a stay-open friction hinge, retaining the return spring.
     joint = replace(joint, resistance=0.92)
     cold = layout[COLD] = replace(
         cold,
         asset=replace(
             cold.asset,
-            joints=(joint,),
-            parts=tuple(b for b in cold.asset.parts if not b.name.startswith("shelf_2")),
-            sites=tuple(site for site in cold.asset.sites if site.part != "shelf_2"),
+            joints=tuple(joint if j.name == joint.name else j for j in cold.asset.joints),
+            parts=tuple(
+                b for b in cold.asset.parts if not original or not b.name.startswith("shelf_2")
+            ),
+            sites=tuple(
+                site for site in cold.asset.sites if not original or site.part != "shelf_2"
+            ),
         ),
     )
-    pickup = -2.046 + rng.uniform(-0.009, 0.009)
-    milk = layout[MILK] = ra.Place(MILK, ra.reference("milk_carton"), (pickup, 1.663, 0.837), 0.0)
+    s.door = joint
+    split = any(j.name == "door_right" for j in cold.asset.joints)
+    distance = offset + (0.075 if split else 0.136)
+    pickup = (-2.046 if original else X - sign * distance) + rng.uniform(-0.009, 0.009)
+    milk = layout[MILK] = ra.Place(MILK, ra.reference("milk_carton"), (pickup, 1.663, s.shelf), 0.0)
     base = layout[park.name] = replace(park, center=(X, Y, 0.0))
     s.arm = mount_tree(base, rig, parked=True)
     s.model = s.arm.physics
     s.jaws = [10, 11]
     s.items = (MILK,)
-    s.pull = next(part for part in cold.asset.parts if part.name == "door_pull")
+    s.pull = next(part for part in cold.asset.parts if part.name == joint.name + "_pull")
     s.cold = cold
     s.support = COLD
     s.places = tuple(layout.values())
@@ -105,12 +226,22 @@ def setup(s, layout, park, rig, dt, legacy_fridge):
         return np.r_[ra.robots.wheel_angles(base.asset, y - Y, yaw), q, gap - 0.038, 0.038 - gap]
 
     def move(q, n, g=0):
+        if not original:
+            start = s.moves[-1][0] if s.moves else s.start
+            # Peak slope of the quintic time law is 1.875.
+            duration = 1.875 * np.max(abs(q[2:10] - start[2:10]) / s.model.speed[2:10])
+            n = max(n, 25 * int(np.ceil(duration / (25 * dt * 0.95))))
         s.moves.append((q, n, g))
 
     def hand(t):
         point = (cold.root @ joint.transform(t) @ np.r_[joint.handle, 1])[:3]
         return aim(
-            X - point[0], point[1] - (Y - 0.195 * t), point[2], t - np.pi / 2 + 0.43, 0.32, -1
+            sign * (X - point[0]),
+            point[1] - (Y - retreat * t),
+            point[2] if original else 1.011,
+            t - np.pi / 2 + 0.43 + (0.105 * max(0, 1 - t / 0.45) if split else 0),
+            0.32,
+            -1,
         )
 
     def away(f, d):
@@ -119,51 +250,72 @@ def setup(s, layout, park, rig, dt, legacy_fridge):
         return f
 
     q = solve(s, hand(0), np.array([0.13, -0.63, 1.1, 0.55, 0.04, 1.0, 0.57, 0.73]))
-    s.start = pose(solve(s, away(hand(0), 0.095), q))
-    move(pose(q), 250)
-    move(pose(q, gap=0.01), 100, 2)
-    for t in np.arange(1, 21) / 20:
+    s.start = pose(reflect(solve(s, away(hand(0), 0.095), q)))
+    move(pose(reflect(q)), 250)
+    move(pose(reflect(q), gap=0.01), 100, 2 if original else 1.5)
+    # Turn the wrist away from the other pull at the beginning of a split-door grasp.
+    for t in np.arange(1, 24 if split else 21) / 20:
         q = solve(s, hand(t), q)
-        y = Y - 0.195 * t
-        move(pose(q, y, gap=0.01), 100 if t < 0.85 else 175, 2)
-    move(pose(q, y), 100)
+        y = Y - retreat * t
+        move(pose(reflect(q), y, gap=0.01), 100 if t < 0.85 else 175, 2 if original else 1.5)
+    move(pose(reflect(q), y), 100)
     withdraw = solve(s, away(hand(t), 0.08), q)
-    move(pose(withdraw, y), 200)
+    move(pose(reflect(withdraw), y), 200)
     g = s.arm.coordinates("grasp")[2:10]
     carry = s.arm.coordinates("carry")[2:10]
 
     def openpose(q, y):
         return pose(q, y, gap=0.039)
 
-    move(openpose(withdraw, 0.615), 250)
+    move(openpose(reflect(withdraw), 0.615), 250)
     # Fold the wrist clear of the open door before driving up to the shelf.
-    move(openpose(np.array([0.151, 0.270, -0.183, 1.339, -0.703, 1.254, 1.141, 0.201]), 0.615), 525)
+    move(
+        openpose(
+            reflect(np.array([0.151, 0.270, -0.183, 1.339, -0.703, 1.254, 1.141, 0.201])), 0.615
+        ),
+        525,
+    )
     move(openpose(carry, 0.615), 525)
     move(openpose(carry, y), 250)
     reach = 0.53
-    load = 1.665 - reach
-    grab = solve(s, aim(X - pickup, reach, 0.837 + GRIP_HEIGHT), g)
+    # Keep the elbow outside short openings by reaching from farther back.
+    reach_in = (
+        0.68
+        if name.endswith("undercounter")
+        else 0.605
+        if name.endswith(("retro", "top_freezer"))
+        else reach
+    )
+    load = 1.665 - reach_in
+    grab = solve(s, aim(sign * (X - pickup), reach_in, s.shelf + GRIP_HEIGHT), g)
+    grab = reflect(grab)
     high = grab.copy()
-    high[0] += 0.078
+    high[0] += 0.065 if name.endswith("undercounter") else 0.078
     move(openpose(high, y), 275)
     move(openpose(high, load), 500)
     move(openpose(grab, load), 275)
     move(pose(grab, load, gap=0.036), 100, 4.5)
     move(pose(high, load, gap=0.036), 275, 4.5)
-    pivot = 0.81
-    move(pose(high, pivot, gap=0.036), 525, 4.5)
+    pivot = 0.87 if sign < 0 else 0.81
+    withdraw_y = 0.72 if name.endswith("undercounter") else pivot
+    move(pose(high, withdraw_y, gap=0.036), 525, 4.5)
+    if name.endswith("undercounter"):
+        raised = high.copy()
+        raised[0] += 0.105
+        move(pose(raised, withdraw_y, gap=0.036), 350, 4.5)
+        move(pose(carry, withdraw_y, gap=0.036), 475, 4.5)
     move(pose(carry, pivot, gap=0.036), 300, 4.5)
     # After turning, the chassis origin is 2 axle offsets farther south.
     end = 2 * pivot - (0.05 + reach + 2 * s.arm.rig.interaction_points()["left_axle"][1])
     release = solve(s, aim(ENDS[s.landmark] - X, reach, 0.766 + GRIP_HEIGHT + 0.003), g)
     above = release.copy()
     # Keep the carton above the napkin dispenser until the wrist clears it.
-    above[0] += 0.102
-    move(pose(carry, pivot, -np.pi, 0.036), 1050, 4.5)
-    move(pose(above, end, -np.pi, 0.036), 400, 4.5)
-    move(pose(release, end, -np.pi, 0.036), 300, 4.5)
-    move(pose(release, end, -np.pi, 0.039), 100)
-    move(pose(above, end, -np.pi, 0.039), 300)
+    above[0] += 0.102 if original else 0.122
+    move(pose(carry, pivot, -sign * np.pi, 0.036), 1050, 4.5)
+    move(pose(above, end, -sign * np.pi, 0.036), 400, 4.5)
+    move(pose(release, end, -sign * np.pi, 0.036), 300, 4.5)
+    move(pose(release, end, -sign * np.pi, 0.039), 100)
+    move(pose(above, end, -sign * np.pi, 0.039), 300)
     s.steps = sum(n for _, n, _ in s.moves)
     s.drive = Drive(s, [cold, layout[TABLE], milk], dt)
     s.drive.destination = TABLE
@@ -241,7 +393,7 @@ def score(s, data):
         (data["table_support_n"][:, 0] > 0.1)
         & (grip == 0).all(axis=1)
         & (dist < 0.02)
-        & (abs(rise + 0.071) < 0.002)
+        & (abs(rise + (s.shelf - 0.766)) < 0.002)
         & upright
         & stopped
     )

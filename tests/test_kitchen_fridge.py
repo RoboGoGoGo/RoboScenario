@@ -7,7 +7,7 @@ pytest.importorskip("roboassets")
 from roboscenario import scene_trials
 from roboscenario.kitchen import fridge
 from roboscenario.kitchen.batch import plan, validate_plan
-from roboscenario.kitchen.cameras import covered
+from roboscenario.kitchen.cameras import covered, mounts
 from roboscenario.kitchen.outcomes import score
 from roboscenario.kitchen.station import Station
 from roboscenario.kitchen.trials import execute
@@ -70,3 +70,35 @@ def test_refrigerator_delivery():
     motion = scene_trials.replay_motion(source, 1)
     for key in ["refrigerator.door", "milk_carton.body", source.base.name + ".base"]:
         assert not np.allclose(*motion[key])
+
+
+@pytest.mark.parametrize("seed, model", list(enumerate(fridge.MODELS, start=100)))
+def test_refrigerator_layout(seed, model):
+    s = Station(seed, "fetch_milk_left")
+    name = "refrigerator_" + model
+    assert s.cold.asset.name == name
+    assert s.door.name == ("door_right" if model == "side_by_side" else "door")
+    assert s.pull.name == s.door.name + "_pull"
+    left = model in {"top_freezer", "bottom_freezer", "side_by_side", "retro", "undercounter"}
+    assert (s.door.handle[0] < s.door.pivot[0]) == left
+    front, *_ = mounts(None, None, mobile=True, refrigerated=True, refrigerator=name)
+    assert (front["eye_m"][0] > 0) == left
+    assert any(
+        part.collision
+        and part.name.startswith(("shelf_", "floor_partition"))
+        and s.cold.center[2] + part.center[2] + part.half[2] == pytest.approx(s.shelf)
+        for part in s.cold.asset.parts
+    )
+    for place in s.places:
+        if place.name not in (fridge.MILK, fridge.COLD):
+            overlap = np.minimum(s.cold.bounds[1], place.bounds[1]) - np.maximum(
+                s.cold.bounds[0], place.bounds[0]
+            )
+            assert min(overlap) < 1e-6, place.name
+
+
+def test_recorded_model_takes_precedence_over_seed():
+    s = Station(101, "fetch_milk_left", refrigerator="refrigerator_column")
+    assert s.cold.asset.name == "refrigerator_column"
+    with pytest.raises(ValueError, match="Unknown Home kitchen refrigerator"):
+        Station(101, "fetch_milk_left", refrigerator="cabinet")
