@@ -117,7 +117,10 @@ def test_browser_routes(tmp_path):
                 connection.close()
 
         try:
-            assert b'href="/sensors"' in get("/")[1]
+            # Standalone recordings now open from Trial history in the unified workspace.
+            index = get("/")[1]
+            assert b'id="history-scope"' in index and b'<option value="sensors">' in index
+            assert b'"/sensors#"' in get("/workspace.js")[1]
             for page in ("/sensors", "/sensors.js", "/sensors.css"):
                 assert get(page)[0] == 200
             assert get("/api/sensors", "other.example")[0] == 404
