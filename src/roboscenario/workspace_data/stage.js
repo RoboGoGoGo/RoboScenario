@@ -485,6 +485,22 @@ export class Stage {
         const goal=sub(start,mul(axis,dot(axis,sub(start,translation(base)))));
         targetMark(cam,goal,.037);
       }
+      if (t.stacked && this.mode==="focus") {
+        const base=items.find(item=>item.name===t.subject).pose;
+        const axis=turn(base,[1,0,0]);
+        const start=center(p.bounds);
+        const origin=sub(start,mul(axis,dot(axis,sub(start,translation(base)))));
+        origin[2]=items.find(item=>item.name===t.payload[0]).bounds[0][2]+.001;
+        for (const [side,offset] of Object.entries(t.offsets)) {
+          const final=side===t.landmark;
+          if (!final && !["spread","rebuild"].includes(t.skill)) continue;
+          const goal=add(origin,mul(axis,offset));
+          targetMark(cam,goal,.04);
+          const caption=final ? (t.skill==="spread" || t.skill==="unstack" ? t.ingredients[1] : "Stack")
+            : t.skill==="spread" ? t.ingredients[0] : "Set aside";
+          label(itemName(caption)+" · "+side,cam.project(goal),true);
+        }
+      }
       if (t.shuttle && this.mode==="focus") {
         t.stops.forEach((point,i)=>{
           targetMark(cam,point,.045);

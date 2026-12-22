@@ -258,6 +258,39 @@ identifies its source batch and seed. The eight demonstrations in
 `home-tomato-egg-01` also have synchronized 1080p review views.
 The data stays local to the server.
 
+## Stacked pantry items
+
+In **Home kitchen → Counter setup → Stacked pantry items**, choose **Tin on jar**
+or **Jar on tin**. The parked Mobile Panda starts facing a stack in the middle
+of the coffee counter. Left and right are from the robot's perspective.
+Choose **Focus** for the placement marks, or **Batch cameras** for replay.
+
+| Example | Required sequence |
+| --- | --- |
+| [Unstack the tin to the right](http://localhost:8766/?scene=home_kitchen&task=unstack_tin_right&seed=100#monitor) | Lift the tin off the jar. Put the tin on the right, leaving the jar in place. |
+| [Reverse the stack on the left](http://localhost:8766/?scene=home_kitchen&task=invert_jar_left&seed=100#monitor) | Put the jar on the left and stack the tin on it. |
+| [Separate the items with a slide](http://localhost:8766/?scene=home_kitchen&task=spread_tin_left&seed=100#monitor) | Place the tin on the left, then use one finger to slide the jar right while the counter supports it. |
+| [Rebuild the stack on the right](http://localhost:8766/?scene=home_kitchen&task=rebuild_jar_right&seed=100#monitor) | Put the jar on the left, move the tin to the right, then pick up the jar again and stack it on the tin. |
+
+The task name identifies the initial upper item. The batch command takes
+the lower item first. Each order supplies eight instructions from one
+matched start per seed. The seed varies the stack position and torso height.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/home-stack-example \
+  ARGS="--stacked --ingredients jar tin --first-seed 100 --train 1 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-stack-example
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-stack-example
+```
+
+Both objects move independently under gravity and contact. Checks require
+support from the lower object at reset, an 80 mm lift for each grasp,
+release within 15 mm of each requested spot, and stable upright items
+at the end. A completed stack requires direct support from the lower
+object and less than 12 mm of horizontal offset between centers. The
+scorer checks the intermediate release and second grasp in a rebuild.
+Both objects must remain visible in at least one policy view per sample.
+
 ## Open counter
 
 Choose **Open counter** under **Counter setup**. The available objects

@@ -10,7 +10,7 @@ from robophysics.mounted_sensors import probe_loads
 
 from . import mobile, scara, workspace
 from .asset_room import FurnishedRoom
-from .kitchen import counter, drive, fridge, shuttle
+from .kitchen import counter, drive, fridge, pantry, shuttle
 from .kitchen.station import (
     BOARD_GOALS,
     BOARD_MOVES,
@@ -65,6 +65,8 @@ def manipulation_catalog():
                             key: fridge.handle_layout(key) for key in fridge.MODELS
                         },
                         island_goals={key: default_ingredients(key) for key in drive.GOALS},
+                        stacked_goals=pantry.ITEMS,
+                        stacked_pairs=pantry.PAIRS,
                         shuttle_goals=shuttle.ITEMS,
                         shuttle_pairs=shuttle.PAIRS,
                         counter_items=counter.OBJECTS,
@@ -103,6 +105,7 @@ def manipulation(
     bare=False,
     mobile=False,
     two_way=False,
+    stacked=False,
     refrigerated=False,
     shelf="groceries",
 ):
@@ -110,6 +113,8 @@ def manipulation(
         name != "home_kitchen" or ingredients is not None or single or mobile or board or bare
     ):
         raise ValueError("Refrigerator retrieval requires the Home kitchen fridge setup")
+    if stacked and (not ingredients or board or bare or mobile or refrigerated or two_way):
+        raise ValueError("Choose the stack in bottom-to-top order")
     if two_way and (not ingredients or board or bare or mobile or refrigerated):
         raise ValueError("Choose two items for the island shuttle")
     if mobile and (not ingredients or board or bare):
@@ -134,7 +139,9 @@ def manipulation(
     goals = SINGLE_GOALS if single or name != "home_kitchen" else tuple(CHOICES)
     if refrigerated:
         goals = fridge.goals(shelf)
-    if two_way:
+    if stacked:
+        goals = pantry.goals(ingredients)
+    elif two_way:
         goals = shuttle.goals(ingredients)
     elif ingredients is not None:
         goals = food_goals(ingredients, board=board, bare=bare, mobile=mobile)
@@ -152,6 +159,7 @@ def manipulation(
         bare=bare,
         delivery=mobile,
         shuttle=two_way,
+        stacked=stacked,
         refrigerated=refrigerated,
         **(dict(shelf=shelf) if refrigerated else {}),
         start_motion={
@@ -203,7 +211,8 @@ def manipulation(
                     if refrigerated
                     else {}
                 ),
-                **(dict(skill=goal.split("_")[0]) if bare else {}),
+                **(dict(skill=goal.split("_")[0]) if bare or stacked else {}),
+                **(dict(stacked=True, offsets=pantry.SIDES) if stacked else {}),
                 controls=["teacher"],
                 sensors=["front", "wrist"],
                 seed=seed,
@@ -524,6 +533,7 @@ def execute(scene, task, control, mount=None, target=None, seed=None, ingredient
         and task not in counter.GOALS
         and task not in drive.GOALS
         and task not in shuttle.GOALS
+        and task not in pantry.GOALS
     ):
         raise ValueError("Unexpected kitchen ingredients")
     if manipulation_control(scene, task) == "teacher":

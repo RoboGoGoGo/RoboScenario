@@ -1,5 +1,6 @@
 // One collection belongs to the selected scene. Keep original attempt indices for replay.
-export function watch(root, signal, room, requested, reload, progress, selectedTask, selectedSeed, ingredients, board, bare, delivery, refrigerated, shelf, shuttle) {
+export function watch(root, signal, room, requested, reload, progress, selectedTask, selectedSeed, scene) {
+  const { ingredients, board, bare, delivery, refrigerated, shelf, shuttle, stacked } = scene;
   const $ = (id) => root.getElementById(id),
     num = (v) => v.toLocaleString("en-US");
   const taskNames = {
@@ -15,7 +16,12 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     cups_hold: "Hold still",
   };
   function label(key) {
-    const s = key.replace(/^gather_([^_]+)_([^_]+)$/, "bring $2 back")
+    const s = key.replace(/^unstack_(jar|tin)_(left|right)$/, "unstack $1 · $2")
+      .replace(/^spread_(jar|tin)_(left|right)$/, (_, top, side) =>
+        top + " " + side + ", slide " + (top === "jar" ? "tin" : "jar"))
+      .replace(/^invert_(jar|tin)_(left|right)$/, "reverse stack · $2")
+      .replace(/^rebuild_(jar|tin)_(left|right)$/, "rebuild stack · $2")
+      .replace(/^gather_([^_]+)_([^_]+)$/, "bring $2 back")
       .replace(/^exchange_([^_]+)_([^_]+)$/, "exchange $1 for $2")
       .replace(/^stack_island_([^_]+)_([^_]+)$/, "$1 on $2 · island")
       .replace(/^stack_counter_([^_]+)_([^_]+)$/, "$2 on $1 · counter")
@@ -265,7 +271,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     draw(i);
   }
   function preview(recording) {
-    if ((refrigerated || shuttle) && !requested && !visible &&
+    if ((refrigerated || shuttle || stacked) && !requested && !visible &&
         (recording?.task !== selectedTask || recording?.seed !== selectedSeed))
       recording = null;
     const poster = recording?.hd
@@ -515,7 +521,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       const batches = (await load("/api/batches")).filter((b) => b.rooms.includes(room));
       if (signal.aborted) return;
       const matching = batches.filter(
-        b => !b.paused && (!refrigerated || (b.stocked && b.shelf === shelf)) && !!b.board === !!board && !!b.bare === !!bare && !!b.shuttle === !!shuttle && !!b.mobile === !!delivery && !!b.refrigerated === !!refrigerated && String(b.ingredients || "") === String(ingredients || ""),
+        b => !b.paused && (!refrigerated || (b.stocked && b.shelf === shelf)) && !!b.board === !!board && !!b.bare === !!bare && !!b.stacked === !!stacked && !!b.shuttle === !!shuttle && !!b.mobile === !!delivery && !!b.refrigerated === !!refrigerated && String(b.ingredients || "") === String(ingredients || ""),
       );
       const selected = batches.find((b) => b.id === requested) ||
         matching.find(b => b.first_seed === selectedSeed) || matching[0] ||
@@ -613,7 +619,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       rows.find((r) => r.pairs && r.task === goal && r.seed === seed) ||
       rows.find((r) => r.pairs && r.task === goal);
     if (!match) {
-      if (refrigerated || shuttle) preview(null);
+      if (refrigerated || shuttle || stacked) preview(null);
       return;
     }
     $("start-seed").value = "all";

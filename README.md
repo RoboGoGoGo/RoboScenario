@@ -30,6 +30,12 @@ deliver a plum or choose between
 [an egg](http://localhost:8766/?scene=home_kitchen&task=fetch_egg_left&seed=101#monitor)
 and a tomato paste tin.
 
+Choose **Stacked pantry items** in Home kitchen to
+[reverse a stack](http://localhost:8766/?scene=home_kitchen&task=invert_jar_left&seed=100#monitor)
+or [rebuild it on the right](http://localhost:8766/?scene=home_kitchen&task=rebuild_jar_right&seed=100#monitor).
+The [pantry guide](docs/kitchen.md#stacked-pantry-items) covers unstacking,
+single-finger sliding and placing an item temporarily to free the gripper.
+
 Use **Island shuttle** to [exchange a jar for a tin](http://localhost:8766/?scene=home_kitchen&task=exchange_jar_tin&seed=100#monitor)
 across the aisle. From the same start the robot can bring the tin back
 alone or build a stack on either work surface. See the
@@ -85,12 +91,12 @@ for the learning experiment and reserved combination.
 ```
 
 The workspace, task list and `make vla` use the same manipulation catalog.
-Home kitchen has 97 commands across the refrigerator (14), island delivery (8),
-island shuttle (16),
+Home kitchen has 113 commands across the refrigerator (14), island delivery (8),
+island shuttle (16), stacked pantry items (16),
 open counter (26), cutting board (20), bowl (8)
 and coffee cups (5). Galley and Corner have two single-mug
 commands each. The SCARA bench supports four relay transfers. These
-105 combinations reuse skills and objects. Island and refrigerator deliveries
+121 combinations reuse skills and objects. Island and refrigerator deliveries
 move the kitchen base during recording.
 
 Use `./roboscenario tasks --diagnostics` for the older controller tests

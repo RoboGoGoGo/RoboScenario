@@ -9,7 +9,7 @@ from robophysics.arm import dynamics
 
 from ..asset_arm import mount_tree
 from ..sensor_rig import start_group
-from . import counter, drive, fridge, shuttle
+from . import counter, drive, fridge, pantry, shuttle
 
 DT = 0.004
 ROOMS = ("home_kitchen", "galley_kitchen", "corner_kitchen")
@@ -80,6 +80,7 @@ TASKS.update(counter.TASKS)
 TASKS.update(drive.TASKS)
 TASKS.update(fridge.TASKS)
 TASKS.update(shuttle.TASKS)
+TASKS.update(pantry.TASKS)
 TARGETS = {
     **CHOICES,
     **FOOD_GOALS,
@@ -88,6 +89,7 @@ TARGETS = {
     **drive.GOALS,
     **fridge.GOALS,
     **shuttle.GOALS,
+    **pantry.GOALS,
 }
 for key in INGREDIENTS:
     TASKS[f"lift_{key}"] = f"Pick up the {key} and keep it raised."
@@ -116,6 +118,8 @@ def food_goals(ingredients, *, board=False, bare=False, mobile=False):
 
 
 def default_ingredients(task):
+    if task in pantry.ITEMS:
+        return pantry.ITEMS[task]
     if task in shuttle.ITEMS:
         return shuttle.ITEMS[task]
     if task in drive.GOALS:
@@ -177,18 +181,20 @@ class Station:
         self.fridge = task in fridge.GOALS
         self.shuttle = task in shuttle.GOALS
         self.mobile = task in drive.GOALS or self.fridge or self.shuttle
-        self.bare = task in counter.GOALS
+        self.pantry = task in pantry.GOALS
+        self.bare = task in counter.GOALS or self.pantry
         self.surface = None if self.bare or self.mobile else BOARD if self.board_moves else "bowl"
         if ingredients is None:
             ingredients = default_ingredients(task)
         if ingredients is not None:
-            goals = (
-                shuttle.goals(ingredients)
-                if self.shuttle
-                else food_goals(
+            if self.pantry:
+                goals = pantry.goals(ingredients)
+            elif self.shuttle:
+                goals = shuttle.goals(ingredients)
+            else:
+                goals = food_goals(
                     ingredients, board=bool(self.board_moves), bare=self.bare, mobile=self.mobile
                 )
-            )
             if room != "home_kitchen" or task not in goals:
                 raise ValueError("Food task requires its ingredient in Home kitchen")
             self.items = tuple(counter.OBJECTS[k] for k in ingredients)
@@ -241,18 +247,23 @@ class Station:
             del layout[ITEM]
             limits = (0.218, 0.232) if self.board_moves else (0.17, 0.215)
             for i, name in enumerate(self.items):
-                x = (
-                    0
-                    if name == self.surface
-                    else (1 if (i + seed) % 2 else -1) * rng.uniform(*limits)
-                )
-                point = mug.center + base.root[:3, 0] * (x + 0.16)
-                if self.shuttle and i == 1:
-                    point = drive.target("bowl")
+                if self.pantry and i == 1:
+                    lower = layout[self.items[0]]
+                    point = (*lower.center[:2], lower.bounds[1, 2])
+                else:
+                    if self.pantry:
+                        x = rng.uniform(-0.009, 0.009)
+                    elif name == self.surface:
+                        x = 0
+                    else:
+                        x = (1 if (i + seed) % 2 else -1) * rng.uniform(*limits)
+                    point = mug.center + base.root[:3, 0] * (x + 0.16)
+                    if self.shuttle and i == 1:
+                        point = drive.target("bowl")
                 layout[name] = ra.Place(
                     name, ra.load(name, fidelity="L0" if name == BOARD else "L1"), point, mug.yaw
                 )
-            mug = layout[self.items[0] if self.shuttle else self.item]
+            mug = layout[self.items[0] if self.shuttle or self.pantry else self.item]
         elif self.paired:
             # Geometry and body ordering never depend on the requested object.
             layout[CUP] = ra.Place(CUP, ra.load(CUP, fidelity="L1"), mug.center, mug.yaw)
@@ -290,7 +301,9 @@ class Station:
                 raise ValueError("Finger sites do not match the placed object")
         # The front strip is clear between the two pickup positions.
         destination = support.root @ [-0.16, -0.205, 0.90, 1.0]
-        if self.shuttle:
+        if self.pantry:
+            destination = support.root @ [-pantry.SIDES[self.landmark], -0.205, 0.90, 1.0]
+        elif self.shuttle:
             destination = np.r_[shuttle.destinations(self.landmark, mug.center)[0], 1.0]
         elif self.mobile:
             destination = np.r_[drive.target(self.landmark), 1.0]
@@ -337,7 +350,9 @@ class Station:
                 target[self.jaws] = 0
             self.moves.append((target, n, closed))
 
-        if self.shuttle:
+        if self.pantry:
+            pantry.trajectory(self, layout, move)
+        elif self.shuttle:
             shuttle.trajectory(self, layout, move)
         elif self.mobile:
             self.drive.trajectory(self, layout, pose, raised, move)

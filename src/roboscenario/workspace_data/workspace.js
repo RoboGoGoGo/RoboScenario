@@ -104,6 +104,12 @@ function shuttleName(t) {
   }[t.landmark];
 }
 const taskName = (t) =>
+  t.stacked ? {
+    unstack: "Unstack " + t.ingredients[1] + " · " + t.landmark,
+    invert: "Reverse stack · " + t.landmark,
+    spread: pretty(t.ingredients[1]) + " " + t.landmark + ", slide " + t.ingredients[0],
+    rebuild: "Rebuild stack · " + t.landmark,
+  }[t.skill] :
   t.shuttle ? shuttleName(t) :
   t.refrigerated ? pretty(t.id.split("_")[1]) + (t.landmark === "bowl" ? " → bowl" : " → table " + t.landmark) :
   t.delivery ? pretty(t.id.split("_")[1]) + " → island by " + t.landmark :
@@ -254,15 +260,17 @@ function counter(row, data) {
   const one = $("item-one"), two = $("item-two");
   const surface = $("surface");
   const available = data.bare ? row.counter_items : row.ingredients;
-  surface.value = data.shuttle ? "shuttle" : data.refrigerated ? "fridge" : data.delivery ? "island" : data.bare ? "counter" : data.board ? "board" : first ? "bowl" : "coffee";
-  $("foods").hidden = !first || data.shuttle;
+  surface.value = data.stacked ? "stacked" : data.shuttle ? "shuttle" : data.refrigerated ? "fridge" : data.delivery ? "island" : data.bare ? "counter" : data.board ? "board" : first ? "bowl" : "coffee";
+  $("foods").hidden = !first || data.shuttle || data.stacked;
   $("shuttle-options").hidden = !data.shuttle;
-  if (data.shuttle) {
-    const selector = $("shuttle-items");
-    selector.replaceChildren(...row.shuttle_pairs.map(([a, b]) =>
-      new Option("Counter " + a + " · Island " + b, [a, b].join(","))));
+  $("stacked-options").hidden = !data.stacked;
+  if (data.shuttle || data.stacked) {
+    const mode = surface.value;
+    const selector = $(mode + "-items");
+    selector.replaceChildren(...row[mode + "_pairs"].map(([a, b]) =>
+      new Option(data.stacked ? pretty(b) + " on " + a : "Counter " + a + " · Island " + b, [a, b].join(","))));
     selector.value = data.ingredients.join(",");
-    selector.onchange = () => openScene(row.id, null, null, selector.value.split(","), $("seed").valueAsNumber, "shuttle");
+    selector.onchange = () => openScene(row.id, null, null, selector.value.split(","), $("seed").valueAsNumber, mode);
   }
   $("fridge-options").hidden = !data.refrigerated;
   if (data.refrigerated) {
@@ -290,8 +298,9 @@ function counter(row, data) {
   surface.onchange = () => {
     const valid = surface.value === "counter" ? row.counter_items : row.ingredients;
     const keep = data.ingredients?.filter(key => valid[key]);
-    const foods = surface.value === "shuttle"
-      ? row.shuttle_pairs.find(pair => String(pair) === String(data.ingredients)) || row.shuttle_pairs[0]
+    const pairs = row[surface.value + "_pairs"];
+    const foods = pairs
+      ? pairs.find(pair => String(pair) === String(data.ingredients)) || pairs[0]
       : ["coffee", "fridge"].includes(surface.value) ? [] : keep?.length ? keep : row.food_sets[0];
     openScene(row.id, null, null, foods, $("seed").valueAsNumber, surface.value);
   };
@@ -331,6 +340,8 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     const refrigerated = setup === "fridge" || row?.fridge_goals?.includes(taskId);
     const shelf = Object.keys(row?.fridge_shelves || {}).find(key => row.fridge_shelves[key].includes(taskId));
     const fridgePath = shelf && shelf !== "groceries" ? "/fridge/" + encodeURIComponent(shelf) : "/fridge";
+    const stackedItems = row?.stacked_goals?.[taskId];
+    const stacked = setup === "stacked" || !!stackedItems;
     const shuttleItems = row?.shuttle_goals?.[taskId];
     const shuttle = setup === "shuttle" || !!shuttleItems;
     const islandItems = row?.island_goals?.[taskId];
@@ -339,12 +350,12 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     const counterItems = row?.counter_goals?.[taskId];
     const board = setup === "board" || !!boardItems;
     const bare = setup === "counter" || !!counterItems;
-    const ingredients = saved?.ingredients ?? items ?? shuttleItems ?? islandItems ?? counterItems ?? boardItems ?? row?.food_sets?.find(
+    const ingredients = saved?.ingredients ?? items ?? stackedItems ?? shuttleItems ?? islandItems ?? counterItems ?? boardItems ?? row?.food_sets?.find(
       pair => pair.some(k => taskId === "lift_" + k || taskId === k + "_bowl"),
     );
     const path =
       (diagnostics ? "/api/diagnostics/" : "/api/scenes/") +
-      encodeURIComponent(id) + (refrigerated ? fridgePath : shuttle ? "/shuttle" : delivery ? "/island" : bare ? "/counter" : board ? "/board" : "") +
+      encodeURIComponent(id) + (refrigerated ? fridgePath : stacked ? "/stacked" : shuttle ? "/shuttle" : delivery ? "/island" : bare ? "/counter" : board ? "/board" : "") +
       (single ? "/single" : ingredients?.length ? "/items/" + ingredients.map(encodeURIComponent).join(",") : "");
     const startSeed = saved?.seed ?? seed;
     const data = await api(path + (Number.isInteger(startSeed) ? "/start/" + startSeed : ""));
@@ -369,7 +380,7 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     }
     if (rid !== requestId) return;
     const refocus = scene?.id === id && stage.mode === "focus" && !stage.isolated;
-    const changed = scene?.id !== id || scene?.refrigerated !== data.refrigerated || scene?.shelf !== data.shelf || scene?.shuttle !== data.shuttle || scene?.delivery !== data.delivery || scene?.board !== data.board || scene?.bare !== data.bare || String(scene?.ingredients || "") !== String(data.ingredients || "");
+    const changed = scene?.id !== id || scene?.refrigerated !== data.refrigerated || scene?.shelf !== data.shelf || scene?.stacked !== data.stacked || scene?.shuttle !== data.shuttle || scene?.delivery !== data.delivery || scene?.board !== data.board || scene?.bare !== data.bare || String(scene?.ingredients || "") !== String(data.ingredients || "");
     if (scene && changed) history.replaceState(null, "", location.search);
     scene = data;
     counter(row, data);
@@ -448,6 +459,9 @@ function taskDetails(t) {
     $("criteria").textContent = t.refrigerated
       ? t.instruction + " Pull the handle with both fingers. Leave the other groceries in place. Hold the item through the turn. " +
         (t.landmark === "bowl" ? "Let it settle inside the bowl without moving the bowl." : "Release it upright within 20 mm of the target.")
+      : t.stacked
+      ? t.instruction + " Use the robot’s left and right. Let each item settle before moving the next." +
+        (t.skill === "spread" ? " Use one finger for the slide." : " Leave both items upright.")
       : t.shuttle
       ? t.instruction + " Keep the load at least 80 mm above the worktop while driving. Stop before release and land within 15 mm of the target."
       : t.delivery
@@ -1376,13 +1390,7 @@ async function attachCollection() {
       collectionProgress,
       task?.id,
       $("seed").valueAsNumber,
-      scene.ingredients,
-      scene.board,
-      scene.bare,
-      scene.delivery,
-      scene.refrigerated,
-      scene.shelf,
-      scene.shuttle,
+      scene,
     );
   } catch {
     if (!signal.aborted) monitor.textContent = "Camera recordings unavailable. Reload to retry.";

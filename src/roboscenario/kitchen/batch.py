@@ -24,6 +24,7 @@ def plan(
     bare=False,
     mobile=False,
     shuttle=False,
+    stacked=False,
     refrigerated=False,
     shelf=None,
 ):
@@ -37,6 +38,10 @@ def plan(
         raise ValueError("Choose nonnegative layout counts, at least one start and uint32 seeds")
     rows = []
     seed = first_seed
+    if type(stacked) is not bool or (
+        stacked and (bare or board or mobile or shuttle or not ingredients)
+    ):
+        raise ValueError("Use --stacked with the lower and upper pantry items")
     if type(shuttle) is not bool or (shuttle and (bare or board or mobile or not ingredients)):
         raise ValueError("Use --shuttle with a counter item and island item")
     if type(mobile) is not bool or (mobile and (bare or board or not ingredients)):
@@ -58,7 +63,11 @@ def plan(
     elif ingredients is not None:
         if paired or validation or test:
             raise ValueError("Ingredients require a Home-only batch without --paired")
-        if shuttle:
+        if stacked:
+            from .pantry import goals
+
+            tasks = goals(ingredients)
+        elif shuttle:
             from .shuttle import goals
 
             tasks = goals(ingredients)
@@ -94,6 +103,7 @@ def plan(
         **({"paired": True} if paired else {}),
         **({"refrigerated": True, "stocked": True} if refrigerated else {}),
         **({"shelf": shelf} if shelf and shelf != "groceries" else {}),
+        **({"stacked": True} if stacked else {}),
         **({"shuttle": True} if shuttle else {}),
         **({"mobile": True} if mobile else {}),
         **({"bare": True} if bare else {}),
@@ -125,6 +135,7 @@ def validate_plan(spec):
         bare=spec.get("bare", False),
         mobile=spec.get("mobile", False),
         shuttle=spec.get("shuttle", False),
+        stacked=spec.get("stacked", False),
         refrigerated=spec.get("refrigerated", False),
         ingredients=spec.get("ingredients"),
         shelf=spec.get("shelf"),

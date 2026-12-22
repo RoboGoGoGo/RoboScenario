@@ -45,6 +45,9 @@ def main(argv=None):
         action="store_true",
         help="One ingredient on the coffee counter, one on the island",
     )
+    batch.add_argument(
+        "--stacked", action="store_true", help="Start with jar and tin stacked, bottom item first"
+    )
     batch.add_argument("--counter", action="store_true", help="Open counter with one or two items")
     batch.add_argument(
         "--island", action="store_true", help="Drive from the coffee counter to the kitchen island"
@@ -114,6 +117,7 @@ def main(argv=None):
                     bare=args.counter,
                     mobile=args.island,
                     shuttle=args.shuttle,
+                    stacked=args.stacked,
                     refrigerated=args.fridge,
                     shelf=args.shelf,
                     ingredients=args.ingredients,

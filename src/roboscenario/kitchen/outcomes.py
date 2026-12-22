@@ -18,6 +18,10 @@ def _first(mask, after=0, window=WINDOW):
 
 def score(station, data):
     """Measure object motion, bilateral forces, release and support without teacher targets."""
+    if station.pantry:
+        from .pantry import score as pantry_score
+
+        return pantry_score(station, data)
     if station.shuttle:
         from .shuttle import score as shuttle_score
 
@@ -145,7 +149,9 @@ def _clear(station, data, item=None):
             mug = p
             continue
         if (
-            station.skill == "swap" or (station.shuttle and station.landmark == "exchange")
+            station.pantry
+            or station.skill == "swap"
+            or (station.shuttle and station.landmark == "exchange")
         ) and p.name in station.items:
             continue
         if p.name == base.name or any(p.name == name for name, _ in station.board_moves):
