@@ -52,7 +52,7 @@ def main(argv=None):
     batch.add_argument(
         "--storage",
         choices=sorted(set(PROFILES.values())),
-        help="Transfer between the island and an open compartment",
+        help="Transfer between the island and a storage compartment",
     )
     batch.add_argument("--counter", action="store_true", help="Open counter with one or two items")
     batch.add_argument(

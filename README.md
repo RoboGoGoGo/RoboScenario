@@ -95,12 +95,12 @@ for the learning experiment and reserved combination.
 ```
 
 The workspace, task list and `make vla` use the same manipulation catalog.
-Home kitchen has 161 commands across storage transfers (48), refrigerator retrieval (14), island delivery (8),
+Home kitchen has 169 commands across storage transfers (56), refrigerator retrieval (14), island delivery (8),
 island shuttle (16), stacked pantry items (16),
 open counter (26), cutting board (20), bowl (8)
 and coffee cups (5). Galley and Corner have two single-mug
 commands each. The SCARA bench supports four relay transfers. These
-169 combinations reuse skills and objects. Island and refrigerator deliveries
+177 combinations reuse skills and objects. Island and refrigerator deliveries
 move the kitchen base during recording.
 
 Use `./roboscenario tasks --diagnostics` for the older controller tests

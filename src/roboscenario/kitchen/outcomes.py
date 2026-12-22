@@ -148,6 +148,7 @@ def _clear(station, data, item=None):
     rig = station.arm.rig
     centers, half, names = [], [], []
     door = {}
+    companion = {}
     for p in station.places:
         if p.name == item:
             mug = p
@@ -170,6 +171,10 @@ def _clear(station, data, item=None):
                 ):
                     door[len(names)] = b
                     fridge = p
+                if getattr(station, "storage", None) == "open_drawer" and p.name in station.items:
+                    companion[len(names)] = b
+                    second = station.items.index(p.name)
+                    frame = np.linalg.inv(body_frame(p.asset)[0])
                 centers.append(R @ b.center + p.root[:3, 3])
                 half.append(abs(R) @ b.half)
                 names.append(p.name)
@@ -184,6 +189,14 @@ def _clear(station, data, item=None):
         bowl_index = station.items.index("bowl")
         inverse_bowl = np.linalg.inv(body_frame(bowl.asset)[0])
     for i in range(0, len(data["q"]), 10):
+        if companion:
+            body = np.eye(4)
+            body[:3, :3] = data["rotation"][i, second]
+            body[:3, 3] = data["position"][i, second]
+            other = body @ frame
+            for j, b in companion.items():
+                c[j] = other[:3, :3] @ b.center + other[:3, 3]
+                h[j] = abs(other[:3, :3]) @ b.half
         if door:
             leaf = fridge.root @ station.door.transform(data["door_q"][i])
             for j, b in door.items():

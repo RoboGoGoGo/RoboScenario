@@ -37,7 +37,7 @@ class Drive:
     The rolling reaction is computed before the contact solve at each tick.
     """
 
-    def __init__(self, station, places, dt):
+    def __init__(self, station, places, dt, *, pad_midpoints=False):
         self.dt = dt
         self.destination = ISLAND
         model = station.model
@@ -71,6 +71,15 @@ class Drive:
             damping=np.r_[np.zeros(3), a.damping],
         )
         spheres = [replace(p, body=p.body + 3) for p in station.arm.finger_contacts()]
+        if pad_midpoints:
+            # The narrow drawer pull can fit between the corner probes.
+            # Sample the middle of each pad edge as well, retaining the corners.
+            dense = []
+            for a, b in zip(spheres[::2], spheres[1::2], strict=True):
+                midpoint = tuple((np.array(a.center) + b.center) / 2)
+                dense.extend((a, replace(a, center=midpoint), b))
+            spheres = dense
+        self.probes_per_jaw = len(spheres) // 2
         opts = model.world_options()
         opts.update(
             arm=self.arm,

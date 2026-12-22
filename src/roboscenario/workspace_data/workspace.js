@@ -269,7 +269,7 @@ function counter(row, data) {
     const items = $("storage-items");
     routes.replaceChildren(...[...new Set(Object.values(row.storage_goals))].map(key => {
       const [verb, fixture] = key.split("_");
-      const label = verb === "stow" ? "Island → " + fixture : pretty(fixture) + " → island";
+      const label = verb === "open" ? "Open drawer → island" : verb === "stow" ? "Island → " + fixture : pretty(fixture) + " → island";
       return new Option(label, key);
     }));
     routes.value = data.storage;
@@ -480,6 +480,8 @@ function taskDetails(t) {
     $("criteria").textContent = t.refrigerated
       ? t.instruction + " Pull the handle with both fingers. Leave the other groceries in place. Hold the item through the turn. " +
         (t.landmark === "bowl" ? "Let it settle inside the bowl without moving the bowl." : "Release it upright within 20 mm of the target.")
+      : t.storage === "open_drawer"
+      ? t.instruction + " Grip the handle with both fingers and pull at least 37 cm. Keep the other item in place inside the drawer. Release upright within 20 mm."
       : t.storage
       ? t.instruction + " The compartment starts open. Keep the other item still, hold through the turn and release upright within 20 mm. Use the robot’s left and right at the destination."
       : t.stacked

@@ -36,6 +36,7 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
     jaw = np.zeros((steps + 1, len(station.items), 2))
     support = np.zeros((steps + 1, len(station.items)))
     contact = np.zeros(steps + 1)
+    probes = station.drive.probes_per_jaw if station.mobile else 4
     articulated = station.fridge or station.storage
     if articulated:
         handle = np.zeros((steps + 1, 2))
@@ -60,13 +61,13 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
                     leaf = station.cold.root @ station.door.transform(states[-2][door_key])
                     local = leaf[:3, :3].T @ (hit.point - leaf[:3, 3])
                     if np.all(abs(local - station.pull.center) <= station.pull.half + 0.004):
-                        handle[tick, hit.sphere // 4] += force
+                        handle[tick, hit.sphere // probes] += force
                     else:
                         contact[tick] += force
                 elif hit.fixture is not None or hit.fixed is not None:
                     contact[tick] += force
                 if hit.body is not None:
-                    jaw[tick, hit.body, hit.sphere // 4] += force
+                    jaw[tick, hit.body, hit.sphere // probes] += force
             elif hit.other is not None:
                 if station.bare or station.mobile:
                     item_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)

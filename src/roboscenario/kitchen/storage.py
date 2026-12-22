@@ -1,4 +1,4 @@
-"""Transfer groceries between an open storage compartment and the island."""
+"""Transfer groceries between a storage compartment and the island."""
 
 from dataclasses import replace
 
@@ -23,10 +23,15 @@ for fixture in FIXTURES:
         for key in pair:
             name = counter.NAMES.get(key, key)
             for side in ("left", "right"):
-                for verb, instruction in {
+                instructions = {
                     "stow": f"Take the {name} from the island and put it on the {side} inside the open {fixture}.",
                     "retrieve": f"Take the {name} out of the open {fixture} and put it on the {side} of the island.",
-                }.items():
+                }
+                if fixture == "drawer":
+                    instructions["open"] = (
+                        f"Pull open the top drawer, take the {name} out and place it on the {side} of the island."
+                    )
+                for verb, instruction in instructions.items():
                     profile = f"{verb}_{fixture}"
                     task = f"{profile}_{key}_{side}"
                     TASKS[task] = instruction
@@ -95,6 +100,7 @@ def setup(s, layout, park, rig, dt):
     verb, kind = s.storage.split("_")
     stow = verb == "stow"
     drawer = kind == "drawer"
+    pull = verb == "open"
     s.cold, opening = arrange(layout, kind)
     s.support = s.cold.name
     s.leaf = 2 if drawer else 0
@@ -105,6 +111,8 @@ def setup(s, layout, park, rig, dt):
     rng = np.random.default_rng(s.seed)
     for key, point in zip(s.items, source, strict=True):
         center = tuple(np.array(point) + np.r_[rng.uniform(-0.004, 0.004, 2), 0])
+        if pull:
+            center = (center[0], center[1] + opening, center[2])
         layout[key] = ra.Place(key, ra.load(key, fidelity="L1"), center, 0.0)
     obj = layout[s.item]
     s.goal_position = np.array(target(s.task))
@@ -127,16 +135,41 @@ def setup(s, layout, park, rig, dt):
     s.start = np.r_[wheels, carry, 0.001, -0.001]
     s.moves = []
 
-    def move(q, n, closed=False, travel=0.0, yaw=0.0):
+    def move(q, n, closed=False, travel=0.0, yaw=0.0, handle=False):
         wheels[:] += ra.robots.wheel_angles(base.asset, travel, yaw)
         gap = width if closed else 0.039
+        if handle:
+            gap = 0.009 if closed else 0.017
         pose = np.r_[wheels, q, gap - 0.038, 0.038 - gap]
         start = s.moves[-1][0] if s.moves else s.start
         duration = 1.875 * np.max(abs(pose[2:10] - start[2:10]) / s.model.speed[2:10])
         n = max(n, 25 * int(np.ceil(duration / (25 * dt * 0.95))))
         s.moves.append((pose, n, closed))
 
-    for pickup, point, inside in [(True, obj.center, not stow), (False, s.goal_position, stow)]:
+    pickup_point = np.array(obj.center)
+    if pull:
+        # Pitch the jaw axis across the horizontal bar, then back the chassis
+        # away. Only the finger contacts exert force on the prismatic joint.
+        theta, reach = 0.65, 0.62
+        bar = (s.cold.root @ np.r_[s.door.handle, 1])[:3]
+        direction = aim(x - bar[0], reach, bar[2], a=theta)
+        direction[1] = [0, -np.sin(theta), np.cos(theta)]
+        hook = solve(s, direction, grasp)
+        ready = hook.copy()
+        ready[0] += 0.008
+        approach = bar[1] - reach - base.center[1]
+        move(ready, 500, handle=True)
+        move(ready, 450, travel=approach - 0.09, handle=True)
+        move(hook, 600, travel=0.09, handle=True)
+        move(hook, 125, True, handle=True)
+        move(hook, 850, True, travel=-opening, handle=True)
+        move(hook, 100, handle=True)
+        move(ready, 600, travel=-0.085, handle=True)
+        move(carry, 525)
+        move(carry, 425, travel=opening + 0.085 - approach)
+        pickup_point[1] -= opening
+
+    for pickup, point, inside in [(True, pickup_point, not stow), (False, s.goal_position, stow)]:
         sign = 1 if inside else -1
         reach = (0.789 if kind == "cabinet" else 0.635) if inside else 0.53
         travel = sign * (point[1] - pivot) - axle - reach
@@ -165,11 +198,13 @@ def setup(s, layout, park, rig, dt):
         if pickup:
             move(carry, 1050, True, yaw=-sign * np.pi)
     s.steps = sum(n for _, n, _ in s.moves)
-    s.drive = Drive(s, [s.cold, layout[ISLAND], *(layout[k] for k in s.items)], dt)
+    s.drive = Drive(
+        s, [s.cold, layout[ISLAND], *(layout[k] for k in s.items)], dt, pad_midpoints=pull
+    )
     s.world = s.drive.world
     s.contact_parts = tuple(name for name, _ in s.arm._pads())
     s.initial = s.world.state_dict()
-    s.initial["state"][s.world.key(s.support + "." + s.door.name, "q")] = opening
+    s.initial["state"][s.world.key(s.support + "." + s.door.name, "q")] = 0.0 if pull else opening
     s.world.restore(s.initial)
 
 
@@ -206,19 +241,37 @@ def score(s, data):
 
     if invalid:
         return result("inconsistent_wheel_motion")
-    if abs(data["door_q"] - FIXTURES[kind][1]).max() > 0.005 or (data["handle_n"] > 0.1).any():
+    travel_q = data["door_q"]
+    pull = verb == "open"
+    if pull:
+        grip = (data["handle_n"] > 0.2).all(axis=1)
+        handle = _first(grip)
+        if handle is None or abs(travel_q[0]) > 0.001 or abs(travel_q[:handle]).max() > 0.015:
+            return result("no_handle_grasp")
+        events["handle"] = handle
+        opened = _first(travel_q > 0.37, handle)
+        if (
+            opened is None
+            or abs(travel_q[opened:] - 0.385).max() > 0.016
+            or (jaws[:opened] > 0.1).any()
+        ):
+            return result("no_opening")
+        pulling = (travel_q > 0.05) & (travel_q < 0.32)
+        if pulling.sum() < WINDOW or not grip[pulling].all():
+            return result("lost_handle")
+        events["drawer_open"] = opened
+    elif abs(travel_q - FIXTURES[kind][1]).max() > 0.005 or (data["handle_n"] > 0.1).any():
         return result("compartment_moved")
     if (data["contact_n"] > 0.1).any():
         return result("jaw_hit_fixture")
     other = 1 - i
-    if (
-        np.linalg.norm(data["position"][:, other] - data["position"][0, other], axis=1).max()
-        > 0.005
-        or (data["jaw_n"][:, other] > 0.1).any()
-    ):
+    shift = data["position"][:, other] - data["position"][0, other]
+    if pull:
+        shift[:, 1] += travel_q
+    if np.linalg.norm(shift, axis=1).max() > 0.005 or (data["jaw_n"][:, other] > 0.1).any():
         return result("disturbed_" + s.items[other])
     held = (jaws > 0.2).all(axis=1) & (support < 0.1) & (data["item_support_n"][:, i] < 0.1)
-    lift = _first(held & (rise > 0.05))
+    lift = _first(held & (rise > 0.05), events.get("drawer_open", 0))
     if lift is None or not ((island if stow else support - island)[1:lift] > 0.1).any():
         return result("no_lift")
     events["lift"] = lift

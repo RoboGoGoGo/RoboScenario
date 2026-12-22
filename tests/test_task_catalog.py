@@ -46,7 +46,7 @@ def test_manipulation_inventory(capsys):
     inventory = json.loads(capsys.readouterr().out)
     assert not inventory["candidates"]
     rows = inventory["workspace"]
-    assert len(rows) == 169
+    assert len(rows) == 177
     assert {r["task"] for r in rows if r["family"] == "mobile_panda"} == {
         "lift",
         "place",

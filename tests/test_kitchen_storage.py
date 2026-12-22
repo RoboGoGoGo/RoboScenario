@@ -71,3 +71,41 @@ def test_retrieve_cabinet_rejects_wrong_item_slot_lost_grip_and_moving_fixture()
     assert score(s, dict(data, jaw_n=grip))["failure"] == "lost_during_drive"
     assert score(s, dict(data, door_q=data["door_q"] * 0.7))["failure"] == "compartment_moved"
     assert not score(s, dict(data, island_support_n=data["island_support_n"] * 0))["passed"]
+
+
+def test_pull_then_retrieve_requires_handle_contact_and_relative_stability():
+    station = Station(100, "open_drawer_jar_left")
+    data = execute(station)
+    result = score(station, data)
+    assert result["passed"], result
+    events = result["events"]
+    assert events["handle"] < events["drawer_open"] < events["lift"]
+    assert data["door_q"][0] == 0 and data["door_q"][-1] > 0.37
+    assert data["position"][0, 1, 1] - data["position"][-1, 1, 1] > 0.37
+    no_handle = dict(data, handle_n=np.zeros_like(data["handle_n"]))
+    assert score(station, no_handle)["failure"] == "no_handle_grasp"
+    lost = data["handle_n"].copy()
+    lost[data["door_q"] > 0.18, 1] = 0
+    assert score(station, dict(data, handle_n=lost))["failure"] == "lost_handle"
+    moved = data["position"].copy()
+    moved[-1, 1, 0] += 0.01
+    assert score(station, dict(data, position=moved))["failure"].startswith("disturbed_")
+
+
+def test_open_drawer_observations_require_both_phases():
+    trial = dict(
+        outcome=dict(
+            storage="open_drawer", events=dict(handle=25, drawer_open=75, lift=250, settled=300)
+        ),
+        frames=[
+            dict(
+                tick=t,
+                sensors=dict(front=dict(visible_pixels={"drawers" if t < 150 else "lime": 10})),
+            )
+            for t in range(0, 325, 25)
+        ],
+    )
+    assert covered(trial, "lime", ["lime", "plum"])
+    assert not covered(dict(trial, frames=trial["frames"][:4]), "lime", ["lime", "plum"])
+    trial["frames"][1]["sensors"]["front"]["visible_pixels"].clear()
+    assert not covered(trial, "lime", ["lime", "plum"])

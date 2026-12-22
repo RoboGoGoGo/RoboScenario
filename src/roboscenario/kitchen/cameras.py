@@ -92,11 +92,18 @@ def covered(trial, item, items):
     if trial["outcome"].get("storage"):
         # The camera faces away from the destination before the turn. Require
         # a view of the selected object from grasp through supported release.
-        return all(
-            max(v["visible_pixels"].get(item, 0) for v in frame["sensors"].values()) >= 8
-            for frame in trial["frames"]
-            if events["lift"] - 100 <= frame["tick"] <= events["settled"]
-        )
+        def visible_during(name, start, end):
+            frames = [frame for frame in trial["frames"] if start <= frame["tick"] <= end]
+            return bool(frames) and all(
+                max(v["visible_pixels"].get(name, 0) for v in frame["sensors"].values()) >= 8
+                for frame in frames
+            )
+
+        if "drawer_open" in events and not visible_during(
+            "drawers", events["handle"], events["drawer_open"]
+        ):
+            return False
+        return visible_during(item, events["lift"] - 100, events["settled"])
     if "back_lift" in events or "out_lift" in events:
         # The two work surfaces face opposite directions. Check the outgoing
         # object up to release and the returning one from island pickup onward.

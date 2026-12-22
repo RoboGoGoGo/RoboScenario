@@ -116,9 +116,13 @@ a pair of groceries and one of four instructions. The Mobile Panda takes
 one grocery across the aisle and leaves the other in place. Left and right
 are relative to the robot when it faces the destination.
 
-The six routes are `stow_drawer`, `retrieve_drawer`, `stow_cabinet`,
+The six open-compartment routes are `stow_drawer`, `retrieve_drawer`, `stow_cabinet`,
 `retrieve_cabinet`, `stow_fridge` and `retrieve_fridge`. Pair each with
-`jar tin` or `lime plum`. The fixture starts open. The separate
+`jar tin` or `lime plum`. The seventh route, `open_drawer`, starts with a closed top drawer. The
+robot pinches the pull bar, drives backward until the drawer is at least
+37 cm open, releases the bar and retrieves the requested item. The other
+grocery must stay within 5 mm of its starting position relative to the drawer.
+The separate
 **Refrigerator** setup tests opening a closed door and fetching food.
 These transfers use the column refrigerator with a shelf removed for
 clearance, the top drawer or the base cabinet with its shelf moved forward.
