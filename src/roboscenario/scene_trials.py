@@ -10,7 +10,7 @@ from robophysics.mounted_sensors import probe_loads
 
 from . import mobile, scara, workspace
 from .asset_room import FurnishedRoom
-from .kitchen import counter, drive, fridge, pantry, shuttle
+from .kitchen import counter, drive, fridge, pantry, shuttle, storage
 from .kitchen.station import (
     BOARD_GOALS,
     BOARD_MOVES,
@@ -65,6 +65,9 @@ def manipulation_catalog():
                             key: fridge.handle_layout(key) for key in fridge.MODELS
                         },
                         island_goals={key: default_ingredients(key) for key in drive.GOALS},
+                        storage_goals=storage.PROFILES,
+                        storage_items=storage.ITEMS,
+                        storage_pairs=storage.PAIRS,
                         stacked_goals=pantry.ITEMS,
                         stacked_pairs=pantry.PAIRS,
                         shuttle_goals=shuttle.ITEMS,
@@ -106,6 +109,7 @@ def manipulation(
     mobile=False,
     two_way=False,
     stacked=False,
+    transfer=None,
     refrigerated=False,
     shelf="groceries",
 ):
@@ -113,6 +117,10 @@ def manipulation(
         name != "home_kitchen" or ingredients is not None or single or mobile or board or bare
     ):
         raise ValueError("Refrigerator retrieval requires the Home kitchen fridge setup")
+    if transfer is not None and (
+        not ingredients or stacked or board or bare or mobile or refrigerated or two_way
+    ):
+        raise ValueError("Choose a storage setup and its groceries")
     if stacked and (not ingredients or board or bare or mobile or refrigerated or two_way):
         raise ValueError("Choose the stack in bottom-to-top order")
     if two_way and (not ingredients or board or bare or mobile or refrigerated):
@@ -139,7 +147,9 @@ def manipulation(
     goals = SINGLE_GOALS if single or name != "home_kitchen" else tuple(CHOICES)
     if refrigerated:
         goals = fridge.goals(shelf)
-    if stacked:
+    if transfer is not None:
+        goals = storage.goals(transfer, ingredients)
+    elif stacked:
         goals = pantry.goals(ingredients)
     elif two_way:
         goals = shuttle.goals(ingredients)
@@ -152,6 +162,15 @@ def manipulation(
     if two_way:
         origin = next(p.center for p in station.places if p.name == station.items[0])
     reset = dict(zip(station.model.joint_names, station.start, strict=True))
+    motion = {
+        arm.base.name + "." + key: [workspace._matrix(arm.base.root @ transform)]
+        for key, transform in arm.rig.transforms(reset).items()
+        if key != "base"
+    }
+    if transfer:
+        link = station.support + "." + station.door.name
+        q = station.initial["state"][station.world.key(link, "q")]
+        motion[link] = [workspace._matrix(station.cold.root @ station.door.transform(q))]
     return dict(
         id=name,
         ingredients=station.ingredients,
@@ -162,11 +181,8 @@ def manipulation(
         stacked=stacked,
         refrigerated=refrigerated,
         **(dict(shelf=shelf) if refrigerated else {}),
-        start_motion={
-            arm.base.name + "." + key: [workspace._matrix(arm.base.root @ transform)]
-            for key, transform in arm.rig.transforms(reset).items()
-            if key != "base"
-        },
+        start_motion=motion,
+        storage=transfer,
         instances=[
             workspace._instance(place, arm.rig if place == arm.base else None)
             for place in station.places
@@ -184,7 +200,7 @@ def manipulation(
                     *(station.stock if refrigerated else station.items),
                     station.support,
                     *([station.surface] if refrigerated and station.surface else []),
-                    *([drive.ISLAND, "cup", "bowl"] if mobile or two_way else []),
+                    *([drive.ISLAND, "cup", "bowl"] if mobile or two_way or transfer else []),
                     *(
                         [fridge.TABLE, "napkin_dispenser"]
                         if refrigerated
@@ -212,6 +228,7 @@ def manipulation(
                     else {}
                 ),
                 **(dict(skill=goal.split("_")[0]) if bare or stacked else {}),
+                **(dict(storage=transfer, target_m=storage.target(goal)) if transfer else {}),
                 **(dict(stacked=True, offsets=pantry.SIDES) if stacked else {}),
                 controls=["teacher"],
                 sensors=["front", "wrist"],
@@ -532,6 +549,7 @@ def execute(scene, task, control, mount=None, target=None, seed=None, ingredient
         and task not in BOARD_GOALS
         and task not in counter.GOALS
         and task not in drive.GOALS
+        and task not in storage.GOALS
         and task not in shuttle.GOALS
         and task not in pantry.GOALS
     ):
@@ -619,7 +637,7 @@ def replay_motion(s, steps):
             motion[s.base.name + ".body"].append(workspace._matrix(root))
         for name, t in s.roots.items():
             motion[name + ".body"].append(workspace._matrix(t))
-        if isinstance(s, KitchenArm) and s.bench.fridge:
+        if isinstance(s, KitchenArm) and (s.bench.fridge or s.bench.storage):
             p = s.bench.cold
             motion[p.name + "." + s.bench.door.name].append(
                 workspace._matrix(p.root @ s.bench.door.transform(s.arrays["door_q"][tick]))

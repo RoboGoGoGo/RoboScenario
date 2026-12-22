@@ -160,7 +160,7 @@ class KitchenArm(Relay):
         self.places = station.places
         self.stationary = [p for p in self.places if p != self.base and p.name not in station.items]
         self.focus = list(station.items)
-        if station.fridge:
+        if station.fridge or getattr(station, "storage", None):
             self.focus.append(station.support)
         self.inverse = {
             p.name: np.linalg.inv(body_frame(p.asset)[0])

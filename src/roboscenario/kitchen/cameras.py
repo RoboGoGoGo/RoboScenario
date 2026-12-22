@@ -25,6 +25,7 @@ def capture(source, output, *, episode=None):
             info.get("parked_center_m"),
             refrigerated="door_deg" in info["outcome"],
             refrigerator=info.get("refrigerator"),
+            storage=info.get("storage"),
             mobile=info["physics"]["base"] == "differential_drive",
         ),
         policy_size=[224, 160],
@@ -32,7 +33,7 @@ def capture(source, output, *, episode=None):
     )
 
 
-def mounts(base, center, *, mobile=False, refrigerated=False, refrigerator=None):
+def mounts(base, center, *, mobile=False, refrigerated=False, refrigerator=None, storage=None):
     # Put the front camera across the aisle from the swinging door so
     # the gripper and carton remain visible during the extraction.
     eye_x = -0.55
@@ -53,8 +54,12 @@ def mounts(base, center, *, mobile=False, refrigerated=False, refrigerator=None)
             name="front",
             site="base",
             on_link=True,
-            eye_m=[eye_x, -0.075, 1.47] if refrigerated else [-0.44, -0.075, 1.52],
-            target_m=[0, -0.52, 1.02],
+            eye_m=[-0.44, -0.075, 1.29]
+            if storage
+            else [eye_x, -0.075, 1.47]
+            if refrigerated
+            else [-0.44, -0.075, 1.52],
+            target_m=[0, -0.57, 0.85] if storage else [0, -0.52, 1.02],
             up=[0, 0, 1],
             fovy_deg=56,
         )
@@ -84,6 +89,14 @@ def mounts(base, center, *, mobile=False, refrigerated=False, refrigerator=None)
 def covered(trial, item, items):
     """Check policy visibility for the objects required in each phase."""
     events = trial["outcome"]["events"]
+    if trial["outcome"].get("storage"):
+        # The camera faces away from the destination before the turn. Require
+        # a view of the selected object from grasp through supported release.
+        return all(
+            max(v["visible_pixels"].get(item, 0) for v in frame["sensors"].values()) >= 8
+            for frame in trial["frames"]
+            if events["lift"] - 100 <= frame["tick"] <= events["settled"]
+        )
     if "back_lift" in events or "out_lift" in events:
         # The two work surfaces face opposite directions. Check the outgoing
         # object up to release and the returning one from island pickup onward.

@@ -1,6 +1,6 @@
 // One collection belongs to the selected scene. Keep original attempt indices for replay.
 export function watch(root, signal, room, requested, reload, progress, selectedTask, selectedSeed, scene) {
-  const { ingredients, board, bare, delivery, refrigerated, shelf, shuttle, stacked } = scene;
+  const { ingredients, board, bare, delivery, refrigerated, shelf, shuttle, stacked, storage } = scene;
   const $ = (id) => root.getElementById(id),
     num = (v) => v.toLocaleString("en-US");
   const taskNames = {
@@ -271,7 +271,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     draw(i);
   }
   function preview(recording) {
-    if ((refrigerated || shuttle || stacked) && !requested && !visible &&
+    if ((refrigerated || shuttle || stacked || storage) && !requested && !visible &&
         (recording?.task !== selectedTask || recording?.seed !== selectedSeed))
       recording = null;
     const poster = recording?.hd
@@ -521,7 +521,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       const batches = (await load("/api/batches")).filter((b) => b.rooms.includes(room));
       if (signal.aborted) return;
       const matching = batches.filter(
-        b => !b.paused && (!refrigerated || (b.stocked && b.shelf === shelf)) && !!b.board === !!board && !!b.bare === !!bare && !!b.stacked === !!stacked && !!b.shuttle === !!shuttle && !!b.mobile === !!delivery && !!b.refrigerated === !!refrigerated && String(b.ingredients || "") === String(ingredients || ""),
+        b => !b.paused && (b.storage || null) === (storage || null) && (!refrigerated || (b.stocked && b.shelf === shelf)) && !!b.board === !!board && !!b.bare === !!bare && !!b.stacked === !!stacked && !!b.shuttle === !!shuttle && !!b.mobile === !!delivery && !!b.refrigerated === !!refrigerated && String(b.ingredients || "") === String(ingredients || ""),
       );
       const selected = batches.find((b) => b.id === requested) ||
         matching.find(b => b.first_seed === selectedSeed) || matching[0] ||
@@ -619,7 +619,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       rows.find((r) => r.pairs && r.task === goal && r.seed === seed) ||
       rows.find((r) => r.pairs && r.task === goal);
     if (!match) {
-      if (refrigerated || shuttle || stacked) preview(null);
+      if (refrigerated || shuttle || stacked || storage) preview(null);
       return;
     }
     $("start-seed").value = "all";

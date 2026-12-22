@@ -78,7 +78,10 @@ def render(folder):
     plate = _mount(world, base)
     # The room camera stays fixed in world coordinates.
     room = _lens(base.root, (-1.70, 1.46, 2.45), (0.54, 0.11, 0.74), 54)
-    if "door_deg" in trial.get("outcome", {}):
+    if trial.get("outcome", {}).get("storage"):
+        # Look along the aisle from the stove side, clear of the open leaf.
+        room = _lens(np.eye(4), (2.83, -0.04, 2.55), (1.09, 0.55, 0.76), 54)
+    elif "door_deg" in trial.get("outcome", {}):
         room = _lens(np.eye(4), (0.03, -0.56, 1.86), (-1.88, 0.89, 0.92), 54)
     renderer = DemoRenderer(SIZE, SAMPLES)
     output = dict(

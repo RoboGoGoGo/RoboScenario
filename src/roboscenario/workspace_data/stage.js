@@ -501,6 +501,11 @@ export class Stage {
           label(itemName(caption)+" · "+side,cam.project(goal),true);
         }
       }
+      if (t.storage && this.mode==="focus") {
+        targetMark(cam,t.target_m,.04);
+        const destination=t.storage.startsWith("stow_") ? itemName(t.storage.split("_")[1]) : "Island";
+        label(destination+" · "+t.landmark,cam.project(t.target_m),true);
+      }
       if (t.shuttle && this.mode==="focus") {
         t.stops.forEach((point,i)=>{
           targetMark(cam,point,.045);

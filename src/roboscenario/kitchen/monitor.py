@@ -37,6 +37,7 @@ class Monitor:
         self.shelf = doc.get("shelf", "groceries") if self.stocked else None
         self.mobile = doc.get("mobile", False)
         self.shuttle = doc.get("shuttle", False)
+        self.storage = doc.get("storage")
         self.stacked = doc.get("stacked", False)
         self.first_seed = doc["first_seed"]
         self.rooms = list(dict.fromkeys(job["room"] for job in self.jobs))
@@ -186,6 +187,7 @@ class Batches:
                         mobile=m.mobile,
                         shuttle=m.shuttle,
                         stacked=m.stacked,
+                        storage=m.storage,
                         refrigerated=m.refrigerated,
                         stocked=m.stocked,
                         shelf=m.shelf,

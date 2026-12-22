@@ -109,6 +109,32 @@ The source traces include the door angle, finger forces on the handle,
 base pose and table support forces. The policy observations exclude
 these scoring signals.
 
+## Storage transfers
+
+Choose **Home kitchen → Counter setup → Storage transfers**. Select a route,
+a pair of groceries and one of four instructions. The Mobile Panda takes
+one grocery across the aisle and leaves the other in place. Left and right
+are relative to the robot when it faces the destination.
+
+The six routes are `stow_drawer`, `retrieve_drawer`, `stow_cabinet`,
+`retrieve_cabinet`, `stow_fridge` and `retrieve_fridge`. Pair each with
+`jar tin` or `lime plum`. The fixture starts open. The separate
+**Refrigerator** setup tests opening a closed door and fetching food.
+These transfers use the column refrigerator with a shelf removed for
+clearance, the top drawer or the base cabinet with its shelf moved forward.
+Each module fits the same Home kitchen bay opposite the island.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/home-storage-example ARGS="--storage stow_drawer --ingredients jar tin --first-seed 100 --train 1 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-storage-example
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-storage-example
+```
+
+Each reset matches all four goals. Replay checks wheel motion, two-sided
+grip through the turn, fixture clearance and a stable, upright release
+within 20 mm of the requested spot. The camera check requires the selected
+grocery to be visible in at least one policy view during the transfer.
+
 ## Island shuttle
 
 Choose **Home kitchen → Counter setup → Island shuttle**. The first item

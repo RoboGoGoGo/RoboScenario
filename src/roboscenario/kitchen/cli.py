@@ -11,6 +11,7 @@ import numpy as np
 from .counter import OBJECTS
 from .fridge import SHELVES
 from .station import ROOMS, TASKS
+from .storage import PROFILES
 from .trials import collect, replay
 
 
@@ -47,6 +48,11 @@ def main(argv=None):
     )
     batch.add_argument(
         "--stacked", action="store_true", help="Start with jar and tin stacked, bottom item first"
+    )
+    batch.add_argument(
+        "--storage",
+        choices=sorted(set(PROFILES.values())),
+        help="Transfer between the island and an open compartment",
     )
     batch.add_argument("--counter", action="store_true", help="Open counter with one or two items")
     batch.add_argument(
@@ -124,6 +130,7 @@ def main(argv=None):
                     mobile=args.island,
                     shuttle=args.shuttle,
                     stacked=args.stacked,
+                    storage=args.storage,
                     refrigerated=args.fridge,
                     shelf=args.shelf,
                     ingredients=args.ingredients,

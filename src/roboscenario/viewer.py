@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v39"
+API_REVISION = "roboscenario-workspace-v40"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -77,6 +77,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         mobile=False,
         two_way=False,
         stacked=False,
+        transfer=None,
         refrigerated=False,
         shelf="groceries",
     ):
@@ -95,6 +96,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 mobile=mobile,
                 two_way=two_way,
                 stacked=stacked,
+                transfer=transfer,
                 refrigerated=refrigerated,
                 shelf=shelf,
             )
@@ -204,6 +206,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     path = self.path.removeprefix("/api/scenes/")
                     setup, _, seed = path.partition("/start/")
                     setup, sep, foods = setup.partition("/items/")
+                    setup, storage_path, transfer = setup.partition("/storage/")
                     setup, fridge_path, shelf = setup.partition("/fridge/")
                     return self._send(
                         scene_detail(
@@ -218,6 +221,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                             shelf=shelf if fridge_path else "groceries",
                             mobile=setup.endswith("/island"),
                             two_way=setup.endswith("/shuttle"),
+                            transfer=transfer if storage_path else None,
                             stacked=setup.endswith("/stacked"),
                             bare=setup.endswith("/counter"),
                             board=setup.endswith("/board"),

@@ -18,6 +18,10 @@ def _first(mask, after=0, window=WINDOW):
 
 def score(station, data):
     """Measure object motion, bilateral forces, release and support without teacher targets."""
+    if getattr(station, "storage", None):
+        from .storage import score as storage_score
+
+        return storage_score(station, data)
     if station.pantry:
         from .pantry import score as pantry_score
 
@@ -159,7 +163,11 @@ def _clear(station, data, item=None):
         R = p.root[:3, :3]
         for b in p.asset.parts:
             if b.visible or (b.collision and not p.asset.movable):
-                if station.fridge and p.name == station.support and b.link == station.door.name:
+                if (
+                    (station.fridge or getattr(station, "storage", None))
+                    and p.name == station.support
+                    and b.link == station.door.name
+                ):
                     door[len(names)] = b
                     fridge = p
                 centers.append(R @ b.center + p.root[:3, 3])

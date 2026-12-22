@@ -135,6 +135,7 @@ def run(workspace, scene, task, control, record):
             s.base,
             s.base.center,
             mobile=s.bench.mobile,
+            storage=s.bench.storage,
             refrigerated=s.bench.fridge,
             refrigerator=s.bench.cold.asset.name if s.bench.fridge else None,
         )

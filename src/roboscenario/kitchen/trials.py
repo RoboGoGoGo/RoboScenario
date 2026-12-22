@@ -36,9 +36,10 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
     jaw = np.zeros((steps + 1, len(station.items), 2))
     support = np.zeros((steps + 1, len(station.items)))
     contact = np.zeros(steps + 1)
-    if station.fridge:
+    articulated = station.fridge or station.storage
+    if articulated:
         handle = np.zeros((steps + 1, 2))
-        door_key = world.key("refrigerator." + station.door.name, "q")
+        door_key = world.key(station.support + "." + station.door.name, "q")
     if station.mobile:
         destination_support = np.zeros_like(support)
     if station.bare or station.mobile:
@@ -55,7 +56,7 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         for hit in world.contacts:
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
-                if station.fridge and hit.fixture == station.leaf:
+                if articulated and hit.fixture == station.leaf:
                     leaf = station.cold.root @ station.door.transform(states[-2][door_key])
                     local = leaf[:3, :3].T @ (hit.point - leaf[:3, 3])
                     if np.all(abs(local - station.pull.center) <= station.pull.half + 0.004):
@@ -94,7 +95,7 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         support_n=support,
     )
     if station.mobile:
-        if station.fridge:
+        if articulated:
             data["handle_n"] = handle
             data["door_q"] = np.array([state[door_key] for state in states])
         data["table_support_n" if station.fridge else "island_support_n"] = destination_support
@@ -131,6 +132,7 @@ def _manifest(station, controller, data, digest):
             else {}
         ),
         **(dict(stock=list(station.stock)) if station.fridge and len(station.items) > 1 else {}),
+        **(dict(storage=station.storage) if station.storage else {}),
         layout_sha256=station.layout_hash,
         placements=len(station.places),
         physics=dict(
@@ -138,7 +140,8 @@ def _manifest(station, controller, data, digest):
             **(
                 dict(
                     destination=station.support
-                    if station.shuttle and station.landmark != "stack_island"
+                    if (station.shuttle and station.landmark != "stack_island")
+                    or (station.storage and station.storage.startswith("stow"))
                     else station.drive.destination,
                     rolling="ideal planar",
                 )

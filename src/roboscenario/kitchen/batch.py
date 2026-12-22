@@ -26,6 +26,7 @@ def plan(
     mobile=False,
     shuttle=False,
     stacked=False,
+    storage=None,
     refrigerated=False,
     shelf=None,
 ):
@@ -42,6 +43,8 @@ def plan(
     cross_room = (validation or test) and not home_only
     rows = []
     seed = first_seed
+    if storage is not None and (not ingredients or bare or board or mobile or shuttle or stacked):
+        raise ValueError("Choose --storage with a pair of groceries")
     if type(stacked) is not bool or (
         stacked and (bare or board or mobile or shuttle or not ingredients)
     ):
@@ -67,7 +70,11 @@ def plan(
     elif ingredients is not None:
         if paired or cross_room:
             raise ValueError("Ingredients require a Home-only batch without --paired")
-        if stacked:
+        if storage is not None:
+            from .storage import goals
+
+            tasks = goals(storage, ingredients)
+        elif stacked:
             from .pantry import goals
 
             tasks = goals(ingredients)
@@ -109,6 +116,7 @@ def plan(
         **({"paired": True} if paired else {}),
         **({"refrigerated": True, "stocked": True} if refrigerated else {}),
         **({"shelf": shelf} if shelf and shelf != "groceries" else {}),
+        **({"storage": storage} if storage else {}),
         **({"stacked": True} if stacked else {}),
         **({"shuttle": True} if shuttle else {}),
         **({"mobile": True} if mobile else {}),
@@ -142,6 +150,7 @@ def validate_plan(spec):
         bare=spec.get("bare", False),
         mobile=spec.get("mobile", False),
         shuttle=spec.get("shuttle", False),
+        storage=spec.get("storage"),
         stacked=spec.get("stacked", False),
         refrigerated=spec.get("refrigerated", False),
         ingredients=spec.get("ingredients"),

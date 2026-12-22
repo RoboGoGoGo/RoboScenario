@@ -9,7 +9,7 @@ from robophysics.arm import dynamics
 
 from ..asset_arm import mount_tree
 from ..sensor_rig import start_group
-from . import counter, drive, fridge, pantry, shuttle
+from . import counter, drive, fridge, pantry, shuttle, storage
 
 DT = 0.004
 ROOMS = ("home_kitchen", "galley_kitchen", "corner_kitchen")
@@ -81,6 +81,7 @@ TASKS.update(drive.TASKS)
 TASKS.update(fridge.TASKS)
 TASKS.update(shuttle.TASKS)
 TASKS.update(pantry.TASKS)
+TASKS.update(storage.TASKS)
 TARGETS = {
     **CHOICES,
     **FOOD_GOALS,
@@ -90,6 +91,7 @@ TARGETS = {
     **fridge.GOALS,
     **shuttle.GOALS,
     **pantry.GOALS,
+    **storage.GOALS,
 }
 for key in INGREDIENTS:
     TASKS[f"lift_{key}"] = f"Pick up the {key} and keep it raised."
@@ -118,6 +120,8 @@ def food_goals(ingredients, *, board=False, bare=False, mobile=False):
 
 
 def default_ingredients(task):
+    if task in storage.ITEMS:
+        return storage.ITEMS[task]
     if task in pantry.ITEMS:
         return pantry.ITEMS[task]
     if task in shuttle.ITEMS:
@@ -180,14 +184,17 @@ class Station:
         self.board_moves = BOARD_MOVES.get(task, ())
         self.fridge = task in fridge.GOALS
         self.shuttle = task in shuttle.GOALS
-        self.mobile = task in drive.GOALS or self.fridge or self.shuttle
+        self.storage = storage.PROFILES.get(task)
+        self.mobile = bool(self.storage) or task in drive.GOALS or self.fridge or self.shuttle
         self.pantry = task in pantry.GOALS
         self.bare = task in counter.GOALS or self.pantry
         self.surface = None if self.bare or self.mobile else BOARD if self.board_moves else "bowl"
         if ingredients is None:
             ingredients = default_ingredients(task)
         if ingredients is not None:
-            if self.pantry:
+            if self.storage:
+                goals = storage.goals(self.storage, ingredients)
+            elif self.pantry:
                 goals = pantry.goals(ingredients)
             elif self.shuttle:
                 goals = shuttle.goals(ingredients)
@@ -217,6 +224,9 @@ class Station:
         if park.asset != ra.load(model, fidelity="L1"):
             raise ValueError("Unexpected robot geometry")
         rig = replace(rig, asset=park.asset)
+        if self.storage:
+            storage.setup(self, layout, park, rig, DT)
+            return
         if self.fridge:
             if room != "home_kitchen":
                 raise ValueError("Refrigerator retrieval requires Home kitchen")

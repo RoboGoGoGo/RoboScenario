@@ -76,6 +76,9 @@ def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
             for foods in entry.get("food_sets", ()):
                 tasks.extend(manipulation(name, ingredients=foods)["tasks"])
                 tasks.extend(manipulation(name, ingredients=foods, mobile=True)["tasks"])
+            for profile in sorted(set(entry.get("storage_goals", {}).values())):
+                for pair in entry["storage_pairs"]:
+                    tasks.extend(manipulation(name, ingredients=pair, transfer=profile)["tasks"])
             for pair in entry.get("stacked_pairs", ()):
                 tasks.extend(manipulation(name, ingredients=pair, stacked=True)["tasks"])
             for pair in entry.get("shuttle_pairs", ()):
