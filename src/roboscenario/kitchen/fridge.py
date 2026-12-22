@@ -6,6 +6,7 @@ import numpy as np
 import roboassets as ra
 
 from ..asset_arm import mount_tree
+from . import counter
 from .drive import Drive
 
 MILK = "milk_carton"
@@ -17,10 +18,12 @@ Y = 0.94
 ENDS = {"left": -1.33, "right": -1.87}
 # Grasp the carton near the top of the straight walls so the palm clears the seal.
 GRIP_HEIGHT = 0.186
-GOALS = {"fetch_milk_" + side: (MILK, side) for side in ENDS}
+GROCERIES = {"milk": MILK, "tomato": "salad_tomato", "jar": "baby_food_jar"}
+GOALS = {f"fetch_{key}_{side}": (item, side) for key, item in GROCERIES.items() for side in ENDS}
+LABELS = {MILK: "milk", "salad_tomato": "tomato", "baby_food_jar": "baby food jar"}
 TASKS = {
-    key: f"Open the refrigerator, take out the milk and set it on the dining table to the {side} of the napkin dispenser."
-    for key, (_, side) in GOALS.items()
+    goal: f"Open the refrigerator, take out the {LABELS[item]} and set it on the dining table to the {side} of the napkin dispenser."
+    for goal, (item, side) in GOALS.items()
 }
 
 
@@ -182,7 +185,45 @@ def arrange(layout, name):
     return replace(cold, asset=asset, center=(x, y, z)), shelf, retreat, offset
 
 
-def setup(s, layout, park, rig, dt, refrigerator):
+def stock(s, layout, sign, split, jitter):
+    """One arrangement for every instruction at a given start."""
+    outer = 0.246 if split else 0.345
+    for i, name in enumerate(GROCERIES.values()):
+        asset = ra.reference(MILK) if name == MILK else ra.load(name, fidelity="L1")
+        x = X - sign * (outer + (0, 0.047, -0.047)[i]) + jitter
+        # Leave room for the wrist above the front row. Freezer dividers
+        # start farther back than the movable glass shelves.
+        depth = 1.804 if split else 1.766
+        front = 1.671 if split else 1.646
+        layout[name] = ra.Place(name, asset, (x, depth if i == 0 else front, s.shelf))
+
+    # Surrounding groceries stay on the shelves like the rest of the room props.
+    # Keep a clear corridor in front of the back row for fingers and wrist.
+    extras = ("water_bottle", "tomato_paste", "plum", "lime")
+    s.stock = s.items + extras
+    for i, name in enumerate(extras):
+        asset = ra.reference(name) if i == 0 else ra.load(name, fidelity="L1")
+        x = X - sign * (outer + 0.164 - 0.085 * i)
+        layout[name] = ra.Place(name, asset, (x, 1.93, s.shelf))
+
+    # A row of eggs sits on the next lower shelf where one is fitted.
+    cold = layout[COLD]
+    for shelf in cold.asset.parts:
+        if not shelf.collision or not shelf.name.startswith("shelf_"):
+            continue
+        center = cold.root[:3, 3] + shelf.center
+        top = center[2] + shelf.half[2]
+        if top > s.shelf - 0.12:
+            continue
+        egg = ra.load("egg", fidelity="L1")
+        for i in range(3):
+            key = f"fridge_egg_{i + 1}"
+            layout[key] = ra.Place(key, egg, (center[0] + (i - 1) * 0.061, 1.74, top))
+            s.stock += (key,)
+        break
+
+
+def setup(s, layout, park, rig, dt, refrigerator, stocked):
     rng = np.random.default_rng(s.seed)
     # Move the freestanding drawers down the same wall to clear the elbow sweep.
     pantry = layout["pantry_drawers"]
@@ -216,14 +257,30 @@ def setup(s, layout, park, rig, dt, refrigerator):
     )
     s.door = joint
     split = any(j.name == "door_right" for j in cold.asset.joints)
-    distance = offset + (0.075 if split else 0.136)
-    pickup = (-2.046 if original else X - sign * distance) + rng.uniform(-0.009, 0.009)
-    milk = layout[MILK] = ra.Place(MILK, ra.reference("milk_carton"), (pickup, 1.663, s.shelf), 0.0)
+    # Preserve the original carton jitter stream for exact replay.
+    carton_jitter = rng.uniform(-0.009, 0.009)
+    if stocked:
+        s.items = tuple(GROCERIES.values())
+        stock(s, layout, sign, split, rng.uniform(-0.003, 0.003))
+    else:
+        if s.item != MILK:
+            raise ValueError("Legacy refrigerator recordings only support milk")
+        distance = offset + (0.075 if split else 0.136)
+        pickup = (-2.046 if original else X - sign * distance) + carton_jitter
+        s.items = (MILK,)
+        layout[MILK] = ra.Place(MILK, ra.reference(MILK), (pickup, 1.663, s.shelf), 0.0)
+    obj = layout[s.item]
+    pickup = obj.center[0]
+    height, width, squeeze = GRIP_HEIGHT, 0.036, 4.5
+    if s.item != MILK:
+        sites = counter.sites(obj)
+        height = sites["left_side"][2] - s.shelf
+        width = np.linalg.norm(sites["left_side"] - sites["right_side"]) / 2
+        squeeze = 1.0
     base = layout[park.name] = replace(park, center=(X, Y, 0.0))
     s.arm = mount_tree(base, rig, parked=True)
     s.model = s.arm.physics
     s.jaws = [10, 11]
-    s.items = (MILK,)
     s.pull = next(part for part in cold.asset.parts if part.name == joint.name + "_pull")
     s.cold = cold
     s.support = COLD
@@ -248,7 +305,11 @@ def setup(s, layout, park, rig, dt, refrigerator):
             sign * (X - point[0]),
             point[1] - (Y - retreat * t),
             point[2] if original else 1.011,
-            t - np.pi / 2 + 0.43 + (0.105 * max(0, 1 - t / 0.45) if split else 0),
+            t
+            - np.pi / 2
+            + 0.43
+            + (0.105 * max(0, 1 - t / 0.45) if split else 0)
+            - (max(0, t - 1.13) if stocked else 0),
             0.32,
             -1,
         )
@@ -262,8 +323,12 @@ def setup(s, layout, park, rig, dt, refrigerator):
     s.start = pose(reflect(solve(s, away(hand(0), 0.095), q)))
     move(pose(reflect(q)), 250)
     move(pose(reflect(q), gap=0.01), 100, 2 if original else 1.5)
-    # Turn the wrist away from the other pull at the beginning of a split-door grasp.
-    for t in np.arange(1, 24 if split else 21) / 20:
+    # Split doors need more clearance for the wrist. Stop before the bar
+    # runs out of the pads on the last part of the arc.
+    arc = np.arange(1, 24 if split else 21) / 20
+    if split and stocked:
+        arc = np.r_[arc, 1.2, 1.25, 1.3, 1.35 if s.leaf else 1.31]
+    for t in arc:
         q = solve(s, hand(t), q)
         y = Y - retreat * t
         move(pose(reflect(q), y, gap=0.01), 100 if t < 0.85 else 175, 2 if original else 1.5)
@@ -285,6 +350,10 @@ def setup(s, layout, park, rig, dt, refrigerator):
         525,
     )
     move(openpose(carry, 0.615), 525)
+    # Unfold before advancing so the forearm does not block the tomato.
+    # The short cabinets need a closer approach to clear the door rack.
+    if s.item == "salad_tomato" and not name.endswith(("retro", "undercounter")):
+        y = 0.695 if name == "refrigerator_column" else 0.615
     move(openpose(carry, y), 250)
     reach = 0.53
     # Keep the elbow outside short openings by reaching from farther back.
@@ -295,38 +364,46 @@ def setup(s, layout, park, rig, dt, refrigerator):
         if name.endswith(("retro", "top_freezer"))
         else reach
     )
-    load = 1.665 - reach_in
-    grab = solve(s, aim(sign * (X - pickup), reach_in, s.shelf + GRIP_HEIGHT), g)
+    # The milk sits behind the two shorter groceries. Keep the elbow
+    # outside the door frame and lift the carton above both before reversing.
+    back_row = stocked and s.item == MILK
+    if stocked and s.item != MILK:
+        reach_in = max(reach_in, 0.605 if not name.endswith("undercounter") else 0.69)
+    if back_row:
+        reach_in = 0.77 if split else 0.715
+        height = 0.166
+    load = (obj.center[1] if stocked else 1.665) - reach_in
+    grab = solve(s, aim(sign * (X - pickup), reach_in, s.shelf + height), g)
     grab = reflect(grab)
     high = grab.copy()
-    high[0] += 0.065 if name.endswith("undercounter") else 0.078
+    high[0] += 0.091 if back_row else 0.065 if name.endswith("undercounter") else 0.078
     move(openpose(high, y), 275)
     move(openpose(high, load), 500)
     move(openpose(grab, load), 275)
-    move(pose(grab, load, gap=0.036), 100, 4.5)
-    move(pose(high, load, gap=0.036), 275, 4.5)
+    move(pose(grab, load, gap=width), 100, squeeze)
+    move(pose(high, load, gap=width), 275, squeeze)
     pivot = 0.87 if sign < 0 else 0.81
-    withdraw_y = 0.72 if name.endswith("undercounter") else pivot
-    move(pose(high, withdraw_y, gap=0.036), 525, 4.5)
-    if name.endswith("undercounter"):
+    withdraw_y = 0.72 if name.endswith("undercounter") or back_row else pivot
+    move(pose(high, withdraw_y, gap=width), 525, squeeze)
+    if withdraw_y != pivot:
         raised = high.copy()
-        raised[0] += 0.105
-        move(pose(raised, withdraw_y, gap=0.036), 350, 4.5)
-        move(pose(carry, withdraw_y, gap=0.036), 475, 4.5)
-    move(pose(carry, pivot, gap=0.036), 300, 4.5)
+        raised[0] += 0.105 if name.endswith("undercounter") else 0.015
+        move(pose(raised, withdraw_y, gap=width), 350, squeeze)
+        move(pose(carry, withdraw_y, gap=width), 475, squeeze)
+    move(pose(carry, pivot, gap=width), 300, squeeze)
     # After turning, the chassis origin is 2 axle offsets farther south.
     end = 2 * pivot - (0.05 + reach + 2 * s.arm.rig.interaction_points()["left_axle"][1])
-    release = solve(s, aim(ENDS[s.landmark] - X, reach, 0.766 + GRIP_HEIGHT + 0.003), g)
+    release = solve(s, aim(ENDS[s.landmark] - X, reach, 0.766 + height + 0.003), g)
     above = release.copy()
     # Keep the carton above the napkin dispenser until the wrist clears it.
     above[0] += 0.102 if original else 0.122
-    move(pose(carry, pivot, -sign * np.pi, 0.036), 1050, 4.5)
-    move(pose(above, end, -sign * np.pi, 0.036), 400, 4.5)
-    move(pose(release, end, -sign * np.pi, 0.036), 300, 4.5)
+    move(pose(carry, pivot, -sign * np.pi, width), 1050, squeeze)
+    move(pose(above, end, -sign * np.pi, width), 400, squeeze)
+    move(pose(release, end, -sign * np.pi, width), 300, squeeze)
     move(pose(release, end, -sign * np.pi, 0.039), 100)
     move(pose(above, end, -sign * np.pi, 0.039), 300)
     s.steps = sum(n for _, n, _ in s.moves)
-    s.drive = Drive(s, [cold, layout[TABLE], milk], dt)
+    s.drive = Drive(s, [cold, layout[TABLE], *(layout[k] for k in s.items)], dt)
     s.drive.destination = TABLE
     s.world = s.drive.world
     s.contact_parts = tuple(name for name, _ in s.arm._pads())
@@ -334,15 +411,16 @@ def setup(s, layout, park, rig, dt, refrigerator):
 
 
 def score(s, data):
-    """Require a closed start, a handle pull, a free carton and a stable table release."""
+    """Require a closed start, a handle pull, a free grocery and a stable table release."""
     from .drive import odometry
     from .outcomes import WINDOW, _clear, _first
 
     _, yaw, wheels, travel, residual, invalid = odometry(s, data)
     angle = data["door_q"]
-    grip = data["jaw_n"][:, 0]
-    held = (grip > 0.2).all(axis=1) & (data["support_n"][:, 0] < 0.1)
-    pos = data["position"][:, 0]
+    i = s.items.index(s.item)
+    grip = data["jaw_n"][:, i]
+    held = (grip > 0.2).all(axis=1) & (data["support_n"][:, i] < 0.1)
+    pos = data["position"][:, i]
     rise = pos[:, 2] - pos[0, 2]
     events = {}
 
@@ -363,6 +441,12 @@ def score(s, data):
 
     if invalid:
         return outcome("inconsistent_wheel_motion")
+    for k, name in enumerate(s.items):
+        if k != i and (
+            np.linalg.norm(data["position"][:, k] - data["position"][0, k], axis=1).max() > 0.005
+            or (data["jaw_n"][:, k] > 0.1).any()
+        ):
+            return outcome("disturbed_" + name)
     if (data["contact_n"] > 0.1).any():
         return outcome("jaw_hit_fixture")
     pull = (data["handle_n"] > 0.2).all(axis=1)
@@ -379,7 +463,7 @@ def score(s, data):
         lift is None
         or (grip[:opened] > 0.1).any()
         or np.linalg.norm(pos[:opened] - pos[0], axis=1).max() > 0.005
-        or not (data["support_n"][1:opened, 0] > 0.1).any()
+        or not (data["support_n"][1:opened, i] > 0.1).any()
     ):
         return outcome("no_shelf_lift")
     events["lift"] = lift
@@ -397,9 +481,9 @@ def score(s, data):
     if arrival is None or not held[lift : arrival + 1].all():
         return outcome("missed_delivery")
     events["arrived"] = arrival
-    upright = (data["rotation"][:, 0] @ data["rotation"][0, 0].T)[:, 2, 2] > 0.985
+    upright = (data["rotation"][:, i] @ data["rotation"][0, i].T)[:, 2, 2] > 0.985
     settled = (
-        (data["table_support_n"][:, 0] > 0.1)
+        (data["table_support_n"][:, i] > 0.1)
         & (grip == 0).all(axis=1)
         & (dist < 0.02)
         & (abs(rise + (s.shelf - 0.766)) < 0.002)

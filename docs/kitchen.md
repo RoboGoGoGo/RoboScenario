@@ -6,19 +6,30 @@ arguments. All relative batch and export paths start inside RoboScenario.
 
 ## Refrigerator
 
-In **Home kitchen → Counter setup → Refrigerator**, choose which side of
-the napkin dispenser to use. Left and right are from the robot's perspective
-as it faces the dining table. Compare [milk on the left](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left#monitor)
-with [milk on the right](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_right#monitor).
-Both commands start from the same closed door and carton placement for a
-given seed. Use the event buttons under **Batch cameras** to jump to the
-handle grasp, opening, lift, extraction, turn, arrival or settled carton.
+In **Home kitchen → Counter setup → Refrigerator**, select the appliance,
+then use **Shelf view** to inspect the contents with the doors hidden.
+The selected grocery is labeled. The inspection view changes only the
+display. Trials and recorded camera streams start with closed doors.
+
+| Grocery | Left of the napkin dispenser | Right of the napkin dispenser |
+| --- | --- | --- |
+| Milk carton | [Left](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=100#monitor) | [Right](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_right&seed=100#monitor) |
+| Tomato | [Left](http://localhost:8766/?scene=home_kitchen&task=fetch_tomato_left&seed=100#monitor) | [Right](http://localhost:8766/?scene=home_kitchen&task=fetch_tomato_right&seed=100#monitor) |
+| Baby food jar | [Left](http://localhost:8766/?scene=home_kitchen&task=fetch_jar_left&seed=100#monitor) | [Right](http://localhost:8766/?scene=home_kitchen&task=fetch_jar_right&seed=100#monitor) |
+
+Left and right are from the robot's perspective as it faces the table.
+All six commands share the same starting scene for a given seed. Milk,
+tomato and jar are independent rigid bodies. The water bottle, paste tin,
+plum and lime are fixed scenery on the shelf. Three eggs occupy a lower
+shelf on models with clearance. The teacher checks clearance against the
+fixed groceries. Use **Batch cameras** to inspect the handle grasp,
+opening, lift, extraction, turn, arrival and release.
 
 ```sh
-make vla VLA_TASK=kitchen BATCH=runs/home-fridge-10 \
-  ARGS="--fridge --first-seed 100 --train 10 --workers 4"
-make vla VLA_TASK=kitchen-export BATCH=runs/home-fridge-10
-make vla VLA_TASK=kitchen-hd BATCH=runs/home-fridge-10
+make vla VLA_TASK=kitchen BATCH=runs/home-stocked-example \
+  ARGS="--fridge --first-seed 100 --train 2 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-stocked-example
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-stocked-example
 ```
 
 Choose a [RoboAssets refrigerator](http://localhost:3019/?category=kitchen&family=refrigerators)
@@ -28,52 +39,56 @@ matching recording. The picker shows the handle layout. The handle side
 is independent of the destination. The workspace URL includes the seed,
 so you can bookmark a setup or share a link to the same start.
 
-Choose a model below to open its left-table delivery in **Batch cameras**.
+Choose a model below to inspect the corresponding starting scene.
 
 | Seed | Model | Handle pulled when facing the appliance |
 | --- | --- | --- |
-| 100 | [Column](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=100#monitor) | Right |
-| 101 | [Top freezer](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=101#monitor) | Left |
-| 102 | [Bottom freezer](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=102#monitor) | Left |
-| 103 | [French door](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=103#monitor) | Right edge of left door |
-| 104 | [Four door](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=104#monitor) | Right edge of upper left door |
-| 105 | [Side by side](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=105#monitor) | Left edge of right door |
-| 106 | [Retro](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=106#monitor) | Left |
-| 107 | [Panel ready](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=107#monitor) | Right |
-| 108 | [Undercounter](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=108#monitor) | Left |
-| 109 | [Multi zone](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=109#monitor) | Right edge of left door |
+| 100 | [Column](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=100) | Right |
+| 101 | [Top freezer](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=101) | Left |
+| 102 | [Bottom freezer](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=102) | Left |
+| 103 | [French door](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=103) | Right edge of left door |
+| 104 | [Four door](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=104) | Right edge of upper left door |
+| 105 | [Side by side](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=105) | Left edge of right door |
+| 106 | [Retro](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=106) | Left |
+| 107 | [Panel ready](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=107) | Right |
+| 108 | [Undercounter](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=108) | Left |
+| 109 | [Multi zone](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=109) | Right edge of left door |
 
 The Mobile Panda starts within reach of the closed door. The teacher
 solves arm poses along the handle arc while backing up. The door moves
 under finger contact, hinge friction and the return spring. The robot
 releases the handle, changes grip, approaches the shelf and lifts the
-one-liter carton. It backs out, turns 180° away from the open door and
-places the milk upright on the table. The door remains open. The front
-camera mount changes sides with the hinge to keep the carton in view.
+requested grocery. It backs out, turns 180° away from the open door and
+places the item upright on the table. The door remains open. The front
+camera mount changes sides with the hinge to keep the pickup in view.
 
 The layout adapts neighboring cabinets and pantry drawers to leave room
-for the arm. The carton rests on a repositioned shelf or freezer divider
+for the arm. The groceries rest on a repositioned shelf or freezer divider
 with overhead shelves removed for wrist clearance. The compact model
 sits on a RoboAssets end table to raise its shelf into reach. The active
 hinge uses 0.92 N·m resistance to stay open after release. The carton is
 a rigid 1.06 kg object. The simulation assumes ideal wheel rolling and
 checks surrounding geometry at 25 Hz. It does not simulate liquid sloshing.
 
-Source and export manifests identify the appliance. Replays honor the
+Source and export manifests identify the appliance and stocked objects. Replays honor the
 recorded model even when the seed would select a different one. Older
-traces with no appliance field use the original fixture.
+traces with no appliance field use the original fixture. Earlier milk-only
+batches replay their original single-carton scene.
 
 The scorer requires two-finger handle contact, at least 0.9 radians of
 door opening, a held lift over 55 mm, clearance of the refrigerator,
 a loaded turn and an upright release within 20 mm of the target. The
-carton must settle on the table for the last 100 ms. Before opening, at
+item must settle on the table for the last 100 ms. The other two active
+groceries must stay within 5 mm of their initial centers and receive no
+finger contact above 0.1 N. Before opening, at
 least one policy view must see the refrigerator. After opening, at least
-one must see the milk in every sample. The threshold is eight pixels.
+one must see the selected item in every sample. The threshold is eight pixels.
 
-The 20 training demonstrations for seeds 100–109 contain 7,680 action
-chunks. Each episode lasts 35.6–40.1 seconds, with 250 Hz control and
-10 Hz paired front and wrist observations. This covers one matched
-starting position per model and both destinations.
+The example plans 12 trials across the column and top-freezer models.
+Use ten consecutive seeds to cover all ten models and plan 60 trials.
+The batch checks physical starts, replay, sensor visibility and matching
+initial observations. Inspect the index for failures before export.
+Control runs at 250 Hz with paired front and wrist observations at 10 Hz.
 The source traces include the door angle, finger forces on the handle,
 base pose and table support forces. The policy observations exclude
 these scoring signals.

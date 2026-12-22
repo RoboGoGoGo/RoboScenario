@@ -101,7 +101,8 @@ main { display: grid; grid-template-columns: var(--left) minmax(0, 1fr); height:
   background: #ffffffed; padding: 3px; border-radius: 9px; border: 1px solid #dbe2e8;
   box-shadow: 0 1px 3px #1c334708; pointer-events: auto
 }
-.views .icon[aria-pressed=true] { background: var(--soft); color: #006e66 }
+#shelf { padding: 8px; font-size: 12px; white-space: nowrap; font-weight: 600 }
+.views button[aria-pressed=true] { background: var(--soft); color: #006e66 }
 .views > span { margin: 0 4px }
 .scale .icon { width: 28px; height: 27px }
 .scale svg { width: 15px }

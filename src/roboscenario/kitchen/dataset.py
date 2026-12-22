@@ -143,6 +143,7 @@ def export(root, output, *, include_holds=False):
                     task=row["task"],
                     item=row["item"],
                     landmark=info.get("landmark"),
+                    **(dict(stock=info["stock"]) if "stock" in info else {}),
                     **(dict(refrigerator=info["refrigerator"]) if "refrigerator" in info else {}),
                     **(
                         dict(placements=info["outcome"]["placements"])

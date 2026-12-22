@@ -83,7 +83,7 @@ def plan(
     return dict(
         format="roboscenario.kitchen-plan/2",
         **({"paired": True} if paired else {}),
-        **({"refrigerated": True} if refrigerated else {}),
+        **({"refrigerated": True, "stocked": True} if refrigerated else {}),
         **({"mobile": True} if mobile else {}),
         **({"bare": True} if bare else {}),
         **({"board": True} if board else {}),
@@ -105,17 +105,22 @@ def validate_plan(spec):
         or any(type(spec.get(k)) is not int for k in keys)
         or sum(spec[k] for k in keys[1:]) > len(spec["attempts"])
         or type(spec.get("paired", False)) is not bool
-        or spec
-        != plan(
-            **{k: spec[k] for k in keys},
-            paired=spec.get("paired", False),
-            board=spec.get("board", False),
-            bare=spec.get("bare", False),
-            mobile=spec.get("mobile", False),
-            refrigerated=spec.get("refrigerated", False),
-            ingredients=spec.get("ingredients"),
-        )
     ):
+        raise ValueError("Invalid kitchen split plan")
+    expected = plan(
+        **{k: spec[k] for k in keys},
+        paired=spec.get("paired", False),
+        board=spec.get("board", False),
+        bare=spec.get("bare", False),
+        mobile=spec.get("mobile", False),
+        refrigerated=spec.get("refrigerated", False),
+        ingredients=spec.get("ingredients"),
+    )
+    if spec != expected and expected.get("refrigerated") and "stocked" not in spec:
+        # Historic v2 batches had one carton and exactly two destinations.
+        expected.pop("stocked")
+        expected["attempts"] = [r for r in expected["attempts"] if r["item"] == "milk_carton"]
+    if spec != expected:
         raise ValueError("Invalid kitchen split plan")
 
 

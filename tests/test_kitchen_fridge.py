@@ -1,4 +1,4 @@
-"""A handle pull alone never qualifies as a milk delivery."""
+"""Stocked grocery retrieval and legacy milk-only replay requirements."""
 
 import numpy as np
 import pytest
@@ -23,6 +23,17 @@ def test_fridge_plan_and_room():
         == [t["id"] for t in home["tasks"]]
         == list(fridge.GOALS)
     )
+    assert len(spec["attempts"]) == 6
+    assert len({r["item"] for r in spec["attempts"]}) == 3
+    for task in home["tasks"]:
+        assert task["target"] in task["stock"]
+        assert set(task["stock"]) <= set(task["payload"])
+        assert task["target_m"] == fridge.target(task["landmark"])
+    legacy = dict(spec, attempts=spec["attempts"][:2])
+    del legacy["stocked"]
+    validate_plan(legacy)
+    with pytest.raises(ValueError):
+        validate_plan(dict(legacy, attempts=legacy["attempts"][:1]))
     del spec["refrigerated"]
     with pytest.raises(ValueError):
         validate_plan(spec)
@@ -33,17 +44,18 @@ def test_fridge_plan_and_room():
         Station(100, "fetch_milk_left", room="corner_kitchen")
 
 
-def test_visibility_follows_door_then_milk():
+@pytest.mark.parametrize("target", list(fridge.GROCERIES.values()))
+def test_visibility_follows_door_then_grocery(target):
     def frame(tick, name):
         return dict(tick=tick, sensors=dict(front=dict(visible_pixels={name: 8})))
 
     trial = dict(
         outcome=dict(events=dict(opened=25)),
-        frames=[frame(0, "refrigerator"), frame(25, "milk_carton")],
+        frames=[frame(0, "refrigerator"), frame(25, target)],
     )
-    assert covered(trial, "milk_carton", ["milk_carton"])
+    assert covered(trial, target, list(fridge.GROCERIES.values()))
     trial["frames"][1] = frame(25, "refrigerator")
-    assert not covered(trial, "milk_carton", ["milk_carton"])
+    assert not covered(trial, target, list(fridge.GROCERIES.values()))
 
 
 def test_refrigerator_delivery():
@@ -64,6 +76,13 @@ def test_refrigerator_delivery():
     assert o["travel_m"] > 1 and abs(o["turn_deg"]) == pytest.approx(180, abs=0.5)
     other = Station(100, "fetch_milk_right")
     assert s.initial == other.initial and not score(other, data)["passed"]
+    for goal in ("fetch_tomato_right", "fetch_jar_left"):
+        alternative = Station(100, goal)
+        assert alternative.initial == s.initial and alternative.places == s.places
+        assert not score(alternative, data)["passed"]
+    bumped = data["position"].copy()
+    bumped[-1, 1, 0] += 0.01
+    assert score(s, dict(data, position=bumped))["failure"] == "disturbed_salad_tomato"
     for key in ("handle_n", "door_q", "table_support_n", "jaw_n"):
         assert not score(s, {**data, key: np.zeros_like(data[key])})["passed"]
     source = KitchenArm(s, {k: v[[0, -1]] for k, v in data.items()})
@@ -96,8 +115,32 @@ def test_refrigerator_layout(seed, model):
         and s.cold.center[2] + part.center[2] + part.half[2] == pytest.approx(s.shelf)
         for part in s.cold.asset.parts
     )
+    contents = [place for place in s.places if place.name in s.stock]
+    assert len(contents) == len(s.stock) >= 7
+    supports = [
+        b
+        for b in s.cold.asset.parts
+        if b.collision and b.name.startswith(("shelf_", "floor_partition"))
+    ]
+    for grocery in contents:
+        assert any(
+            abs(grocery.bounds[0, 2] - (s.cold.center[2] + b.center[2] + b.half[2])) < 1e-6
+            and np.all(
+                abs(np.array(grocery.center[:2]) - s.cold.center[:2] - np.array(b.center[:2]))
+                <= b.half[:2]
+            )
+            for b in supports
+        ), grocery.name
+    for index, place in enumerate(contents):
+        assert (place.bounds[0] >= s.cold.bounds[0]).all()
+        assert (place.bounds[1] <= s.cold.bounds[1]).all()
+        for other in contents[:index]:
+            overlap = np.minimum(place.bounds[1], other.bounds[1]) - np.maximum(
+                place.bounds[0], other.bounds[0]
+            )
+            assert min(overlap) < 1e-6
     for place in s.places:
-        if place.name not in (fridge.MILK, fridge.COLD):
+        if place.name not in (*s.stock, fridge.COLD):
             overlap = np.minimum(s.cold.bounds[1], place.bounds[1]) - np.maximum(
                 s.cold.bounds[0], place.bounds[0]
             )

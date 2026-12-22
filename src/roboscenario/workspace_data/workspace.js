@@ -95,7 +95,7 @@ function counterName(t) {
   }[t.skill];
 }
 const taskName = (t) =>
-  t.refrigerated ? "Milk → table " + t.landmark :
+  t.refrigerated ? pretty(t.id.split("_")[1]) + " → table " + t.landmark :
   t.delivery ? pretty(t.id.split("_")[1]) + " → island by " + t.landmark :
   t.skill && t.kind === "kitchen" ? counterName(t) :
   t.moves ? pretty(t.id.replace("_board_", " → ")) :
@@ -415,7 +415,7 @@ function taskDetails(t) {
     const paired = !["lift", "place"].includes(t.id);
     const lift = t.id.startsWith("lift");
     $("criteria").textContent = t.refrigerated
-      ? t.instruction + " Pull the handle with both fingers. Keep the carton held through the turn and release it upright within 20 mm of the target."
+      ? t.instruction + " Pull the handle with both fingers. Leave the other groceries in place. Hold the item through the turn and release it upright within 20 mm of the target."
       : t.delivery
       ? t.instruction + " Hold the food through the half-turn. Stop before release and land within 20 mm of the target." +
         (t.ingredients.length === 2 ? " Leave the other ingredient in place." : "")
@@ -746,6 +746,7 @@ $("seed").onchange = async () => {
   }
 };
 function preview(saved) {
+  const shelf = task.stock && stage.mode === "shelf" && !saved;
   const refocus = task.kind === "kitchen" && stage.mode === "focus" && !stage.isolated;
   let extra;
   if (task.kind === "inspection") extra = scene.mounts[placement];
@@ -760,7 +761,8 @@ function preview(saved) {
         ? { ...task, station: extra.name }
         : task,
   );
-  if (refocus) stage.reset("focus");
+  if (shelf) stage.reset("shelf");
+  else if (refocus) stage.reset("focus");
 }
 function matchesScene(t, current = scene) {
   return (

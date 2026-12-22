@@ -44,7 +44,7 @@ def main(argv=None):
         "--island", action="store_true", help="Drive from the coffee counter to the kitchen island"
     )
     batch.add_argument(
-        "--fridge", action="store_true", help="Fetch milk from the fridge for the dining table"
+        "--fridge", action="store_true", help="Fetch groceries from the fridge for the dining table"
     )
     for command in (run, batch):
         command.add_argument(

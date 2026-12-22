@@ -323,7 +323,7 @@ export class Stage {
     this.canvas=canvas;
     this.reset();
     new ResizeObserver(()=>this.draw()).observe(canvas);
-    for (const id of ["orbit","top","focus","reset"]) $(id).onclick=()=>this.reset(id);
+    for (const id of ["orbit","top","focus","shelf","reset"]) $(id).onclick=()=>this.reset(id);
     $("more").onclick=()=>this.zoom(1.25);
     $("less").onclick=()=>this.zoom(.8);
     canvas.addEventListener("wheel",e=>{e.preventDefault();this.zoom(Math.exp(-e.deltaY*.0012))},{passive:false});
@@ -368,6 +368,7 @@ export class Stage {
     })));
     this.renderer.load(this.groups);
     this.task=null;this.isolated=null;
+    $("shelf").hidden=true;
     this.reset();
   }
   pose(motion,index) {
@@ -379,6 +380,7 @@ export class Stage {
   select(task) {
     const refocus=this.mode==="focus";
     this.task=task;
+    $("shelf").hidden=!task.stock;
     this.isolated=null;
     $("focus").disabled=false;
     if(refocus) this.reset("focus");
@@ -390,11 +392,20 @@ export class Stage {
     this.reset("focus");
   }
   reset(mode="orbit") {
-    this.mode=mode==="focus"||mode==="top"?mode:this.orbit?"orbit":"top";
+    const shelf=mode==="shelf" && this.task?.stock;
+    this.mode=mode==="focus"||mode==="top"||shelf ? mode : this.orbit ? "orbit" : "top";
     if(!this.orbit && this.mode==="orbit") this.mode="top";
     this.yaw=this.mode==="top"||!this.orbit?0:.54;
     this.pitch=this.mode==="top"||!this.orbit?Math.PI/2:.52;
     this.z=1; this.pan=[0,0];this.dirty=true;
+    if(this.mode==="shelf") {
+      this.isolated=null;
+      // Look across the rows to separate the fruit from the tall carton.
+      const bottle=this.items.find(p=>p.name==="water_bottle");
+      const carton=this.items.find(p=>p.name==="milk_carton");
+      this.yaw=this.orbit && bottle && carton ? .39*Math.sign(bottle.pose[3]-carton.pose[3]) : 0;
+      this.pitch=this.orbit ? .43 : Math.PI/2;
+    }
     if(this.mode==="focus" && !this.isolated && this.task?.ingredients && this.orbit) {
       // Look across the counter from the counter side so the forearm cannot hide a pickup.
       this.yaw=2.83;
@@ -406,12 +417,14 @@ export class Stage {
       this.pitch=.32;
     }
     if (this.mode==="focus"&&!this.isolated&&!this.task) return this.reset("orbit");
-    for(const id of ["top","orbit","focus"]) $(id).setAttribute("aria-pressed",id===this.mode);
+    for(const id of ["top","orbit","focus","shelf"]) $(id).setAttribute("aria-pressed",id===this.mode);
     $("focus").disabled=!this.isolated&&!this.task;
     this.draw();
   }
   zoom(factor) { this.z=clamp(this.z*factor,.25,12);this.draw() }
   visible() {
+    if(this.mode==="shelf")
+      return this.items.filter(p=>this.task.stock.includes(p.name)||p.name==="refrigerator");
     if(this.mode!=="focus") return this.items;
     if(this.isolated) return [this.isolated];
     const t=this.task;
@@ -428,12 +441,15 @@ export class Stage {
       canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
     }
     const items=this.visible();
-    const groups=this.groups.filter(g=>items.includes(g.item));
+    // Cut away the doors for inspection only. Poses and sensor captures stay intact.
+    const shelf=this.mode==="shelf";
+    const groups=this.groups.filter(g=>items.includes(g.item) &&
+      (!shelf || g.item.name!=="refrigerator" || (this.orbit && g.id==="refrigerator.fixed")));
     const detail=this.mode==="focus" && !this.isolated && this.task?.kind==="arm";
-    const points=items.filter(item=>!detail||item.name!=="bench").flatMap(item=>corners(item.bounds));
+    const points=items.filter(item=>shelf ? item.name!=="refrigerator" : !detail||item.name!=="bench").flatMap(item=>corners(item.bounds));
     if(this.mode==="focus" && !this.isolated && this.task?.target_m) points.push(this.task.target_m);
     const cam=camera(points,this.yaw,this.pitch,w,h,this.z,add(this.pan,[0,10]),w<540?115:154);
-    this.renderer.draw(groups,cam,points,this.dirty,this.task?.id);
+    this.renderer.draw(groups,cam,points,this.dirty,shelf ? this.task.target+".body" : this.task?.id);
     this.dirty=false;
     $("zoom").textContent=Math.round(this.z*100)+"%";
     $("markers").replaceChildren();$("path").replaceChildren();

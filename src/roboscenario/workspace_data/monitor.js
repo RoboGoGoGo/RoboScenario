@@ -15,7 +15,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     cups_hold: "Hold still",
   };
   function label(key) {
-    const s = key.replace(/^fetch_milk_(left|right)$/, "Milk → table $1").replace(/^deliver_(\w+)_(cup|bowl)$/, "$1 → island by $2").replace("_board_", " → ").replace(/^salad_tomato_/, "tomato_");
+    const s = key.replace(/^fetch_(\w+)_(left|right)$/, "$1 → table $2").replace(/^deliver_(\w+)_(cup|bowl)$/, "$1 → island by $2").replace("_board_", " → ").replace(/^salad_tomato_/, "tomato_");
     return taskNames[key] || s[0].toUpperCase() + s.slice(1).replaceAll("_", " ");
   }
   const refrigeratorName = r => label(r.refrigerator.replace(/^refrigerator_/, ""));
@@ -261,6 +261,9 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     draw(i);
   }
   function preview(recording) {
+    if (refrigerated && !requested && !visible &&
+        (recording?.task !== selectedTask || recording?.seed !== selectedSeed))
+      recording = null;
     const poster = recording?.hd
       ? endpoint + "/hd/" + recording.i + "/grid/" + Math.floor(recording.pairs / 3) + ".jpg"
       : "";
@@ -508,7 +511,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       const batches = (await load("/api/batches")).filter((b) => b.rooms.includes(room));
       if (signal.aborted) return;
       const matching = batches.filter(
-        b => !b.paused && !!b.board === !!board && !!b.bare === !!bare && !!b.mobile === !!delivery && !!b.refrigerated === !!refrigerated && String(b.ingredients || "") === String(ingredients || ""),
+        b => !b.paused && (!refrigerated || b.stocked) && !!b.board === !!board && !!b.bare === !!bare && !!b.mobile === !!delivery && !!b.refrigerated === !!refrigerated && String(b.ingredients || "") === String(ingredients || ""),
       );
       const selected = batches.find((b) => b.id === requested) ||
         matching.find(b => b.first_seed === selectedSeed) || matching[0] ||
@@ -605,7 +608,10 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     const match =
       rows.find((r) => r.pairs && r.task === goal && r.seed === seed) ||
       rows.find((r) => r.pairs && r.task === goal);
-    if (!match) return;
+    if (!match) {
+      if (refrigerated) preview(null);
+      return;
+    }
     $("start-seed").value = "all";
     $("task").value = "all";
     $("filter").value = "all";

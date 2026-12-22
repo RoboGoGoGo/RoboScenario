@@ -129,6 +129,7 @@ def _manifest(station, controller, data, digest):
             if station.fridge and station.cold.asset.name != "refrigerator"
             else {}
         ),
+        **(dict(stock=list(station.stock)) if station.fridge and len(station.items) > 1 else {}),
         layout_sha256=station.layout_hash,
         placements=len(station.places),
         physics=dict(
@@ -151,7 +152,9 @@ def _manifest(station, controller, data, digest):
         ),
         privileged_teacher=[
             "catalog grasp and transfer poses",
-            "ingredient reset positions"
+            "refrigerator shelf positions"
+            if station.fridge and len(station.items) > 1
+            else "ingredient reset positions"
             if station.ingredients
             else "cup reset positions"
             if station.paired
@@ -239,6 +242,7 @@ def replay(path):
         ingredients=saved.get("ingredients"),
         legacy_fridge="refrigerator" not in saved,
         refrigerator=saved.get("refrigerator"),
+        stocked="stock" in saved,
     )
     if saved["initial"] != station.initial:
         raise ValueError("Kitchen model or initial state changed")

@@ -83,9 +83,9 @@ def mounts(base, center, *, mobile=False, refrigerated=False, refrigerator=None)
 
 def covered(trial, item, items):
     """Require a visible target throughout and all active objects at the start."""
-    if item == "milk_carton" and "opened" in trial["outcome"]["events"]:
+    if "opened" in trial["outcome"]["events"]:
         # A closed refrigerator occludes its contents. Require the appliance until
-        # opening and the carton from opening through placement.
+        # opening and the requested item from opening through placement.
         opened = trial["outcome"]["events"]["opened"]
         return all(
             max(

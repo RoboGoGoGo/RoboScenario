@@ -154,6 +154,7 @@ class Station:
         ingredients=None,
         legacy_fridge=False,
         refrigerator=None,
+        stocked=True,
     ):
         if type(seed) is not int or not 0 <= seed < 2**32 or room not in ROOMS or task not in TASKS:
             raise ValueError("Expected a uint32 seed, catalog kitchen and supported task")
@@ -197,7 +198,13 @@ class Station:
             if room != "home_kitchen":
                 raise ValueError("Milk retrieval requires Home kitchen")
             fridge.setup(
-                self, layout, park, rig, DT, fridge.COLD if legacy_fridge else refrigerator
+                self,
+                layout,
+                park,
+                rig,
+                DT,
+                fridge.COLD if legacy_fridge else refrigerator,
+                stocked and not legacy_fridge,
             )
             return
         # Align the initial axle to the authored pick sites before recording.

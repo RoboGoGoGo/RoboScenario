@@ -160,7 +160,7 @@ def manipulation(
                 instruction=TASKS[goal],
                 subject=arm.base.name,
                 payload=[
-                    *station.items,
+                    *(station.stock if refrigerated else station.items),
                     station.support,
                     *([drive.ISLAND, "cup", "bowl"] if mobile else []),
                     *(
@@ -179,7 +179,11 @@ def manipulation(
                     else {}
                 ),
                 **(
-                    dict(refrigerated=True, target_m=fridge.target(fridge.GOALS[goal][1]))
+                    dict(
+                        refrigerated=True,
+                        stock=station.stock,
+                        target_m=fridge.target(fridge.GOALS[goal][1]),
+                    )
                     if refrigerated
                     else {}
                 ),
