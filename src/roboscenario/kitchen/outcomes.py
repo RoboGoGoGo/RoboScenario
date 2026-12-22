@@ -6,18 +6,22 @@ from roboassets.solids import body_frame
 WINDOW = 25  # 100 ms at 250 Hz
 
 
-def _first(mask, after=0):
+def _first(mask, after=0, window=WINDOW):
     """End tick of the first sustained event, or None."""
-    if len(mask) - after < WINDOW:
+    if len(mask) - after < window:
         return None
     hits = np.flatnonzero(
-        np.lib.stride_tricks.sliding_window_view(mask[after:], WINDOW).all(axis=1)
+        np.lib.stride_tricks.sliding_window_view(mask[after:], window).all(axis=1)
     )
-    return int(after + hits[0] + WINDOW - 1) if hits.size else None
+    return int(after + hits[0] + window - 1) if hits.size else None
 
 
 def score(station, data):
     """Measure object motion, bilateral forces, release and support without teacher targets."""
+    if station.bare:
+        from .counter import evaluate
+
+        return evaluate(station, data)
     if station.board_moves:
         return _score_board(station, data)
     index = station.items.index(station.item)
@@ -127,6 +131,8 @@ def _clear(station, data, item=None):
         if p.name == item:
             mug = p
             continue
+        if station.bare and station.skill == "swap" and p.name in station.items:
+            continue
         if p.name == base.name or any(p.name == name for name, _ in station.board_moves):
             continue
         R = p.root[:3, :3]
@@ -140,7 +146,7 @@ def _clear(station, data, item=None):
     parts = [b for b in rig.asset.parts if b.name in links and b.visible]
     index = station.items.index(item)
     inverse = np.linalg.inv(body_frame(mug.asset)[0])
-    if station.ingredients and not station.board_moves:
+    if station.ingredients and station.surface == "bowl":
         bowl = next(p for p in station.places if p.name == "bowl")
         profile = np.array(bowl.asset.radial.sections)
         bowl_index = station.items.index("bowl")
@@ -164,7 +170,7 @@ def _clear(station, data, item=None):
                     np.all(abs(c - center) < h + abs(r) @ part.half - 0.001, axis=1)
                 )
                 for j in near:
-                    if station.ingredients and not station.board_moves and names[j] == "bowl":
+                    if station.ingredients and station.surface == "bowl" and names[j] == "bowl":
                         # Its bounding box fills the cavity. The dynamic bowl
                         # instead collides with the food and finger probes.
                         if transform is not None:
@@ -188,6 +194,7 @@ def _clear(station, data, item=None):
                     if transform is not None and (
                         names[j] == station.support
                         or (station.board_moves and names[j] == station.surface)
+                        or (station.skill == "stack" and names[j] in station.items)
                     ):
                         # Mug contact with this worktop is resolved by the solver.
                         continue

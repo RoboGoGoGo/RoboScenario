@@ -156,11 +156,14 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 .select-wrap span:last-child svg { width: 15px }
 #worktop { margin-bottom: 16px }
 .item-fields { display:flex; gap:6px; margin-top:8px }
-.item-fields select { flex:1; padding:8px 5px; color:#192e3b; background:white; border:1px solid #d6dfe4; border-radius:7px; font-size:13px }
+.item-fields select { flex:1; min-width:0; padding:8px 5px; color:#192e3b; background:white; border:1px solid #d6dfe4; border-radius:7px; font-size:13px }
 #foods[hidden] { display:none }
 #tasks { display: grid; gap: 7px; margin-top: 9px }
 #tasks button { gap: 11px; min-height: 45px; padding: 10px 12px; justify-content: flex-start; border: 1px solid #dce2e8; text-align: left; font-size: 13px; font-weight: 520; color: #354456 }
 #tasks button svg { color: #637081 }
+#tasks.counter-pair { grid-template-columns: repeat(2, minmax(0,1fr)); gap:6px }
+#tasks.counter-pair button { padding:7px 8px; gap:4px; font-size:12px; min-height:39px; line-height:1.25 }
+#tasks.counter-pair button::after { width:12px; height:12px }
 #tasks button::after { content: ""; margin-left: auto; box-sizing: border-box; width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1px solid #c6cdd4; background: white }
 #tasks [aria-pressed=true] { background: #effaf7; border-color: #119e91; font-weight: 620; color: #006960 }
 #tasks [aria-pressed=true] svg { color: var(--accent) }

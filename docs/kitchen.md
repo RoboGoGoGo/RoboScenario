@@ -75,6 +75,68 @@ identifies its source batch and seed. The eight demonstrations in
 `home-tomato-egg-01` also have synchronized 1080p review views.
 The data stays local to the server.
 
+## Open counter
+
+Choose **Open counter** under **Counter setup**. The available objects
+are tomato, egg, lime, plum, baby food jar and tomato paste tin.
+Choose one item for three commands, or two different items for eight.
+The jar and tin together add two stacking directions. The catalog counts
+each command once across compatible setups.
+
+| Example recording | What the scorer checks | Seconds |
+| --- | --- | ---: |
+| [Slide tomato](http://localhost:8766/?scene=home_kitchen&task=slide_tomato#monitor) | Push with one finger, maintaining counter support throughout | 5.2 |
+| [Carry tomato](http://localhost:8766/?scene=home_kitchen&task=carry_tomato#monitor) | Lift at least 80 mm with both fingers and release at the same center target | 6.3 |
+| [Show and return egg](http://localhost:8766/?scene=home_kitchen&task=show_egg#monitor) | Pause at least 0.5 s above the center at over 150 mm of lift and return to the pickup spot | 8.5 |
+| [Swap starting with lime](http://localhost:8766/?scene=home_kitchen&task=swap_lime#monitor) | Transfer lime to center, move plum to the original lime spot, then transfer lime to the original plum spot | 20.1 |
+| [Stack tin on jar](http://localhost:8766/?scene=home_kitchen&task=stack_tin#monitor) | Release upright at the correct height with measured support from the jar | 6.3 |
+
+All 26 commands use the same parked Mobile Panda. Each swap is one
+continuous simulation. The scorer measures order from bilateral contact,
+lift, arrival and supported release. Final positions must be within
+15 mm of the target. Untouched items must stay within 5 mm of their
+starts. Every moved object must be visible in at least one policy camera
+at each sample, as must the lower object in stacking.
+
+The RoboAssets jar uses its authored grasp sites. The paste tin uses
+opposing contacts 40% up its cylindrical collision model. The solver
+uses rigid objects. These trials measure simulated handling and do
+not establish the stability of real food or containers.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/home-counter-jar-tin \
+  ARGS="--counter --ingredients jar tin --first-seed 100 --train 2 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-counter-jar-tin
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-counter-jar-tin
+```
+
+Use a fresh batch directory for another pairing or seed range.
+The `--train` argument sets the number of recorded starts. It does
+not launch model training.
+
+### Open counter collection
+
+The collection server stores two exports under `runs/`. Each includes a
+manifest mapping each episode to a source batch and a summary with any
+rejections. For a given pair and seed, commands share their initial
+observations and physical state.
+
+| Export | Pairs of items | Seeds | Episodes | Observation–action pairs |
+| --- | --- | --- | ---: | ---: |
+| `home-counter-01-pairs` | Tomato and egg, lime and plum, jar and tin | 100 and 101 for each pair | 52/52 | 5,064 |
+| `home-mixed-01-pairs` | Egg and jar, lime and tin, tomato and plum | 117, 124, 131 respectively | 23/24 | 2,354 |
+
+Rescoring each accepted trace against the other instructions for
+that start produced zero passes in 565 checks. This tests instruction
+discrimination on the recorded traces.
+
+The egg slide at seed 117 missed the center by 28 mm. The failed
+trace stays in the source batch. Choose seed 100 with the first three
+pairings for four synchronized 1080p review views of all 26 commands.
+All successful episodes include front and wrist policy observations.
+The nine starts cover six item pairings. Other pairings available in
+the workspace have no recorded examples in these exports.
+
 ## Cutting board
 
 Switch **Counter setup** to **Cutting board**. Use **Focus** to see
@@ -109,7 +171,69 @@ already placed. Both targets in a sequence must remain visible in at
 least one policy view at each sampled frame. This is a placement task.
 The simulator does not model food preparation or cutting.
 
-### Cutting board collection
+### Open counter
+
+Choose **Open counter** under **Counter setup**. The available objects
+are tomato, egg, lime, plum, baby food jar and tomato paste tin.
+Choose one item for three commands, or two different items for eight.
+The jar and tin together add two stacking directions. The catalog counts
+each command once across compatible setups.
+
+| Example recording | What the scorer checks | Seconds |
+| --- | --- | ---: |
+| [Slide tomato](http://localhost:8766/?scene=home_kitchen&task=slide_tomato#monitor) | Push with one finger, maintaining counter support throughout | 5.2 |
+| [Carry tomato](http://localhost:8766/?scene=home_kitchen&task=carry_tomato#monitor) | Lift at least 80 mm with both fingers and release at the same center target | 6.3 |
+| [Show and return egg](http://localhost:8766/?scene=home_kitchen&task=show_egg#monitor) | Pause at least 0.5 s above the center at over 150 mm of lift and return to the pickup spot | 8.5 |
+| [Swap starting with lime](http://localhost:8766/?scene=home_kitchen&task=swap_lime#monitor) | Transfer lime to center, move plum to the original lime spot, then transfer lime to the original plum spot | 20.1 |
+| [Stack tin on jar](http://localhost:8766/?scene=home_kitchen&task=stack_tin#monitor) | Release upright at the correct height with measured support from the jar | 6.3 |
+
+All 26 commands use the same parked Mobile Panda. Each swap is one
+continuous simulation. The scorer measures order from bilateral contact,
+lift, arrival and supported release. Final positions must be within
+15 mm of the target. Untouched items must stay within 5 mm of their
+starts. Every moved object must be visible in at least one policy camera
+at each sample, as must the lower object in stacking.
+
+The RoboAssets jar uses its authored grasp sites. The paste tin uses
+opposing contacts 40% up its cylindrical collision model. The solver
+uses rigid objects. These trials measure simulated handling and do
+not establish the stability of real food or containers.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/home-counter-jar-tin \
+  ARGS="--counter --ingredients jar tin --first-seed 100 --train 2 --workers 4"
+make vla VLA_TASK=kitchen-export BATCH=runs/home-counter-jar-tin
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-counter-jar-tin
+```
+
+Use a fresh batch directory for another pairing or seed range.
+The `--train` argument sets the number of recorded starts. It does
+not launch model training.
+
+### Open counter collection
+
+The collection server stores two exports under `runs/`. Each includes a
+manifest mapping each episode to a source batch and a summary with any
+rejections. For a given pair and seed, commands share their initial
+observations and physical state.
+
+| Export | Pairs of items | Seeds | Episodes | Observation–action pairs |
+| --- | --- | --- | ---: | ---: |
+| `home-counter-01-pairs` | Tomato and egg, lime and plum, jar and tin | 100 and 101 for each pair | 52/52 | 5,064 |
+| `home-mixed-01-pairs` | Egg and jar, lime and tin, tomato and plum | 117, 124, 131 respectively | 23/24 | 2,354 |
+
+Rescoring each accepted trace against the other instructions for
+that start produced zero passes in 565 checks. This tests instruction
+discrimination on the recorded traces.
+
+The egg slide at seed 117 missed the center by 28 mm. The failed
+trace stays in the source batch. Choose seed 100 with the first three
+pairings for four synchronized 1080p review views of all 26 commands.
+All successful episodes include front and wrist policy observations.
+The nine starts cover six item pairings. Other pairings available in
+the workspace have no recorded examples in these exports.
+
+## Cutting board collection
 
 The six ingredient pairs each ran at seeds 100 and 101. All six commands
 per setup started from identical physical states and initial camera

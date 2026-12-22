@@ -27,6 +27,7 @@ class Monitor:
         self.jobs = doc["attempts"]
         self.ingredients = doc.get("ingredients")
         self.board = doc.get("board", False)
+        self.bare = doc.get("bare", False)
         self.first_seed = doc["first_seed"]
         self.rooms = list(dict.fromkeys(job["room"] for job in self.jobs))
         self.ids = {name(job): i for i, job in enumerate(self.jobs)}
@@ -170,6 +171,7 @@ class Batches:
                         rooms=m.rooms,
                         ingredients=m.ingredients,
                         board=m.board,
+                        bare=m.bare,
                         first_seed=m.first_seed,
                         paused=(m.root / ".collection-paused").is_file(),
                     )

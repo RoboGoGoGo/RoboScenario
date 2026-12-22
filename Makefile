@@ -19,7 +19,7 @@ help:
 	    'make describe    List tasks in ROOM=$(ROOM) with PAYLOAD_KG=$(PAYLOAD_KG)' \
 	    'make generate    Record a CPU task batch and replay it' \
 	    'make vla         Record and verify kitchen and SCARA manipulation examples' \
-	    'make vla VLA_TASK=kitchen  Record kitchen trials with cameras, using ARGS="--ingredients tomato egg" for the bowl or add --board for placements' \
+	    'make vla VLA_TASK=kitchen  Record kitchen trials with cameras, using ARGS="--ingredients tomato egg" for the bowl or add --board or --counter' \
 	    'make vla VLA_TASK=kitchen-qualify  Rescore a 12-start two-cup pilot' \
 	    'make vla VLA_TASK=kitchen-hd  Render 1080p review cameras for a kitchen batch' \
 	    'make vla VLA_TASK=kitchen-export  Export successful manipulations to OUTPUT=$(OUTPUT)' \

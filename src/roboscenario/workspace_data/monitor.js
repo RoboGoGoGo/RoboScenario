@@ -1,5 +1,5 @@
 // One collection belongs to the selected scene. Keep original attempt indices for replay.
-export function watch(root, signal, room, requested, reload, progress, selectedTask, selectedSeed, ingredients, board) {
+export function watch(root, signal, room, requested, reload, progress, selectedTask, selectedSeed, ingredients, board, bare) {
   const $ = (id) => root.getElementById(id),
     num = (v) => v.toLocaleString("en-US");
   const taskNames = {
@@ -506,7 +506,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       const batches = (await load("/api/batches")).filter((b) => b.rooms.includes(room));
       if (signal.aborted) return;
       const matching = batches.filter(
-        b => !b.paused && !!b.board === !!board && String(b.ingredients || "") === String(ingredients || ""),
+        b => !b.paused && !!b.board === !!board && !!b.bare === !!bare && String(b.ingredients || "") === String(ingredients || ""),
       );
       const selected = batches.find((b) => b.id === requested) ||
         matching.find(b => b.first_seed === selectedSeed) || matching[0] ||

@@ -36,7 +36,9 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
     jaw = np.zeros((steps + 1, len(station.items), 2))
     support = np.zeros((steps + 1, len(station.items)))
     contact = np.zeros(steps + 1)
-    if station.ingredients:
+    if station.bare:
+        item_support = np.zeros_like(support)
+    elif station.ingredients:
         surface = station.items.index(station.surface)
         surface_support = np.zeros_like(support)
     for tick, effort in enumerate(controls, 1):
@@ -50,6 +52,9 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
                     contact[tick] += force
                 if hit.body is not None:
                     jaw[tick, hit.body, hit.sphere // 4] += force
+            elif station.bare and hit.other is not None:
+                item_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+                item_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
             elif station.ingredients and hit.other is not None and surface in (hit.body, hit.other):
                 if hit.other == surface:
                     surface_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
@@ -66,7 +71,9 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         jaw_n=jaw,
         support_n=support,
     )
-    if station.ingredients:
+    if station.bare:
+        data["item_support_n"] = item_support
+    elif station.ingredients:
         data["board_support_n" if station.board_moves else "bowl_support_n"] = surface_support
     for field in ("position", "rotation", "velocity", "angular_momentum"):
         keys = [world.key(name + ".body", field) for name in station.items]

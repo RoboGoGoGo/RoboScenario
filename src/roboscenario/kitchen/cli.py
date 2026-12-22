@@ -8,7 +8,8 @@ from zipfile import BadZipFile
 
 import numpy as np
 
-from .station import INGREDIENTS, ROOMS, TASKS
+from .counter import OBJECTS
+from .station import ROOMS, TASKS
 from .trials import collect, replay
 
 
@@ -38,11 +39,12 @@ def main(argv=None):
     batch.add_argument(
         "--board", action="store_true", help="Collect cutting board placements and sequences"
     )
+    batch.add_argument("--counter", action="store_true", help="Open counter with one or two items")
     for command in (run, batch):
         command.add_argument(
             "--ingredients",
             nargs="+",
-            choices=INGREDIENTS,
+            choices=OBJECTS,
             help="One or two ingredients for the Home kitchen",
         )
     batch.add_argument("--first-seed", type=int, required=True)
@@ -94,6 +96,7 @@ def main(argv=None):
                     extra_starts if args.test is None else args.test,
                     paired=args.paired,
                     board=args.board,
+                    bare=args.counter,
                     ingredients=args.ingredients,
                 ),
                 args.workers,

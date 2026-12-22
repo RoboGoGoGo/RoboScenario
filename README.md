@@ -18,7 +18,13 @@ describes each controller and the data available to a learner.
 ## Collect kitchen demonstrations
 
 In [Home kitchen](http://localhost:8766/?scene=home_kitchen&task=egg_bowl&items=tomato,egg)
-use **Counter setup** to switch between **Bowl** and **Cutting board**.
+choose **Open counter** under **Counter setup** to
+[slide a tomato](http://localhost:8766/?scene=home_kitchen&task=slide_tomato#monitor),
+[swap two items](http://localhost:8766/?scene=home_kitchen&task=swap_egg#monitor)
+or [stack a tin on a jar](http://localhost:8766/?scene=home_kitchen&task=stack_tin#monitor).
+The [open counter guide](docs/kitchen.md#open-counter) covers all five skills.
+
+Use **Bowl** or **Cutting board** for ingredient transfers.
 Choose one or two of tomato, egg, lime and plum. The bowl offers pickups
 and transfers. The [cutting board](http://localhost:8766/?scene=home_kitchen&task=tomato_then_egg#monitor)
 offers left and right placements and two-object transfers in either order.
@@ -55,10 +61,10 @@ for the learning experiment and reserved combination.
 ```
 
 The workspace, task list and `make vla` use the same manipulation catalog.
-Home kitchen has 33 commands across the cutting board (20), bowl (8)
+Home kitchen has 59 commands across the open counter (26), cutting board (20), bowl (8)
 and coffee cups (5). Galley and Corner have two single-mug
 commands each. The SCARA bench supports four relay transfers. These
-41 combinations reuse skills and objects. The kitchen base stays parked during each trial.
+67 combinations reuse skills and objects. The kitchen base stays parked during each trial.
 
 Use `./roboscenario tasks --diagnostics` for the older controller tests
 and proposed interactions. Saved diagnostic links and raw captures remain

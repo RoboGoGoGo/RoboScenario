@@ -166,6 +166,10 @@ def main():
         for foods in scene.get("board_sets", []):
             board = client.request("scenes/" + name + "/board/items/" + ",".join(foods))
             tasks.extend(t for t in board["tasks"] if scene["board_goals"][t["id"]] == foods)
+        for foods in scene.get("counter_sets", []):
+            tasks.extend(
+                client.request("scenes/" + name + "/counter/items/" + ",".join(foods))["tasks"]
+            )
         if len(tasks) != scene["tasks"] or not tasks:
             raise ValueError(f"Task count mismatch for {name}")
         for task in tasks:

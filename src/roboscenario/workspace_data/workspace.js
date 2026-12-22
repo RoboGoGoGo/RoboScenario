@@ -84,7 +84,18 @@ const names = {
   television_remote: "TV remote",
 };
 const pretty = (key) => names[key] || key.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+function counterName(t) {
+  const key = t.id.split("_")[1];
+  return {
+    slide: "Slide " + key,
+    carry: "Carry " + key,
+    show: "Show " + key,
+    swap: "Swap " + key + " first",
+    stack: pretty(key) + " on " + t.ingredients.find(k => k !== key),
+  }[t.skill];
+}
 const taskName = (t) =>
+  t.skill && t.kind === "kitchen" ? counterName(t) :
   t.moves ? pretty(t.id.replace("_board_", " → ")) :
   t.kind === "kitchen"
     ? t.ingredients
@@ -230,17 +241,21 @@ function counter(row, data) {
   const [first = "", second = ""] = data.ingredients || [];
   const one = $("item-one"), two = $("item-two");
   const surface = $("surface");
-  surface.value = data.board ? "board" : first ? "bowl" : "coffee";
+  const available = data.bare ? row.counter_items : row.ingredients;
+  surface.value = data.bare ? "counter" : data.board ? "board" : first ? "bowl" : "coffee";
   $("foods").hidden = !first;
   surface.onchange = () => {
-    const foods = surface.value === "coffee" ? [] : data.ingredients || row.food_sets[0];
-    openScene(row.id, null, null, foods, $("seed").valueAsNumber, surface.value === "board");
+    const valid = surface.value === "counter" ? row.counter_items : row.ingredients;
+    const keep = data.ingredients?.filter(key => valid[key]);
+    const foods = surface.value === "coffee" ? [] : keep?.length ? keep : row.food_sets[0];
+    openScene(row.id, null, null, foods, $("seed").valueAsNumber, surface.value);
   };
   one.replaceChildren();
   two.replaceChildren(new Option("No second item", ""));
-  for (const key of Object.keys(row.ingredients)) {
-    one.add(new Option(pretty(key), key));
-    if (key !== first) two.add(new Option(pretty(key), key));
+  for (const key of Object.keys(available)) {
+    const label = { jar: "Baby food jar", tin: "Paste tin" }[key] || pretty(key);
+    one.add(new Option(label, key));
+    if (key !== first) two.add(new Option(label, key));
   }
   one.value = first;
   two.value = second;
@@ -248,11 +263,13 @@ function counter(row, data) {
     const items = one.value ? [one.value] : [];
     if (items.length && two.value && two.value !== one.value) items.push(two.value);
     const targets = task?.moves?.map(([name]) => name) || [task?.target];
-    const keep = targets.every(name => items.some(k => row.ingredients[k] === name));
-    openScene(row.id, keep ? task.id : null, null, items, $("seed").valueAsNumber, data.board);
+    const keep = targets.every(name => items.some(k => available[k] === name)) &&
+      (task?.skill !== "swap" || items.length === 2) &&
+      (task?.skill !== "stack" || (items.includes("tin") && items.includes("jar")));
+    openScene(row.id, keep ? task.id : null, null, items, $("seed").valueAsNumber, surface.value);
   };
 }
-async function openScene(id, taskId = null, saved = null, items = null, seed = null, board = false) {
+async function openScene(id, taskId = null, saved = null, items = null, seed = null, setup = null) {
   if (busy) return;
   const rid = ++requestId;
   const requested = new URLSearchParams(location.search).get("mode");
@@ -267,13 +284,15 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     const diagnostics =
       !row || (taskId && !single && !row.goals.includes(taskId)) || saved?.control === "weak";
     const boardItems = row?.board_goals?.[taskId];
-    board = board || !!boardItems;
-    const ingredients = saved?.ingredients ?? items ?? boardItems ?? row?.food_sets?.find(
+    const counterItems = row?.counter_goals?.[taskId];
+    const board = setup === "board" || !!boardItems;
+    const bare = setup === "counter" || !!counterItems;
+    const ingredients = saved?.ingredients ?? items ?? counterItems ?? boardItems ?? row?.food_sets?.find(
       pair => pair.some(k => taskId === "lift_" + k || taskId === k + "_bowl"),
     );
     const path =
       (diagnostics ? "/api/diagnostics/" : "/api/scenes/") +
-      encodeURIComponent(id) + (board ? "/board" : "") +
+      encodeURIComponent(id) + (bare ? "/counter" : board ? "/board" : "") +
       (single ? "/single" : ingredients?.length ? "/items/" + ingredients.map(encodeURIComponent).join(",") : "");
     const startSeed = saved?.seed ?? seed;
     const data = await api(path + (Number.isInteger(startSeed) ? "/start/" + startSeed : ""));
@@ -298,7 +317,7 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     }
     if (rid !== requestId) return;
     const refocus = scene?.id === id && stage.mode === "focus" && !stage.isolated;
-    const changed = scene?.id !== id || scene?.board !== data.board || String(scene?.ingredients || "") !== String(data.ingredients || "");
+    const changed = scene?.id !== id || scene?.board !== data.board || scene?.bare !== data.bare || String(scene?.ingredients || "") !== String(data.ingredients || "");
     if (scene && changed) history.replaceState(null, "", location.search);
     scene = data;
     counter(row, data);
@@ -372,7 +391,16 @@ function taskDetails(t) {
     $("method").textContent = "Contact";
     const paired = !["lift", "place"].includes(t.id);
     const lift = t.id.startsWith("lift");
-    $("criteria").textContent = t.moves
+    $("criteria").textContent = t.skill
+      ? t.instruction + " " + {
+        slide: "Keep the item supported and use one finger.",
+        carry: "Lift at least 80 mm and release upright.",
+        show: "Pause for at least half a second, 150 mm or more above the counter.",
+        swap: "Use the center as a temporary spot. Set each item down before the next grasp.",
+        stack: "Leave the lower item in place. Release the upper item upright and supported.",
+      }[t.skill] + (t.ingredients.length === 2 && !["swap", "stack"].includes(t.skill)
+        ? " Leave the other item in place." : "")
+      : t.moves
       ? t.instruction + " Use the robot’s left and right. Lift at least 80 mm and release within 20 mm of each target." +
         (t.moves.length === 2 ? " Let the first item settle before grasping the second." :
           t.ingredients.length === 2 ? " Leave the other ingredient in place." : "")
@@ -452,11 +480,20 @@ function selectTask(next, saved = null, sceneChanging = false) {
     icon({ kitchen: "arm", mobile: "robot", arm: "arm", fixture: "fixture" }[task.kind]),
   );
   $("tasks").replaceChildren();
-  for (const t of scene.tasks.filter((t) => t.subject === task.subject)) {
+  const options = scene.tasks.filter(t => t.subject === task.subject);
+  const columns = scene.bare && scene.ingredients.length === 2;
+  $("tasks").classList.toggle("counter-pair", !!columns);
+  if (columns) {
+    // Align the two item choices for each skill in the same row.
+    const skills = [...new Set(options.map(t => t.skill))];
+    const order = t => 2 * skills.indexOf(t.skill) + scene.ingredients.indexOf(t.id.split("_")[1]);
+    options.sort((a,b) => order(a) - order(b));
+  }
+  for (const t of options) {
     const el = button(
       taskName(t),
       () => chooseTask(t),
-      t.kind === "fixture"
+      columns ? null : t.kind === "fixture"
         ? "fixture"
         : ["arm", "kitchen"].includes(t.kind) && t.goal !== "hold"
           ? "transfer"
@@ -464,6 +501,7 @@ function selectTask(next, saved = null, sceneChanging = false) {
     );
     el.setAttribute("aria-pressed", t === task);
     el.dataset.task = t.id;
+    if (scene.bare) el.setAttribute("aria-label", t.instruction);
     if (t.instruction) el.title = t.instruction;
     $("tasks").append(el);
   }
@@ -671,6 +709,7 @@ $("seed").onchange = async () => {
   }
 };
 function preview(saved) {
+  const refocus = task.kind === "kitchen" && stage.mode === "focus" && !stage.isolated;
   let extra;
   if (task.kind === "inspection") extra = scene.mounts[placement];
   if (task.operator && typeof control === "string") extra = task.operator;
@@ -684,6 +723,7 @@ function preview(saved) {
         ? { ...task, station: extra.name }
         : task,
   );
+  if (refocus) stage.reset("focus");
 }
 function matchesScene(t, current = scene) {
   return (
@@ -1258,6 +1298,7 @@ async function attachCollection() {
       $("seed").valueAsNumber,
       scene.ingredients,
       scene.board,
+      scene.bare,
     );
   } catch {
     if (!signal.aborted) monitor.textContent = "Camera recordings unavailable. Reload to retry.";

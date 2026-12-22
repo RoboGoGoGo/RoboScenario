@@ -9,6 +9,7 @@ from robophysics.arm import dynamics
 
 from ..asset_arm import mount_tree
 from ..sensor_rig import start_group
+from . import counter
 
 DT = 0.004
 ROOMS = ("home_kitchen", "galley_kitchen", "corner_kitchen")
@@ -47,8 +48,8 @@ TASKS = {
 
 
 # Stable short identifiers for the workspace, plan and recorded instructions.
-INGREDIENTS = {"tomato": "salad_tomato", "egg": "egg", "lime": "lime", "plum": "plum"}
-FOOD_SETS = (("tomato", "egg"), ("lime", "plum"))
+INGREDIENTS = counter.INGREDIENTS
+FOOD_SETS = counter.FOOD_SETS
 FOOD_GOALS = {
     goal: (asset, landmark)
     for key, asset in INGREDIENTS.items()
@@ -75,20 +76,24 @@ for left, right in BOARD_SETS:
             f"then the {second} on the {sides[second]}."
         )
 BOARD_GOALS = {key: (moves[0][0], BOARD) for key, moves in BOARD_MOVES.items()}
-TARGETS = {**CHOICES, **FOOD_GOALS, **BOARD_GOALS}
+TASKS.update(counter.TASKS)
+TARGETS = {**CHOICES, **FOOD_GOALS, **BOARD_GOALS, **counter.GOALS}
 for key in INGREDIENTS:
     TASKS[f"lift_{key}"] = f"Pick up the {key} and keep it raised."
     TASKS[f"{key}_bowl"] = f"Put the {key} in the bowl."
 
 
-def food_goals(ingredients, *, board=False):
+def food_goals(ingredients, *, board=False, bare=False):
+    available = counter.OBJECTS if bare else INGREDIENTS
     if (
         not isinstance(ingredients, (list, tuple))
         or not 1 <= len(ingredients) <= 2
-        or any(not isinstance(k, str) or k not in INGREDIENTS for k in ingredients)
+        or any(not isinstance(k, str) or k not in available for k in ingredients)
         or len(set(ingredients)) != len(ingredients)
     ):
         raise ValueError("Choose one or two distinct kitchen ingredients")
+    if bare:
+        return counter.goals(ingredients)
     if board:
         assets = {INGREDIENTS[k] for k in ingredients}
         return tuple(
@@ -98,6 +103,8 @@ def food_goals(ingredients, *, board=False):
 
 
 def default_ingredients(task):
+    if task in counter.GOALS:
+        return counter.default_items(task)
     if task in BOARD_GOALS:
         pairs = BOARD_SETS if len(BOARD_MOVES[task]) == 2 else FOOD_SETS
         return next(pair for pair in pairs if task in food_goals(pair, board=True))
@@ -140,15 +147,18 @@ class Station:
         self.paired = task not in SINGLE_TASKS
         self.items = CUPS if self.paired else (ITEM,)
         self.board_moves = BOARD_MOVES.get(task, ())
-        self.surface = BOARD if self.board_moves else "bowl"
+        self.bare = task in counter.GOALS
+        self.surface = None if self.bare else BOARD if self.board_moves else "bowl"
         if ingredients is None:
             ingredients = default_ingredients(task)
         if ingredients is not None:
             if room != "home_kitchen" or task not in food_goals(
-                ingredients, board=bool(self.board_moves)
+                ingredients, board=bool(self.board_moves), bare=self.bare
             ):
                 raise ValueError("Food task requires its ingredient in Home kitchen")
-            self.items = (*(INGREDIENTS[k] for k in ingredients), self.surface)
+            self.items = tuple(counter.OBJECTS[k] for k in ingredients)
+            if self.surface:
+                self.items += (self.surface,)
         self.ingredients = tuple(ingredients) if ingredients else None
         self.item, self.landmark = TARGETS.get(task, (ITEM, None))
         self.skill = (
@@ -156,6 +166,8 @@ class Station:
             if task in TARGETS
             else ("hold" if task == "cups_hold" else task)
         )
+        if self.bare:
+            self.skill = task.split("_")[0]
         (model,) = ra.environment_info(room)["robots"]
         layout = {p.name: p for p in ra.place_environment(room)}
         self.layout_hash = start_group(layout.values())
@@ -222,7 +234,7 @@ class Station:
         for side in ("left", "right"):
             if not np.allclose(
                 self.arm.points(pose)[side + "_contact"],
-                mug.interaction_points()[side + "_side"],
+                counter.sites(mug)[side + "_side"],
                 atol=1e-7,
             ):
                 raise ValueError("Finger sites do not match the placed object")
@@ -263,7 +275,9 @@ class Station:
                 target[self.jaws] = 0
             self.moves.append((target, n, closed))
 
-        if self.board_moves:
+        if self.bare:
+            counter.trajectory(self, layout, move)
+        elif self.board_moves:
             self._board_trajectory(layout, move)
         else:
             if self.paired:
@@ -311,7 +325,7 @@ class Station:
         rig = self.arm.rig
         near, high, origin = ("grasp", "lift", -0.16) if x < 0 else ("serve", "lower", 0.16)
         low = _adjust(rig, rig.poses[near], x - origin)
-        sites = item.interaction_points()
+        sites = counter.sites(item)
         half = np.linalg.norm(sites["left_side"] - sites["right_side"]) / 2
         low["torso"] += sites["left_side"][2] - self.arm.points(low)["left_contact"][2]
         low["finger_joint1"] = half - 0.038
