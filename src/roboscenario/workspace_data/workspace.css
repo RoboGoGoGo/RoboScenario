@@ -156,6 +156,7 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 .select-wrap span:last-child { right: 10px }
 .select-wrap span:last-child svg { width: 15px }
 #worktop { margin-bottom: 16px }
+#fridge-options { display:grid; grid-template-columns:minmax(0, 1fr) }
 .item-fields { display:flex; gap:6px; margin-top:8px }
 .item-fields select { flex:1; min-width:0; padding:8px 5px; color:#192e3b; background:white; border:1px solid #d6dfe4; border-radius:7px; font-size:13px }
 #foods[hidden] { display:none }

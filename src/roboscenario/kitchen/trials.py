@@ -43,8 +43,8 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         destination_support = np.zeros_like(support)
     if station.bare or station.mobile:
         item_support = np.zeros_like(support)
-    elif station.ingredients:
-        surface = station.items.index(station.surface)
+    surface = station.items.index(station.surface) if station.surface in station.items else None
+    if surface is not None:
         surface_support = np.zeros_like(support)
     for tick, effort in enumerate(controls, 1):
         if check_teacher and not np.array_equal(effort, next(expected)):
@@ -66,14 +66,15 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
                     contact[tick] += force
                 if hit.body is not None:
                     jaw[tick, hit.body, hit.sphere // 4] += force
-            elif (station.bare or station.mobile) and hit.other is not None:
-                item_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
-                item_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
-            elif station.ingredients and hit.other is not None and surface in (hit.body, hit.other):
-                if hit.other == surface:
-                    surface_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
-                else:
-                    surface_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
+            elif hit.other is not None:
+                if station.bare or station.mobile:
+                    item_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+                    item_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
+                if surface is not None:
+                    if hit.other == surface:
+                        surface_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+                    elif hit.body == surface:
+                        surface_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
             elif hit.body is not None and (hit.fixed is not None or hit.fixture is not None):
                 support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
                 if (
@@ -102,7 +103,7 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         data["v"] = data["v"][:, 3:]
     if station.bare or station.mobile:
         data["item_support_n"] = item_support
-    elif station.ingredients:
+    if surface is not None:
         data["board_support_n" if station.board_moves else "bowl_support_n"] = surface_support
     for field in ("position", "rotation", "velocity", "angular_momentum"):
         keys = [world.key(name + ".body", field) for name in station.items]

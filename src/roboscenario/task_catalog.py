@@ -71,8 +71,8 @@ def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
             if scene is not None and scene != name:
                 continue
             tasks = manipulation(name)["tasks"]
-            if entry.get("fridge_goals"):
-                tasks.extend(manipulation(name, refrigerated=True)["tasks"])
+            for shelf in entry.get("fridge_shelves", {}):
+                tasks.extend(manipulation(name, refrigerated=True, shelf=shelf)["tasks"])
             for foods in entry.get("food_sets", ()):
                 tasks.extend(manipulation(name, ingredients=foods)["tasks"])
                 tasks.extend(manipulation(name, ingredients=foods, mobile=True)["tasks"])

@@ -24,6 +24,7 @@ def plan(
     bare=False,
     mobile=False,
     refrigerated=False,
+    shelf=None,
 ):
     counts = (train, validation, test)
     if (
@@ -45,10 +46,12 @@ def plan(
         refrigerated and (ingredients is not None or paired or validation or test)
     ):
         raise ValueError("Use the Home refrigerator setup by itself")
+    if shelf is not None and (not refrigerated or not isinstance(shelf, str)):
+        raise ValueError("Choose a shelf only with --fridge")
     if refrigerated:
-        from .fridge import GOALS
+        from .fridge import goals
 
-        controls = [(key, "teacher") for key in GOALS]
+        controls = [(key, "teacher") for key in goals("groceries" if shelf is None else shelf)]
     elif ingredients is not None:
         if paired or validation or test:
             raise ValueError("Ingredients require a Home-only batch without --paired")
@@ -84,6 +87,7 @@ def plan(
         format="roboscenario.kitchen-plan/2",
         **({"paired": True} if paired else {}),
         **({"refrigerated": True, "stocked": True} if refrigerated else {}),
+        **({"shelf": shelf} if shelf and shelf != "groceries" else {}),
         **({"mobile": True} if mobile else {}),
         **({"bare": True} if bare else {}),
         **({"board": True} if board else {}),
@@ -115,8 +119,14 @@ def validate_plan(spec):
         mobile=spec.get("mobile", False),
         refrigerated=spec.get("refrigerated", False),
         ingredients=spec.get("ingredients"),
+        shelf=spec.get("shelf"),
     )
-    if spec != expected and expected.get("refrigerated") and "stocked" not in spec:
+    if (
+        spec != expected
+        and expected.get("refrigerated")
+        and "stocked" not in spec
+        and "shelf" not in spec
+    ):
         # Historic v2 batches had one carton and exactly two destinations.
         expected.pop("stocked")
         expected["attempts"] = [r for r in expected["attempts"] if r["item"] == "milk_carton"]

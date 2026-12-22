@@ -34,6 +34,7 @@ class Monitor:
         self.bare = doc.get("bare", False)
         self.refrigerated = doc.get("refrigerated", False)
         self.stocked = doc.get("stocked", False)
+        self.shelf = doc.get("shelf", "groceries") if self.stocked else None
         self.mobile = doc.get("mobile", False)
         self.first_seed = doc["first_seed"]
         self.rooms = list(dict.fromkeys(job["room"] for job in self.jobs))
@@ -183,6 +184,7 @@ class Batches:
                         mobile=m.mobile,
                         refrigerated=m.refrigerated,
                         stocked=m.stocked,
+                        shelf=m.shelf,
                         first_seed=m.first_seed,
                         paused=(m.root / ".collection-paused").is_file(),
                     )

@@ -16,7 +16,7 @@ def test_cli_setup_does_not_start_server_or_create_workspace(tmp_path, capsys):
     assert main(["--workspace", str(tmp_path / "absent"), "--check"]) == 0
     summary = json.loads(capsys.readouterr().out)
     assert "8766" in summary["url"] and summary["scene"] == "home_kitchen"
-    assert summary["scenes"] == 4 and summary["tasks"] == 81
+    assert summary["scenes"] == 4 and summary["tasks"] == 89
     assert not (tmp_path / "absent").exists()
 
 

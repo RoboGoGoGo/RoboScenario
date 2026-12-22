@@ -24,7 +24,11 @@ door, retrieves [milk](http://localhost:8766/?scene=home_kitchen&task=fetch_milk
 or [a baby food jar](http://localhost:8766/?scene=home_kitchen&task=fetch_jar_left&seed=101#monitor),
 then drives to the dining table and places the requested item beside the
 napkin dispenser. The [refrigerator guide](docs/kitchen.md#refrigerator)
-covers all six instructions from matched starts.
+covers all 14 instructions. Change **Shelf contents** to bring
+[a lime to the bowl](http://localhost:8766/?scene=home_kitchen&task=fetch_lime_bowl&seed=100#monitor),
+deliver a plum or choose between
+[an egg](http://localhost:8766/?scene=home_kitchen&task=fetch_egg_left&seed=101#monitor)
+and a tomato paste tin.
 
 Select **Drive to island** in Home kitchen for
 [mobile deliveries](http://localhost:8766/?scene=home_kitchen&task=deliver_tomato_bowl#monitor).
@@ -76,11 +80,11 @@ for the learning experiment and reserved combination.
 ```
 
 The workspace, task list and `make vla` use the same manipulation catalog.
-Home kitchen has 73 commands across the refrigerator (6), island delivery (8),
+Home kitchen has 81 commands across the refrigerator (14), island delivery (8),
 open counter (26), cutting board (20), bowl (8)
 and coffee cups (5). Galley and Corner have two single-mug
 commands each. The SCARA bench supports four relay transfers. These
-81 combinations reuse skills and objects. Island and refrigerator deliveries
+89 combinations reuse skills and objects. Island and refrigerator deliveries
 move the kitchen base during recording.
 
 Use `./roboscenario tasks --diagnostics` for the older controller tests

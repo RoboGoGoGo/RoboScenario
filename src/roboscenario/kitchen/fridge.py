@@ -19,16 +19,48 @@ ENDS = {"left": -1.33, "right": -1.87}
 # Grasp the carton near the top of the straight walls so the palm clears the seal.
 GRIP_HEIGHT = 0.186
 GROCERIES = {"milk": MILK, "tomato": "salad_tomato", "jar": "baby_food_jar"}
-GOALS = {f"fetch_{key}_{side}": (item, side) for key, item in GROCERIES.items() for side in ENDS}
-LABELS = {MILK: "milk", "salad_tomato": "tomato", "baby_food_jar": "baby food jar"}
+SHELVES = {
+    "groceries": GROCERIES,
+    "fruit": {"plum": "plum", "lime": "lime"},
+    "breakfast": {"tin": "tomato_paste", "egg": "egg"},
+}
+SHELF_GOALS = {
+    shelf: {
+        f"fetch_{key}_{side}": (item, side)
+        for key, item in items.items()
+        for side in (("bowl", "right") if shelf == "fruit" else ENDS)
+    }
+    for shelf, items in SHELVES.items()
+}
+GOALS = {goal: pair for goals in SHELF_GOALS.values() for goal, pair in goals.items()}
+LABELS = {
+    MILK: "milk",
+    "salad_tomato": "tomato",
+    "baby_food_jar": "baby food jar",
+    "plum": "plum",
+    "lime": "lime",
+    "egg": "egg",
+    "tomato_paste": "tomato paste tin",
+}
 TASKS = {
-    goal: f"Open the refrigerator, take out the {LABELS[item]} and set it on the dining table to the {side} of the napkin dispenser."
+    goal: f"Open the refrigerator, take out the {LABELS[item]} and "
+    + (
+        "put it in the bowl on the dining table."
+        if side == "bowl"
+        else f"set it on the dining table to the {side} of the napkin dispenser."
+    )
     for goal, (item, side) in GOALS.items()
 }
 
 
+def goals(shelf="groceries"):
+    if shelf not in SHELF_GOALS:
+        raise ValueError("Unknown refrigerator shelf setup")
+    return tuple(SHELF_GOALS[shelf])
+
+
 def target(side):
-    return [ENDS[side], 0.05, 0.766]
+    return [ENDS["left" if side == "bowl" else side], 0.05, 0.766]
 
 
 def aim(x, y, z, t=0, a=np.pi / 2, flip=1):
@@ -188,9 +220,13 @@ def arrange(layout, name):
 def stock(s, layout, sign, split, jitter):
     """One arrangement for every instruction at a given start."""
     outer = 0.246 if split else 0.345
-    for i, name in enumerate(GROCERIES.values()):
+    shelf = next(key for key, tasks in SHELF_GOALS.items() if s.task in tasks)
+    s.items = tuple(dict.fromkeys((MILK, *SHELVES[shelf].values())))
+    # Keep the taller tin clear of the wrist when reaching down for the egg.
+    spacing = 0.080 if shelf == "breakfast" else 0.047
+    for i, name in enumerate(s.items):
         asset = ra.reference(MILK) if name == MILK else ra.load(name, fidelity="L1")
-        x = X - sign * (outer + (0, 0.047, -0.047)[i]) + jitter
+        x = X - sign * (outer + (0, spacing, -0.047)[i]) + jitter
         # Leave room for the wrist above the front row. Freezer dividers
         # start farther back than the movable glass shelves.
         depth = 1.804 if split else 1.766
@@ -199,20 +235,31 @@ def stock(s, layout, sign, split, jitter):
 
     # Surrounding groceries stay on the shelves like the rest of the room props.
     # Keep a clear corridor in front of the back row for fingers and wrist.
-    extras = ("water_bottle", "tomato_paste", "plum", "lime")
+    extras = {
+        "groceries": ("water_bottle", "tomato_paste", "plum", "lime"),
+        "fruit": ("water_bottle", "tomato_paste", "salad_tomato", "baby_food_jar"),
+        "breakfast": ("water_bottle", "baby_food_jar", "plum", "lime"),
+    }[shelf]
     s.stock = s.items + extras
     for i, name in enumerate(extras):
         asset = ra.reference(name) if i == 0 else ra.load(name, fidelity="L1")
         x = X - sign * (outer + 0.164 - 0.085 * i)
         layout[name] = ra.Place(name, asset, (x, 1.93, s.shelf))
 
+    if shelf == "fruit":
+        s.surface = "bowl"
+        s.items += ("bowl",)
+        layout["bowl"] = ra.Place("bowl", ra.load("bowl", fidelity="L1"), tuple(target("bowl")))
+    if shelf == "breakfast":
+        return  # Keep the requested egg unambiguous.
+
     # A row of eggs sits on the next lower shelf where one is fitted.
     cold = layout[COLD]
-    for shelf in cold.asset.parts:
-        if not shelf.collision or not shelf.name.startswith("shelf_"):
+    for part in cold.asset.parts:
+        if not part.collision or not part.name.startswith("shelf_"):
             continue
-        center = cold.root[:3, 3] + shelf.center
-        top = center[2] + shelf.half[2]
+        center = cold.root[:3, 3] + part.center
+        top = center[2] + part.half[2]
         if top > s.shelf - 0.12:
             continue
         egg = ra.load("egg", fidelity="L1")
@@ -260,7 +307,6 @@ def setup(s, layout, park, rig, dt, refrigerator, stocked):
     # Preserve the original carton jitter stream for exact replay.
     carton_jitter = rng.uniform(-0.009, 0.009)
     if stocked:
-        s.items = tuple(GROCERIES.values())
         stock(s, layout, sign, split, rng.uniform(-0.003, 0.003))
     else:
         if s.item != MILK:
@@ -350,9 +396,9 @@ def setup(s, layout, park, rig, dt, refrigerator, stocked):
         525,
     )
     move(openpose(carry, 0.615), 525)
-    # Unfold before advancing so the forearm does not block the tomato.
+    # Unfold before advancing so the forearm clears the outer grocery.
     # The short cabinets need a closer approach to clear the door rack.
-    if s.item == "salad_tomato" and not name.endswith(("retro", "undercounter")):
+    if stocked and s.item == s.items[1] and not name.endswith(("retro", "undercounter")):
         y = 0.695 if name == "refrigerator_column" else 0.615
     move(openpose(carry, y), 250)
     reach = 0.53
@@ -393,7 +439,9 @@ def setup(s, layout, park, rig, dt, refrigerator, stocked):
     move(pose(carry, pivot, gap=width), 300, squeeze)
     # After turning, the chassis origin is 2 axle offsets farther south.
     end = 2 * pivot - (0.05 + reach + 2 * s.arm.rig.interaction_points()["left_axle"][1])
-    release = solve(s, aim(ENDS[s.landmark] - X, reach, 0.766 + height + 0.003), g)
+    x, _, z = target(s.landmark)
+    drop = 0.048 if s.landmark == "bowl" else 0.003
+    release = solve(s, aim(x - X, reach, z + height + drop), g)
     above = release.copy()
     # Keep the carton above the napkin dispenser until the wrist clears it.
     above[0] += 0.102 if original else 0.122
@@ -411,7 +459,7 @@ def setup(s, layout, park, rig, dt, refrigerator, stocked):
 
 
 def score(s, data):
-    """Require a closed start, a handle pull, a free grocery and a stable table release."""
+    """Require a closed start, a handle pull, a free grocery and a stable release."""
     from .drive import odometry
     from .outcomes import WINDOW, _clear, _first
 
@@ -433,7 +481,7 @@ def score(s, data):
             turn_deg=float(np.rad2deg(yaw[-1])),
             wheel_rad=wheels[-1].tolist(),
             odometry_error_m=float(residual.max()),
-            destination=TABLE,
+            destination="bowl" if s.landmark == "bowl" else TABLE,
             door_deg=float(np.rad2deg(angle.max())),
             peak_rise_m=float(rise.max()),
             final_delta_m=(pos[-1] - pos[0]).tolist(),
@@ -482,16 +530,31 @@ def score(s, data):
         return outcome("missed_delivery")
     events["arrived"] = arrival
     upright = (data["rotation"][:, i] @ data["rotation"][0, i].T)[:, 2, 2] > 0.985
+    height = rise + (s.shelf - 0.766)
+    supported = data["table_support_n"][:, i] > 0.1
+    if s.landmark == "bowl":
+        b = s.items.index("bowl")
+        bowl = data["position"][:, b]
+        objects = {p.name: p.asset for p in s.places}
+        bottom, _, inner = objects["bowl"].radial.sections[0]
+        offset = np.linalg.norm(pos[:, :2] - bowl[:, :2], axis=1)
+        supported = (
+            ~supported
+            & (data["table_support_n"][:, b] > 0.1)
+            & (data["bowl_support_n"][:, i] > 0.1)
+            & (offset + objects[s.item].radial.foot < inner)
+        )
+        height -= bottom + bowl[:, 2] - bowl[0, 2]
     settled = (
-        (data["table_support_n"][:, i] > 0.1)
+        supported
         & (grip == 0).all(axis=1)
         & (dist < 0.02)
-        & (abs(rise + (s.shelf - 0.766)) < 0.002)
+        & (abs(height) < 0.002)
         & upright
         & stopped
     )
     if not settled[-WINDOW:].all() or np.ptp(pos[-WINDOW:], axis=0).max() > 0.001:
-        return outcome("not_settled_on_table")
+        return outcome("not_settled_in_bowl" if s.landmark == "bowl" else "not_settled_on_table")
     events["settled"] = _first(settled, arrival)
     if not _clear(s, data):
         return outcome("scenery_overlap")

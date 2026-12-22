@@ -21,7 +21,7 @@ def test_fridge_plan_and_room():
     assert (
         [r["task"] for r in spec["attempts"]]
         == [t["id"] for t in home["tasks"]]
-        == list(fridge.GOALS)
+        == list(fridge.goals())
     )
     assert len(spec["attempts"]) == 6
     assert len({r["item"] for r in spec["attempts"]}) == 3
@@ -44,7 +44,42 @@ def test_fridge_plan_and_room():
         Station(100, "fetch_milk_left", room="corner_kitchen")
 
 
-@pytest.mark.parametrize("target", list(fridge.GROCERIES.values()))
+@pytest.mark.parametrize("shelf", ["fruit", "breakfast"])
+def test_matching_shelf_starts(shelf):
+    spec = plan(101, 1, 0, 0, refrigerated=True, shelf=shelf)
+    validate_plan(spec)
+    with pytest.raises(ValueError):
+        validate_plan(dict(spec, shelf="groceries"))
+    with pytest.raises(ValueError):
+        plan(101, 1, 0, 0, shelf=shelf)
+    home = scene_trials.manipulation("home_kitchen", seed=101, refrigerated=True, shelf=shelf)
+    assert home["shelf"] == shelf
+    assert [r["task"] for r in spec["attempts"]] == [t["id"] for t in home["tasks"]]
+    assert len(home["tasks"]) == 4
+    start = Station(101, home["tasks"][0]["id"])
+    for task in home["tasks"]:
+        station = Station(101, task["id"])
+        assert station.initial == start.initial and station.places == start.places
+        assert task["target"] in station.items and task["target"] in task["stock"]
+        assert set(station.items) <= set(task["payload"])
+        assert ("bowl" in station.items) == (shelf == "fruit")
+        assert task["target_m"] == fridge.target(station.landmark)
+
+
+def test_fridge_bowl_requires_contact_and_clearance():
+    s = Station(100, "fetch_lime_bowl")
+    data = execute(s)
+    result = score(s, data)
+    assert result["passed"] and result["destination"] == "bowl", result
+    assert not score(Station(100, "fetch_lime_right"), data)["passed"]
+    missing = np.zeros_like(data["bowl_support_n"])
+    assert score(s, dict(data, bowl_support_n=missing))["failure"] == "not_settled_in_bowl"
+    raised = data["position"].copy()
+    raised[-100:, s.items.index("lime"), 2] += 0.01
+    assert score(s, dict(data, position=raised))["failure"] == "not_settled_in_bowl"
+
+
+@pytest.mark.parametrize("target", list(fridge.LABELS))
 def test_visibility_follows_door_then_grocery(target):
     def frame(tick, name):
         return dict(tick=tick, sensors=dict(front=dict(visible_pixels={name: 8})))
@@ -92,8 +127,9 @@ def test_refrigerator_delivery():
 
 
 @pytest.mark.parametrize("seed, model", list(enumerate(fridge.MODELS, start=100)))
-def test_refrigerator_layout(seed, model):
-    s = Station(seed, "fetch_milk_left")
+@pytest.mark.parametrize("task", ["fetch_milk_left", "fetch_lime_bowl", "fetch_tin_right"])
+def test_refrigerator_layout(seed, model, task):
+    s = Station(seed, task)
     name = "refrigerator_" + model
     assert s.cold.asset.name == name
     handles = fridge.handle_layout(model)

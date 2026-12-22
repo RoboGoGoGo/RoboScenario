@@ -59,6 +59,7 @@ def manipulation_catalog():
                         ingredients=INGREDIENTS,
                         food_sets=FOOD_SETS,
                         fridge_goals=tuple(fridge.GOALS),
+                        fridge_shelves={key: fridge.goals(key) for key in fridge.SHELVES},
                         refrigerators=fridge.MODELS,
                         refrigerator_handles={
                             key: fridge.handle_layout(key) for key in fridge.MODELS
@@ -100,6 +101,7 @@ def manipulation(
     bare=False,
     mobile=False,
     refrigerated=False,
+    shelf="groceries",
 ):
     if refrigerated and (
         name != "home_kitchen" or ingredients is not None or single or mobile or board or bare
@@ -126,7 +128,7 @@ def manipulation(
         raise ValueError("No manipulation tasks for this scene")
     goals = SINGLE_GOALS if single or name != "home_kitchen" else tuple(CHOICES)
     if refrigerated:
-        goals = tuple(fridge.GOALS)
+        goals = fridge.goals(shelf)
     if ingredients is not None:
         goals = food_goals(ingredients, board=board, bare=bare, mobile=mobile)
     if seed is None:
@@ -141,6 +143,7 @@ def manipulation(
         bare=bare,
         delivery=mobile,
         refrigerated=refrigerated,
+        **(dict(shelf=shelf) if refrigerated else {}),
         start_motion={
             arm.base.name + "." + key: [workspace._matrix(arm.base.root @ transform)]
             for key, transform in arm.rig.transforms(reset).items()
@@ -162,6 +165,7 @@ def manipulation(
                 payload=[
                     *(station.stock if refrigerated else station.items),
                     station.support,
+                    *([station.surface] if refrigerated and station.surface else []),
                     *([drive.ISLAND, "cup", "bowl"] if mobile else []),
                     *(
                         [fridge.TABLE, "napkin_dispenser"]

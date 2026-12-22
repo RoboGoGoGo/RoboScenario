@@ -64,6 +64,17 @@ def test_monitor_control_failure_and_final_errors(monitor):
     assert any(row.get("error") == "camera failed" for row in report["rows"])
 
 
+def test_monitor_distinguishes_fridge_setups(tmp_path):
+    for shelf in ("groceries", "fruit", "breakfast"):
+        folder = tmp_path / shelf
+        folder.mkdir()
+        spec = plan(100, 1, 0, 0, refrigerated=True, shelf=shelf)
+        (folder / "plan.json").write_text(json.dumps(spec))
+    rows = Batches(tmp_path).catalog()
+    assert len(rows) == 3
+    assert all(r["stocked"] and r["name"] == r["shelf"] for r in rows)
+
+
 def test_workspace_discovers_only_valid_batches(tmp_path):
     batches = Batches(tmp_path)
     assert batches.request("/api/batches") == []

@@ -158,7 +158,7 @@ def _clear(station, data, item=None):
     parts = [b for b in rig.asset.parts if (station.mobile or b.name in links) and b.visible]
     index = station.items.index(item)
     inverse = np.linalg.inv(body_frame(mug.asset)[0])
-    if station.ingredients and station.surface == "bowl":
+    if station.surface == "bowl" and "bowl" in station.items:
         bowl = next(p for p in station.places if p.name == "bowl")
         profile = np.array(bowl.asset.radial.sections)
         bowl_index = station.items.index("bowl")
@@ -212,7 +212,7 @@ def _clear(station, data, item=None):
                             >= abs(axes) @ door[j].half + abs(axes @ u) @ part.half - 0.001
                         ):
                             continue
-                    if station.ingredients and station.surface == "bowl" and names[j] == "bowl":
+                    if station.surface == "bowl" and "bowl" in station.items and names[j] == "bowl":
                         # Its bounding box fills the cavity. The dynamic bowl
                         # instead collides with the food and finger probes.
                         if transform is not None:

@@ -6,7 +6,7 @@ arguments. All relative batch and export paths start inside RoboScenario.
 
 ## Refrigerator
 
-In **Home kitchen → Counter setup → Refrigerator**, select the appliance,
+In **Home kitchen → Counter setup → Refrigerator**, select the appliance and **Shelf contents**,
 then use **Shelf view** to inspect the contents with the doors hidden.
 The selected grocery is labeled. The inspection view changes only the
 display. Trials and recorded camera streams start with closed doors.
@@ -16,20 +16,33 @@ display. Trials and recorded camera streams start with closed doors.
 | Milk carton | [Left](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_left&seed=100#monitor) | [Right](http://localhost:8766/?scene=home_kitchen&task=fetch_milk_right&seed=100#monitor) |
 | Tomato | [Left](http://localhost:8766/?scene=home_kitchen&task=fetch_tomato_left&seed=100#monitor) | [Right](http://localhost:8766/?scene=home_kitchen&task=fetch_tomato_right&seed=100#monitor) |
 | Baby food jar | [Left](http://localhost:8766/?scene=home_kitchen&task=fetch_jar_left&seed=100#monitor) | [Right](http://localhost:8766/?scene=home_kitchen&task=fetch_jar_right&seed=100#monitor) |
+| Plum | [Bowl](http://localhost:8766/?scene=home_kitchen&task=fetch_plum_bowl&seed=100#monitor) | [Right](http://localhost:8766/?scene=home_kitchen&task=fetch_plum_right&seed=100#monitor) |
+| Lime | [Bowl](http://localhost:8766/?scene=home_kitchen&task=fetch_lime_bowl&seed=100#monitor) | [Right](http://localhost:8766/?scene=home_kitchen&task=fetch_lime_right&seed=100#monitor) |
+| Tomato paste tin | [Left](http://localhost:8766/?scene=home_kitchen&task=fetch_tin_left&seed=101#monitor) | [Right](http://localhost:8766/?scene=home_kitchen&task=fetch_tin_right&seed=101#monitor) |
+| Egg | [Left](http://localhost:8766/?scene=home_kitchen&task=fetch_egg_left&seed=101#monitor) | [Right](http://localhost:8766/?scene=home_kitchen&task=fetch_egg_right&seed=101#monitor) |
 
 Left and right are from the robot's perspective as it faces the table.
-All six commands share the same starting scene for a given seed. Milk,
-tomato and jar are independent rigid bodies. The water bottle, paste tin,
-plum and lime are fixed scenery on the shelf. Three eggs occupy a lower
-shelf on models with clearance. The teacher checks clearance against the
-fixed groceries. Use **Batch cameras** to inspect the handle grasp,
-opening, lift, extraction, turn, arrival and release.
+With the fruit setup, the bowl sits to the left of the dispenser.
+Each setup offers matched instructions from one physical start per seed.
+The default setup has six instructions for milk, tomato and jar.
+The fruit and breakfast setups have four each. Both keep the milk
+behind two smaller groceries. All three are independent rigid bodies.
+The other groceries are fixed scenery. The breakfast setup keeps one
+egg in view to make the instruction unambiguous.
+
+Use **Batch cameras** to inspect the handle grasp, opening, lift,
+extraction, turn, arrival and release. Collect one setup per batch.
 
 ```sh
 make vla VLA_TASK=kitchen BATCH=runs/home-stocked-example \
   ARGS="--fridge --first-seed 100 --train 2 --workers 4"
 make vla VLA_TASK=kitchen-export BATCH=runs/home-stocked-example
 make vla VLA_TASK=kitchen-hd BATCH=runs/home-stocked-example
+
+make vla VLA_TASK=kitchen BATCH=runs/home-fruit-example \
+  ARGS="--fridge --shelf fruit --first-seed 100 --train 1 --workers 4"
+make vla VLA_TASK=kitchen BATCH=runs/home-breakfast-example \
+  ARGS="--fridge --shelf breakfast --first-seed 101 --train 1 --workers 4"
 ```
 
 Choose a [RoboAssets refrigerator](http://localhost:3019/?category=kitchen&family=refrigerators)
@@ -59,7 +72,7 @@ solves arm poses along the handle arc while backing up. The door moves
 under finger contact, hinge friction and the return spring. The robot
 releases the handle, changes grip, approaches the shelf and lifts the
 requested grocery. It backs out, turns 180° away from the open door and
-places the item upright on the table. The door remains open. The front
+places the item upright on the table or inside the bowl. The door remains open. The front
 camera mount changes sides with the hinge to keep the pickup in view.
 
 The layout adapts neighboring cabinets and pantry drawers to leave room
@@ -78,14 +91,17 @@ batches replay their original single-carton scene.
 The scorer requires two-finger handle contact, at least 0.9 radians of
 door opening, a held lift over 55 mm, clearance of the refrigerator,
 a loaded turn and an upright release within 20 mm of the target. The
-item must settle on the table for the last 100 ms. The other two active
-groceries must stay within 5 mm of their initial centers and receive no
+item must stay settled for the last 100 ms. A bowl delivery requires
+direct support from the bowl, clearance inside its inner radius and
+contact at the bottom while the table supports the bowl. The other
+groceries and the bowl must stay within 5 mm of their initial centers and receive no
 finger contact above 0.1 N. Before opening, at
 least one policy view must see the refrigerator. After opening, at least
 one must see the selected item in every sample. The threshold is eight pixels.
 
-The example plans 12 trials across the column and top-freezer models.
-Use ten consecutive seeds to cover all ten models and plan 60 trials.
+The first example plans 12 trials across the column and top-freezer models.
+The fruit and breakfast examples plan four trials each. Use ten consecutive
+seeds for 60 default trials or 40 trials per additional setup.
 The batch checks physical starts, replay, sensor visibility and matching
 initial observations. Inspect the index for failures before export.
 Control runs at 250 Hz with paired front and wrist observations at 10 Hz.

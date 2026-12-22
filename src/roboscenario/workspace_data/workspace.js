@@ -95,7 +95,7 @@ function counterName(t) {
   }[t.skill];
 }
 const taskName = (t) =>
-  t.refrigerated ? pretty(t.id.split("_")[1]) + " → table " + t.landmark :
+  t.refrigerated ? pretty(t.id.split("_")[1]) + (t.landmark === "bowl" ? " → bowl" : " → table " + t.landmark) :
   t.delivery ? pretty(t.id.split("_")[1]) + " → island by " + t.landmark :
   t.skill && t.kind === "kitchen" ? counterName(t) :
   t.moves ? pretty(t.id.replace("_board_", " → ")) :
@@ -249,6 +249,13 @@ function counter(row, data) {
   $("fridge-options").hidden = !data.refrigerated;
   if (data.refrigerated) {
     const fridge = $("refrigerator");
+    const shelf = $("fridge-shelf");
+    shelf.replaceChildren(...Object.entries(row.fridge_shelves).map(([key, goals]) => {
+      const items = [...new Set(goals.map(goal => goal.split("_")[1]))];
+      return new Option(pretty(items.join(", ")), key);
+    }));
+    shelf.value = data.shelf;
+    shelf.onchange = () => openScene(row.id, row.fridge_shelves[shelf.value][0], null, null, $("seed").valueAsNumber);
     const models = row.refrigerators;
     fridge.replaceChildren(...models.map((name, i) => {
       const side = row.refrigerator_handles[name];
@@ -302,6 +309,8 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     const diagnostics =
       !row || (taskId && !single && !row.goals.includes(taskId)) || saved?.control === "weak";
     const refrigerated = setup === "fridge" || row?.fridge_goals?.includes(taskId);
+    const shelf = Object.keys(row?.fridge_shelves || {}).find(key => row.fridge_shelves[key].includes(taskId));
+    const fridgePath = shelf && shelf !== "groceries" ? "/fridge/" + encodeURIComponent(shelf) : "/fridge";
     const islandItems = row?.island_goals?.[taskId];
     const delivery = setup === "island" || !!islandItems;
     const boardItems = row?.board_goals?.[taskId];
@@ -313,7 +322,7 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     );
     const path =
       (diagnostics ? "/api/diagnostics/" : "/api/scenes/") +
-      encodeURIComponent(id) + (refrigerated ? "/fridge" : delivery ? "/island" : bare ? "/counter" : board ? "/board" : "") +
+      encodeURIComponent(id) + (refrigerated ? fridgePath : delivery ? "/island" : bare ? "/counter" : board ? "/board" : "") +
       (single ? "/single" : ingredients?.length ? "/items/" + ingredients.map(encodeURIComponent).join(",") : "");
     const startSeed = saved?.seed ?? seed;
     const data = await api(path + (Number.isInteger(startSeed) ? "/start/" + startSeed : ""));
@@ -338,7 +347,7 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     }
     if (rid !== requestId) return;
     const refocus = scene?.id === id && stage.mode === "focus" && !stage.isolated;
-    const changed = scene?.id !== id || scene?.refrigerated !== data.refrigerated || scene?.delivery !== data.delivery || scene?.board !== data.board || scene?.bare !== data.bare || String(scene?.ingredients || "") !== String(data.ingredients || "");
+    const changed = scene?.id !== id || scene?.refrigerated !== data.refrigerated || scene?.shelf !== data.shelf || scene?.delivery !== data.delivery || scene?.board !== data.board || scene?.bare !== data.bare || String(scene?.ingredients || "") !== String(data.ingredients || "");
     if (scene && changed) history.replaceState(null, "", location.search);
     scene = data;
     counter(row, data);
@@ -415,7 +424,8 @@ function taskDetails(t) {
     const paired = !["lift", "place"].includes(t.id);
     const lift = t.id.startsWith("lift");
     $("criteria").textContent = t.refrigerated
-      ? t.instruction + " Pull the handle with both fingers. Leave the other groceries in place. Hold the item through the turn and release it upright within 20 mm of the target."
+      ? t.instruction + " Pull the handle with both fingers. Leave the other groceries in place. Hold the item through the turn. " +
+        (t.landmark === "bowl" ? "Let it settle inside the bowl without moving the bowl." : "Release it upright within 20 mm of the target.")
       : t.delivery
       ? t.instruction + " Hold the food through the half-turn. Stop before release and land within 20 mm of the target." +
         (t.ingredients.length === 2 ? " Leave the other ingredient in place." : "")
@@ -1347,6 +1357,7 @@ async function attachCollection() {
       scene.bare,
       scene.delivery,
       scene.refrigerated,
+      scene.shelf,
     );
   } catch {
     if (!signal.aborted) monitor.textContent = "Camera recordings unavailable. Reload to retry.";

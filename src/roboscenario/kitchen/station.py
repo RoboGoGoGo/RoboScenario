@@ -196,7 +196,7 @@ class Station:
         rig = replace(rig, asset=park.asset)
         if self.fridge:
             if room != "home_kitchen":
-                raise ValueError("Milk retrieval requires Home kitchen")
+                raise ValueError("Refrigerator retrieval requires Home kitchen")
             fridge.setup(
                 self,
                 layout,

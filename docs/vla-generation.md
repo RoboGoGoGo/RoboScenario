@@ -16,9 +16,9 @@ commands. The launcher prepares the required dependencies on first use.
 ./roboscenario tasks --json > tasks.json
 ```
 
-The workspace offers 81 scene and goal combinations. In Home kitchen
+The workspace offers 89 scene and goal combinations. In Home kitchen
 [choose one or two ingredients](kitchen.md#change-counter-items).
-Its 73 commands include [six refrigerator deliveries](kitchen.md#refrigerator), [eight island deliveries](kitchen.md#drive-to-island),
+Its 81 commands include [14 refrigerator deliveries](kitchen.md#refrigerator), [eight island deliveries](kitchen.md#drive-to-island),
 eight pickups and bowl transfers, five two-cup
 commands, [20 cutting board commands](kitchen.md#cutting-board)
 and [26 open counter commands](kitchen.md#open-counter).

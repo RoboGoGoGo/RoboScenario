@@ -9,6 +9,7 @@ from zipfile import BadZipFile
 import numpy as np
 
 from .counter import OBJECTS
+from .fridge import SHELVES
 from .station import ROOMS, TASKS
 from .trials import collect, replay
 
@@ -45,6 +46,9 @@ def main(argv=None):
     )
     batch.add_argument(
         "--fridge", action="store_true", help="Fetch groceries from the fridge for the dining table"
+    )
+    batch.add_argument(
+        "--shelf", choices=SHELVES, help="Select the refrigerator contents (default groceries)"
     )
     for command in (run, batch):
         command.add_argument(
@@ -105,6 +109,7 @@ def main(argv=None):
                     bare=args.counter,
                     mobile=args.island,
                     refrigerated=args.fridge,
+                    shelf=args.shelf,
                     ingredients=args.ingredients,
                 ),
                 args.workers,
