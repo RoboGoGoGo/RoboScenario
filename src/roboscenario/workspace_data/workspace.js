@@ -104,6 +104,8 @@ function shuttleName(t) {
   }[t.landmark];
 }
 const taskName = (t) =>
+  t.meal ? pretty(t.id) :
+  t.trips ? pretty(t.id.split("_")[2]) + " first · " + t.landmark :
   t.storage ? pretty(t.id.split("_")[2]) + " → " + t.landmark :
   t.stacked ? {
     unstack: "Unstack " + t.ingredients[1] + " · " + t.landmark,
@@ -191,9 +193,10 @@ function renderLibrary() {
   const groups = new Map();
   for (const id of home.goals) {
     const text = home.instructions[id];
-    const searchable = (id.replaceAll("_", " ") + " " + text).toLowerCase();
+    const keywords = id.startsWith("clear_") ? " unpack groceries" : id.startsWith("bus_") ? " clear dining table" : "";
+    const searchable = (id.replaceAll("_", " ") + " " + text + keywords).toLowerCase();
     if (!query.replaceAll("_", " ").split(/\s+/).every((word) => searchable.includes(word))) continue;
-    const group = home.fridge_goals.includes(id) ? "Refrigerator"
+    const group = home.meals[id] ? "Meal preparation" : home.fridge_goals.includes(id) ? "Refrigerator"
       : home.storage_goals[id] ? pretty(home.storage_goals[id])
       : home.shuttle_goals[id] ? "Island shuttle"
       : home.stacked_goals[id] ? "Stacked pantry"
@@ -263,7 +266,19 @@ function counter(row, data) {
     const items = $("storage-items");
     routes.replaceChildren(...[...new Set(Object.values(row.storage_goals))].map(key => {
       const [verb, fixture] = key.split("_");
-      const label = verb === "open" ? "Open drawer → island" : verb === "stow" ? "Island → " + fixture : pretty(fixture) + " → island";
+      const label = {
+        open: "Open drawer → island",
+        stow: "Island → " + fixture,
+        retrieve: pretty(fixture) + " → island",
+        clear: "Clear island → " + fixture,
+        gather: "Two items from " + fixture,
+        empty: "Open drawer → two items",
+        organize: "Swap positions in " + fixture,
+        rearrange: "Swap on island via " + fixture,
+        bus: "Clear dining table → fridge",
+        serve: "Fridge → dining table",
+        reset: "Swap on dining table via fridge",
+      }[verb];
       return new Option(label, key);
     }));
     routes.value = data.storage;
@@ -291,12 +306,14 @@ function counter(row, data) {
     const fridge = $("refrigerator");
     const shelf = $("fridge-shelf");
     shelf.replaceChildren(...Object.entries(row.fridge_shelves).map(([key, goals]) => {
+      if (row.meals[goals[0]]) return new Option(pretty(key) + " · three deliveries", key);
       const items = [...new Set(goals.map(goal => goal.split("_")[1]))];
       return new Option(pretty(items.join(", ")), key);
     }));
     shelf.value = data.shelf;
     shelf.onchange = () => openScene(row.id, row.fridge_shelves[shelf.value][0], null, null, $("seed").valueAsNumber);
-    const models = row.refrigerators;
+    const models = row.meals[data.tasks[0].id] ? ["column"] : row.refrigerators;
+    fridge.disabled = models.length === 1;
     fridge.replaceChildren(...models.map((name, i) => {
       const side = row.refrigerator_handles[name];
       return new Option(pretty(name) + " · " + (side === "paired" ? "paired handles" : side + " handle"), i);
@@ -469,7 +486,12 @@ function taskDetails(t) {
     $("method").textContent = "Contact";
     const paired = !["lift", "place"].includes(t.id);
     const lift = t.id.startsWith("lift");
-    $("criteria").textContent = t.refrigerated
+    if (t.trips || t.meal) row("Loaded trips", String((t.trips || t.meal).length));
+    $("criteria").textContent = t.meal
+      ? t.instruction + " Make three separate deliveries. Keep the bowl on the table and leave the other groceries undisturbed. Release the handle after the door closes."
+      : t.trips
+      ? t.instruction + " Hold each item through the turn and let it settle upright within 20 mm of its destination. Use the robot’s left and right at each stop."
+      : t.refrigerated
       ? t.instruction + " Pull the handle with both fingers. Leave the other groceries in place. Hold the item through the turn. " +
         (t.landmark === "bowl" ? "Let it settle inside the bowl without moving the bowl." : "Release it upright within 20 mm of the target.")
       : t.storage === "open_drawer"
@@ -801,6 +823,12 @@ $("seed").onchange = async () => {
     if (selected.refrigerated) {
       const fridge = $("refrigerator");
       fridge.selectedIndex = seed % fridge.options.length;
+    }
+    // Keep task button references while refreshing shelf heights and pickup order.
+    if (scene.storage || task.meal) {
+      for (const current of scene.tasks) {
+        Object.assign(current, start.tasks.find(next => next.id === current.id));
+      }
     }
     scene.instances = start.instances;
     scene.start_motion = start.start_motion;

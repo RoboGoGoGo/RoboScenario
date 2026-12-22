@@ -1,10 +1,9 @@
 # Home Kitchen composite tasks and the RoboCasa365 gap
 
-**Proposal for data collection.** Keep the RoboAssets Home Kitchen and
-the single-arm Mobile Panda. The next exercise is to prepare a fruit
-bowl from a closed refrigerator in one continuous trial. It tests whether
-the robot can return for another item, preserve earlier placements and
-leave the kitchen in the requested state.
+**Development status.** The [multi-trip guide](kitchen.md#multi-trip-activities)
+covers three continuous meal jobs and 16 storage routes in the RoboAssets
+Home Kitchen with the single-arm Mobile Panda. This adds 131 instructions
+to the 1.0 baseline. The comparison below uses the original baseline.
 
 The proposed milestone is **30 distinct activities with 50 verified
 demonstrations each**, or 1,500 new episodes. Aim for 5–15 meaningful
@@ -21,7 +20,7 @@ wording can add useful variation while preserving the same activity.
 
 | Evidence | What it measures |
 | --- | --- |
-| RoboScenario Home Kitchen | 169 commands in one authored kitchen. The 56 storage commands come from seven routes, four groceries and two destination sides. |
+| RoboScenario 1.0 Home Kitchen | 169 commands in one authored kitchen. The 56 storage commands come from seven routes, four groceries and two destination sides. |
 | RoboCasa365 | 65 atomic tasks and 300 composite tasks grouped into 60 activities across six categories. The release includes over 2,500 kitchen scenes. |
 | RoboCasa365 composite tasks | The median is four subtasks. Of 300 tasks, 105 have at least five subtasks, 38 have at least eight and the maximum is 16. The metadata marks 219 as requiring mobile manipulation. |
 
@@ -65,7 +64,7 @@ conditions on the kitchen at the end.
 [mixer]: https://github.com/robocasa/robocasa/blob/e1e5355827e76b937255d252d053017e9a225bbd/robocasa/environments/kitchen/composite/baking/mix_cake_frosting.py#L95
 [freezer]: https://github.com/robocasa/robocasa/blob/e1e5355827e76b937255d252d053017e9a225bbd/robocasa/environments/kitchen/composite/loading_fridge/move_freezer_to_fridge.py#L95
 
-## Current building blocks
+## RoboScenario 1.0 building blocks
 
 - [Refrigerator retrieval](kitchen.md#refrigerator) starts closed. The
   robot pulls a handle and delivers one selected item. The fruit setup
@@ -83,17 +82,15 @@ Use `make vla VLA_TASK=home-inventory` in RoboScenario for the current
 distinct traces across the kitchen catalog. A separate activity identifier
 will be needed to report progress toward the proposed composite collection.
 
-## First proposed activity — prepare a fruit bowl
+## First activity — prepare a fruit bowl
 
 > Take the lime, plum and apple from the refrigerator, put all three in
 > the bowl on the dining table, then close the refrigerator.
 
 **Start.** Use a closed refrigerator, an empty bowl on the dining table
 and one reachable instance of each requested fruit. Include an unrelated
-grocery. Qualify the apple as a movable, graspable RoboAssets object and
-check that the bowl can hold all three fruits together. The current
-[fruit shelf setup](../src/roboscenario/kitchen/fridge.py) needs a third
-movable fruit and room for the subsequent grasps.
+grocery. The [meal setup](../src/roboscenario/kitchen/fruit_bowl.py)
+uses a small apple, a larger serving bowl and three reachable slots.
 
 **Execution.** Open the refrigerator once. For each fruit, grasp and
 extract it, drive to the table and release it into the bowl, then return
@@ -117,8 +114,7 @@ robot, door, bowl and groceries in the same simulation throughout.
    out on a later delivery and a door left open. Each must fail for the
    expected reason. Retain simulator and recording errors separately.
 
-First qualify two deliveries using the existing lime and plum. Then add
-the apple and closure. Only complete runs of the requested activity count
+Only complete, replay-verified runs of the requested activity count
 toward its 50 demonstrations.
 
 ## Proposed development sequence

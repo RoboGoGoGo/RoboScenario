@@ -10,7 +10,7 @@ import numpy as np
 
 from .. import HOME
 from .counter import OBJECTS
-from .fridge import SHELVES
+from .fridge import SHELF_GOALS
 from .station import TARGETS, TASKS
 from .storage import PROFILES
 from .trials import collect, replay
@@ -63,7 +63,7 @@ def main(argv=None):
         "--fridge", action="store_true", help="Fetch groceries from the fridge for the dining table"
     )
     batch.add_argument(
-        "--shelf", choices=SHELVES, help="Select the refrigerator contents (default groceries)"
+        "--shelf", choices=SHELF_GOALS, help="Select the refrigerator contents (default groceries)"
     )
     for command in (run, batch):
         command.add_argument(

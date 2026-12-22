@@ -136,22 +136,25 @@ def score(station, data):
     )
 
 
-def _clear(station, data, item=None):
+def _clear(station, data, item=None, *, moving=()):
     """Conservative 25 Hz box screen for overlaps with frozen room geometry.
 
     Rooms use axis-aligned quarter-turn placements. Test projections on the
     room and moving box axes with a 1 mm tolerance. This can reject a near miss
     and does not establish continuous collision freedom.
     """
-    item = item or station.item
+    moving = moving or (item or station.item,)
+    objects = []
     base = station.arm.base
     rig = station.arm.rig
     centers, half, names = [], [], []
     door = {}
     companion = {}
     for p in station.places:
-        if p.name == item:
-            mug = p
+        if p.name in moving:
+            objects.append(
+                (station.items.index(p.name), p.asset.parts, np.linalg.inv(body_frame(p.asset)[0]))
+            )
             continue
         if (
             station.pantry
@@ -181,8 +184,8 @@ def _clear(station, data, item=None):
     c, h = np.array(centers), np.array(half)
     links = {name: j.name for j in rig.joints for name in j.members}
     parts = [b for b in rig.asset.parts if (station.mobile or b.name in links) and b.visible]
-    index = station.items.index(item)
-    inverse = np.linalg.inv(body_frame(mug.asset)[0])
+    if len(objects) != len(moving):
+        raise ValueError("Missing moving object")
     if station.surface == "bowl" and "bowl" in station.items:
         bowl = next(p for p in station.places if p.name == "bowl")
         profile = np.array(bowl.asset.radial.sections)
@@ -210,11 +213,13 @@ def _clear(station, data, item=None):
         poses = rig.transforms(dict(zip(station.model.joint_names, q, strict=True)))
         mount = data["base_pose"][i] if station.mobile else base.root
         transforms = {key: mount @ value for key, value in poses.items()}
-        root = np.eye(4)
-        root[:3, 3] = data["position"][i, index]
-        root[:3, :3] = data["rotation"][i, index]
-        m = root @ inverse
-        for obj, transform in [(parts, None), (mug.asset.parts, m)]:
+        moving_parts = [(parts, None)]
+        for index, body_parts, inverse in objects:
+            root = np.eye(4)
+            root[:3, 3] = data["position"][i, index]
+            root[:3, :3] = data["rotation"][i, index]
+            moving_parts.append((body_parts, root @ inverse))
+        for obj, transform in moving_parts:
             for part in obj:
                 if not part.visible:
                     continue

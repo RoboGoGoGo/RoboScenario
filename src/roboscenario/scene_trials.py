@@ -54,7 +54,8 @@ def manipulation_catalog():
             ingredients=INGREDIENTS,
             food_sets=FOOD_SETS,
             fridge_goals=tuple(fridge.GOALS),
-            fridge_shelves={key: fridge.goals(key) for key in fridge.SHELVES},
+            fridge_shelves={key: fridge.goals(key) for key in fridge.SHELF_GOALS},
+            meals=fridge.fruit_bowl.MEALS,
             refrigerators=fridge.MODELS,
             refrigerator_handles={key: fridge.handle_layout(key) for key in fridge.MODELS},
             island_goals={key: default_ingredients(key) for key in drive.GOALS},
@@ -173,7 +174,13 @@ def manipulation(
                     *(station.stock if refrigerated else station.items),
                     station.support,
                     *([station.surface] if refrigerated and station.surface else []),
-                    *([drive.ISLAND, "cup", "bowl"] if mobile or two_way or transfer else []),
+                    *(
+                        [fridge.TABLE]
+                        if transfer and storage.dining(transfer)
+                        else [drive.ISLAND, "cup", "bowl"]
+                        if mobile or two_way or transfer
+                        else []
+                    ),
                     *(
                         [fridge.TABLE, "napkin_dispenser"]
                         if refrigerated
@@ -195,13 +202,27 @@ def manipulation(
                     dict(
                         refrigerated=True,
                         stock=station.stock,
-                        target_m=fridge.target(fridge.GOALS[goal][1]),
+                        target_m=list(fridge.fruit_bowl.CENTER)
+                        if goal in fridge.fruit_bowl.MEALS
+                        else fridge.target(fridge.GOALS[goal][1]),
                     )
                     if refrigerated
                     else {}
                 ),
                 **(dict(skill=goal.split("_")[0]) if bare or stacked else {}),
-                **(dict(storage=transfer, target_m=storage.target(goal)) if transfer else {}),
+                **(dict(storage=transfer, target_m=storage.target(goal, seed)) if transfer else {}),
+                **(
+                    dict(
+                        trips=[
+                            dict(item=station.items[i], target_m=dest)
+                            for i, _, dest, _ in storage.transfers(station, goal)
+                        ]
+                    )
+                    if transfer and transfer.split("_")[0] in storage.ROUTES
+                    else dict(meal=fridge.fruit_bowl.pickup_order(goal, seed))
+                    if goal in fridge.fruit_bowl.MEALS
+                    else {}
+                ),
                 **(dict(stacked=True, offsets=pantry.SIDES) if stacked else {}),
                 controls=["teacher"],
                 sensors=["front", "wrist"],

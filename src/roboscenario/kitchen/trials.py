@@ -100,7 +100,9 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         if articulated:
             data["handle_n"] = handle
             data["door_q"] = np.array([state[door_key] for state in states])
-        data["table_support_n" if station.fridge else "island_support_n"] = destination_support
+        data[
+            "table_support_n" if station.drive.destination == "dining_table" else "island_support_n"
+        ] = destination_support
         data["base_pose"] = station.drive.roots(data["q"])
         data["q"] = data["q"][:, 3:]
         data["v"] = data["v"][:, 3:]
@@ -143,7 +145,10 @@ def _manifest(station, controller, data, digest):
                 dict(
                     destination=station.support
                     if (station.shuttle and station.landmark != "stack_island")
-                    or (station.storage and station.storage.startswith("stow"))
+                    or (
+                        station.storage
+                        and station.storage.startswith(("stow_", "clear_", "bus_", "organize_"))
+                    )
                     else station.drive.destination,
                     rolling="ideal planar",
                 )

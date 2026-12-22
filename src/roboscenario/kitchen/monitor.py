@@ -18,8 +18,8 @@ from .batch import name, validate_plan
 _ERRORS = (ValueError, TypeError, KeyError, IndexError, OSError, OverflowError, RecursionError)
 
 
-# Bound image allocation for up to one minute of 10 Hz playback.
-MAX_PAIRS = 600
+# Bound image allocation for up to 130 seconds of 10 Hz playback.
+MAX_PAIRS = 1300
 
 
 class Monitor:
@@ -125,14 +125,14 @@ class Monitor:
         if not 0 < count <= MAX_PAIRS:
             raise ValueError("No recorded preview")
         base = name(self.jobs[i]) + "/sensors/observations/000"
-        canvas = Image.new("RGB", (448 * 6, 160 * (count // 6 + 1)))
+        canvas = Image.new("RGB", (448 * 8, 160 * (count // 8 + 1)))
         for j in range(count + 1):
             with np.load(
                 local_file(self.root, f"{base}/{j * 25:06}.npz"), allow_pickle=False
             ) as frame:
                 for k, key in enumerate(("front_rgb", "wrist_rgb")):
                     canvas.paste(
-                        Image.fromarray(frame[key]), (448 * (j % 6) + 224 * k, 160 * (j // 6))
+                        Image.fromarray(frame[key]), (448 * (j % 8) + 224 * k, 160 * (j // 8))
                     )
         buffer = BytesIO()
         canvas.save(buffer, format="JPEG", quality=92, subsampling=0)

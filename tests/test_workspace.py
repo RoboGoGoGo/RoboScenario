@@ -35,7 +35,7 @@ def _check_motion(scene, report, samples):
 def test_all_catalog_scenes_resolve_to_real_placements_and_tasks():
     (home,) = catalog()
     assert home["id"] == DEFAULT_SCENE == "home_kitchen"
-    assert home["tasks"] == len(set(home["goals"])) == 169
+    assert home["tasks"] == len(set(home["goals"])) == 300
     rows = diagnostic_catalog()
     assert {r["id"] for r in rows} == {*environment_names(), BENCH}
     for row in rows:

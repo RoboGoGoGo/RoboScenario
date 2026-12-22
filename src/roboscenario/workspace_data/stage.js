@@ -501,6 +501,21 @@ export class Stage {
           label(itemName(caption)+" · "+side,cam.project(goal),true);
         }
       }
+      if (t.trips && this.mode==="focus") {
+        t.trips.forEach(({item,target_m},i)=>{
+          targetMark(cam,target_m,.04);
+          label((i+1)+". "+itemName(item),cam.project(target_m),true);
+        });
+        return;
+      }
+      if (t.meal && this.mode==="focus") {
+        for (const [index, name] of t.meal.entries()) {
+          const item=groups.find(g=>g.item.name===name);
+          if(item) label((index+1)+'. '+itemName(name),cam.project(objectTop(item)));
+        }
+        label("Serving bowl",cam.project(t.target_m),true);
+        return;
+      }
       if (t.storage && this.mode==="focus") {
         targetMark(cam,t.target_m,.04);
         const destination=t.storage.startsWith("stow_") ? itemName(t.storage.split("_")[1]) : "Island";

@@ -58,7 +58,7 @@ async function main() {
       "Porcelain cup by grinder",
       "Mug by coffee beans",
     ]);
-    assert.equal(await page.locator("[data-goal]").count(), 169);
+    assert.equal(await page.locator("[data-goal]").count(), 300);
     assert.equal(await page.inputValue("#seed"), "100");
     await page.click('[data-task="cup_grinder"]');
     assert.match(await page.innerText("#criteria"), /coffee grinder/);
@@ -131,6 +131,31 @@ async function main() {
     await page.click('[data-goal="open_drawer_lime_left"]');
     await page.waitForSelector('[data-task="open_drawer_lime_left"][aria-pressed="true"]');
     assert.equal(await page.inputValue("#surface"), "storage");
+    await page.goto(base + "?scene=home_kitchen&task=prepare_fruit_bowl&seed=103");
+    await page.waitForSelector('[data-task="prepare_fruit_bowl"][aria-pressed="true"]');
+    assert.equal(await page.inputValue("#fridge-shelf"), "fruit_bowl");
+    assert.equal(await page.isDisabled("#refrigerator"), true);
+    assert.match(await page.innerText("#criteria"), /three separate deliveries/);
+    await page.selectOption("#fridge-shelf", "breakfast_table");
+    await page.waitForSelector('[data-task="prepare_breakfast"][aria-pressed="true"]');
+    await page.selectOption("#fridge-shelf", "salad_bowl");
+    await page.waitForSelector('[data-task="prepare_salad_bowl"][aria-pressed="true"]');
+    await page.selectOption("#fridge-shelf", "groceries");
+    await page.waitForSelector('[data-task="fetch_milk_left"]');
+    assert.equal(await page.isDisabled("#refrigerator"), false);
+    await page.goto(base + "?scene=home_kitchen&task=organize_fridge_jar_right&seed=100");
+    await page.waitForSelector('[data-task="organize_fridge_jar_right"][aria-pressed="true"]');
+    await page.click("#focus");
+    assert.equal(await page.locator("#markers span").count(), 4);
+    await page.fill("#seed", "101");
+    await page.locator("#seed").press("Tab");
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("seed") === "101");
+    await page.click('[data-task="organize_fridge_tin_left"]');
+    assert.equal(await page.inputValue("#seed"), "101");
+    assert.equal(await page.locator("#markers span").count(), 4);
+    await page.selectOption("#storage-route", "bus_fridge");
+    await page.waitForSelector('[data-task="bus_fridge_jar_left"]');
+    assert.match(await page.innerText("#criteria"), /dining table/);
     await page.goto(base + "?scene=robot_cafe&task=tray_service_robot.dock");
     await page.waitForSelector('[data-task="lift_mug"]');
     assert.equal(new URL(page.url()).searchParams.get("scene"), "home_kitchen");

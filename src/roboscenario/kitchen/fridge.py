@@ -6,7 +6,7 @@ import numpy as np
 import roboassets as ra
 
 from ..asset_arm import mount_tree
-from . import counter
+from . import counter, fruit_bowl
 from .drive import Drive
 
 MILK = "milk_carton"
@@ -32,6 +32,10 @@ SHELF_GOALS = {
     }
     for shelf, items in SHELVES.items()
 }
+for task, foods in fruit_bowl.MEALS.items():
+    SHELF_GOALS[
+        "breakfast_table" if task == fruit_bowl.BREAKFAST else task.removeprefix("prepare_")
+    ] = {task: (foods[0], "bowl")}
 GOALS = {goal: pair for goals in SHELF_GOALS.values() for goal, pair in goals.items()}
 LABELS = {
     MILK: "milk",
@@ -51,6 +55,9 @@ TASKS = {
     )
     for goal, (item, side) in GOALS.items()
 }
+
+
+TASKS.update(fruit_bowl.INSTRUCTIONS)
 
 
 def goals(shelf="groceries"):
@@ -221,6 +228,8 @@ def stock(s, layout, sign, split, jitter):
     """One arrangement for every instruction at a given start."""
     outer = 0.246 if split else 0.345
     shelf = next(key for key, tasks in SHELF_GOALS.items() if s.task in tasks)
+    if s.task in fruit_bowl.MEALS:
+        shelf = "fruit"
     s.items = tuple(dict.fromkeys((MILK, *SHELVES[shelf].values())))
     # Keep the taller tin clear of the wrist when reaching down for the egg.
     spacing = 0.080 if shelf == "breakfast" else 0.047
@@ -274,6 +283,11 @@ def setup(s, layout, park, rig, dt, refrigerator, stocked):
     rng = np.random.default_rng(s.seed)
     # Move the freestanding drawers down the same wall to clear the elbow sweep.
     pantry = layout["pantry_drawers"]
+    composite = s.task in fruit_bowl.MEALS
+    if composite:
+        if not stocked or refrigerator not in (None, fruit_bowl.MODEL):
+            raise ValueError("Meal preparation requires the stocked column refrigerator")
+        refrigerator = fruit_bowl.MODEL
     name = refrigerator or "refrigerator_" + MODELS[s.seed % len(MODELS)]
     original = name in (COLD, "refrigerator_column")
     clearance = [0, 0.42, 0] if original else [0.046, 0.495, 0]
@@ -308,6 +322,8 @@ def setup(s, layout, park, rig, dt, refrigerator, stocked):
     carton_jitter = rng.uniform(-0.009, 0.009)
     if stocked:
         stock(s, layout, sign, split, rng.uniform(-0.003, 0.003))
+        if composite:
+            fruit_bowl.stock(s, layout, rng)
     else:
         if s.item != MILK:
             raise ValueError("Legacy refrigerator recordings only support milk")
@@ -345,7 +361,7 @@ def setup(s, layout, park, rig, dt, refrigerator, stocked):
             n = max(n, 25 * int(np.ceil(duration / (25 * dt * 0.95))))
         s.moves.append((q, n, g))
 
-    def hand(t):
+    def hand(t, extra=0):
         point = (cold.root @ joint.transform(t) @ np.r_[joint.handle, 1])[:3]
         return aim(
             sign * (X - point[0]),
@@ -354,6 +370,7 @@ def setup(s, layout, park, rig, dt, refrigerator, stocked):
             t
             - np.pi / 2
             + 0.43
+            + extra
             + (0.105 * max(0, 1 - t / 0.45) if split else 0)
             - (max(0, t - 1.13) if stocked else 0),
             0.32,
@@ -396,60 +413,78 @@ def setup(s, layout, park, rig, dt, refrigerator, stocked):
         525,
     )
     move(openpose(carry, 0.615), 525)
-    # Unfold before advancing so the forearm clears the outer grocery.
-    # The short cabinets need a closer approach to clear the door rack.
-    if stocked and s.item == s.items[1] and not name.endswith(("retro", "undercounter")):
-        y = 0.695 if name == "refrigerator_column" else 0.615
-    move(openpose(carry, y), 250)
-    reach = 0.53
-    # Keep the elbow outside short openings by reaching from farther back.
-    reach_in = (
-        0.68
-        if name.endswith("undercounter")
-        else 0.605
-        if name.endswith(("retro", "top_freezer"))
-        else reach
-    )
-    # The milk sits behind the two shorter groceries. Keep the elbow
-    # outside the door frame and lift the carton above both before reversing.
-    back_row = stocked and s.item == MILK
-    if stocked and s.item != MILK:
-        reach_in = max(reach_in, 0.605 if not name.endswith("undercounter") else 0.69)
-    if back_row:
-        reach_in = 0.77 if split else 0.715
-        height = 0.166
-    load = (obj.center[1] if stocked else 1.665) - reach_in
-    grab = solve(s, aim(sign * (X - pickup), reach_in, s.shelf + height), g)
-    grab = reflect(grab)
-    high = grab.copy()
-    high[0] += 0.091 if back_row else 0.065 if name.endswith("undercounter") else 0.078
-    move(openpose(high, y), 275)
-    move(openpose(high, load), 500)
-    move(openpose(grab, load), 275)
-    move(pose(grab, load, gap=width), 100, squeeze)
-    move(pose(high, load, gap=width), 275, squeeze)
-    pivot = 0.87 if sign < 0 else 0.81
-    withdraw_y = 0.72 if name.endswith("undercounter") or back_row else pivot
-    move(pose(high, withdraw_y, gap=width), 525, squeeze)
-    if withdraw_y != pivot:
-        raised = high.copy()
-        raised[0] += 0.105 if name.endswith("undercounter") else 0.015
-        move(pose(raised, withdraw_y, gap=width), 350, squeeze)
-        move(pose(carry, withdraw_y, gap=width), 475, squeeze)
-    move(pose(carry, pivot, gap=width), 300, squeeze)
-    # After turning, the chassis origin is 2 axle offsets farther south.
-    end = 2 * pivot - (0.05 + reach + 2 * s.arm.rig.interaction_points()["left_axle"][1])
-    x, _, z = target(s.landmark)
-    drop = 0.048 if s.landmark == "bowl" else 0.003
-    release = solve(s, aim(x - X, reach, z + height + drop), g)
-    above = release.copy()
-    # Keep the carton above the napkin dispenser until the wrist clears it.
-    above[0] += 0.102 if original else 0.122
-    move(pose(carry, pivot, -sign * np.pi, width), 1050, squeeze)
-    move(pose(above, end, -sign * np.pi, width), 400, squeeze)
-    move(pose(release, end, -sign * np.pi, width), 300, squeeze)
-    move(pose(release, end, -sign * np.pi, 0.039), 100)
-    move(pose(above, end, -sign * np.pi, 0.039), 300)
+    if composite:
+        approach = s.moves[-4:]
+        fruit_bowl.trajectory(s, layout, pose, move, carry, g)
+        # Return through the folded configuration. Change the approach angle
+        # for the opposite load on the wrist while pushing the door shut.
+        for i in range(3):
+            move(approach[2 - i][0], approach[3 - i][1])
+        t = 0.9835
+        q = solve(s, away(hand(t, 0.045), 0.004), q)
+        move(pose(q, Y - retreat * t, gap=0.020), 225)
+        move(pose(q, Y - retreat * t, gap=0.01), 125, 2)
+        for t in np.arange(19, -1, -1) / 20:
+            q = solve(s, away(hand(t, 0.045 * min(1, t / 0.5)), 0.004), q)
+            move(pose(q, Y - retreat * t, gap=0.01), 100 if t < 0.8 else 175, 2)
+        move(pose(q), 125)
+        move(s.start, 250)
+        move(s.start, 150)
+    else:
+        # Unfold before advancing so the forearm clears the outer grocery.
+        # The short cabinets need a closer approach to clear the door rack.
+        if stocked and s.item == s.items[1] and not name.endswith(("retro", "undercounter")):
+            y = 0.695 if name == "refrigerator_column" else 0.615
+        move(openpose(carry, y), 250)
+        reach = 0.53
+        # Keep the elbow outside short openings by reaching from farther back.
+        reach_in = (
+            0.68
+            if name.endswith("undercounter")
+            else 0.605
+            if name.endswith(("retro", "top_freezer"))
+            else reach
+        )
+        # The milk sits behind the two shorter groceries. Keep the elbow
+        # outside the door frame and lift the carton above both before reversing.
+        back_row = stocked and s.item == MILK
+        if stocked and s.item != MILK:
+            reach_in = max(reach_in, 0.605 if not name.endswith("undercounter") else 0.69)
+        if back_row:
+            reach_in = 0.77 if split else 0.715
+            height = 0.166
+        load = (obj.center[1] if stocked else 1.665) - reach_in
+        grab = solve(s, aim(sign * (X - pickup), reach_in, s.shelf + height), g)
+        grab = reflect(grab)
+        high = grab.copy()
+        high[0] += 0.091 if back_row else 0.065 if name.endswith("undercounter") else 0.078
+        move(openpose(high, y), 275)
+        move(openpose(high, load), 500)
+        move(openpose(grab, load), 275)
+        move(pose(grab, load, gap=width), 100, squeeze)
+        move(pose(high, load, gap=width), 275, squeeze)
+        pivot = 0.87 if sign < 0 else 0.81
+        withdraw_y = 0.72 if name.endswith("undercounter") or back_row else pivot
+        move(pose(high, withdraw_y, gap=width), 525, squeeze)
+        if withdraw_y != pivot:
+            raised = high.copy()
+            raised[0] += 0.105 if name.endswith("undercounter") else 0.015
+            move(pose(raised, withdraw_y, gap=width), 350, squeeze)
+            move(pose(carry, withdraw_y, gap=width), 475, squeeze)
+        move(pose(carry, pivot, gap=width), 300, squeeze)
+        # After turning, the chassis origin is 2 axle offsets farther south.
+        end = 2 * pivot - (0.05 + reach + 2 * s.arm.rig.interaction_points()["left_axle"][1])
+        x, _, z = target(s.landmark)
+        drop = 0.048 if s.landmark == "bowl" else 0.003
+        release = solve(s, aim(x - X, reach, z + height + drop), g)
+        above = release.copy()
+        # Keep the carton above the napkin dispenser until the wrist clears it.
+        above[0] += 0.102 if original else 0.122
+        move(pose(carry, pivot, -sign * np.pi, width), 1050, squeeze)
+        move(pose(above, end, -sign * np.pi, width), 400, squeeze)
+        move(pose(release, end, -sign * np.pi, width), 300, squeeze)
+        move(pose(release, end, -sign * np.pi, 0.039), 100)
+        move(pose(above, end, -sign * np.pi, 0.039), 300)
     s.steps = sum(n for _, n, _ in s.moves)
     s.drive = Drive(s, [cold, layout[TABLE], *(layout[k] for k in s.items)], dt)
     s.drive.destination = TABLE
@@ -462,6 +497,9 @@ def score(s, data):
     """Require a closed start, a handle pull, a free grocery and a stable release."""
     from .drive import odometry
     from .outcomes import WINDOW, _clear, _first
+
+    if s.task in fruit_bowl.MEALS:
+        return fruit_bowl.score(s, data)
 
     _, yaw, wheels, travel, residual, invalid = odometry(s, data)
     angle = data["door_q"]

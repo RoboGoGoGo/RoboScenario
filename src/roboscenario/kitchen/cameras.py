@@ -88,8 +88,10 @@ def mounts(base, center, *, mobile=False, refrigerated=False, refrigerator=None,
 
 def covered(trial, item, items):
     """Check policy visibility for the objects required in each phase."""
+    if trial["outcome"].get("passed") is False:
+        return False
     events = trial["outcome"]["events"]
-    if trial["outcome"].get("storage"):
+    if trial["outcome"].get("storage") or trial["outcome"].get("activity"):
         # The camera faces away from the destination before the turn. Require
         # a view of the selected object from grasp through supported release.
         def visible_during(name, start, end):
@@ -103,6 +105,36 @@ def covered(trial, item, items):
             "drawers", events["handle"], events["drawer_open"]
         ):
             return False
+        activity = trial["outcome"].get("activity")
+        if activity and trial["outcome"].get("storage"):
+            second = next(n for n in items if n != item)
+            pickups = (
+                (item, second, second, item)
+                if activity.startswith(("organize_", "rearrange_", "reset_"))
+                else (item, second)
+            )
+            return all(
+                visible_during(name, events[f"trip_{j}_lift"] - 100, events[f"trip_{j}_settled"])
+                for j, name in enumerate(pickups, 1)
+            )
+        if activity:
+            from .fruit_bowl import MEALS
+
+            return (
+                activity in MEALS
+                and visible_during("refrigerator", events["handle"], events["opened"])
+                and all(
+                    visible_during(name, events[name + "_lift"] - 100, events[name + "_settled"])
+                    and (
+                        name == "milk_carton"
+                        or visible_during(
+                            "bowl", events[name + "_arrived"], events[name + "_settled"]
+                        )
+                    )
+                    for name in MEALS[activity]
+                )
+                and visible_during("refrigerator", events["regrasp"], events["closed"])
+            )
         return visible_during(item, events["lift"] - 100, events["settled"])
     if "back_lift" in events or "out_lift" in events:
         # The two work surfaces face opposite directions. Check the outgoing

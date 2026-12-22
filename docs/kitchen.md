@@ -8,6 +8,80 @@ For the RoboCasa365 comparison and proposed multi-object activities, see
 the [Home Kitchen composite task plan](kitchen-composite-tasks.md).
 The sections below cover the runnable collection setups.
 
+## Multi-trip activities
+
+In the [workspace](http://localhost:8766/?scene=home_kitchen&task=prepare_fruit_bowl&seed=100)
+select **Meal preparation** in the task list or use **Storage transfers**.
+Use **Focus** for numbered markers and change the seed to preview another
+start. Choose a recording in the same workspace to inspect the front and
+wrist cameras and the event timeline.
+
+| Meal | Shelf argument | Deliveries |
+| --- | --- | --- |
+| [Fruit bowl](http://localhost:8766/?scene=home_kitchen&task=prepare_fruit_bowl&seed=100) | `fruit_bowl` | Lime, plum and apple into the bowl |
+| [Salad bowl](http://localhost:8766/?scene=home_kitchen&task=prepare_salad_bowl&seed=100) | `salad_bowl` | Lime, tomato and apple into the bowl |
+| [Breakfast](http://localhost:8766/?scene=home_kitchen&task=prepare_breakfast&seed=100) | `breakfast_table` | Milk on the table, egg and plum in the bowl |
+
+Each meal starts with the column refrigerator closed. The Mobile Panda
+opens it, drives three loads to the dining table, returns and closes the
+door by contact. The same simulation retains the earlier deliveries.
+The scorer checks transport, release and the final state after closure.
+Seeds 100–103 show four pickup orders for the two produce bowls.
+These tasks assemble whole foods. The serving bowl starts on the table.
+For gripper clearance the scene scales the RoboAssets apple uniformly to
+71% and the bowl horizontally to 214%, including the collision solids.
+The original assets remain unchanged.
+
+| Storage route | Where the robot works | Loaded trips |
+| --- | --- | ---: |
+| `clear_*` | Island to storage | 2 |
+| `gather_*` | Storage to island | 2 |
+| `organize_*` | Swap in storage using the island for staging | 4 |
+| `rearrange_*` | Swap on the island using storage for staging | 4 |
+| `empty_drawer` | Pull open the drawer and unload both items onto the island | 2 |
+| `bus_fridge` | Dining table to refrigerator | 2 |
+| `serve_fridge` | Refrigerator to dining table | 2 |
+| `reset_fridge` | Swap on the dining table using the refrigerator for staging | 4 |
+
+Replace `*` with `drawer`, `cabinet` or `fridge`. Compartments start open
+except for `empty_drawer`. Odd seeds use two shelf heights on
+`clear_fridge`, `gather_fridge` and `organize_fridge`. Each episode uses
+one storage fixture. Refrigerator and pantry unloading are separate jobs.
+Each of the 16 routes has two pairs (jar and tin, lime and plum) and four
+instructions per pair. The first item and side matter even when different
+instructions produce the same final state. This adds 128 storage commands
+and three meals to the 169 commands in version 1.0.
+
+### Collect and verify
+
+Run all 35 batches with one start per command, or inspect progress with
+`--status`. The default plan schedules 131 attempts at seed 6200.
+Keep the same prefix and arguments to resume. Use a new prefix to change
+the plan. The collector exports each verified batch alongside its source
+in a directory ending in `-pairs`.
+
+```sh
+make vla VLA_TASK=activities BATCH=runs/multi6200
+make vla VLA_TASK=activities BATCH=runs/multi6200 ARGS=--status
+```
+
+For a single route or a 50-start meal batch, run the following commands.
+The meal split reserves five validation and five test starts.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/swap101 \
+  ARGS="--storage organize_fridge --ingredients jar tin --first-seed 101"
+make vla VLA_TASK=kitchen BATCH=runs/fruit-bowl-7000 \
+  ARGS="--fridge --shelf fruit_bowl --first-seed 7000 --train 40 --validation 5 --test 5 --workers 3"
+make vla VLA_TASK=kitchen-export BATCH=runs/fruit-bowl-7000
+```
+
+Count successful exports from the manifest. An attempted start can fail
+a physical check, camera coverage or replay. Inspect the source index and
+individual outcomes before interpreting yield. The three meals and 16
+routes measure coverage of setups. They do not establish 131 independent
+activities or 131 successful demonstrations.
+
 ## Refrigerator
 
 In **Home kitchen → Counter setup → Refrigerator**, select the appliance and **Shelf contents**,

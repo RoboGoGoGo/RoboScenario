@@ -131,7 +131,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       for (const [k, id] of ["front", "wrist"].entries()) {
         $(id)
           .getContext("2d")
-          .drawImage(image, (i % 6) * 448 + k * 224, Math.floor(i / 6) * 160, 224, 160, 0, 0, 224, 160);
+          .drawImage(image, (i % 8) * 448 + k * 224, Math.floor(i / 8) * 160, 224, 160, 0, 0, 224, 160);
       }
       clock(i);
       return;
