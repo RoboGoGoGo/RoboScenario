@@ -6,9 +6,16 @@
     {
       "slug": "roboscenario/getting-started",
       "title": "Getting started",
-      "description": "Generate tasks in furnished rooms, run matched attempts and replay physical outcomes.",
+      "description": "Generate and replay Home Kitchen demonstrations with the Mobile Panda.",
       "group": "roboscenario",
       "source": "README.md"
+    },
+    {
+      "slug": "roboscenario/kitchen",
+      "title": "Home Kitchen tasks",
+      "description": "Choose objects, collect matched trials and inspect the four camera views.",
+      "group": "roboscenario",
+      "source": "docs/kitchen.md"
     },
     {
       "slug": "roboscenario/robot-sensors",

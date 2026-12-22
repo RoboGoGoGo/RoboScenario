@@ -8,7 +8,14 @@ import pytest
 pytest.importorskip("roboassets")
 from roboscenario.asset_inputs import environment_names
 from roboscenario.asset_room import from_environment
-from roboscenario.workspace import BENCH, DEFAULT_SCENE, catalog, describe, run_trial
+from roboscenario.workspace import (
+    BENCH,
+    DEFAULT_SCENE,
+    catalog,
+    describe,
+    diagnostic_catalog,
+    run_trial,
+)
 
 
 def _links(scene):
@@ -26,8 +33,10 @@ def _check_motion(scene, report, samples):
 
 
 def test_all_catalog_scenes_resolve_to_real_placements_and_tasks():
-    rows = catalog()
-    assert rows[0]["id"] == DEFAULT_SCENE
+    (home,) = catalog()
+    assert home["id"] == DEFAULT_SCENE == "home_kitchen"
+    assert home["tasks"] == len(set(home["goals"])) == 169
+    rows = diagnostic_catalog()
     assert {r["id"] for r in rows} == {*environment_names(), BENCH}
     for row in rows:
         scene = describe(row["id"])
@@ -42,11 +51,11 @@ def test_all_catalog_scenes_resolve_to_real_placements_and_tasks():
 
 
 def test_cafe_uses_measured_outcomes_and_all_payloads():
-    scene = describe(DEFAULT_SCENE)
+    scene = describe("robot_cafe")
     task = scene["tasks"][0]
     assert task["goal"] == "dock"
     for mode, error in [("reference", 0.0), ("short", 0.05)]:
-        run = run_trial(DEFAULT_SCENE, task["id"], mode)
+        run = run_trial("robot_cafe", task["id"], mode)
         _check_motion(scene, run, 81)
         assert run["outcome"]["passed"] is (error == 0.0)
         assert run["outcome"]["error_m"] == pytest.approx(error)

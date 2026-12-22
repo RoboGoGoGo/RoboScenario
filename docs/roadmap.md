@@ -21,15 +21,9 @@ scenario should specify the selected robot, sensors, controller, initial
 state, instruction, action budget and success checks. Preserve the recorded
 attempts so another team can replay the results.
 
-Use the existing rooms as regression cases. The [storage room](../README.md#generate-a-storage-room)
-checks task generation and joint motion. The [relay transfers](../README.md#transfer-relays-with-the-scara)
-check matched starts, physical outcomes and replay in RoboPhysics. The
-[café trials](../README.md#check-whether-the-café-load-shifts) add an
-imported robot, two braking profiles and a stationary control. Their
-[camera export](../README.md#export-synchronized-café-cameras) pairs
-the recorded motion with RGB and depth. The base path is prescribed.
-Verifying a controller that drives the base through wheel contact and
-reacts to its observations remains an execution milestone.
+Use the [Home Kitchen collection](kitchen.md) as the regression case
+for the 1.0 release. The broader curriculum below is a research proposal.
+It does not describe additional selectable scenes.
 
 ## Delivery order
 

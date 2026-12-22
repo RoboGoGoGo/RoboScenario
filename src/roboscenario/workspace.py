@@ -7,12 +7,12 @@ from roboassets.model import frame
 from roboassets.robots.bodywork import casings, rotation, skin
 from roboassets.solids import body_frame
 
-from . import mobile, scara
+from . import HOME, mobile, scara
 from .asset_inputs import approaches, environment_names
 from .asset_room import from_environment
 
 BENCH = "scara_relays"
-DEFAULT_SCENE = "robot_cafe"
+DEFAULT_SCENE = HOME
 
 
 def _matrix(transform):
@@ -75,6 +75,13 @@ def _room(name):
 
 
 def catalog():
+    """Return the active workspace, independently of the installed asset library."""
+    from .scene_trials import manipulation_catalog
+
+    return manipulation_catalog()
+
+
+def diagnostic_catalog():
     """Keep rooms with no executable controller available for scene inspection."""
     result = []
     for name in environment_names():
@@ -89,7 +96,7 @@ def catalog():
             }
         )
     result.append({"id": BENCH, "kind": "arm", "tasks": len(scara.GOALS), "objects": 4})
-    priority = [DEFAULT_SCENE, BENCH, "studio_apartment"]
+    priority = ["robot_cafe", BENCH, "studio_apartment"]
     return sorted(
         result,
         key=lambda r: (

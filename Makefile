@@ -3,8 +3,6 @@ PORT ?= 8766
 BATCH ?= $(if $(filter kitchen-qualify,$(VLA_TASK)),runs/kitchen-choice-01,runs/kitchen-catalog-01)
 OUTPUT ?= $(BATCH)-pairs
 ARGS ?=
-ROOM ?= studio_apartment
-PAYLOAD_KG ?= 0.5
 VLA_TASK ?= scenes
 .PHONY: help roboscenario run foreground stop setup check describe generate vla test lint
 
@@ -16,9 +14,9 @@ help:
 	    'make stop        Stop the managed viewer for this checkout' \
 	    'make setup       Prepare the workspace and sensor renderer' \
 	    'make check       Check the scenario catalog without opening a browser' \
-	    'make describe    List tasks in ROOM=$(ROOM) with PAYLOAD_KG=$(PAYLOAD_KG)' \
-	    'make generate    Record a CPU task batch and replay it' \
-	    'make vla         Record and verify kitchen and SCARA manipulation examples' \
+	    'make describe    List Home Kitchen tasks' \
+	    'make generate    Collect a Home Kitchen batch and verify it' \
+	    'make vla         Record and verify Home Kitchen manipulation examples' \
 	    'make vla VLA_TASK=home-inventory  Count distinct local Home demonstrations and splits. Pass ARGS=--verify to check files' \
 	    'make vla VLA_TASK=home BATCH=runs/vla4100  Collect matched Home kitchen starts. Pass ARGS=--status to inspect progress' \
 	    'make vla VLA_TASK=kitchen  Record kitchen trials with cameras, using ARGS="--ingredients tomato egg" for the bowl or add --board, --counter or --island. Use --fridge alone for grocery delivery' \
@@ -42,12 +40,9 @@ stop:
 setup check:
 	@./roboscenario --check --port "$(PORT)"
 describe:
-	@./roboscenario room "$(ROOM)" --payload-kg "$(PAYLOAD_KG)" $(ARGS)
+	@./roboscenario tasks --scene home_kitchen $(ARGS)
 generate:
-	@set -e; out=runs/batch-$$(date -u +%Y%m%dT%H%M%S)-$$$$; \
-	    ./roboscenario physics collect "$$out" $(ARGS); \
-	    ./roboscenario physics replay "$$out"; \
-	    printf 'Saved %s\n' "$$out"
+	@$(MAKE) vla VLA_TASK=kitchen BATCH="$(BATCH)"
 ifeq ($(VLA_TASK),scenes)
 vla:
 	@./roboscenario --background --no-browser --port "$(PORT)"

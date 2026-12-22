@@ -9,11 +9,11 @@ pytest.importorskip("roboassets.robots.inspection")
 from roboscenario import scene_trials, workspace_runs
 from roboscenario.sensor_capture import audit
 from roboscenario.sensor_review import SensorReview
-from roboscenario.workspace import catalog
+from roboscenario.workspace import diagnostic_catalog
 
 
 def test_all_scenes_have_action_and_camera():
-    for row in catalog():
+    for row in diagnostic_catalog():
         scene = scene_trials.describe(row["id"])
         t = scene["tasks"][-1]
         assert t["kind"] == "inspection"
@@ -123,9 +123,12 @@ def test_workspace_http_record_and_resume(tmp_path, renderer):
         thread = Thread(target=server.serve_forever)
         thread.start()
         try:
-            scene = request("/api/diagnostics/robot_cafe")
+            with pytest.raises(HTTPError) as error:
+                request("/api/diagnostics/robot_cafe")
+            assert error.value.code == 404
+            scene = request("/api/diagnostics/home_kitchen")
             target = scene["tasks"][-1]["target"]
-            config = dict(scene="robot_cafe", task="inspection", control="track")
+            config = dict(scene="home_kitchen", task="inspection", control="track")
             for record in ({"width": 1}, {"sensors": ["missing"], "target": target}):
                 with pytest.raises(HTTPError) as error:
                     request("/api/trials", dict(config, record=record))
@@ -200,14 +203,15 @@ def test_kitchen_rejects_invalid_capture(tmp_path):
 
 def test_only_successful_manipulation_is_eligible():
     summary = dict(
-        scene="scara_relays",
-        task="left-right",
-        control="reference",
+        scene="home_kitchen",
+        task="lift_mug",
+        control="teacher",
         passed=True,
         channels=["wrist_rgb"],
     )
     assert workspace_runs._eligible(summary)
     for change in (
+        dict(scene="scara_relays", task="left-right", control="reference"),
         dict(task="hold"),
         dict(control="weak"),
         dict(passed=False),

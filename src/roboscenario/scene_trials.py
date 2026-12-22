@@ -8,7 +8,7 @@ from roboassets.robots.door import door_operator
 from roboassets.robots.inspection import inspection_head
 from robophysics.mounted_sensors import probe_loads
 
-from . import mobile, scara, workspace
+from . import HOME, mobile, scara, workspace
 from .asset_room import FurnishedRoom
 from .kitchen import counter, drive, fridge, pantry, shuttle, storage
 from .kitchen.station import (
@@ -20,7 +20,6 @@ from .kitchen.station import (
     FOOD_SETS,
     INGREDIENTS,
     ITEM,
-    ROOMS,
     TARGETS,
     TASKS,
     Station,
@@ -36,10 +35,6 @@ MOUNTS = {"left": (-0.38, -0.32), "right": (0.38, -0.32), "rear": (0.0, 0.4)}
 # A scene enters the manipulation workspace only with a controller that grasps
 # and moves an object and an independent physical outcome check.
 SINGLE_GOALS = ("lift", "place")
-# Publish qualified task sets per layout. Other rooms keep their existing setup.
-KITCHEN_GOALS = {room: SINGLE_GOALS for room in ROOMS}
-KITCHEN_GOALS["home_kitchen"] = tuple(TARGETS)
-TRANSFERS = tuple(goal for goal in scara.GOALS if goal != "hold")
 
 
 def kitchen_seed(task):
@@ -48,53 +43,40 @@ def kitchen_seed(task):
 
 def manipulation_catalog():
     return [
-        *(
-            dict(
-                id=room,
-                kind="kitchen",
-                collection="kitchen",
-                tasks=len(KITCHEN_GOALS[room]),
-                **(
-                    dict(
-                        ingredients=INGREDIENTS,
-                        food_sets=FOOD_SETS,
-                        fridge_goals=tuple(fridge.GOALS),
-                        fridge_shelves={key: fridge.goals(key) for key in fridge.SHELVES},
-                        refrigerators=fridge.MODELS,
-                        refrigerator_handles={
-                            key: fridge.handle_layout(key) for key in fridge.MODELS
-                        },
-                        island_goals={key: default_ingredients(key) for key in drive.GOALS},
-                        storage_goals=storage.PROFILES,
-                        storage_items=storage.ITEMS,
-                        storage_pairs=storage.PAIRS,
-                        stacked_goals=pantry.ITEMS,
-                        stacked_pairs=pantry.PAIRS,
-                        shuttle_goals=shuttle.ITEMS,
-                        shuttle_pairs=shuttle.PAIRS,
-                        counter_items=counter.OBJECTS,
-                        counter_sets=counter.SETS,
-                        counter_goals={key: default_ingredients(key) for key in counter.GOALS},
-                        board_sets=BOARD_SETS,
-                        board_goals={key: default_ingredients(key) for key in BOARD_GOALS},
-                    )
-                    if room == "home_kitchen"
-                    else {}
-                ),
-                goals=KITCHEN_GOALS[room],
-                objects=len(ra.place_environment(room)) + int(KITCHEN_GOALS[room] != SINGLE_GOALS),
-            )
-            for room in ROOMS
-        ),
-        dict(id=workspace.BENCH, kind="arm", tasks=len(TRANSFERS), goals=TRANSFERS, objects=4),
+        dict(
+            id=HOME,
+            kind="kitchen",
+            collection="kitchen",
+            tasks=len(TARGETS),
+            goals=tuple(TARGETS),
+            instructions={key: TASKS[key] for key in TARGETS},
+            objects=len(ra.place_environment(HOME)) + 1,
+            ingredients=INGREDIENTS,
+            food_sets=FOOD_SETS,
+            fridge_goals=tuple(fridge.GOALS),
+            fridge_shelves={key: fridge.goals(key) for key in fridge.SHELVES},
+            refrigerators=fridge.MODELS,
+            refrigerator_handles={key: fridge.handle_layout(key) for key in fridge.MODELS},
+            island_goals={key: default_ingredients(key) for key in drive.GOALS},
+            storage_goals=storage.PROFILES,
+            storage_items=storage.ITEMS,
+            storage_pairs=storage.PAIRS,
+            stacked_goals=pantry.ITEMS,
+            stacked_pairs=pantry.PAIRS,
+            shuttle_goals=shuttle.ITEMS,
+            shuttle_pairs=shuttle.PAIRS,
+            counter_items=counter.OBJECTS,
+            counter_sets=counter.SETS,
+            counter_goals={key: default_ingredients(key) for key in counter.GOALS},
+            board_sets=BOARD_SETS,
+            board_goals={key: default_ingredients(key) for key in BOARD_GOALS},
+        )
     ]
 
 
 def manipulation_control(scene, task):
-    if scene in ROOMS and (task in KITCHEN_GOALS[scene] or task in SINGLE_GOALS):
+    if scene == HOME and (task in TARGETS or task in SINGLE_GOALS):
         return "teacher"
-    if scene == workspace.BENCH and task in TRANSFERS:
-        return "reference"
     return None
 
 
@@ -133,18 +115,9 @@ def manipulation(
         raise ValueError("Choose ingredients for the cutting board")
     if ingredients is not None and (single or name != "home_kitchen"):
         raise ValueError("Ingredients require Home kitchen")
-    if name == workspace.BENCH:
-        scene = workspace.describe(name)
-        robot = _room(name).places[1]
-        scene["tasks"] = [
-            dict(t, sensors=_sensors(robot), controls=["reference"])
-            for t in scene["tasks"]
-            if t["id"] in TRANSFERS
-        ]
-        return scene
-    if name not in ROOMS:
+    if name != HOME:
         raise ValueError("No manipulation tasks for this scene")
-    goals = SINGLE_GOALS if single or name != "home_kitchen" else tuple(CHOICES)
+    goals = SINGLE_GOALS if single else tuple(CHOICES)
     if refrigerated:
         goals = fridge.goals(shelf)
     if transfer is not None:

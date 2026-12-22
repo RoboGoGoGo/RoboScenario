@@ -22,7 +22,7 @@ manipulations at seeds 100 and 101. The separate export used 295 MiB.
 Treat these starts as development data even though the collector writes
 them under `train/`. The next experiment tests whether a learned policy
 changes its choice when the instruction changes and follows the requested
-object when the cups exchange positions. Keep SCARA data separate.
+object when the cups exchange positions.
 
 ## What the original single-mug pilot tells us
 
@@ -125,9 +125,9 @@ before retries. Log retries separately.
 | Stage | Starts | Manipulation attempts | Decision |
 | --- | ---: | ---: | --- |
 | Home qualification | 12, six per object order | 12 × 5 = 60 | Require at least 10 passes per goal and eight starts passing all five. Require the scorer to reject every wrong-goal control. |
-| Learning pilot | 40 Home and 12 Galley | 200 training and 60 validation | Check whether language changes the physical outcome. Keep development attempts separate. |
+| Learning pilot | 40 training and 12 validation starts in Home | 200 training and 60 validation | Check whether language changes the physical outcome. Keep development attempts separate. |
 | Training expansion | Up to 250 new Home starts | Up to 1,250 | At 80% acceptance this yields 1,000 training episodes. Report the actual yield by goal. |
-| Frozen evaluation | 20 new Home and 20 Corner | 40 × 6 = 240 per policy condition | Report familiar goals and the reserved combination separately in each room. |
+| Frozen evaluation | 40 new Home starts | 40 × 6 = 240 per policy condition | Report familiar goals and the reserved combination on held-out starts. |
 
 Require successful replay, correct timing and target visibility for every
 accepted episode. Inspect both cups before approach and the requested landing

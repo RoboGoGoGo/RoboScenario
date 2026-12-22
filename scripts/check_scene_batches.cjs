@@ -14,8 +14,8 @@ async function main() {
     page.on("pageerror", (e) => errors.push(e.message));
     const base = "http://127.0.0.1:" + Number(process.env.PORT || 8766) + "/";
     const id = "a".repeat(64);
-    const rooms = ["home_kitchen", "corner_kitchen"];
-    const jobs = rooms.map((room, i) => ({
+    const rooms = ["home_kitchen"];
+    const jobs = [rooms[0], rooms[0]].map((room, i) => ({
       room,
       split: i ? "test" : "train",
       task: "lift",
@@ -33,7 +33,7 @@ async function main() {
     // An existing saved trial opens the replay deck over the batch preview.
     await page.route("**/api/trials", (route) => route.fulfill({ json: [] }));
     await page.route("**/api/batches", (route) =>
-      route.fulfill({ json: [{ id, rooms, name: "mixed" }] }),
+      route.fulfill({ json: [{ id, rooms, name: "home" }] }),
     );
     await page.route("**/api/batches/*/jobs", (route) => route.fulfill({ json: jobs }));
     await page.route("**/api/batches/*/status", (route) =>
@@ -58,18 +58,18 @@ async function main() {
       "Porcelain cup by grinder",
       "Mug by coffee beans",
     ]);
-    assert.equal(await page.locator("[data-scene]").count(), 4);
+    assert.equal(await page.locator("[data-goal]").count(), 169);
     assert.equal(await page.inputValue("#seed"), "100");
     await page.click('[data-task="cup_grinder"]');
     assert.match(await page.innerText("#criteria"), /coffee grinder/);
-    assert.equal(await panel.locator("#pairs").innerText(), "0");
-    assert.equal(await panel.locator(".row").count(), 1);
+    assert.equal(await panel.locator("#pairs").innerText(), "21");
+    assert.equal(await panel.locator(".row").count(), 2);
     await page.selectOption("#surface", "fridge");
     await page.click('[data-task="fetch_milk_right"]');
     await page.reload();
     await page.waitForSelector('[data-task="fetch_milk_right"][aria-pressed=true]');
     assert.equal(await page.inputValue("#surface"), "fridge");
-    assert.equal(await page.locator("#tasks button").count(), 2);
+    assert.equal(await page.locator("#tasks button").count(), 6);
     assert.match(await page.innerText("#criteria"), /right of the napkin dispenser/);
     await page.selectOption("#surface", "island");
     await page.click('[data-task="deliver_tomato_cup"]');
@@ -126,26 +126,16 @@ async function main() {
     assert.equal(await page.locator('[data-task="lift_tomato"]').count(), 0);
     await page.selectOption("#item-two", "");
     await page.waitForSelector('[data-task="egg_bowl"]', {state:"detached"});
-    await page.click('[data-scene="corner_kitchen"]');
-    await page.waitForSelector("#recording-preview");
-    assert.equal(await panel.locator("#pairs").innerText(), "21");
-    assert.equal(await panel.locator(".row").count(), 1);
-    const task = await page.inputValue("#subject");
-    const preview = page.waitForRequest("**/preview/1.jpg");
-    await page.click("#recording-preview");
-    await preview;
-    assert.equal(await panel.locator("#instruction").innerText(), "corner_kitchen");
-    await page.click("#scene-name");
-    assert.equal(await page.inputValue("#subject"), task);
-    await page.click('[data-scene="galley_kitchen"]');
-    await panel.locator("#empty").waitFor();
-    assert(await page.isHidden("#recording-preview"));
-    await page.click('[data-scene="scara_relays"]');
-    await panel.waitFor({ state: "hidden" });
-    assert(await page.isHidden("#batch-jump"));
-    assert(!new URL(page.url()).hash);
+    if (await page.isVisible("#menu")) await page.click("#menu");
+    await page.fill("#search", "drawer lime left");
+    await page.click('[data-goal="open_drawer_lime_left"]');
+    await page.waitForSelector('[data-task="open_drawer_lime_left"][aria-pressed="true"]');
+    assert.equal(await page.inputValue("#surface"), "storage");
+    await page.goto(base + "?scene=robot_cafe&task=tray_service_robot.dock");
+    await page.waitForSelector('[data-task="lift_mug"]');
+    assert.equal(new URL(page.url()).searchParams.get("scene"), "home_kitchen");
     assert.deepEqual(errors, []);
-    console.log("Scene selection, mixed plan, original replay index and empty states passed.");
+    console.log("Home Kitchen task search, matched batch views, setups and bookmark fallback passed.");
   } finally {
     await browser.close();
   }

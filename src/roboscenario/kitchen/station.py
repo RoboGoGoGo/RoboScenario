@@ -7,12 +7,15 @@ import numpy as np
 import roboassets as ra
 from robophysics.arm import dynamics
 
+from .. import HOME
 from ..asset_arm import mount_tree
 from ..sensor_rig import start_group
 from . import counter, drive, fridge, pantry, shuttle, storage
 
 DT = 0.004
-ROOMS = ("home_kitchen", "galley_kitchen", "corner_kitchen")
+ROOMS = (HOME,)
+# Station also reconstructs v2 recordings from previous kitchen layouts.
+REPLAY_ROOMS = (*ROOMS, "galley_kitchen", "corner_kitchen")
 SINGLE_TASKS = {
     "lift": "Lift the cortado mug and keep it raised.",
     "place": "Move the cortado mug across the counter and set it down in front of the coffee grinder.",
@@ -175,7 +178,12 @@ class Station:
         refrigerator=None,
         stocked=True,
     ):
-        if type(seed) is not int or not 0 <= seed < 2**32 or room not in ROOMS or task not in TASKS:
+        if (
+            type(seed) is not int
+            or not 0 <= seed < 2**32
+            or room not in REPLAY_ROOMS
+            or task not in TASKS
+        ):
             raise ValueError("Expected a uint32 seed, catalog kitchen and supported task")
         self.seed, self.task, self.room = seed, task, room
         self.instruction = TASKS[task]

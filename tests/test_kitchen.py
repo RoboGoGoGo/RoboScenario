@@ -8,11 +8,21 @@ import pytest
 pytest.importorskip("roboassets")
 from roboscenario.__main__ import main
 from roboscenario.kitchen.outcomes import score
-from roboscenario.kitchen.station import ITEM, ROOMS, TASKS, Station
+from roboscenario.kitchen.station import ITEM, REPLAY_ROOMS, ROOMS, TASKS, Station
 from roboscenario.kitchen.trials import execute, replay
 
 
-@pytest.mark.parametrize("room", ROOMS)
+def test_new_recordings_only_accept_home(tmp_path):
+    from roboscenario.kitchen.trials import collect
+
+    assert ROOMS == ("home_kitchen",)
+    for room in set(REPLAY_ROOMS) - set(ROOMS):
+        with pytest.raises(ValueError, match="Home Kitchen"):
+            collect(tmp_path / "trial", seed=7, task="lift", room=room)
+        assert not (tmp_path / "trial").exists()
+
+
+@pytest.mark.parametrize("room", REPLAY_ROOMS)
 def test_catalog_binding_and_matching_resets(room):
     import roboassets as ra
 
@@ -65,7 +75,7 @@ def test_batch_groups_controls_and_unseen_combinations(tmp_path):
     spec = plan(610, 2, 1, 1)
     rows = spec["attempts"]
     assert len({name(r) for r in rows}) == len(rows)
-    assert {r["room"] for r in rows if r["reserved"]} == {"corner_kitchen"}
+    assert {r["room"] for r in rows if r["reserved"]} == {"home_kitchen"}
     assert {r["room"] for r in rows if r["split"] == "train"} == {"home_kitchen"}
     assert len(plan(7, 1, 0, 0)["attempts"]) == 4
     with pytest.raises(ValueError, match="same physical start"):

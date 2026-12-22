@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import HOME, __version__
 
 
 def main(argv=None):
@@ -70,7 +70,9 @@ def main(argv=None):
     sub.add_parser("kitchen", help="Collect and replay catalog kitchen trials")
     sub.add_parser("scara", help="Collect and replay physical relay transfers")
     sub.add_parser("curriculum", help="Generate task candidates, score episodes and plan practice")
-    room = sub.add_parser("room", help="List RoboAssets layouts or inspect their task candidates")
+    room = sub.add_parser(
+        "room", help="List active layouts or inspect a named RoboAssets environment"
+    )
     room.add_argument("environment", nargs="?", help="RoboAssets layout ID")
     room.add_argument("--archive", type=Path, help="Read a local RoboAssets environments.zip file")
     room.add_argument("--payload-kg", type=float, help="Include lift goals up to this payload")
@@ -140,7 +142,9 @@ def main(argv=None):
             if args.environment is None:
                 if args.probe is not None or args.payload_kg is not None:
                     raise ValueError("Choose a RoboAssets environment first")
-                result = {"environments": environment_names(args.archive)}
+                # Explicit archives describe user-provided assets, outside the workspace.
+                names = environment_names(args.archive) if args.archive else [HOME]
+                result = {"environments": names}
             else:
                 layout = from_environment(
                     args.environment, archive=args.archive, payload_kg=args.payload_kg

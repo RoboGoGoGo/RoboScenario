@@ -528,8 +528,8 @@ On your computer, use your SSH destination and keep the terminal open.
 make run REMOTE=user@host
 ```
 
-For local use, run `make run` on your computer. Choose
-[Home kitchen](http://localhost:8766/?scene=home_kitchen) in **Scenes**.
+For local use, run `make run` on your computer. Open
+[Home Kitchen](http://localhost:8766/?scene=home_kitchen) and search **Tasks**.
 The header shows the current room's attempts and manipulation pairs.
 Select **Batch cameras** or the preview below the 3D scene to scroll to
 the player. Select the scene name to return to your controls. The selected task opens its matching batch recording when available.
@@ -537,11 +537,8 @@ Returning to the controls preserves the camera choice and paused frame.
 
 The selector discovers version 2 plans under direct subdirectories of
 `runs/` and lists batches containing the selected scene. It follows the newest
-matching batch until you select one. For a multi-room collection, select
-[Galley kitchen](http://localhost:8766/?scene=galley_kitchen#monitor) or
-[Corner kitchen](http://localhost:8766/?scene=corner_kitchen#monitor) to
-inspect the corresponding validation or test attempts. Each room shows
-its own progress, outcomes and camera recordings.
+matching batch until you select one. When reading an older mixed-room plan, the
+monitor shows its Home Kitchen attempts and preserves the original files.
 
 For a single-mug batch select **Place** under **Activity** to scrub through lift, arrival and
 settling. Failed trials and controls have scores without camera previews.
@@ -582,7 +579,7 @@ stores the JPEGs, calibrations and hashes under each attempt's `hd/`
 directory. The training export still uses the original observations.
 For large collections, render individual attempts to limit disk usage.
 
-## Vary starts and reserve rooms
+## Vary starts and reserve test seeds
 
 ```sh
 make vla VLA_TASK=kitchen BATCH=runs/kitchen-layouts \
@@ -590,10 +587,9 @@ make vla VLA_TASK=kitchen BATCH=runs/kitchen-layouts \
 make vla VLA_TASK=kitchen-export BATCH=runs/kitchen-layouts
 ```
 
-Counts specify starts. This example plans 16 attempts. Training uses
-`home_kitchen`, validation uses `galley_kitchen` and testing uses
-`corner_kitchen`. The plan keeps each group of commands together and
-reserves test episodes. The layouts share coffee station geometry.
+Counts specify starts. This example plans 16 attempts. All splits use
+Home Kitchen with distinct seeds. The plan keeps every command at one
+start together and reserves the test episodes.
 Single-mug variation covers the mug position (±25 mm) and starting
 torso height (±15 mm). In a paired batch the pickup positions lie 177–202 mm
 either side of the center. More seeds alone provide limited diversity.
@@ -601,7 +597,7 @@ either side of the center. More seeds alone provide limited diversity.
 ## Simulation scope
 
 The collector loads placements and the room's robot from RoboAssets.
-The current kitchens supply a single-arm `mobile_panda` with parallel
+Home Kitchen supplies a single-arm `mobile_panda` with parallel
 jaws. The counter setups roll forward 42 cm at reset. Refrigerator
 trials start by the handle. Island and refrigerator deliveries use
 the wheels during recording. The teacher uses catalog poses, the
@@ -668,10 +664,10 @@ that batch in a directory ending in `-pairs`. Front and wrist policy images
 are captured for every successful trial. HD review views can be rendered
 separately. The status command reports exported episodes, not queued attempts.
 
-For a single setup, add `--home-only --train 8 --validation 1 --test 1` to
-the kitchen batch arguments. Without `--home-only`, the original room
-assignments still apply. A held-out seed tests another start in the same
-room and does not establish generalization to unseen rooms.
+For a single setup, add `--train 8 --validation 1 --test 1` to the kitchen
+batch arguments. The older `--home-only` option remains accepted. A held-out
+seed tests another start in the same room. It gives no evidence for transfer
+to a new room.
 
 ## Count local Home demonstrations
 

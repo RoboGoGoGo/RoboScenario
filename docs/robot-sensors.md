@@ -2,8 +2,7 @@
 
 ## Run a scene and replay it
 
-Run `make run`, open [the workspace](http://localhost:8766/) and pick any
-kitchen or the SCARA bench. Choose a manipulation task. **Run trial &
+Run `make run`, open [the workspace](http://localhost:8766/) in Home Kitchen. Choose a manipulation task. **Run trial &
 record** starts from the original placement and saves the result locally.
 Reopen a previous run through **Trial history** or **Copy link**. Choosing
 a task reopens its most recent recording, including failed attempts.
@@ -11,7 +10,7 @@ Changing the settings under **Next recording** affects the next trial.
 
 | Replay mode | What the timeline shows |
 | --- | --- |
-| Policy | Synchronized observations at 5, 10 or 20 Hz. Kitchen cameras use 224 × 160 at 10 Hz. The bench offers 160 × 100 or 320 × 200. IDs show separate evaluation masks. |
+| Policy | The front and wrist cameras use 224 × 160 at 10 Hz. IDs show separate evaluation masks. |
 | Demo | Clean 1920 × 1080 RGB. Choose **Include 1080p demo** before recording or **Render HD** after it to use saved motion without another physics run. |
 | Compare | Each policy camera beside its presentation render at the identical simulation tick. |
 | VLA | An instruction, observation and the exact command sequence up to the next sample. The final observation has no next command. |
@@ -24,19 +23,9 @@ from an unobstructed image. A link can be too small even with zero aim error.
 
 ### What the actions mean
 
-The main catalog offers mug manipulation and relay transfers. The other
-rows describe diagnostic recordings accessible through saved links or
-**Trial history → All scenes**.
-
-| Task | Control and limits |
-| --- | --- |
-| Lift or place the mug | The parked Mobile Panda uses 250 Hz joint efforts. Both fingers must grip the mug through an 80 mm lift. Placement also requires a stable release near the grinder. |
-| Inspect an object in any room | A prescribed 50 Hz pan and tilt trajectory with a camera and IMU. Choose a target and one of three mounts. Success means aiming within 2° of its center. |
-| Track a moving fixture link | A 50 Hz inspection robot tracks the selected link. A separate 500 Hz fixture probe applies 20 N or 20 N·m for 0.3 s. Camera success means final aiming error at most 5°. The fixture travel result is reported separately. Only the camera joint commands enter the action labels. |
-| Open a compatible swing door | A hinge-mounted arm drives a roller against the door at 500 Hz. The contact solve contains the operator and fixture. The rest of the room is static. Compare against the motor-off control. |
-| Drive a mobile robot | Kinematic wheel increments at 40 Hz. Check docking alignment, stopping short and holding position. The model does not test traction. |
-| Transfer a relay | Scripted 250 Hz SCARA control with contact. Inspect the wrist camera and transfer to the requested target. |
-| Direct effort | An isolated joint diagnostic. It can record a room view and travel trace. It has no robot actions and does not offer VLA export. |
+The Mobile Panda records 12 joint efforts at 250 Hz. Each 10 Hz image
+pair precedes 25 control ticks. Inspect the [kitchen scoring rules](kitchen.md)
+for the contact, transport and release requirements of each setup.
 
 ### Download or verify a recording
 
@@ -62,7 +51,7 @@ unpack **Dataset ZIP** and pass `SensorRun(root / "source", root)` to
 for this verification. Keep different control and channel shapes in
 separate datasets.
 
-### Check all scenes locally
+### Check Home Kitchen locally
 
 ```sh
 make vla ARGS="--output runs/scene-vla"
@@ -72,22 +61,24 @@ make vla ARGS="--output runs/scene-vla"
 The first command reuses passing recordings or creates missing ones, then
 writes a new directory with `index.json` and one VLA ZIP per task. Omit
 `--output` to keep exports available on demand in the workspace. Allow
-several minutes and multiple GB of disk space for a fresh run. Kitchen
-collection uses seed 7. Failed examples remain in history.
+substantial time and disk space for 169 tasks. Use
+`./roboscenario check-workspace --catalog-only` to inspect bindings without collecting. Failed examples remain in history.
 The second command checks existing examples, demo alignment, sensor reads,
 ZIP integrity and every command interval without recording. Both accept
 `--scene` and `--port`. These catalog checks do not train a policy.
 
 For a browser check with Node, `playwright-core` and Chromium installed,
 run `CHROMIUM_PATH=/path/to/chromium node scripts/check_workspace_browser.cjs`.
-It opens every scene/task URL, scrubs the VLA and camera views, checks
-sensor selection and reloads the lift trial in each kitchen.
+It opens the default coffee setup, scrubs the VLA and camera views, checks
+sensor selection and reloads the recorded trial.
 
 For the scene and batch controls, run
 `CHROMIUM_PATH=/path/to/chromium node scripts/check_scene_batches.cjs`.
 This check uses a mixed-room plan in the browser and leaves saved trials alone.
 
 ## Watch older recordings
+
+The remaining sections document standalone sensor tools for existing data and diagnostics. These examples are outside the Home Kitchen task catalog.
 
 Choose **Trial history** and select **Standalone sensor recordings**, or open
 [the recording browser](http://127.0.0.1:8766/sensors). The checkout scans

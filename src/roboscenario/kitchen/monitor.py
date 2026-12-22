@@ -11,6 +11,7 @@ from zipfile import BadZipFile
 
 import numpy as np
 
+from .. import HOME
 from ..room_rgbd_capture import local_file
 from .batch import name, validate_plan
 
@@ -28,7 +29,8 @@ class Monitor:
         self.started = spec.stat().st_mtime
         doc = json.loads(spec.read_bytes())
         validate_plan(doc)
-        self.jobs = doc["attempts"]
+        # In historical mixed plans Home training attempts precede the other splits.
+        self.jobs = [job for job in doc["attempts"] if job["room"] == HOME]
         self.ingredients = doc.get("ingredients")
         self.board = doc.get("board", False)
         self.bare = doc.get("bare", False)
@@ -86,7 +88,7 @@ class Monitor:
             finished = index.is_file() and not index.is_symlink()
             if finished and index.stat().st_mtime_ns != self.index_time:
                 report = json.loads(index.read_bytes())
-                for i, attempt in enumerate(report["attempts"]):
+                for i, attempt in enumerate(report["attempts"][: len(self.jobs)]):
                     if "error" in attempt:
                         self.done[i] = dict(i=i, error=attempt["error"], when=index.stat().st_mtime)
                     elif i not in self.done or "error" in self.done[i]:
@@ -170,7 +172,7 @@ class Batches:
                         monitor = _load(folder, stamp)
                     except _ERRORS:
                         continue
-                    if monitor:
+                    if monitor and monitor.jobs:
                         key = sha256(f"{folder.name}:{stamp}".encode()).hexdigest()
                         index[key] = monitor
             self.index = index

@@ -16,13 +16,12 @@ def test_cli_setup_does_not_start_server_or_create_workspace(tmp_path, capsys):
     assert main(["--workspace", str(tmp_path / "absent"), "--check"]) == 0
     summary = json.loads(capsys.readouterr().out)
     assert "8766" in summary["url"] and summary["scene"] == "home_kitchen"
-    assert summary["scenes"] == 4 and summary["tasks"] == 177
+    assert summary["scenes"] == 1 and summary["tasks"] == 169
     assert not (tmp_path / "absent").exists()
 
 
 def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
     from http.client import HTTPConnection
-    from urllib.request import Request, urlopen
 
     from roboscenario.viewer import running_app
 
@@ -56,13 +55,6 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
 
         url = f"http://127.0.0.1:{port}"
         trial = {"scene": "robot_cafe", "task": "tray_service_robot.dock", "control": "reference"}
-        request = Request(
-            url + "/api/trials",
-            data=json.dumps(trial).encode(),
-            headers={"Origin": url, "Content-Type": "application/json"},
-        )
-        with urlopen(request, timeout=10) as response:
-            assert json.load(response)["outcome"]["passed"]
 
         def local_request(path, host, origin=None, data=trial):
             conn = HTTPConnection("127.0.0.1", port, timeout=10)
@@ -112,18 +104,14 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         assert local_request("/api/scenes/unknown", alias)[0] == 404
         assert local_request("/api/scenes/../../.git", alias)[0] == 404
         scenes = json.loads(local_request("/api/scenes", alias)[1])
-        assert scenes[0]["id"] == "home_kitchen"
-        assert {s["id"] for s in scenes if s.get("collection") == "kitchen"} == {
-            "home_kitchen",
-            "galley_kitchen",
-            "corner_kitchen",
-        }
-        assert json.loads(local_request("/api/scenes/scara_relays", alias)[1])["tasks"]
+        assert [(s["id"], s["tasks"]) for s in scenes] == [("home_kitchen", 169)]
+        for old in ("galley_kitchen", "corner_kitchen", "scara_relays", "robot_cafe"):
+            assert local_request("/api/scenes/" + old, alias)[0] == 404
+            assert (
+                local_request("/api/trials", alias, f"http://{alias}", {**trial, "scene": old})[0]
+                == 400
+            )
         assert local_request("/favicon.ico", alias)[0] == 204
-        status, body = local_request(
-            "/api/trials", alias, f"http://{alias}", {**trial, "control": "short"}
-        )
-        assert status == 200 and not json.loads(body)["outcome"]["passed"]
         for data in (
             None,
             {},

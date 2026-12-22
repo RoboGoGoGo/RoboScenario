@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="mast">
-    <button class="icon menu" id="menu" aria-label="Browse scenes" aria-controls="library" aria-expanded="false" data-icon="menu"></button>
+    <button class="icon menu" id="menu" aria-label="Browse Home Kitchen tasks" aria-controls="library" aria-expanded="false" data-icon="menu"></button>
     <a class="brand" href="/" aria-label="RoboScenario workspace">
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <path fill="#10b7ac" d="M18 1 33 9.3 18 17.7 3 9.3Z"/>
@@ -34,16 +34,16 @@
 
   <main id="workspace-panel">
     <div id="curtain" hidden></div>
-    <aside class="library" id="library" aria-label="Scene library">
+    <aside class="library" id="library" aria-label="Task library">
       <div class="library-heading">
-        <h2>Scenes <span id="scene-count"></span></h2>
-        <button id="close-library" class="icon menu" aria-label="Close scene library" data-icon="x"></button>
+        <h2>Tasks <span id="scene-count"></span></h2>
+        <button id="close-library" class="icon menu" aria-label="Close task library" data-icon="x"></button>
       </div>
       <label class="search">
         <span data-icon="search"></span>
-        <input id="search" type="search" placeholder="Search scenes" aria-label="Search scenes" autocomplete="off">
+        <input id="search" type="search" placeholder="Search tasks or ingredients" aria-label="Search tasks or ingredients" autocomplete="off">
       </label>
-      <nav id="scenes" aria-label="Available scenes"></nav>
+      <nav id="scenes" aria-label="Available tasks"></nav>
     </aside>
 
     <div id="scene-page">
@@ -51,7 +51,7 @@
     <section class="center" aria-labelledby="scene-title">
       <div class="stage" id="stage">
         <div class="stage-heading">
-          <div><h1 id="scene-title">RoboScenario</h1><p id="summary">Loading scenes…</p></div>
+          <div><h1 id="scene-title">RoboScenario</h1><p id="summary">Loading Home Kitchen…</p></div>
           <div class="views" role="group" aria-label="View controls">
             <button id="shelf" hidden aria-pressed="false" title="Inspect groceries with the doors hidden. Trials start closed.">Shelf view</button>
             <button class="icon" id="orbit" data-icon="cube" aria-pressed="true" aria-label="3D view" title="3D view"></button>
@@ -198,7 +198,6 @@
     <p>Saved on this machine. Select a trial to reopen its scene, motion and observations.</p>
     <select id="history-scope" aria-label="Recording source">
       <option value="scene">Current scene</option>
-      <option value="all">All scenes</option>
       <option value="sensors">Standalone sensor recordings</option>
     </select>
     <input id="history-search" type="search" placeholder="Filter by scene, robot or task" aria-label="Filter trial history">

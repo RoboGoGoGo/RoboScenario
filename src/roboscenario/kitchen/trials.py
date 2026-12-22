@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import HOME
 from ..room_rgbd_capture import local_file, sha256
 from .station import DT, Station
 
@@ -212,6 +213,8 @@ def collect(
     ingredients=None,
 ):
     """One attempt per directory, with a commit marker written only after simulation."""
+    if room != HOME:
+        raise ValueError("New recordings require Home Kitchen")
     path = Path(path)
     if path.exists():
         raise FileExistsError(f"Choose a fresh directory: {path}")

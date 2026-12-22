@@ -130,17 +130,6 @@ const taskName = (t) =>
             (t.kind === "arm"
               ? pretty(t.goal.replace("-", " relay → "))
               : "Move " + pretty(t.goal).toLowerCase());
-const displayIcons = {
-  robot_cafe: "cafe",
-  scara_relays: "arm",
-  hotel_robot_lobby: "hotel",
-  hybrid_meeting_room: "top",
-  vacuum_apartment: "home",
-  studio_apartment: "home",
-  machine_shop: "machine",
-  positioning_bench: "machine",
-  apartment_entry: "home",
-};
 const mm = (n) => +(n * 1000).toFixed(2) + " mm";
 const angle = (n) => +((n * 180) / Math.PI).toFixed(1) + "°";
 const tasksTab = $("tasks-tab"),
@@ -198,30 +187,35 @@ function renderLibrary() {
   const list = $("scenes");
   list.replaceChildren();
   const query = $("search").value.trim().toLowerCase();
-  for (const [heading, kinds] of [
-    ["Mobile Panda", ["kitchen"]],
-    ["SCARA", ["arm"]],
-  ]) {
-    const rows = catalog.filter(
-      (r) =>
-        kinds.includes(r.kind) && (pretty(r.id).toLowerCase().includes(query) || r.id.includes(query)),
-    );
-    if (!rows.length) continue;
+  const home = catalog[0];
+  const groups = new Map();
+  for (const id of home.goals) {
+    const text = home.instructions[id];
+    const searchable = (id.replaceAll("_", " ") + " " + text).toLowerCase();
+    if (!query.replaceAll("_", " ").split(/\s+/).every((word) => searchable.includes(word))) continue;
+    const group = home.fridge_goals.includes(id) ? "Refrigerator"
+      : home.storage_goals[id] ? pretty(home.storage_goals[id])
+      : home.shuttle_goals[id] ? "Island shuttle"
+      : home.stacked_goals[id] ? "Stacked pantry"
+      : home.island_goals[id] ? "Island delivery"
+      : home.board_goals[id] ? "Cutting board"
+      : home.counter_goals[id] ? "Open counter"
+      : home.food_sets.flat().some(k => id === "lift_" + k || id === k + "_bowl") ? "Bowl"
+      : "Coffee station";
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(id);
+  }
+  for (const [heading, goals] of groups) {
     list.append(node("h3", heading));
-    for (const r of rows) {
-      const el = button(pretty(r.id), () => openScene(r.id), displayIcons[r.id] || "home");
-      el.dataset.scene = r.id;
-      el.setAttribute("aria-current", r.id === scene?.id);
-      el.title = pretty(r.id) + " · " + (r.tasks ? r.tasks + " tasks" : "Inspect layout");
-      if (r.collection) {
-        el.title += " · Batch cameras";
-        el.append(node("span", null, "collection"));
-      }
-      if (r.tasks) el.append(node("small", String(r.tasks)));
+    for (const id of goals) {
+      const el = button(pretty(id), () => openScene(home.id, id), "arm");
+      el.dataset.goal = id;
+      el.setAttribute("aria-current", id === task?.id);
+      el.title = home.instructions[id];
       list.append(el);
     }
   }
-  if (!list.children.length) list.append(node("p", "No matching scenes."));
+  if (!groups.size) list.append(node("p", "No matching tasks."));
 }
 $("search").oninput = renderLibrary;
 function pane(objects) {
@@ -422,8 +416,6 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     tasksTab.querySelector("span").textContent = scene.tasks.length;
     objectsTab.querySelector("span").textContent = scene.instances.length;
     tasksTab.disabled = !scene.tasks.length;
-    for (const el of $("scenes").querySelectorAll("button"))
-      el.setAttribute("aria-current", el.dataset.scene === id);
     $("subject").replaceChildren();
     for (const subject of new Set(scene.tasks.map((t) => t.subject))) {
       $("subject").add(
@@ -574,6 +566,8 @@ function selectTask(next, saved = null, sceneChanging = false) {
   if (busy) return;
   clearTrial();
   task = next;
+  for (const el of $("scenes").querySelectorAll("button"))
+    el.setAttribute("aria-current", el.dataset.goal === task.id);
 
   setURL();
   $("subject").value = task.subject;
@@ -1285,7 +1279,7 @@ $("history").onclick = async () => {
   pause();
   await refreshTrials();
   $("history-scope").options[0].text = scene ? pretty(scene.id) : "Current scene";
-  $("history-scope").value = scene ? "scene" : "all";
+  $("history-scope").value = "scene";
   $("history-search").value = "";
   historyList();
   $("trials").showModal();
@@ -1294,11 +1288,16 @@ $("close-history").onclick = () => $("trials").close();
 async function start() {
   try {
     [catalog] = await Promise.all([api("/api/scenes"), refreshTrials()]);
-    $("scene-count").textContent = catalog.length;
+    $("scene-count").textContent = catalog[0].tasks;
     renderLibrary();
     const params = new URLSearchParams(location.search),
       id = params.get("scene");
-    if (/^[0-9a-f]{32}$/.test(params.get("trial"))) return reopen(params.get("trial"));
+    if (id && !catalog.some((entry) => entry.id === id)) {
+      history.replaceState(null, "", location.pathname);
+      return openScene(catalog[0].id);
+    }
+    if (/^[0-9a-f]{32}$/.test(params.get("trial")) && trials.some(t => t.id === params.get("trial")))
+      return reopen(params.get("trial"));
     let selected = catalog.find((r) => r.id === id);
     // Bookmarks from the standalone monitor may have only a batch ID.
     if (!id && monitorLink()) {

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "roboscenario"
-version = "0.1.0"
-description = "Programmable robot scenarios and traceable synthetic data generation"
+version = "1.0.0"
+description = "Home Kitchen robot demonstration collection, scoring and replay"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 license = "Apache-2.0"

@@ -8,9 +8,10 @@ from zipfile import BadZipFile
 
 import numpy as np
 
+from .. import HOME
 from .counter import OBJECTS
 from .fridge import SHELVES
-from .station import ROOMS, TASKS
+from .station import TARGETS, TASKS
 from .storage import PROFILES
 from .trials import collect, replay
 
@@ -23,7 +24,7 @@ def main(argv=None):
     run.add_argument("path", type=Path)
     run.add_argument("--seed", type=int, default=0)
     run.add_argument("--task", choices=TASKS, required=True)
-    run.add_argument("--room", choices=ROOMS, default=ROOMS[0])
+    run.add_argument("--room", choices=[HOME], default=HOME)
     controls = run.add_mutually_exclusive_group()
     controls.add_argument("--control", choices=("weak", "stationary"))
     controls.add_argument("--efforts", type=Path, help="NumPy array of 250 Hz joint efforts")
@@ -74,7 +75,7 @@ def main(argv=None):
     batch.add_argument(
         "--home-only",
         action="store_true",
-        help="Reserve validation and test starts within Home kitchen",
+        help="Keep the Home-only plan marker on train-only batches",
     )
     batch.add_argument("--first-seed", type=int, required=True)
     for flag in ("train", "workers"):
@@ -110,7 +111,7 @@ def main(argv=None):
 
             result = write_dataset(args.path, args.output, include_holds=args.include_holds)
         elif args.command == "tasks":
-            result = TASKS
+            result = {key: TASKS[key] for key in TARGETS}
         elif args.command == "batch":
             from .batch import plan
             from .batch import run as batch_run

@@ -105,20 +105,32 @@ def test_workspace_discovers_only_valid_batches(tmp_path):
         batches.request(url + "/status")
 
 
-def test_catalog_preserves_room_order_and_global_job_indices(tmp_path):
+def test_legacy_mixed_batch_exposes_only_home_and_preserves_indices(tmp_path):
+    from roboscenario.kitchen.batch import run
+
     batch = tmp_path / "mixed"
     batch.mkdir()
-    (batch / "plan.json").write_text(json.dumps(plan(7, 2, 0, 1)))
+    old = plan(7, 2, 0, 1)
+    del old["home_only"]
+    for job in old["attempts"][8:]:
+        job["room"] = "corner_kitchen"
+    (batch / "plan.json").write_text(json.dumps(old))
+    with pytest.raises(ValueError, match="read-only"):
+        run(batch, old, 1)
     batches = Batches(tmp_path)
     (entry,) = batches.catalog()
-    assert entry["rooms"] == ["home_kitchen", "corner_kitchen"]
+    assert entry["rooms"] == ["home_kitchen"]
     url = "/api/batches/" + entry["id"]
     jobs = batches.request(url + "/jobs")
-    i = next(i for i, job in enumerate(jobs) if job["room"] == "corner_kitchen")
-    path = write_attempt(Monitor(batch), i, False)
-    path.rename(batch / name(jobs[i]))
+    assert jobs == old["attempts"][:8]
+    path = write_attempt(Monitor(batch), 7, False)
+    path.rename(batch / name(jobs[7]))
     (row,) = batches.request(url + "/status")["rows"]
-    assert row["i"] == i == 8
+    assert row["i"] == 7
+    (batch / "index.json").write_text(
+        json.dumps({"attempts": [dict(r, error="failed") for r in old["attempts"]]})
+    )
+    assert len(batches.request(url + "/status")["rows"]) == 8
 
 
 def test_hd_views_follow_saved_motion_and_reject_changes(tmp_path, monkeypatch):

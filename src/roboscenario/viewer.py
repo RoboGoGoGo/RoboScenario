@@ -10,7 +10,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v41"
+from . import HOME
+
+API_REVISION = "roboscenario-workspace-v42"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -81,6 +83,8 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         refrigerated=False,
         shelf="groceries",
     ):
+        if name != HOME:
+            raise ValueError("Unknown workspace scene")
         from .scene_trials import describe, manipulation
 
         return _encode(
@@ -108,7 +112,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         # removed trials both change the parent directory timestamp.
         from .workspace_runs import history
 
-        return _encode(history(workspace))
+        return _encode([trial for trial in history(workspace) if trial["scene"] == HOME])
 
     class Handler(BaseHTTPRequestHandler):
         def _local_request(self, *, post=False):
@@ -267,9 +271,13 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 elif self.path == "/api/trials/render":
                     if set(request) != {"id"}:
                         raise ValueError
-                elif set(request) not in (
-                    {"scene", "task", "control"},
-                    {"scene", "task", "control", "record"},
+                elif (
+                    set(request)
+                    not in (
+                        {"scene", "task", "control"},
+                        {"scene", "task", "control", "record"},
+                    )
+                    or request["scene"] != HOME
                 ):
                     raise ValueError
             except (TypeError, ValueError, RecursionError):

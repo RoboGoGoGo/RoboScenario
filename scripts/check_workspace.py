@@ -148,7 +148,12 @@ def main():
         type=Path,
         help="Save verified VLA ZIP files and a JSON index in a new directory",
     )
+    parser.add_argument(
+        "--catalog-only", action="store_true", help="Verify every setup without running the robot"
+    )
     options = parser.parse_args()
+    if options.catalog_only and (options.populate or options.output):
+        parser.error("Choose either catalog verification or recording")
     if options.output is not None:
         options.output.mkdir(parents=True, exist_ok=False)
     entries = []
@@ -161,8 +166,17 @@ def main():
             continue
         counts["scenes"] += 1
         tasks = client.request("scenes/" + name)["tasks"]
-        if scene.get("fridge_goals"):
-            tasks.extend(client.request("scenes/" + name + "/fridge")["tasks"])
+        for shelf in scene["fridge_shelves"]:
+            tasks.extend(client.request(f"scenes/{name}/fridge/{shelf}")["tasks"])
+        for setup in ("stacked", "shuttle"):
+            for foods in scene[setup + "_pairs"]:
+                tasks.extend(
+                    client.request(f"scenes/{name}/{setup}/items/" + ",".join(foods))["tasks"]
+                )
+        for route in sorted(set(scene["storage_goals"].values())):
+            for foods in scene["storage_pairs"]:
+                path = f"scenes/{name}/storage/{route}/items/" + ",".join(foods)
+                tasks.extend(client.request(path)["tasks"])
         for foods in scene.get("food_sets", []):
             tasks.extend(client.request("scenes/" + name + "/items/" + ",".join(foods))["tasks"])
             tasks.extend(
@@ -175,8 +189,11 @@ def main():
             tasks.extend(
                 client.request("scenes/" + name + "/counter/items/" + ",".join(foods))["tasks"]
             )
-        if len(tasks) != scene["tasks"] or not tasks:
+        if len(tasks) != scene["tasks"] or {t["id"] for t in tasks} != set(scene["goals"]):
             raise ValueError(f"Task count mismatch for {name}")
+        if options.catalog_only:
+            counts["verified"] += len(tasks)
+            continue
         for task in tasks:
             try:
                 data = client.example(history, name, task, options.populate)

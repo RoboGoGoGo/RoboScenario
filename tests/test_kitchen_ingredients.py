@@ -48,8 +48,9 @@ def test_home_only():
         Station(7, "egg_bowl", room="galley_kitchen")
     with pytest.raises(ValueError):
         Station(7, "egg_bowl", ingredients=["tomato"])
-    with pytest.raises(ValueError):
-        plan(0, 1, 1, 0, ingredients=["egg"])
+    assert {r["room"] for r in plan(0, 1, 1, 0, ingredients=["egg"])["attempts"]} == {
+        "home_kitchen"
+    }
     with pytest.raises(ValueError):
         plan(0, 1, 0, 0, paired=True, ingredients=["egg"])
 

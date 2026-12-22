@@ -4,12 +4,11 @@
 
 Our research goal is to turn the physical world into a curriculum for robot intelligence. We want a robotics team to scan a workplace or home, find out what its robot can do there, and use each failure to design a better next exercise.
 
-Today we can [generate a storage room and its goals](README.md#generate-a-storage-room),
-[check mobile robot approaches in furnished rooms](README.md#compare-mobile-robot-commands),
-[run and replay matched relay transfers](README.md#transfer-relays-with-the-scara)
-and [propose new exercises from recorded failures](docs/curriculum.md).
-These are separate workflows. Automatically turning an unfamiliar room
-into a verified training curriculum remains a research goal.
+RoboScenario 1.0 focuses on [Home Kitchen](docs/kitchen.md). The Mobile
+Panda can open a drawer or refrigerator, grasp an ingredient, turn toward
+another work surface and place the requested object. The current catalog
+uses authored setups. Automatically turning an unfamiliar room into a
+verified training curriculum remains a research goal.
 
 ## What belongs in each project
 

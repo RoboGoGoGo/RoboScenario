@@ -27,12 +27,7 @@ def test_reserve_home_starts(args):
         assert row["reserved"] == (row["split"] == "test")
     with pytest.raises(ValueError):
         validate_plan(dict(doc, home_only=False))
-    legacy = plan(10, 1, 1, 1)
-    assert [r["room"] for r in legacy["attempts"][::4]] == [
-        "home_kitchen",
-        "galley_kitchen",
-        "corner_kitchen",
-    ]
+    assert plan(4100, 8, 1, 1, **args) == doc
 
 
 def test_disallow_shared_physical_start():

@@ -1,4 +1,4 @@
-"""List executable robot manipulation tasks. Use --diagnostics for the full test inventory."""
+"""List executable robot manipulation tasks. Use --diagnostics for the Home Kitchen test inventory."""
 
 import argparse
 import json
@@ -54,57 +54,29 @@ def _scene_tasks(name, payload_kg):
 
 
 def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
-    from . import workspace
-    from .asset_inputs import environment_names
+    from . import HOME
 
     if isinstance(payload_kg, bool) or not isfinite(payload_kg) or payload_kg <= 0:
         raise ValueError("Expected a positive finite payload in kg")
-    names = [*environment_names(), workspace.BENCH]
-    if scene is not None and scene not in names:
+    if scene is not None and scene != HOME:
         raise ValueError(f"Unknown scene {scene!r}")
     result = dict(payload_kg=payload_kg, workspace=[], candidates=[])
-    if not diagnostics:
-        from .scene_trials import manipulation, manipulation_catalog
-
-        for entry in manipulation_catalog():
-            name = entry["id"]
-            if scene is not None and scene != name:
-                continue
-            tasks = manipulation(name)["tasks"]
-            for shelf in entry.get("fridge_shelves", {}):
-                tasks.extend(manipulation(name, refrigerated=True, shelf=shelf)["tasks"])
-            for foods in entry.get("food_sets", ()):
-                tasks.extend(manipulation(name, ingredients=foods)["tasks"])
-                tasks.extend(manipulation(name, ingredients=foods, mobile=True)["tasks"])
-            for profile in sorted(set(entry.get("storage_goals", {}).values())):
-                for pair in entry["storage_pairs"]:
-                    tasks.extend(manipulation(name, ingredients=pair, transfer=profile)["tasks"])
-            for pair in entry.get("stacked_pairs", ()):
-                tasks.extend(manipulation(name, ingredients=pair, stacked=True)["tasks"])
-            for pair in entry.get("shuttle_pairs", ()):
-                tasks.extend(manipulation(name, ingredients=pair, two_way=True)["tasks"])
-            for foods in entry.get("board_sets", ()):
-                tasks.extend(
-                    t
-                    for t in manipulation(name, ingredients=foods, board=True)["tasks"]
-                    if entry["board_goals"][t["id"]] == foods
-                )
-            for foods in entry.get("counter_sets", ()):
-                tasks.extend(manipulation(name, ingredients=foods, bare=True)["tasks"])
-            for task in tasks:
-                result["workspace"].append(
-                    dict(
-                        scene=name,
-                        task=task["id"],
-                        control=task["controls"][0],
-                        family="scara" if name == workspace.BENCH else "mobile_panda",
-                        instruction=task["instruction"],
-                    )
-                )
-        return result
-    for name in names if scene is None else [scene]:
-        for group, row in _scene_tasks(name, payload_kg):
+    if diagnostics:
+        for group, row in _scene_tasks(HOME, payload_kg):
             result[group].append(row)
+    else:
+        from .kitchen.station import TARGETS, TASKS
+
+        result["workspace"] = [
+            dict(
+                scene=HOME,
+                task=goal,
+                control="teacher",
+                family="mobile_panda",
+                instruction=TASKS[goal],
+            )
+            for goal in TARGETS
+        ]
     return result
 
 
@@ -115,7 +87,7 @@ def main(argv=None):
         "--payload-kg", type=float, default=0.5, help="Mass limit for proposed lifts"
     )
     parser.add_argument(
-        "--diagnostics", action="store_true", help="Show legacy tests and room candidates"
+        "--diagnostics", action="store_true", help="Show Home Kitchen diagnostics and candidates"
     )
     parser.add_argument("--json", action="store_true", help="Print every task as JSON")
     args = parser.parse_args(argv)

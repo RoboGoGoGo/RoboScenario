@@ -16,7 +16,7 @@ commands. The launcher prepares the required dependencies on first use.
 ./roboscenario tasks --json > tasks.json
 ```
 
-The workspace offers 177 scene and goal combinations. In Home kitchen
+In Home Kitchen,
 [choose one or two ingredients](kitchen.md#change-counter-items).
 Its 169 commands include [56 storage transfers](kitchen.md#storage-transfers),
 [14 refrigerator deliveries](kitchen.md#refrigerator), [eight island deliveries](kitchen.md#drive-to-island),
@@ -24,12 +24,9 @@ Its 169 commands include [56 storage transfers](kitchen.md#storage-transfers),
 [16 stacked pantry commands](kitchen.md#stacked-pantry-items), eight pickups and bowl transfers, five two-cup
 commands, [20 cutting board commands](kitchen.md#cutting-board)
 and [26 open counter commands](kitchen.md#open-counter).
-Galley and Corner each support lifting
-the cortado mug and placing it by the grinder. The SCARA bench supports moving either relay to either
-target. Count repeated layouts and object choices separately from skills.
-The two robot families have different joints and camera channels.
+Count object and destination choices separately from skills.
 
-Use `./roboscenario tasks --diagnostics` to inspect the legacy inventory
+Use `./roboscenario tasks --diagnostics` to inspect the Home Kitchen inventory
 of test controllers and candidates. Camera tracking, door rollers, joint
 probes and kinematic docking are excluded from workspace VLA collection.
 A candidate needs a reachable grasp, clearance and outcome checks before
@@ -69,10 +66,8 @@ what the learner could see and which mechanism caused the outcome.
 | Variation | Count distinct starts, objects, environments and skills separately. Check for repeated paths and long idle tails. |
 | Evaluation | Keep matched starts together when splitting datasets. Retain failed attempts and errors separately from positive demonstrations. |
 
-The [relay trials](../README.md#transfer-relays-with-the-scara) provide
-a small check of object choice, destination choice, holding and a weak
-grip. The [café experiment](../README.md#check-whether-the-café-load-shifts)
-compares two braking profiles.
+The [closed-drawer setup](kitchen.md#storage-transfers) tests object
+and destination choice from a common start.
 
 ## What RoboCasa365 illustrates
 
@@ -101,7 +96,7 @@ In the seed 7 pilot, all 21 lift action chunks also occur at the start
 of placement. The paired collector keeps two distinguishable cups in
 view and checks the unrequested object independently. Evaluate a learned
 policy on the same starts with correct, swapped and blank instructions.
-Reserve a sixth combination and the Corner layout for evaluation.
+Reserve a sixth combination and unseen Home Kitchen starts for evaluation.
 
 ## Proposed implementation order
 

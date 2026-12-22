@@ -7,8 +7,9 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import mkdtemp
 
+from .. import HOME
 from .cameras import covered
-from .station import CHOICES, ITEM, ROOMS, SINGLE_TASKS, TARGETS, food_goals
+from .station import CHOICES, ITEM, SINGLE_TASKS, TARGETS, food_goals
 from .trials import collect, replay
 
 
@@ -40,7 +41,8 @@ def plan(
         raise ValueError("Choose nonnegative layout counts, at least one start and uint32 seeds")
     if type(home_only) is not bool:
         raise ValueError("Expected a boolean Home kitchen split flag")
-    cross_room = (validation or test) and not home_only
+    # Preserve train-only v2 plans byte for byte. New evaluation starts stay in Home.
+    home_only = home_only or bool(validation or test)
     rows = []
     seed = first_seed
     if storage is not None and (not ingredients or bare or board or mobile or shuttle or stacked):
@@ -57,9 +59,7 @@ def plan(
         raise ValueError("Open counter requires items and no board")
     if type(board) is not bool or (board and not ingredients):
         raise ValueError("Board requires ingredients")
-    if type(refrigerated) is not bool or (
-        refrigerated and (ingredients is not None or paired or cross_room)
-    ):
+    if type(refrigerated) is not bool or (refrigerated and (ingredients is not None or paired)):
         raise ValueError("Use the Home refrigerator setup by itself")
     if shelf is not None and (not refrigerated or not isinstance(shelf, str)):
         raise ValueError("Choose a shelf only with --fridge")
@@ -68,7 +68,7 @@ def plan(
 
         controls = [(key, "teacher") for key in goals("groceries" if shelf is None else shelf)]
     elif ingredients is not None:
-        if paired or cross_room:
+        if paired:
             raise ValueError("Ingredients require a Home-only batch without --paired")
         if storage is not None:
             from .storage import goals
@@ -93,14 +93,13 @@ def plan(
         ]
     else:
         controls = [(task, "teacher") for task in SINGLE_TASKS] + [("lift", "weak")]
-    rooms = ("home_kitchen",) * 3 if home_only else ROOMS
-    for split, room, count in zip(("train", "validation", "test"), rooms, counts, strict=True):
+    for split, count in zip(("train", "validation", "test"), counts, strict=True):
         for _ in range(count):
             for task, controller in controls:
                 rows.append(
                     dict(
                         split=split,
-                        room=room,
+                        room=HOME,
                         seed=seed,
                         task=task,
                         **(dict(ingredients=ingredients) if ingredients else {}),
@@ -156,6 +155,15 @@ def validate_plan(spec):
         ingredients=spec.get("ingredients"),
         shelf=spec.get("shelf"),
     )
+    if "home_only" not in spec and (spec["validation"] or spec["test"]):
+        # Accept historical mixed-room manifests for reading, never for new collection.
+        if spec.get("ingredients") is not None or spec.get("refrigerated"):
+            raise ValueError("Invalid legacy kitchen split plan")
+        expected.pop("home_only")
+        for row in expected["attempts"]:
+            row["room"] = {"train": HOME, "validation": "galley_kitchen", "test": "corner_kitchen"}[
+                row["split"]
+            ]
     if (
         spec != expected
         and expected.get("refrigerated")
@@ -254,6 +262,8 @@ def _check_groups(rows):
 
 def run(root, protocol, workers):
     validate_plan(protocol)
+    if any(job["room"] != HOME for job in protocol["attempts"]):
+        raise ValueError("Archived multi-room plans are read-only")
     root = Path(root)
     if workers < 1:
         raise ValueError("Choose at least one worker")
