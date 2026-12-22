@@ -67,12 +67,14 @@ def solve(s, t, q):
     raise ValueError(("Unreachable refrigerator waypoint", q.round(3), t))
 
 
-def setup(s, layout, park, rig, dt):
+def setup(s, layout, park, rig, dt, legacy_fridge):
     rng = np.random.default_rng(s.seed)
     # Move the freestanding drawers down the same wall to clear the elbow sweep.
     pantry = layout["pantry_drawers"]
     layout[pantry.name] = replace(pantry, center=tuple(np.array(pantry.center) - [0, 0.42, 0]))
     cold = layout[COLD]
+    if not legacy_fridge:
+        cold = replace(cold, asset=ra.simulation_asset("refrigerator_column"))
     (joint,) = cold.asset.joints
     # Configure a stay-open friction hinge, retaining the return spring.
     joint = replace(joint, resistance=0.92)
@@ -81,7 +83,8 @@ def setup(s, layout, park, rig, dt):
         asset=replace(
             cold.asset,
             joints=(joint,),
-            parts=tuple(b for b in cold.asset.parts if b.name != "shelf_2"),
+            parts=tuple(b for b in cold.asset.parts if not b.name.startswith("shelf_2")),
+            sites=tuple(site for site in cold.asset.sites if site.part != "shelf_2"),
         ),
     )
     pickup = -2.046 + rng.uniform(-0.009, 0.009)

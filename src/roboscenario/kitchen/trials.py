@@ -126,6 +126,11 @@ def _manifest(station, controller, data, digest):
         room=station.room,
         **(dict(items=list(station.items), landmark=station.landmark) if station.paired else {}),
         **(dict(ingredients=list(station.ingredients)) if station.ingredients else {}),
+        **(
+            dict(refrigerator=station.cold.asset.name)
+            if station.fridge and station.cold.asset.name == "refrigerator_column"
+            else {}
+        ),
         layout_sha256=station.layout_hash,
         placements=len(station.places),
         physics=dict(
@@ -230,7 +235,11 @@ def replay(path):
     if saved.get("format") != FORMAT or saved.get("sha256") != digest:
         raise ValueError("Invalid kitchen recording or trace hash")
     station = Station(
-        saved["seed"], saved["task"], saved["room"], ingredients=saved.get("ingredients")
+        saved["seed"],
+        saved["task"],
+        saved["room"],
+        ingredients=saved.get("ingredients"),
+        legacy_fridge="refrigerator" not in saved,
     )
     if saved["initial"] != station.initial:
         raise ValueError("Kitchen model or initial state changed")

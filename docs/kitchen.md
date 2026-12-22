@@ -15,11 +15,16 @@ given seed. Use the event buttons under **Batch cameras** to jump to the
 handle grasp, opening, lift, extraction, turn, arrival or settled carton.
 
 ```sh
-make vla VLA_TASK=kitchen BATCH=runs/home-fridge-04 \
+make vla VLA_TASK=kitchen BATCH=runs/home-fridge-05 \
   ARGS="--fridge --first-seed 100 --train 2 --workers 4"
-make vla VLA_TASK=kitchen-export BATCH=runs/home-fridge-04
-make vla VLA_TASK=kitchen-hd BATCH=runs/home-fridge-04
+make vla VLA_TASK=kitchen-export BATCH=runs/home-fridge-05
+make vla VLA_TASK=kitchen-hd BATCH=runs/home-fridge-05
 ```
+
+New recordings use the RoboAssets [column refrigerator](http://127.0.0.1:3019/?category=kitchen&family=refrigerators)
+with a brushed steel door, shelf trim and lower produce bins. The source
+manifest records `refrigerator_column`. Replaying older recordings without
+that field selects the original fixture.
 
 The Mobile Panda begins within reach of the refrigerator handle. The
 teacher solves arm poses along the handle arc while backing up. The

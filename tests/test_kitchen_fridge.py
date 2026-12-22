@@ -48,6 +48,13 @@ def test_visibility_follows_door_then_milk():
 
 def test_refrigerator_delivery():
     s = Station(100, "fetch_milk_left")
+    assert s.cold.asset.name == "refrigerator_column"
+    assert s.cold.asset.behavior == "refrigerator"
+    assert not any(p.name.startswith("shelf_2") for p in s.cold.asset.parts)
+    assert all(site.part != "shelf_2" for site in s.cold.asset.sites)
+    legacy = Station(100, "fetch_milk_left", legacy_fridge=True)
+    assert legacy.cold.asset.name == "refrigerator"
+    assert legacy.cold.asset.joints == s.cold.asset.joints
     data = execute(s)
     o = score(s, data)
     assert o["passed"], o
