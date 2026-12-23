@@ -18,7 +18,7 @@ help:
 	    'make generate    Collect a Home Kitchen batch and verify it' \
 	    'make vla         Record and verify Home Kitchen manipulation examples' \
 	    'make vla VLA_TASK=activity-index  Label verified multi-trip demonstrations by skill and item in runs/activity-index.json' \
-	    'make vla VLA_TASK=activities BATCH=runs/activities  Collect all multi-trip commands. Use ARGS=--status for progress' \
+	    'make vla VLA_TASK=activities BATCH=runs/activities  Collect the 131-command multi-trip suite. Use ARGS=--status for progress' \
 	    'make vla VLA_TASK=home-inventory  Count distinct local Home demonstrations and splits. Pass ARGS=--verify to check files' \
 	    'make vla VLA_TASK=home BATCH=runs/vla4100  Collect matched Home kitchen starts. Pass ARGS=--status to inspect progress' \
 	    'make vla VLA_TASK=kitchen  Record kitchen trials with cameras, using ARGS="--ingredients tomato egg" for the bowl or add --board, --counter or --island. Use --fridge alone for grocery delivery' \

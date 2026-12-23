@@ -54,8 +54,11 @@ and three meals to the 169 commands in version 1.0.
 
 ### Collect and verify
 
-Run all 35 batches with one start per command, or inspect progress with
-`--status`. The default plan schedules 131 attempts at seed 6200.
+The `activities` suite keeps its original 35 batches so existing jobs
+remain resumable. The default plan schedules 131 attempts at seed 6200.
+A read-only `--status` query reads the split counts from the first saved
+plan and reports verified recordings, exports, physical failures and
+pipeline errors separately by split.
 Keep the same prefix and arguments to resume. Use a new prefix to change
 the plan. The collector exports each verified batch alongside its source
 in a directory ending in `-pairs`.
@@ -63,6 +66,19 @@ in a directory ending in `-pairs`.
 ```sh
 make vla VLA_TASK=activities BATCH=runs/multi6200
 make vla VLA_TASK=activities BATCH=runs/multi6200 ARGS=--status
+```
+
+To cover all 131 commands at six starts each, use the following plan.
+It schedules 262 attempts per split. Seeds 8100–8101 are for training,
+8102–8103 for validation and 8104–8105 for testing. Each split includes
+both shelf heights on routes that vary them. Use only the status command
+while the collector is active. Resume an interrupted run with its
+original command.
+
+```sh
+make vla VLA_TASK=activities BATCH=runs/coverage8100 \
+  ARGS="--first-seed 8100 --train 2 --validation 2 --test 2 --workers 3"
+make vla VLA_TASK=activities BATCH=runs/coverage8100 ARGS=--status
 ```
 
 For a single route or a 50-start meal batch, run the following commands.
@@ -90,6 +106,13 @@ directory pass `ARGS="--root path/to/runs"`. The command scans sibling
 source and `-pairs` directories. It checks the exported NPZ and source
 trace digests, counts each trace once and rejects starts shared across
 splits. Active batches appear after export.
+
+Use `make vla VLA_TASK=activity-index ARGS=--verify-actions` to compare the
+instruction and all 25-control chunks in each export against the source.
+This mode flags identical effort sequences within a split and rejects a
+sequence reused across splits. It checks exact repeats. Similar trajectories
+may still exist. The report includes the number of commands represented in
+all three splits. Use `command_splits` in the JSON file for per-command counts.
 
 Each episode includes the activity, full instruction, task, seed, split,
 relative NPZ path and stages. Stage labels are stored separately from

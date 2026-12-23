@@ -134,3 +134,32 @@ def test_seed_changes_match_shelf_markers_and_pickup_order():
             assert task["target_m"] == a["target_m"]
             assert (a["target_m"][2] != b["target_m"][2]) == bool(seed % 2)
     assert storage.positions("stow_fridge", 100) == storage.positions("stow_fridge", 101)
+
+
+def test_status_uses_saved_splits_without_altering_collection(tmp_path, monkeypatch, capsys):
+    prefix = tmp_path / "coverage"
+    root, spec = next(activities.plans(prefix, 8100, 2, 2, 2))
+    root.mkdir()
+    (root / "plan.json").write_text(json.dumps(spec))
+    for job in spec["attempts"][:3]:
+        folder = root / batch.name(job)
+        (folder / "source").mkdir(parents=True)
+        passed = job["seed"] == 8100
+        (folder / "source/manifest.json").write_text(
+            json.dumps(dict(outcome=dict(passed=passed, failure=None if passed else "no_lift")))
+        )
+        if passed:
+            (folder / "sensors").mkdir()
+            (folder / "sensors/manifest.json").write_text("{}")
+    monkeypatch.setattr("sys.argv", ["activities", str(prefix), "--status"])
+    activities.main()
+    report = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert report["planned"] == 786 and report["recorded"] == 1
+    assert [r["planned"] for r in report["splits"].values()] == [262] * 3
+    assert report["splits"]["train"]["verified"] == 1
+    assert report["splits"]["validation"]["failed"] == 1
+    assert report["failure_reasons"] == {"no_lift": 2}
+    assert list(tmp_path.iterdir()) == [root]
+    monkeypatch.setattr("sys.argv", ["activities", str(prefix), "--status", "--train", "1"])
+    with pytest.raises(ValueError, match="Changed plan"):
+        activities.main()

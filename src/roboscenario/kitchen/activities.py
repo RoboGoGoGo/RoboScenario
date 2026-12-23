@@ -1,16 +1,17 @@
-"""Run or inspect a bounded collection covering every multi-trip kitchen instruction."""
+"""Run or inspect the frozen 131-command multi-trip kitchen collection."""
 
 import argparse
 import json
+from collections import Counter
 from pathlib import Path
 
-from . import batch, dataset, fridge, fruit_bowl, storage
+from . import batch, dataset, storage
 
 
 def setups():
-    for shelf, tasks in fridge.SHELF_GOALS.items():
-        if set(tasks) <= fruit_bowl.MEALS.keys():
-            yield shelf, dict(refrigerated=True, shelf=shelf)
+    # Keep launched collections resumable as the regular task catalog grows.
+    for shelf in ("fruit_bowl", "salad_bowl", "breakfast_table"):
+        yield shelf, dict(refrigerated=True, shelf=shelf)
     # Cover all routes once before repeating them with the second grocery pair.
     for pair in storage.PAIRS:
         for route in sorted(set(storage.PROFILES.values())):
@@ -59,17 +60,69 @@ def status(root, spec):
     return "exported", len(rows), len(entries)
 
 
+def parameters(args):
+    # A read-only query can recover the split from a published plan. Starting
+    # or resuming a collection still requires the original arguments.
+    defaults = dict(first_seed=6200, train=1, validation=0, test=0)
+    if args.status:
+        for key, _ in setups():
+            path = args.prefix.with_name(args.prefix.name + "-" + key) / "plan.json"
+            if path.is_file():
+                saved = batch._read(path)
+                batch.validate_plan(saved)
+                defaults = {key: saved[key] for key in defaults}
+                break
+    return {
+        key: value if getattr(args, key) is None else getattr(args, key)
+        for key, value in defaults.items()
+    }
+
+
+def progress(root, spec, stage, counts, failures):
+    """Separate completed physics failures and integrity errors from pending jobs."""
+    report = root / "index.json"
+    if stage in ("verified", "exported", "error", "failed"):
+        rows = batch._read(report)["attempts"]
+    else:
+        rows = []
+        for job in spec["attempts"]:
+            folder = root / batch.name(job)
+            manifest = folder / "source/manifest.json"
+            row = batch._read(manifest) if manifest.is_file() else None
+            if (
+                row
+                and row["outcome"]["passed"]
+                and not (folder / "sensors/manifest.json").is_file()
+            ):
+                raise ValueError(f"Missing cameras for a published attempt at {folder}")
+            rows.append(row)
+    for job, row in zip(spec["attempts"], rows, strict=True):
+        count = counts[job["split"]]
+        count["planned"] += 1
+        if row is None:
+            continue
+        if "error" in row:
+            count["errors"] += 1
+        elif row["outcome"]["passed"]:
+            count["verified"] += 1
+            if stage == "exported":
+                count["exported"] += 1
+        else:
+            count["failed"] += 1
+            failures[row["outcome"]["failure"]] += 1
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prefix", type=Path)
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--first-seed", type=int, default=6200)
-    parser.add_argument("--train", type=int, default=1)
-    parser.add_argument("--validation", type=int, default=0)
-    parser.add_argument("--test", type=int, default=0)
+    parser.add_argument("--first-seed", type=int)
+    parser.add_argument("--train", type=int)
+    parser.add_argument("--validation", type=int)
+    parser.add_argument("--test", type=int)
     parser.add_argument("--status", action="store_true")
     args = parser.parse_args()
-    jobs = list(plans(args.prefix, args.first_seed, args.train, args.validation, args.test))
+    jobs = list(plans(args.prefix, **parameters(args)))
     total = sum(len(spec["attempts"]) for _, spec in jobs)
     if args.workers < 1:
         parser.error("Choose at least one worker")
@@ -78,6 +131,11 @@ def main():
         status(root, spec)
     exported = recorded = 0
     errors = []
+    counts = {
+        split: Counter(planned=0, verified=0, exported=0, failed=0, errors=0)
+        for split in ("train", "validation", "test")
+    }
+    failures = Counter()
     for root, spec in jobs:
         stage, count, done = status(root, spec)
         if not args.status and stage not in ("exported", "failed"):
@@ -94,10 +152,22 @@ def main():
                 stage, count, done = status(root, spec)
         if stage in ("failed", "error"):
             errors.append(str(root))
+        progress(root, spec, stage, counts, failures)
         print(root.name, stage, count, "/", len(spec["attempts"]), flush=True)
         recorded += count
         exported += done
-    print(json.dumps(dict(planned=total, recorded=recorded, exported=exported, errors=errors)))
+    print(
+        json.dumps(
+            dict(
+                planned=total,
+                recorded=recorded,
+                exported=exported,
+                errors=errors,
+                splits=counts,
+                failure_reasons=failures,
+            )
+        )
+    )
     if errors:
         raise SystemExit(1)
 

@@ -103,3 +103,30 @@ def test_index_requires_bound_source_and_distinct_starts(tmp_path, monkeypatch):
     )
     with pytest.raises(ValueError, match="Shared start"):
         stages.build(tmp_path)
+
+
+def test_action_audit_detects_repeats_and_changed_commands(tmp_path):
+    import numpy as np
+
+    trace = tmp_path / "trace.npz"
+    data = tmp_path / "demo.npz"
+    info = dict(steps=50, joints=["a", "b"], instruction="Deliver both")
+    controls = np.arange(100, dtype=float).reshape(50, 2)
+    np.savez(trace, effort=controls)
+    np.savez(data, action=controls.reshape(2, 25, 2), instruction=info["instruction"])
+    digest = stages.audit_actions(data, trace, info)
+    episode = dict(task="deliver", split="train", action_sha256=digest, file="a")
+    other = dict(episode, file="b")
+    assert stages.summarize([episode, other])["repeated_actions"] == [["a", "b"]]
+    with pytest.raises(ValueError, match="across splits"):
+        stages.summarize([episode, dict(other, split="test")])
+    rows = [
+        episode,
+        dict(other, split="test", action_sha256="new"),
+        dict(other, split="validation", action_sha256="third"),
+    ]
+    assert stages.summarize(rows)["commands_in_all_splits"] == 1
+    controls[40, 0] = 0
+    np.savez(trace, effort=controls)
+    with pytest.raises(ValueError, match="Changed action"):
+        stages.audit_actions(data, trace, info)
