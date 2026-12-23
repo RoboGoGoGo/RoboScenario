@@ -420,23 +420,30 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
     const n = data.rows.length,
       total = roomJobs.length;
     completed = n === total;
-    $("state").textContent = completed ? "Collected" : n ? "Collecting" : "Queued";
+    const pending = data.pending || [];
+    const phases = [["simulation","in simulation"], ["cameras","capturing frames"], ["verification","pending replay"]];
+    const details = phases.map(([id, title]) => {
+      const count = pending.filter(r => r.phase === id).length;
+      return count ? num(count) + " " + title : "";
+    }).filter(Boolean).join(" · ");
+    $("state").textContent = completed ? "Collected" : n || pending.length ? "Collecting" : "Queued";
     if (data.stage === "paused") $("state").textContent = "Paused";
     $("follow").textContent = completed ? "Play all" : "Follow latest";
-    if (
-      !completed &&
-      data.stage === "collecting" &&
-      data.now - (data.lastUpdate || data.started) > 180
-    ) {
+    const written = Math.max(data.lastUpdate || data.started, ...pending.map(r => r.when));
+    if (!completed && data.stage === "collecting" && data.now - written > (pending.length ? 3600 : 180)) {
       $("state").className = "bad";
-      $("state").textContent = "No progress for 3 min";
+      $("state").textContent = "Last output " + duration(data.now - written) + " ago";
+    }
+    if (!n && pending.length) {
+      $("instruction").textContent = "Preparing the first recordings";
+      $("details").textContent = "Playback starts after camera and motion verification.";
     }
     const elapsed = data.now - data.started;
     const eta =
       jobs.length === total && n >= 15 && n < total && data.stage === "collecting"
         ? "Collection ETA ~" + duration((elapsed * (total - n)) / n) + " · "
         : "";
-    $("timing").textContent = eta + "Updated " + new Date().toLocaleTimeString();
+    $("timing").textContent = (details ? details + " · " : "") + eta + "Updated " + new Date().toLocaleTimeString();
     if (
       rows.length === n &&
       n &&
@@ -580,6 +587,7 @@ export function watch(root, signal, room, requested, reload, progress, selectedT
       render({
         ...data,
         lastUpdate: data.rows[0]?.when,
+        pending: (data.pending || []).filter(r => jobs[r.i]?.room === room),
         rows: data.rows.filter((r) => jobs[r.i].room === room),
       });
       if (completed) delay = 10000;

@@ -33,6 +33,9 @@ SHELF_GOALS = {
     for shelf, items in SHELVES.items()
 }
 for task, foods in fruit_bowl.MEALS.items():
+    if task in fruit_bowl.LEFT:
+        SHELF_GOALS.setdefault("fruit_sort", {})[task] = (foods[0], "bowl")
+        continue
     SHELF_GOALS[
         "breakfast_table" if task == fruit_bowl.BREAKFAST else task.removeprefix("prepare_")
     ] = {task: (foods[0], "bowl")}
@@ -486,7 +489,14 @@ def setup(s, layout, park, rig, dt, refrigerator, stocked):
         move(pose(release, end, -sign * np.pi, 0.039), 100)
         move(pose(above, end, -sign * np.pi, 0.039), 300)
     s.steps = sum(n for _, n, _ in s.moves)
-    s.drive = Drive(s, [cold, layout[TABLE], *(layout[k] for k in s.items)], dt)
+    # Four deliveries keep seven dynamic bodies in contact for 138.5 s.
+    # Reduce cumulative rest drift while preserving earlier capture settings.
+    s.drive = Drive(
+        s,
+        [cold, layout[TABLE], *(layout[k] for k in s.items)],
+        dt,
+        iterations=16 if s.task in fruit_bowl.LEFT else 12,
+    )
     s.drive.destination = TABLE
     s.world = s.drive.world
     s.contact_parts = tuple(name for name, _ in s.arm._pads())

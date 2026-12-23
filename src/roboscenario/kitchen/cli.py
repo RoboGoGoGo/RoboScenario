@@ -86,7 +86,8 @@ def main(argv=None):
         "hd", help="Render synchronized 1080p batch views from saved motion"
     ).add_argument("path", type=Path)
     sub.add_parser(
-        "qualify", help="Rescore the 12-start two-cup pilot against alternative goals"
+        "qualify",
+        help="Rescore the two-cup pilot, multi-trip storage or fruit sorting against alternate goals",
     ).add_argument("path", type=Path)
     export = sub.add_parser(
         "export", help="Export verified batch successes as split NumPy episodes"

@@ -17,7 +17,7 @@ from roboscenario.kitchen.trials import execute
 
 def test_campaign_covers_each_new_command_once_per_start(tmp_path):
     planned = list(activities.plans(tmp_path / "run", 101, 1, 1, 1))
-    targets = set(fruit_bowl.MEALS) | {
+    targets = (set(fruit_bowl.MEALS) - set(fruit_bowl.LEFT)) | {
         k for k, route in storage.PROFILES.items() if route.split("_")[0] in storage.ROUTES
     }
     assert len(planned) == 35 and len(targets) == 131
@@ -136,6 +136,62 @@ def test_seed_changes_match_shelf_markers_and_pickup_order():
     assert storage.positions("stow_fridge", 100) == storage.positions("stow_fridge", 101)
 
 
+def test_four_fruit_assignments_share_the_reset_and_each_use_both_bowls():
+    plan = batch.plan(8200, 1, 0, 0, refrigerated=True, shelf="fruit_sort")
+    batch.validate_plan(plan)
+    doc = scene_trials.manipulation(
+        "home_kitchen", refrigerated=True, shelf="fruit_sort", seed=8200
+    )
+    rows = doc["tasks"]
+    assert len(rows) == len(plan["attempts"]) == 6
+    assert [r["id"] for r in rows] == [r["task"] for r in plan["attempts"]]
+    assignments = set()
+    first = Station(8200, rows[0]["id"])
+    items = {p.name: p for p in first.places}
+    for name in ("bowl", "right_bowl"):
+        bounds = items[name].bounds
+        assert np.all(bounds[0, :2] >= first.destination_bounds[0, :2])
+        assert np.all(bounds[1, :2] <= first.destination_bounds[1, :2])
+        other = items["napkin_dispenser"].bounds
+        assert np.any((bounds[0] >= other[1]) | (other[0] >= bounds[1]))
+    assert items["right_bowl"].bounds[1, 0] < items["bowl"].bounds[0, 0]
+    # Keep the tall carton off the upper shelf where the wrist takes the rear fruit.
+    milk = items["milk_carton"]
+    assert milk.center[2] == items["fridge_egg_1"].center[2]
+    assert milk.bounds[1, 2] < first.shelf
+    assert milk.bounds[1, 0] < items["fridge_egg_1"].bounds[0, 0]
+    assert first.steps // 25 == 1385 <= MAX_PAIRS
+    for row in rows:
+        assert set(row["meal"]) == set(fruit_bowl.PRODUCE)
+        assert {"right_bowl", "bowl"} <= set(row["payload"])
+        left = frozenset(k for k, v in row["bowls"].items() if v == "bowl")
+        assert len(left) == 2 and left == set(fruit_bowl.LEFT[row["id"]])
+        assignments.add(left)
+        assert first.initial == Station(8200, row["id"]).initial
+    assert len(assignments) == 6
+
+
+def test_bowl_coverage_follows_assigned_destination():
+    task = "sort_lime_plum_left"
+    events = {"handle": 0, "opened": 25, "regrasp": 900, "closed": 925}
+
+    def frame(tick, *items):
+        return dict(tick=tick, sensors={"front": {"visible_pixels": {k: 12 for k in items}}})
+
+    frames = [frame(0, "refrigerator")]
+    for j, item in enumerate(fruit_bowl.PRODUCE):
+        tick = 150 + j * 200
+        events.update(
+            {item + "_lift": tick, item + "_arrived": tick + 5, item + "_settled": tick + 25}
+        )
+        frames.extend([frame(tick, item), frame(tick + 25, item, fruit_bowl.vessel(task, item))])
+    frames.append(frame(900, "refrigerator"))
+    trial = dict(outcome=dict(activity=task, events=events), frames=frames)
+    assert covered(trial, "lime", [])
+    frames[-2] = frame(775, "salad_tomato", "bowl")
+    assert not covered(trial, "lime", [])
+
+
 def test_status_uses_saved_splits_without_altering_collection(tmp_path, monkeypatch, capsys):
     prefix = tmp_path / "coverage"
     root, spec = next(activities.plans(prefix, 8100, 2, 2, 2))
@@ -163,3 +219,47 @@ def test_status_uses_saved_splits_without_altering_collection(tmp_path, monkeypa
     monkeypatch.setattr("sys.argv", ["activities", str(prefix), "--status", "--train", "1"])
     with pytest.raises(ValueError, match="Changed plan"):
         activities.main()
+
+
+def test_sorted_qualification_checks_every_alternative_on_training_only(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from roboscenario.kitchen import qualification
+    from roboscenario.room_rgbd_capture import sha256
+
+    spec = batch.plan(8200, 1, 1, 1, refrigerated=True, shelf="fruit_sort")
+    (tmp_path / "plan.json").write_text(json.dumps(spec))
+    attempts = []
+    for job in spec["attempts"]:
+        row = dict(
+            job,
+            start=str(job["seed"]),
+            reset=str(job["seed"]),
+            group=str(job["seed"]),
+            pairs=1,
+            outcome={"passed": True},
+        )
+        if job["split"] == "train":
+            folder = tmp_path / batch.name(job) / "source"
+            folder.mkdir(parents=True)
+            np.savez(folder / "trace.npz", goal=job["task"])
+            row["sha256"] = sha256(folder / "trace.npz")
+            (folder / "manifest.json").write_text(
+                json.dumps(dict(row, initial={}, instruction=job["task"]))
+            )
+        attempts.append(row)
+    (tmp_path / "index.json").write_text(json.dumps(dict(errors=0, attempts=attempts)))
+
+    def fake_station(seed, task):
+        assert seed == 8200
+        return SimpleNamespace(instruction=task, initial={})
+
+    monkeypatch.setattr(qualification, "Station", fake_station)
+    monkeypatch.setattr(
+        qualification, "score", lambda s, d: dict(passed=s.instruction == d["goal"].item())
+    )
+    result = qualification.qualify(tmp_path)
+    assert result["passed"] and result["episodes"] == 6 and result["alternate_goals_checked"] == 30
+    monkeypatch.setattr(qualification, "score", lambda s, d: dict(passed=True))
+    result = qualification.qualify(tmp_path)
+    assert not result["passed"] and result["false_positives"] == 30

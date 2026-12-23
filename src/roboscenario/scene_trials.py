@@ -174,6 +174,7 @@ def manipulation(
                     *(station.stock if refrigerated else station.items),
                     station.support,
                     *([station.surface] if refrigerated and station.surface else []),
+                    *(["right_bowl"] if goal in fridge.fruit_bowl.LEFT else []),
                     *(
                         [fridge.TABLE]
                         if transfer and storage.dining(transfer)
@@ -219,7 +220,20 @@ def manipulation(
                         ]
                     )
                     if transfer and transfer.split("_")[0] in storage.ROUTES
-                    else dict(meal=fridge.fruit_bowl.pickup_order(goal, seed))
+                    else dict(
+                        meal=fridge.fruit_bowl.pickup_order(goal, seed),
+                        **(
+                            dict(
+                                bowls={
+                                    name: fridge.fruit_bowl.vessel(goal, name)
+                                    for name in fridge.fruit_bowl.PRODUCE
+                                },
+                                right_target_m=list(fridge.fruit_bowl.RIGHT_CENTER),
+                            )
+                            if goal in fridge.fruit_bowl.LEFT
+                            else {}
+                        ),
+                    )
                     if goal in fridge.fruit_bowl.MEALS
                     else {}
                 ),

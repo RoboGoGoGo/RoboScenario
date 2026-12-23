@@ -52,6 +52,8 @@ def stages(info):
             until(item + "_extracted", "extract", item)
             until(item + "_arrived", "carry", item)
             until(item + "_settled", "place", item)
+            if activity in fruit_bowl.LEFT:
+                result[-1]["destination"] = fruit_bowl.vessel(activity, item)
             until(item + "_returned", "return", "refrigerator")
         until("regrasp", "grasp_handle", "refrigerator")
         until("closed", "close", "refrigerator")

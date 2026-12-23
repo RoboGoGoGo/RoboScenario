@@ -231,3 +231,27 @@ def test_hd_views_follow_saved_motion_and_reject_changes(tmp_path, monkeypatch):
     header.write_bytes(before + b" ")
     with pytest.raises(ValueError, match="Mismatched"):
         batches.request(url + "/hd/0/front/1.jpg")
+
+
+def test_pending_phases_do_not_publish_provisional_attempts(monitor):
+    key = name(monitor.jobs[0])
+    path = monitor.root / (".trial-" + key + "-abc12345")
+    path.mkdir()
+
+    def check(phase):
+        data = monitor.snapshot()
+        assert data["rows"] == []
+        (row,) = data["pending"]
+        assert row["i"] == 0 and row["phase"] == phase
+
+    check("simulation")
+    (path / "sensors").mkdir()
+    check("cameras")
+    (path / "sensors/manifest.json").write_text("not yet verified")
+    check("verification")
+    with pytest.raises(ValueError):
+        monitor.sheet(0)
+    accepted = write_attempt(monitor, 0, False)
+    accepted.rename(monitor.root / key)
+    snapshot = monitor.snapshot()
+    assert len(snapshot["rows"]) == 1 and not snapshot["pending"]

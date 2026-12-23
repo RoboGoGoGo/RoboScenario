@@ -189,7 +189,6 @@ def _clear(station, data, item=None, *, moving=()):
     if station.surface == "bowl" and "bowl" in station.items:
         bowl = next(p for p in station.places if p.name == "bowl")
         profile = np.array(bowl.asset.radial.sections)
-        bowl_index = station.items.index("bowl")
         inverse_bowl = np.linalg.inv(body_frame(bowl.asset)[0])
     for i in range(0, len(data["q"]), 10):
         if companion:
@@ -250,7 +249,12 @@ def _clear(station, data, item=None, *, moving=()):
                             >= abs(axes) @ door[j].half + abs(axes @ u) @ part.half - 0.001
                         ):
                             continue
-                    if station.surface == "bowl" and "bowl" in station.items and names[j] == "bowl":
+                    if (
+                        station.surface == "bowl"
+                        and "bowl" in station.items
+                        and names[j] in ("bowl", "right_bowl")
+                    ):
+                        bowl_index = station.items.index(names[j])
                         # Its bounding box fills the cavity. The dynamic bowl
                         # instead collides with the food and finger probes.
                         if transform is not None:

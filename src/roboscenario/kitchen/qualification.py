@@ -1,4 +1,4 @@
-"""Check the twelve-start coffee pilot against its predeclared physical criteria."""
+"""Rescore matched kitchen traces against the other instructions at the same reset."""
 
 from collections import Counter
 from itertools import groupby
@@ -42,15 +42,80 @@ def _visual_check(folder, row):
     return "left" if delta < 0 else "right", min(map(len, visible.values()))
 
 
+def _matched(root, spec):
+    """Require each training trace to satisfy only its own instruction at the same reset."""
+    from .dataset import eligible
+
+    if not spec["train"]:
+        raise ValueError("Qualification requires training starts")
+    jobs = [row for row in spec["attempts"] if row["split"] == "train"]
+    tasks = list(dict.fromkeys(row["task"] for row in jobs))
+    rows = [r for r in eligible(root) if r["split"] == "train"]
+    counts = Counter()
+    wrong = pairs = 0
+    conflicts = []
+    starts = set()
+    for seed, group in groupby(rows, key=lambda r: r["seed"]):
+        stations = {goal: Station(seed, goal) for goal in tasks}
+        for row in group:
+            key = row["task"]
+            folder = root / name(row)
+            meta = _read(local_file(folder, "source/manifest.json"))
+            trace = local_file(folder, "source/trace.npz")
+            if (
+                not row["pairs"]
+                or not row.get("reset")
+                or meta["sha256"] != row["sha256"]
+                or sha256(trace) != row["sha256"]
+                or meta["task"] != key
+                or meta["instruction"] != stations[key].instruction
+                or any(other.initial != meta["initial"] for other in stations.values())
+            ):
+                raise ValueError("Changed trace, instruction or initial state")
+            with np.load(trace, allow_pickle=False) as saved:
+                data = dict(saved)
+            result = score(stations[key], data)
+            if result != row["outcome"] or result != meta["outcome"]:
+                raise ValueError("Stored and recomputed outcomes differ")
+            counts[key] += 1
+            pairs += row["pairs"]
+            starts.add(row["start"])
+            for goal, station in stations.items():
+                if goal == key:
+                    continue
+                wrong += 1
+                if score(station, data)["passed"]:
+                    conflicts.append(dict(seed=seed, recorded=key, also_passed=goal))
+    return dict(
+        passed=len(rows) == len(jobs)
+        and len(starts) == spec["train"]
+        and wrong > 0
+        and not conflicts,
+        split="train",
+        starts=len(starts),
+        successes={k: counts[k] for k in tasks},
+        episodes=len(rows),
+        planned=len(jobs),
+        pairs=pairs,
+        alternate_goals_checked=wrong,
+        false_positives=len(conflicts),
+        conflicts=conflicts,
+    )
+
+
 def qualify(root):
     """Rescore the exact same trace against every development instruction.
 
     Run after the batch replay and sensor audit. Never use the reserved
     cup/beans combination or a held-out layout to qualify the collector.
     """
+    from .storage import ROUTES
+
     root = Path(root)
     spec = _read(local_file(root, "plan.json"))
     validate_plan(spec)
+    if spec.get("shelf") == "fruit_sort" or spec.get("storage", "").split("_")[0] in ROUTES:
+        return _matched(root, spec)
     if not spec.get("paired") or (spec["train"], spec["validation"], spec["test"]) != (12, 0, 0):
         raise ValueError("Expected a paired qualification batch of 12 Home starts")
     report = _read(local_file(root, "index.json"))

@@ -22,7 +22,7 @@ help:
 	    'make vla VLA_TASK=home-inventory  Count distinct local Home demonstrations and splits. Pass ARGS=--verify to check files' \
 	    'make vla VLA_TASK=home BATCH=runs/vla4100  Collect matched Home kitchen starts. Pass ARGS=--status to inspect progress' \
 	    'make vla VLA_TASK=kitchen  Record kitchen trials with cameras, using ARGS="--ingredients tomato egg" for the bowl or add --board, --counter or --island. Use --fridge alone for grocery delivery' \
-	    'make vla VLA_TASK=kitchen-qualify  Rescore a 12-start two-cup pilot' \
+	    'make vla VLA_TASK=kitchen-qualify  Check alternate goals for matched storage, fruit sorting or the two-cup pilot' \
 	    'make vla VLA_TASK=kitchen-hd  Render 1080p review cameras for a kitchen batch' \
 	    'make vla VLA_TASK=kitchen-export  Export successful manipulations to OUTPUT=$(OUTPUT)' \
 	    'make test        Run the local test suite' \

@@ -513,7 +513,12 @@ export class Stage {
           const item=groups.find(g=>g.item.name===name);
           if(item) label((index+1)+'. '+itemName(name),cam.project(objectTop(item)));
         }
-        label("Serving bowl",cam.project(t.target_m),true);
+        if(t.bowls) {
+          for (const [key, side, position] of [["bowl","Left",t.target_m],["right_bowl","Right",t.right_target_m]]) {
+            const foods=t.meal.filter(name=>t.bowls[name]===key).map(name=>itemName(name));
+            label(side+" · "+foods.join(" + "),cam.project(position),true);
+          }
+        } else label("Serving bowl",cam.project(t.target_m),true);
         return;
       }
       if (t.storage && this.mode==="focus") {

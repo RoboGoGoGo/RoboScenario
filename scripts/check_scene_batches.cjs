@@ -58,7 +58,7 @@ async function main() {
       "Porcelain cup by grinder",
       "Mug by coffee beans",
     ]);
-    assert.equal(await page.locator("[data-goal]").count(), 300);
+    assert.equal(await page.locator("[data-goal]").count(), 306);
     assert.equal(await page.inputValue("#seed"), "100");
     await page.click('[data-task="cup_grinder"]');
     assert.match(await page.innerText("#criteria"), /coffee grinder/);
@@ -140,6 +140,13 @@ async function main() {
     await page.waitForSelector('[data-task="prepare_breakfast"][aria-pressed="true"]');
     await page.selectOption("#fridge-shelf", "salad_bowl");
     await page.waitForSelector('[data-task="prepare_salad_bowl"][aria-pressed="true"]');
+    await page.selectOption("#fridge-shelf", "fruit_sort");
+    await page.waitForSelector('[data-task="sort_lime_plum_left"][aria-pressed="true"]');
+    assert.equal(await page.locator("#tasks button").count(), 6);
+    await page.click('[data-task="sort_apple_tomato_left"]');
+    assert.match(await page.innerText("#criteria"), /apple and tomato in the left bowl/);
+    await page.click("#focus");
+    assert.match(await page.innerText("#markers"), /Right ·/);
     await page.selectOption("#fridge-shelf", "groceries");
     await page.waitForSelector('[data-task="fetch_milk_left"]');
     assert.equal(await page.isDisabled("#refrigerator"), false);

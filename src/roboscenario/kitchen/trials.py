@@ -46,9 +46,11 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         destination_support = np.zeros_like(support)
     if station.bare or station.mobile:
         item_support = np.zeros_like(support)
-    surface = station.items.index(station.surface) if station.surface in station.items else None
-    if surface is not None:
-        surface_support = np.zeros_like(support)
+    surfaces = {}
+    for name in (station.surface, "right_bowl"):
+        if name in station.items:
+            key = "board" if station.board_moves else name
+            surfaces[station.items.index(name)] = (key + "_support_n", np.zeros_like(support))
     for tick, effort in enumerate(controls, 1):
         if check_teacher and not np.array_equal(effort, next(expected)):
             raise ValueError("Recorded effort differs from the declared teacher")
@@ -73,11 +75,10 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
                 if station.bare or station.mobile:
                     item_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
                     item_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
-                if surface is not None:
-                    if hit.other == surface:
-                        surface_support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
-                    elif hit.body == surface:
-                        surface_support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
+                if hit.other in surfaces:
+                    surfaces[hit.other][1][tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+                if hit.body in surfaces:
+                    surfaces[hit.body][1][tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
             elif hit.body is not None and (hit.fixed is not None or hit.fixture is not None):
                 support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
                 if (
@@ -108,8 +109,7 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False, check_teache
         data["v"] = data["v"][:, 3:]
     if station.bare or station.mobile:
         data["item_support_n"] = item_support
-    if surface is not None:
-        data["board_support_n" if station.board_moves else "bowl_support_n"] = surface_support
+    data.update(surfaces.values())
     for field in ("position", "rotation", "velocity", "angular_momentum"):
         keys = [world.key(name + ".body", field) for name in station.items]
         data[field] = np.array([[s[k] for k in keys] for s in states])

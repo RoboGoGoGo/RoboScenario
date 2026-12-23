@@ -104,6 +104,7 @@ function shuttleName(t) {
   }[t.landmark];
 }
 const taskName = (t) =>
+  t.bowls ? pretty(t.id.split("_").slice(1,3).join(" + ")) + " → left bowl" :
   t.meal ? pretty(t.id) :
   t.trips ? pretty(t.id.split("_")[2]) + " first · " + t.landmark :
   t.storage ? pretty(t.id.split("_")[2]) + " → " + t.landmark :
@@ -306,7 +307,7 @@ function counter(row, data) {
     const fridge = $("refrigerator");
     const shelf = $("fridge-shelf");
     shelf.replaceChildren(...Object.entries(row.fridge_shelves).map(([key, goals]) => {
-      if (row.meals[goals[0]]) return new Option(pretty(key) + " · three deliveries", key);
+      if (row.meals[goals[0]]) return new Option(pretty(key) + " · " + row.meals[goals[0]].length + " deliveries", key);
       const items = [...new Set(goals.map(goal => goal.split("_")[1]))];
       return new Option(pretty(items.join(", ")), key);
     }));
@@ -487,7 +488,9 @@ function taskDetails(t) {
     const paired = !["lift", "place"].includes(t.id);
     const lift = t.id.startsWith("lift");
     if (t.trips || t.meal) row("Loaded trips", String((t.trips || t.meal).length));
-    $("criteria").textContent = t.meal
+    $("criteria").textContent = t.bowls
+      ? t.instruction + " Make four separate deliveries. Keep both bowls on the table and release the handle after closing the door."
+      : t.meal
       ? t.instruction + " Make three separate deliveries. Keep the bowl on the table and leave the other groceries undisturbed. Release the handle after the door closes."
       : t.trips
       ? t.instruction + " Hold each item through the turn and let it settle upright within 20 mm of its destination. Use the robot’s left and right at each stop."

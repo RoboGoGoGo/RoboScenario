@@ -5,10 +5,11 @@ single-arm, wheeled **Mobile Panda**. [RoboAssets](https://github.com/RoboGoGoGo
 provides the room, appliances, groceries and robot. RoboPhysics simulates the
 motion and contacts. RoboGraphics renders the cameras.
 
-The development catalog has **300 commands**. The [1.0 release](https://github.com/RoboGoGoGo/RoboScenario/tree/1.0)
+The development catalog has **306 commands**. The [1.0 release](https://github.com/RoboGoGoGo/RoboScenario/tree/1.0)
 has 169. The [multi-trip guide](docs/kitchen.md#multi-trip-activities)
-covers the additional 131 commands, including three meals and two- and
-four-trip transfers between the island, dining table and storage.
+covers the additional 137 commands, including meal preparation, sorting
+four fruits into two bowls, and transfers between the island, dining
+table and storage.
 
 ## Open the task workspace
 
@@ -64,7 +65,7 @@ make describe
 ./roboscenario check-workspace --catalog-only
 ```
 
-The last check needs the running workspace. It resolves all 300 commands
+The last check needs the running workspace. It resolves all 306 commands
 through the API without recording any motion. The commands include different
 object and destination choices within a skill.
 
@@ -72,7 +73,7 @@ object and destination choices within a skill.
 | --- | ---: |
 | [Storage transfers](docs/kitchen.md#storage-transfers) | 56 |
 | [Refrigerator](docs/kitchen.md#refrigerator) | 14 |
-| [Meal preparation](docs/kitchen.md#multi-trip-activities) | 3 |
+| [Meal preparation](docs/kitchen.md#multi-trip-activities) | 9 |
 | [Multi-trip storage and dining](docs/kitchen.md#multi-trip-activities) | 128 |
 | [Island delivery](docs/kitchen.md#drive-to-island) | 8 |
 | [Island shuttle](docs/kitchen.md#island-shuttle) | 16 |

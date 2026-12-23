@@ -22,7 +22,21 @@ wrist cameras and the event timeline.
 | [Salad bowl](http://localhost:8766/?scene=home_kitchen&task=prepare_salad_bowl&seed=100) | `salad_bowl` | Lime, tomato and apple into the bowl |
 | [Breakfast](http://localhost:8766/?scene=home_kitchen&task=prepare_breakfast&seed=100) | `breakfast_table` | Milk on the table, egg and plum in the bowl |
 
-Each meal starts with the column refrigerator closed. The Mobile Panda
+[Sort fruit into two bowls](http://localhost:8766/?scene=home_kitchen&task=sort_lime_plum_left&seed=8200)
+uses the `fruit_sort` shelf. There are six ways to assign two of the four
+fruits to the left bowl. The other two belong in the right bowl. Left and
+right are relative to the robot facing the dining table. All six commands
+share the same physical start at a given seed. Their targets differ.
+Each requires four loaded trips, support from the specified bowl, both
+bowls still on the table and the refrigerator closed. The front or wrist
+camera must see the correct bowl during each placement. The recorded
+`bowl_support_n` and `right_bowl_support_n` channels distinguish contacts
+with the two bowls. This setup leaves the milk carton on the shelf with
+the eggs to clear the fourth pickup. Its contact solver uses 16 iterations
+per step to limit drift over 138.5 seconds. The maximum allowed displacement
+of an unrequested dynamic object remains 5 mm.
+
+Each of the three meals in the table starts with the column refrigerator closed. The Mobile Panda
 opens it, drives three loads to the dining table, returns and closes the
 door by contact. The same simulation retains the earlier deliveries.
 The scorer checks transport, release and the final state after closure.
@@ -50,7 +64,8 @@ one storage fixture. Refrigerator and pantry unloading are separate jobs.
 Each of the 16 routes has two pairs (jar and tin, lime and plum) and four
 instructions per pair. The first item and side matter even when different
 instructions produce the same final state. This adds 128 storage commands
-and three meals to the 169 commands in version 1.0.
+and three meals to the 169 commands in version 1.0. The six fruit-sorting
+commands bring the development catalog to 306.
 
 ### Collect and verify
 
@@ -80,6 +95,29 @@ make vla VLA_TASK=activities BATCH=runs/coverage8100 \
   ARGS="--first-seed 8100 --train 2 --validation 2 --test 2 --workers 3"
 make vla VLA_TASK=activities BATCH=runs/coverage8100 ARGS=--status
 ```
+
+Collect the six fruit assignments separately. This example uses one
+training start. It leaves the original 131-command suite unchanged.
+
+```sh
+make vla VLA_TASK=kitchen BATCH=runs/fruit-sort-8200-v3 \
+  ARGS="--fridge --shelf fruit_sort --first-seed 8200 --train 1 --workers 3"
+make vla VLA_TASK=kitchen-export BATCH=runs/fruit-sort-8200-v3
+make vla VLA_TASK=kitchen-qualify BATCH=runs/fruit-sort-8200-v3
+```
+
+After the batch finishes, `kitchen-qualify` rescores each successful training
+trace against all instructions with the same reset. A six-command fruit
+sort has 30 alternative checks per complete training start. The same command
+works for four-way multi-trip storage batches. Qualification fails if a
+training command is missing, its recorded result changes, or an alternative
+instruction passes. This test measures whether the task scorer distinguishes
+instructions. It does not evaluate a learned policy.
+
+In the monitor, simulation, camera capture and pending replay are provisional
+file states. Only finished attempts appear in the result list. A stopped job
+can leave provisional files behind. Check the time of the last output if
+progress stops.
 
 For a single route or a 50-start meal batch, run the following commands.
 The meal split reserves five validation and five test starts.

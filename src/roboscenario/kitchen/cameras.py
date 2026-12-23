@@ -115,7 +115,7 @@ def covered(trial, item, items):
                 for j, name in enumerate(pickups, 1)
             )
         if activity:
-            from .fruit_bowl import MEALS
+            from .fruit_bowl import MEALS, vessel
 
             return (
                 activity in MEALS
@@ -125,7 +125,9 @@ def covered(trial, item, items):
                     and (
                         name == "milk_carton"
                         or visible_during(
-                            "bowl", events[name + "_arrived"], events[name + "_settled"]
+                            vessel(activity, name),
+                            events[name + "_arrived"],
+                            events[name + "_settled"],
                         )
                     )
                     for name in MEALS[activity]

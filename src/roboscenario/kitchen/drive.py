@@ -37,7 +37,7 @@ class Drive:
     The rolling reaction is computed before the contact solve at each tick.
     """
 
-    def __init__(self, station, places, dt, *, pad_midpoints=False):
+    def __init__(self, station, places, dt, *, pad_midpoints=False, iterations=12):
         self.dt = dt
         self.destination = ISLAND
         model = station.model
@@ -91,7 +91,7 @@ class Drive:
         # The internal effort includes ground reactions. Motor limits apply before projection.
         opts.pop("effort_limits")
         self.world = ra.make_world(
-            places, dt=dt, q=np.r_[np.zeros(3), station.start], iterations=12, **opts
+            places, dt=dt, q=np.r_[np.zeros(3), station.start], iterations=iterations, **opts
         )
 
     def rolling(self, q):

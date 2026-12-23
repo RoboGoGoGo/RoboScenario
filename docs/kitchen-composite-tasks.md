@@ -1,8 +1,8 @@
 # Home Kitchen composite tasks and the RoboCasa365 gap
 
 **Development status.** The [multi-trip guide](kitchen.md#multi-trip-activities)
-covers three continuous meal jobs and 16 storage routes in the RoboAssets
-Home Kitchen with the single-arm Mobile Panda. This adds 131 instructions
+covers three continuous meal jobs, 16 storage routes and two-bowl fruit sorting
+in the RoboAssets Home Kitchen with the single-arm Mobile Panda. This adds 137 instructions
 to the 1.0 baseline. The comparison below uses the original baseline.
 
 The proposed milestone is **30 distinct activities with 50 verified
@@ -136,6 +136,13 @@ estimates for planning. Each row introduces a distinct condition to test.
 | Clear the island after breakfast | 12 | Dishes reach the sink, leftovers reach storage and unrelated items stay put. |
 
 ### 2. Qualify functional appliances in RoboAssets
+
+The Home Kitchen layout in the pinned RoboAssets 0.21.0 exposes a door
+joint on each of the microwave, dishwasher and oven, and a spout joint
+on the sink. The coffee grinder has a control, shaft and lid. The layout
+does not include a blender or coffee machine. These joints alone cannot
+establish water flow, washing, heating or a completed brewing cycle.
+The following jobs remain proposals.
 
 | Appliance | Proposed job | State to measure |
 | --- | --- | --- |

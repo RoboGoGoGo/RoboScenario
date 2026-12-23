@@ -18,8 +18,8 @@ from .batch import name, validate_plan
 _ERRORS = (ValueError, TypeError, KeyError, IndexError, OSError, OverflowError, RecursionError)
 
 
-# Bound image allocation for up to 130 seconds of 10 Hz playback.
-MAX_PAIRS = 1300
+# Bound image allocation for up to 145 seconds of 10 Hz playback.
+MAX_PAIRS = 1450
 
 
 class Monitor:
@@ -75,9 +75,41 @@ class Monitor:
             when=published.stat().st_mtime,
         )
 
+    def _pending(self, path):
+        """Use file milestones only. Never load provisional sensor or trajectory data."""
+        key, _, suffix = path.name.removeprefix(".trial-").rpartition("-")
+        i = self.ids.get(key)
+        if i is None or i in self.done or not suffix or path.is_symlink() or not path.is_dir():
+            return None
+        when = path.stat().st_mtime
+        phase = "simulation"
+        for part, state in (
+            ("source", "simulation"),
+            ("sensors", "cameras"),
+            ("sensors/observations", "cameras"),
+            ("sensors/observations/000", "cameras"),
+            ("sensors/manifest.json", "verification"),
+        ):
+            marker = path / part
+            if marker.is_symlink():
+                return None
+            if marker.exists():
+                when = max(when, marker.stat().st_mtime)
+                phase = state
+        return dict(i=i, phase=phase, when=when)
+
     def snapshot(self):
         with self.lock:
+            pending = {}
             for path in self.root.iterdir():
+                if path.name.startswith(".trial-"):
+                    try:
+                        row = self._pending(path)
+                    except OSError:  # Published or moved between directory reads.
+                        continue
+                    if row and (row["i"] not in pending or row["when"] > pending[row["i"]]["when"]):
+                        pending[row["i"]] = row
+                    continue
                 i = self.ids.get(path.name)
                 if i is not None and i not in self.done:
                     try:
@@ -105,6 +137,7 @@ class Monitor:
                 name=self.root.name,
                 started=self.started,
                 now=time.time(),
+                pending=[v for i, v in pending.items() if i not in self.done and not finished],
                 rows=sorted(self.done.values(), key=lambda r: -r["when"]),
             )
 

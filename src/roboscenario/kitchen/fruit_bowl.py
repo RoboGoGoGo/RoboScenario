@@ -1,6 +1,7 @@
-"""Three-trip meal preparation in a single Home Kitchen simulation."""
+"""Multi-trip meal preparation in a single Home Kitchen simulation."""
 
 from dataclasses import replace
+from itertools import combinations
 
 import numpy as np
 import roboassets as ra
@@ -30,6 +31,29 @@ INSTRUCTIONS = {
 }
 
 
+# Pair assignments share the same reset. Left and right face the dining table.
+RIGHT_CENTER = (-1.815, -0.04, 0.766)
+PRODUCE = ("lime", "plum", "apple", "salad_tomato")
+LEFT = {}
+for pair in combinations(PRODUCE, 2):
+    left = [item.removeprefix("salad_") for item in pair]
+    right = [item.removeprefix("salad_") for item in PRODUCE if item not in pair]
+    key = f"sort_{left[0]}_{left[1]}_left"
+    LEFT[key] = pair
+    MEALS[key] = PRODUCE
+    INSTRUCTIONS[key] = (
+        f"Take the fruit from the refrigerator. Put the {left[0]} and {left[1]} in the left "
+        f"bowl and the {right[0]} and {right[1]} in the right bowl as you face the dining "
+        "table. Close the refrigerator."
+    )
+
+
+def vessel(task, item):
+    if task in LEFT and item not in LEFT[task]:
+        return "right_bowl"
+    return "bowl"
+
+
 def _size(name, radial, vertical):
     """Resize revolved RoboAssets parts and their L1 solids at constant density."""
     asset = ra.load(name, fidelity="L1")
@@ -57,6 +81,9 @@ def pickup_order(task, seed):
     """Clear the two front slots before retrieving produce from the rear."""
     if task == BREAKFAST:
         return MEALS[task]
+    if task in LEFT:
+        a, b, c, d = PRODUCE
+        return ((a, b, c, d), (b, a, d, c), (c, d, a, b), (d, c, b, a))[seed % 4]
     a, b, c = MEALS[task]
     return ((a, b, c), (b, a, c), (a, c, b), (c, b, a))[seed % 4]
 
@@ -81,11 +108,23 @@ def stock(s, layout, rng):
             "apple", apple, (-2.025 + rng.uniform(-0.01, 0.01), 1.75, s.shelf)
         )
         milk = layout["milk_carton"]
-        layout[milk.name] = replace(milk, center=(-2.22, 1.805, s.shelf))
+        # The wrist sweeps past the original carton when taking the fourth
+        # fruit. Place the carton alongside the eggs on the lower shelf.
+        carton = (
+            (-2.29, 1.805, layout["fridge_egg_1"].center[2])
+            if s.task in LEFT
+            else (-2.22, 1.805, s.shelf)
+        )
+        layout[milk.name] = replace(milk, center=carton)
         s.stock += ("apple",)
         if s.task == SALAD:
             substitute("plum", "salad_tomato")
         s.items = ("tomato_paste", MEALS[s.task][1], "lime", "bowl", "apple")
+        if s.task in LEFT:
+            # The fourth pickup uses the rear row, beyond the two front grasps.
+            layout["salad_tomato"] = replace(layout["salad_tomato"], center=(-2.123, 1.75, s.shelf))
+            s.items += ("salad_tomato", "right_bowl")
+            layout["right_bowl"] = ra.Place("right_bowl", _size("bowl", 2.14, 1.0), RIGHT_CENTER)
         slots = [layout[name].center for name in MEALS[s.task]]
         for name, point in zip(pickup_order(s.task, s.seed), slots, strict=True):
             layout[name] = replace(layout[name], center=point)
@@ -93,8 +132,8 @@ def stock(s, layout, rng):
     napkin = layout["napkin_dispenser"]
     layout[napkin.name] = replace(
         napkin,
-        center=(-1.76, -0.27, napkin.center[2])
-        if s.task == BREAKFAST
+        center=(-1.76, -0.39 if s.task in LEFT else -0.27, napkin.center[2])
+        if s.task == BREAKFAST or s.task in LEFT
         else (-1.76, -0.09, napkin.center[2]),
     )
 
@@ -107,7 +146,20 @@ def trajectory(s, layout, pose, move, carry, grasp):
     offsets = ((-0.044, 0.021), (0.044, 0.021), (0, -0.05))
     if s.task == BREAKFAST:
         offsets = ((-1.87 - CENTER[0], 0.05 - CENTER[1]), (-0.044, 0), (0.044, 0))
-    for name, (dx, dy) in zip(pickup_order(s.task, s.seed), offsets, strict=True):
+    order = pickup_order(s.task, s.seed)
+    if s.task in LEFT:
+        # Stagger the two releases to leave room for the fingers. Allow for
+        # the small positive X tracking error when reaching the right bowl.
+        landing = {
+            "bowl": iter(((-0.038, 0.016), (0.038, -0.016))),
+            "right_bowl": iter(((-0.043, 0.016), (0.031, -0.016))),
+        }
+        offsets = []
+        for name in order:
+            destination = vessel(s.task, name)
+            dx, dy = next(landing[destination])
+            offsets.append((layout[destination].center[0] - CENTER[0] + dx, dy))
+    for name, (dx, dy) in zip(order, offsets, strict=True):
         obj = layout[name]
         x, y, z = obj.center
         milk = name == "milk_carton"
@@ -160,7 +212,7 @@ def trajectory(s, layout, pose, move, carry, grasp):
 
 
 def score(s, data):
-    """Recover the three deliveries from contact, support and measured motion."""
+    """Recover deliveries from contact, support and measured motion."""
     from .drive import odometry
     from .outcomes import WINDOW, _clear, _first
 
@@ -178,7 +230,12 @@ def score(s, data):
             travel_m=float(abs(np.diff(travel)).sum()),
             wheel_rad=wheels[-1].tolist(),
             odometry_error_m=float(residual.max()),
-            destination="bowl",
+            destination="two_bowls" if s.task in LEFT else "bowl",
+            **(
+                dict(destinations={food: vessel(s.task, food) for food in foods})
+                if s.task in LEFT
+                else {}
+            ),
             door_deg=float(np.rad2deg(angle.max())),
             final_door_deg=float(np.rad2deg(angle[-1])),
         )
@@ -204,14 +261,12 @@ def score(s, data):
         return result("no_opening")
     events["opened"] = opened
     stopped = (abs(data["v"][:, :2]) < 0.04).all(axis=1)
-    b = s.items.index("bowl")
-    bowl = pos[:, b]
     assets = {p.name: p.asset for p in s.places}
     bottom, _, inner = assets["bowl"].radial.sections[0]
     inner *= np.cos(np.pi / assets["bowl"].radial.sides)
-    on_table = data["table_support_n"][:, b] > 0.1
-    if not on_table[-WINDOW:].all():
-        return result("unsupported_bowl")
+    for container in sorted({vessel(s.task, food) for food in foods}):
+        if not (data["table_support_n"][-WINDOW:, s.items.index(container)] > 0.1).all():
+            return result("unsupported_" + container)
     trips = []
     for name in foods:
         i = s.items.index(name)
@@ -243,6 +298,10 @@ def score(s, data):
             return result("blocked_exit_" + name)
         events[name + "_extracted"] = clear
         milk = name == "milk_carton"
+        container = vessel(s.task, name)
+        b = s.items.index(container)
+        bowl = pos[:, b]
+        on_table = data["table_support_n"][:, b] > 0.1
         target = [-1.87, 0.05] if milk else bowl[:, :2]
         dist = np.linalg.norm(p[:, :2] - target, axis=1)
         arrived = _first(
@@ -256,7 +315,7 @@ def score(s, data):
         support = data["table_support_n"][:, i] > 0.1
         radius = 0.02
         if not milk:
-            support = ~support & on_table & (data["bowl_support_n"][:, i] > 0.1)
+            support = ~support & on_table & (data[container + "_support_n"][:, i] > 0.1)
             height -= bottom + bowl[:, 2] - bowl[0, 2]
             radius = inner - assets[name].radial.foot
         stable = (

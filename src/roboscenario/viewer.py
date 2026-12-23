@@ -12,7 +12,7 @@ from threading import Lock
 
 from . import HOME
 
-API_REVISION = "roboscenario-workspace-v44"
+API_REVISION = "roboscenario-workspace-v48"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
