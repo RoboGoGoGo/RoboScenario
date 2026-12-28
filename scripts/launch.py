@@ -63,6 +63,7 @@ def interpreter(root, command):
     extra = {
         "workspace": "asset-camera",
         "collect": "asset-camera",
+        "versions": "asset-camera",
         "room": "assets",
         "mobile": "assets",
         "sensors": "asset-camera",

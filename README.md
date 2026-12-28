@@ -34,6 +34,33 @@ shows an empty library. **Pause previews** switches to the full-kitchen
 posters. Posters also appear for reduced motion or when a recording has
 only policy observations.
 
+## Check the recording environment
+
+Run `./roboscenario versions` to check the installed RoboAssets, RoboPhysics
+and RoboGraphics commits against `pyproject.toml`. Updating a sibling checkout
+leaves those pins unchanged. Pickup collection checks them before simulation
+and rejects mismatched or shadowed imports. Keep `PYTHON` and `PYTHONPATH`
+unset to use the managed packages.
+
+New recordings save `runtime` in the source manifest, episode summary and VLA
+manifest. A checkout also records the RoboScenario commit and whether the
+source has local edits. Existing recordings without this field still play and
+export. Keep the original source and environment for exact resimulation.
+
+To adopt an upgrade, change matching pins together on a branch. The launcher
+keeps the previous environment. Check versions, run the tests and collect a
+fixed seed into an isolated workspace before merging.
+
+```sh
+./roboscenario versions
+./roboscenario test
+./roboscenario collect --seed 102 --workspace runs/upgrade-check --output runs/upgrade-check/pairs
+```
+
+Check grasp success, camera coverage, observation shapes and sample timing
+against the previous run. Refresh saved videos only when you want new visuals.
+Revalidate the motion if contacts, joints or dynamics changed.
+
 ## Prepare recordings offline
 
 ```sh

@@ -69,6 +69,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("sensors", help="Discover, record and verify robot cameras and lidar")
     sub.add_parser("physics", help="Collect and replay RoboPhysics batches")
+    sub.add_parser("versions", help="Check installed pickup dependencies against pinned commits")
     sub.add_parser("collect", help="Record shuffled pickups with front and wrist cameras")
     sub.add_parser("task", help="Run an action on an object, e.g. task lift mug")
     sub.add_parser("tasks", help="List manipulation tasks or diagnostics")
@@ -86,7 +87,11 @@ def main(argv=None):
     room.add_argument("--steps", type=int, help="Physics steps per probe condition (default 150)")
     args = parser.parse_args(argv)
     try:
-        if args.command is None:
+        if args.command == "versions":
+            from .runtime import pickup_runtime
+
+            result = pickup_runtime()
+        elif args.command is None:
             if not 1024 <= args.port <= 65535:
                 raise ValueError("Port must be between 1024 and 65535")
             checkout = args.checkout.resolve() if args.checkout else None

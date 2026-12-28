@@ -175,6 +175,8 @@ def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
     from roboscenario.kitchen import review
 
     monkeypatch.setattr(review, "SIZE", (160, 90))
+    stack = {"roboassets": {"commit": "d" * 40}}
+    monkeypatch.setattr(workspace_runs, "pickup_runtime", lambda: stack)
     pairs = 63
     uid = tasks.record(tmp_path, 102, demo=True)
     with Image.open(io.BytesIO(workspace_runs.thumbnail(tmp_path, uid))) as thumbnail:
@@ -201,6 +203,7 @@ def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
     assert len(data["motion"]["cortado_mug.body"]) == pairs * 25 + 1
     with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as dataset:
         meta = json.loads(dataset.read("manifest.json"))
+        assert meta["runtime"] == data["runtime"] == stack
         assert meta["object"] == "mug" and meta["design"] == tasks.shuffle(102)["design"]
         assert len(meta["pairs"]) == pairs and meta["control_hz"] == 250
         actions = []

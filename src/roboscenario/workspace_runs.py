@@ -12,6 +12,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from .room_rgbd_capture import sha256
+from .runtime import pickup_runtime
 from .scene_trials import FORMAT, manipulation_control, recording, replay_motion
 from .sensor_capture import capture
 from .workspace import _instance
@@ -130,6 +131,7 @@ def run(workspace, scene, task, control, record):
         spec.update(mount=record.get("mount", "left"), target=record.get("target"))
     elif control == "follow":
         spec.update(mount=record.get("mount", "front"))
+    provenance = {"runtime": pickup_runtime()} if kitchen else {}
     episode = recording(spec)
     s, row, actions, outcome = episode
     diagnostic = s.action == "fixture_effort"
@@ -157,7 +159,7 @@ def run(workspace, scene, task, control, record):
     with TemporaryDirectory(dir=destination.parent, prefix=".trial-") as tmp:
         raw = Path(tmp) / "source"
         raw.mkdir()
-        _write(raw / "manifest.json", dict(format=FORMAT, spec=spec, id=uid))
+        _write(raw / "manifest.json", dict(format=FORMAT, spec=spec, id=uid, **provenance))
         root = Path(tmp) / "run"
         capture(
             raw,
@@ -181,6 +183,7 @@ def run(workspace, scene, task, control, record):
             id=uid,
             created=datetime.now(timezone.utc).isoformat(),
             **spec,
+            **provenance,
             robot=None if diagnostic else trial["robot"],
             instruction=row["instruction"],
             passed=outcome["passed"],
@@ -309,5 +312,8 @@ def export(workspace, uid, kind):
                 start_group=trial["start_group"],
                 pairs=pairs,
             )
+            source = _read(root, "source/manifest.json", doc["source_sha256"])
+            if "runtime" in source:
+                meta["runtime"] = source["runtime"]
             archive.writestr("manifest.json", json.dumps(meta, allow_nan=False))
     return output.getvalue()

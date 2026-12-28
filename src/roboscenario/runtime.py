@@ -1,0 +1,86 @@
+"""Check the pickup stack against the same requirements that install it."""
+
+import json
+import re
+import subprocess
+import tomllib
+from importlib import metadata
+from importlib.util import find_spec
+from pathlib import Path
+from urllib.parse import urlparse
+
+from . import __version__
+
+PACKAGES = ("roboassets", "robophysics", "robographics")
+ROOT = Path(__file__).resolve().parents[2]
+CHECKOUT = (ROOT / "src/roboscenario").resolve() == Path(__file__).resolve().parent
+
+
+def _requirements():
+    if CHECKOUT:
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+        return project["dependencies"] + project["optional-dependencies"]["asset-camera"]
+    return metadata.requires("roboscenario") or []
+
+
+def pins(requirements):
+    result = {}
+    for req in requirements:
+        name = re.split(r"[\s\[<>=@;]", req)[0].lower()
+        if name not in PACKAGES:
+            continue
+        match = re.search(
+            rf"@\s*git\+https://github.com/RoboGoGoGo/{name}\.git@([a-f0-9]{{40}})\s*(?:;|$)",
+            req,
+            re.I,
+        )
+        if not match or result.setdefault(name, match[1]) != match[1]:
+            raise ValueError(f"Expected one exact Git revision for {name}")
+    if missing := set(PACKAGES) - result.keys():
+        raise ValueError(f"Missing pickup dependency pins for {sorted(missing)}")
+    return result
+
+
+def _installed(name, expected):
+    try:
+        dist = metadata.distribution(name)
+    except metadata.PackageNotFoundError:
+        raise ValueError(f"Missing {name}. Run ./roboscenario versions in the checkout.") from None
+    spec = find_spec(name)
+    if (
+        not spec
+        or not spec.origin
+        or Path(spec.origin).resolve() != dist.locate_file(f"{name}/__init__.py").resolve()
+    ):
+        raise ValueError(f"{name} is shadowed. Check PYTHONPATH and PYTHON before collection.")
+    origin = json.loads(dist.read_text("direct_url.json") or "{}")
+    url = urlparse(origin.get("url", ""))
+    commit = origin.get("vcs_info", {}).get("commit_id")
+    # scripts/launch.py exports git archive at this exact commit for local installs.
+    if name == "roboassets" and url.scheme == "file" and "archive_info" in origin:
+        archive = re.fullmatch(r"roboassets-([a-f0-9]{40})\.tar\.gz", Path(url.path).name)
+        commit = archive[1] if archive else None
+    if commit != expected:
+        raise ValueError(
+            f"{name} requires {expected}, found {commit or 'unknown revision'}. "
+            "Check PYTHON and run ./roboscenario versions with the managed environment."
+        )
+    return dict(version=dist.version, commit=commit)
+
+
+def pickup_runtime():
+    """Collect provenance before simulation. Reading saved episodes needs no version check."""
+    packages = {name: _installed(name, rev) for name, rev in pins(_requirements()).items()}
+    scenario = dict(version=__version__)
+    if CHECKOUT and (ROOT / ".git").exists():
+
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
+
+        scenario.update(
+            commit=git("rev-parse", "HEAD"),
+            dirty=bool(
+                git("status", "--porcelain", "--", "src", "pyproject.toml", "scripts/launch.py")
+            ),
+        )
+    return dict(roboscenario=scenario, **packages)
