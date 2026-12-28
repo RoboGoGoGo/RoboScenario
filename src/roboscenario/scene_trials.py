@@ -27,7 +27,7 @@ def manipulation_catalog():
 
 
 def manipulation_control(scene, task):
-    if task == "open" and scene in LEGACY_KITCHENS:
+    if task in ("open", "close") and scene in LEGACY_KITCHENS:
         return None
     if scene in (*KITCHENS, *LEGACY_KITCHENS) and any(t.action == task for t in SIMPLE_TASKS):
         return "teacher"
@@ -359,9 +359,12 @@ def execute(
         if control != "teacher" or mount is not None or target is not None:
             raise ValueError("Invalid pickup controller")
         legacy = scene in LEGACY_KITCHENS
-        if shuffle(seed, task, legacy=legacy) != dict(
-            seed=seed, scene=scene, object=object, design=design
-        ):
+        expected = shuffle(seed, task, legacy=legacy)
+        # The original opening manifests predate level selection. Their
+        # explicit top target remains valid even if the shuffle now picks middle.
+        if task == "open" and object == "top_drawer":
+            expected["object"] = object
+        if expected != dict(seed=seed, scene=scene, object=object, design=design):
             raise ValueError("Pickup settings disagree with the seed")
         station = build_station(seed, **resolve(task, object, seed, legacy=legacy), cooking=cooking)
         data = simulate(station)

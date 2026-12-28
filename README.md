@@ -1,7 +1,7 @@
 # RoboScenario
 
-Browse saved Mobile Panda lifts, [put tasks](http://localhost:8766/?task=put)
-and [drawer openings](http://localhost:8766/?task=open).
+Browse saved Mobile Panda lifts, [put tasks](http://localhost:8766/?task=put),
+[drawer openings](http://localhost:8766/?task=open) and [drawer closings](http://localhost:8766/?task=close).
 Filter by task, kitchen, object or destination. The **Room** camera and
 gallery card share a close-up of the robot and worktop. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
@@ -16,7 +16,7 @@ the renderer checks alternate positions at reset. Neither policy mount moves
 to improve visibility.
 
 Run `./roboscenario python scripts/audit_kitchen_cameras.py` to check all
-30 layouts at five sizes, or append `--seeds 306 310 543` for specific pickups. Add `--task open` to check drawer views.
+30 layouts at five sizes, or append `--seeds 306 310 543` for specific pickups. Add `--task open` or `--task close` to check drawer views.
 The audit renders the reset pose in both camera aspect ratios and reports
 missing geometry, invalid depth, near obstructions and target visibility.
 It exits nonzero if a view has missing geometry, more than 0.1% invalid depth,
@@ -91,8 +91,10 @@ make describe
 ./roboscenario task lift --seed 102
 ./roboscenario collect --seed 102 --rounds 6 --output runs/pairs
 ./roboscenario collect --task put --seed 200 --rounds 10 --output runs/pairs
-./roboscenario task open --seed 700
+./roboscenario task open middle_drawer --seed 843
+./roboscenario task close top_drawer --seed 816
 ./roboscenario collect --task open --seed 690 --rounds 10 --output runs/pairs
+./roboscenario collect --task close --seed 813 --rounds 10 --output runs/pairs
 ```
 
 The put batch uses ten objects, ten RoboAssets kitchen templates and ten

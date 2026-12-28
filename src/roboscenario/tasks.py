@@ -47,7 +47,7 @@ class Task:
             criteria=self.criteria
             + (
                 ""
-                if self.action == "open"
+                if self.action in ("open", "close")
                 else f" Leave other objects within {MAX_SHIFT_M * 1000:g} mm of their starts."
             ),
             targets=[
@@ -89,10 +89,19 @@ PUT = Task(
 OPEN = Task(
     "open",
     "Open drawer",
-    (Target("top_drawer", "Top drawer", "drawers"),),
-    "Grasp the top pull with both fingers, open at least 170 mm, release and leave it open.",
+    (
+        Target("top_drawer", "Top drawer", "drawers"),
+        Target("middle_drawer", "Middle drawer", "drawers"),
+    ),
+    "Grasp the selected pull with both fingers, open at least 170 mm, release and leave it open.",
 )
-TASKS = (LIFT, PUT, OPEN)
+CLOSE = Task(
+    "close",
+    "Close drawer",
+    OPEN.targets,
+    "Grasp the open drawer, guide it shut to within 5 mm, release and withdraw.",
+)
+TASKS = (LIFT, PUT, OPEN, CLOSE)
 
 
 def _task(action):
@@ -138,7 +147,10 @@ def resolve(action, object_key, seed=100, *, legacy=False):
     recipe = shuffle(seed, action, legacy=legacy)
     for target in _task(action).targets:
         if target.key == object_key:
-            return dict(room=recipe["scene"], target=target, design=recipe["design"])
+            options = dict(room=recipe["scene"], target=target, design=recipe["design"])
+            if action == "close":
+                options["closing"] = True
+            return options
     raise ValueError("Unknown pickup object")
 
 
@@ -150,6 +162,14 @@ def setup(action, object_key, seed):
     station = build_station(seed, **resolve(action, object_key, seed))
     arm = station.arm
     reset = dict(zip(station.model.joint_names, station.start, strict=True))
+    motion = {
+        arm.base.name + "." + key: [workspace._matrix(arm.base.root @ transform)]
+        for key, transform in arm.rig.transforms(reset).items()
+        if key != "base"
+    }
+    if station.component:
+        bank, joint = station.component
+        motion[station.item] = [workspace._matrix(bank.root @ joint.transform(station.opening))]
     return dict(
         action=action,
         object=object_key,
@@ -164,11 +184,7 @@ def setup(action, object_key, seed):
             workspace._instance(place, arm.rig if place == arm.base else None)
             for place in station.places
         ],
-        start_motion={
-            arm.base.name + "." + key: [workspace._matrix(arm.base.root @ transform)]
-            for key, transform in arm.rig.transforms(reset).items()
-            if key != "base"
-        },
+        start_motion=motion,
     )
 
 

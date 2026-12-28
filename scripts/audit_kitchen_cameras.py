@@ -29,6 +29,8 @@ def audit(renderer, seed, plan=None, action=None):
     q = dict(zip(station.model.joint_names, station.start, strict=True))
     view = ra.Visuals(station.places, label_resolution=0)
     view.set_robot(base.name, rig, q)
+    if station.component:
+        view.set_joint(station.support, station.component[1].name, station.opening)
     mounts = [m for m in base.asset.sensors if m.name in POLICY_CAMERAS]
     parents = MountedFrames(base.asset, mounts, robot=rig).poses(base.root, q)
     lenses = {}
@@ -38,7 +40,7 @@ def audit(renderer, seed, plan=None, action=None):
         cal["far_clip_m"] = 100.0
         lenses[m.name] = resized(cal, (224, 160))
         lenses[m.name + "_demo"] = resized(cal, (320, 180))
-    lenses["room"] = room_view(station.places, (320, 180))
+    lenses["room"] = room_view(station.places, (320, 180), drawer=bool(station.component))
     world = WorldBatch([view.scene])
     front = front_lens(base.root, world, world.transforms(), view.labels, station.items)
     lenses["front"] = resized(front, (320, 180))

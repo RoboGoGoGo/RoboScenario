@@ -263,18 +263,25 @@ def test_only_successful_manipulation_is_eligible():
         assert not workspace_runs._eligible(summary | change)
 
 
-def test_drawer_record_replays_slide_and_exports_robot_actions(tmp_path, renderer, monkeypatch):
+@pytest.mark.parametrize("action,seed", [("open", 843), ("close", 813)])
+def test_drawer_record_replays_slide_and_exports_robot_actions(
+    tmp_path, renderer, monkeypatch, action, seed
+):
     monkeypatch.setattr(workspace_runs, "pickup_runtime", lambda: {})
-    uid = tasks.record(tmp_path, 700, action="open")
+    uid = tasks.record(tmp_path, seed, action=action)
     data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
-    assert data["vla"] and data["object"] == "top_drawer"
+    assert data["vla"] and data["object"] == "middle_drawer"
     link = data["item"]
-    assert link == data["station"] + ".drawer_2"
+    assert link == data["station"] + ".drawer_1"
     slide = np.array(data["motion"][link])[:, 3::4]
     assert len(slide) == 1126
-    assert np.linalg.norm(slide[-1] - slide[0]) == pytest.approx(data["outcome"]["drawer_travel_m"])
+    assert np.linalg.norm(slide[-1] - slide[0]) == pytest.approx(
+        abs(data["outcome"]["drawer_travel_m"] - data.get("initial_opening_m", 0))
+    )
     with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as archive:
         meta = json.loads(archive.read("manifest.json"))
+        if action == "close":
+            assert meta["initial_opening_m"] == data["initial_opening_m"] > 0.12
         assert meta["handle_position_m"] == data["handle_position_m"]
         assert len(meta["pairs"]) == 45
         assert meta["cameras"] == ["onboard", "wrist"]

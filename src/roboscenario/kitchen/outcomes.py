@@ -161,19 +161,36 @@ def _drawer_score(station, data):
     travel = data["travel"]
     jaw = data["jaw_n"][:, 0]
     held = (jaw > 0.2).all(axis=1)
-    grasp = _first(held & (travel < 0.01))
-    opened = _first(held & (travel >= 0.17), after=grasp or 0)
-    released = _first((jaw < 0.1).all(axis=1) & (travel >= 0.17), after=opened or 0)
+    closing = station.closing
+    goal = abs(travel) <= 0.005 if closing else travel >= 0.17
+    near_start = abs(travel - station.opening) < 0.01
+    grasp = _first(held & near_start)
+    reached = None if grasp is None else _first(held & goal, after=grasp)
+    free = (jaw < 0.1).all(axis=1)
+    released = None if reached is None else _first(free & goal, after=reached)
     others = float(np.abs(data["other_drawers"]).max())
+    extra = {}
+    if closing:
+        bank, joint = station.component
+        axis = bank.root[:3, :3] @ joint.axis
+        q = np.clip(data["q"][-1], *station.model.limits.T)
+        pads = station.arm.points(dict(zip(station.model.joint_names, q, strict=True)))
+        center = (pads["left_contact"] + pads["right_contact"]) / 2
+        withdrawn = float((center - station.handle) @ axis - travel[-1])
+        extra["withdrawal_m"] = withdrawn
     failure = None
-    if grasp is None:
+    if closing and (travel[0] < 0.12 or not near_start[0]):
+        failure = "invalid_opening"
+    elif grasp is None or not near_start[: grasp + 1].all():
         failure = "no_handle_grasp"
-    elif opened is None or not held[grasp:opened].all():
+    elif reached is None or not held[grasp : reached + 1].all():
         failure = "lost_handle"
-    elif released is None or (jaw[-WINDOW:] >= 0.1).any():
+    elif released is None or not free[released:].all():
         failure = "no_release"
-    elif travel[-1] < 0.17 or np.ptp(travel[-WINDOW:]) > 0.002:
+    elif not goal[released:].all() or np.ptp(travel[-WINDOW:]) > 0.002:
         failure = "drawer_not_settled"
+    elif closing and withdrawn < 0.05:
+        failure = "no_withdrawal"
     elif others > MAX_SHIFT_M:
         failure = "other_drawer_moved"
     elif (data["contact_n"] > 0.1).any():
@@ -183,7 +200,8 @@ def _drawer_score(station, data):
     return dict(
         passed=failure is None,
         failure=failure,
-        events=dict(grasp=grasp, open=opened, release=released),
+        events={"grasp": grasp, "close" if closing else "open": reached, "release": released},
+        **extra,
         drawer_travel_m=float(travel[-1]),
         peak_travel_m=float(travel.max()),
         other_shift_m=others,

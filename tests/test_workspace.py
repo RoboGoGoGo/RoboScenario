@@ -36,7 +36,8 @@ def test_all_catalog_scenes_resolve_to_real_placements_and_tasks():
 
     assert {row["id"] for row in catalog()} == set(TEMPLATES)
     assert all(
-        row["tasks"] == 3 and set(row["goals"]) == {"lift", "put", "open"} for row in catalog()
+        row["tasks"] == 4 and set(row["goals"]) == {"lift", "put", "open", "close"}
+        for row in catalog()
     )
     rows = diagnostic_catalog()
     assert {r["id"] for r in rows} == {*environment_names(), BENCH}

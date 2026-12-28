@@ -13,7 +13,7 @@ def covered(trial, item, items):
     )
 
 
-def room_view(places, size):
+def room_view(places, size, *, drawer=False):
     """Frame the robot and the worktop together, independent of the room size."""
     import numpy as np
     from robophysics.camera import Pinhole
@@ -22,6 +22,8 @@ def room_view(places, size):
     # Check sightlines to the chassis, gripper and both ends of the working
     # area. A wall or tall appliance can block one side of the aisle.
     focus = np.array([[0, 0, 0.4], [0, 0, 1.35], [-0.2, -0.53, 1], [0.2, -0.53, 1]])
+    if drawer:
+        focus[2:] = [[-0.2, -0.60, 0.50], [-0.2, -0.40, 0.76]]
     focus = focus @ base.root[:3, :3].T + base.center
     obstacles = []
     for place in places:
@@ -48,8 +50,20 @@ def room_view(places, size):
         for x, y, z in ((1.78, 0.95, 2.34), (1.32, 1.14, 2.58), (1.15, 1.20, 2.50))
         for sign in (side, -side)
     ]
+    if drawer:
+        # The arm works to the left of the chassis. Prefer a clear view
+        # from that side, including the lower pull and the gripper.
+        eyes = [
+            (-1.48, 0.52, 1.78),
+            (-1.12, 0.89, 1.84),
+            (-0.88, 1.1, 1.92),
+            (-0.64, 0.72, 2.18),
+            (-0.45, 1.05, 2.08),
+        ] + eyes
     eye = min(eyes, key=blocked)
     target = (-np.copysign(0.12, eye[0]), -0.24, 0.77)
+    if drawer:
+        target = (-0.10, -0.30, 0.68)
     camera = Pinhole(*size, eye, target, up=(0, 0, 1), fovy=50)
     lens = camera.calibration(base.root)
     lens["far_clip_m"] = 100.0
@@ -73,6 +87,8 @@ def save_thumbnail(root, trial):
 
     world, places, _, motion = load_trajectory(root, trial, 0)
     size = (1536, 864)
-    lens = room_view(places, size)
+    lens = room_view(
+        places, size, drawer=any(".drawer_" in item for item in trial["frames_without_coverage"])
+    )
     image = room_frame(DemoRenderer(size, samples=1), world, motion["initial"], lens)
     image.resize((768, 432), Image.Resampling.LANCZOS).save(root / "kitchen.jpg", quality=89)

@@ -7,10 +7,13 @@ Prepare a sequence offline from the checkout. The read-only
 make vla ARGS="--seed 102 --rounds 6 --output runs/pairs"
 make vla ARGS="--task put --seed 200 --rounds 10 --output runs/pairs"
 make vla ARGS="--task open --seed 690 --rounds 10 --output runs/pairs"
+make vla ARGS="--task close --seed 813 --rounds 10 --output runs/pairs"
 ```
 
 The first command collects six lifts. The second collects ten placements.
-The third collects ten top-drawer openings across different kitchens.
+The last two commands each collect ten drawer trials across different kitchens,
+five at each reachable level. Use the recorded object key when recreating older
+top-drawer trials because the same seed can now select the middle drawer.
 The first seed is exact. The collector advances through seeds, skipping
 repeats until it has used every object, template and size in each respective
 cycle. Each accepted seed recreates its own setup independently. Starting a
@@ -18,7 +21,8 @@ new collection resets the cycles.
 
 Each round prints a JSON summary with the actual seed, recipe, object,
 supporting cabinet, pickup or handle coordinates in meters, recording ID, outcome
-and VLA eligibility. Put recordings also include the destination. These
+and VLA eligibility. Put recordings also include the destination. Close recordings include the
+initial slide extension in `initial_opening_m`. These
 setup fields travel with the VLA manifest. Use the **Failed** filter to
 review unsuccessful attempts.
 
@@ -42,8 +46,8 @@ At reset, each target needs at least eight visible pixels in one
 camera. The target must meet the coverage threshold in at least one camera
 at every policy sample. The two cameras may cover different parts of the motion.
 
-A lift or placement has 64 observations at 10 Hz. A drawer opening has 46
-observations at 10 Hz. Each nonterminal observation is paired with the
+A lift or placement has 64 observations at 10 Hz. Opening or closing a drawer takes 4.5 seconds and has 46
+observations at 10 Hz (45 action pairs). Each nonterminal observation is paired with the
 next 25 joint effort commands. The terminal observation
 has no following action. See [sensor timing and verification](robot-sensors.md)
 for the archive contents and replay command.

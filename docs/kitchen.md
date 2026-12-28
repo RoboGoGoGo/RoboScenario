@@ -38,7 +38,8 @@ their saved geometry and original seed mapping.
 | Put on a cutting board | Tomato, shallot, garlic bulb |
 | Put on a plate | Egg, kiwi |
 | Put in a bowl | Lime, plum, apricot |
-| Open and release | Top drawer in front of the parked robot |
+| Open and release | Top or middle drawer in front of the parked robot |
+| Close and withdraw | Top or middle drawer initially open by 130–215 mm |
 
 For lifts the cups start together. Produce starts with another item and a bowl.
 For placements the destination starts across the worktop from the object.
@@ -78,12 +79,16 @@ The contact solver includes the arm, counter, pickup objects and a fixed
 destination for placements. The plate and board use a flat contact surface.
 The bowl and saucer use the measured well height and four straight rim walls
 to approximate the curved dish. Other kitchen equipment remains fixed.
-All three tasks require [camera coverage](vla-generation.md) for VLA export.
+All four tasks require [camera coverage](vla-generation.md) for VLA export.
 
 
-## How opening a drawer is scored
+## How drawer tasks are scored
 
-The Mobile Panda approaches the horizontal pull with one finger above it
+Each pair of collected trials visits both levels. The Mobile Panda lowers its
+torso for the middle drawer. The bottom pull at 244 mm is outside the working
+range of the current horizontal grasp.
+
+For opening, the Mobile Panda approaches the horizontal pull with one finger above it
 and one below. Both pads must register more than 0.2 N against the pull
 for 100 ms while the drawer is within 10 mm of closed. Contact must
 continue until the drawer has been open by at least 170 mm for 100 ms.
@@ -91,8 +96,16 @@ Both pads must then release. Over the final 100 ms, travel must vary by
 at most 2 mm and end at or beyond 170 mm. Moving another drawer in the
 same bank by more than 5 mm or striking another surface fails the task.
 
+For closing, the pads must grasp the pull within 10 mm of the starting
+extension and keep their grip until the gap stays within 5 mm for 100 ms.
+The drawer must stay shut after release, with at most 2 mm of variation
+over the final 100 ms. The fingertips must withdraw at least 50 mm along
+the slide axis. In both directions, `drawer_travel_m` is the final slide
+extension measured from closed.
+
 The robot applies joint efforts at 250 Hz. The solver models the finger
-pads, drawer bank and loose articles inside the selected drawer. The other
+pads, drawer bank and loose articles inside the selected drawer. Fixed
+decorations are omitted from that drawer. The other
 furniture is fixed and screened for overlaps at 25 Hz. Drawer displacement
 comes from the simulated slide. The policy cameras track the moving drawer
 link for visibility. The measured slide position is available in the

@@ -38,6 +38,8 @@ def front_lens(root, world, pose, labels, items):
     ]
     drawer = any(".drawer_" in item for item in items)
     target = (-0.20, -0.50, 0.76) if drawer else (0, -0.52, 1.02)
+    if any(item.endswith(".drawer_1") for item in items):
+        target = (-0.20, -0.50, 0.50)
     best, score = None, -1
     for eye in (
         (-0.78, -0.03, 1.42),
@@ -181,7 +183,9 @@ def render(folder):
         plate = _mount(world, base)
     else:
         raise ValueError("Unexpected pickup camera pair")
-    room = room_view(places, SIZE)
+    room = room_view(
+        places, SIZE, drawer=any(".drawer_" in item for item in trial["frames_without_coverage"])
+    )
     renderer = DemoRenderer(SIZE, SAMPLES)
     track = dict(inspection=[k for k in VIEWS if k not in names], frames=[])
     doc = dict(

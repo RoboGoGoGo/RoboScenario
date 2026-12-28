@@ -73,9 +73,11 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
-  if (data.task === "open") {
+  if (data.task === "open" || data.task === "close") {
     return (o.failure ? pretty(o.failure) + " · " : "") +
-      "Drawer opened " + mm(o.drawer_travel_m) +
+      (data.task === "close"
+        ? (o.passed ? "Drawer closed · " : "") + "Final gap " + mm(o.drawer_travel_m)
+        : "Drawer opened " + mm(o.drawer_travel_m)) +
       (o.events.release != null ? " · Handle released" : "") +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
@@ -138,8 +140,10 @@ function showTrial(data, requested, tick) {
   $("instruction").textContent = data.instruction;
   $("recipe").textContent = pretty(data.design.fronts) + " cabinets · " + pretty(data.design.counter) + " counter";
   if (data.handle_position_m) {
-    const [x, y] = data.handle_position_m;
-    $("recipe").textContent += " · Top drawer at (" + x.toFixed(2) + ", " + y.toFixed(2) + ") m";
+    const [x, y, z] = data.handle_position_m;
+    $("recipe").textContent += " · " + pretty(data.object) + " at (" + x.toFixed(2) + ", " + y.toFixed(2) +
+      ", " + z.toFixed(2) + ") m";
+    if (data.initial_opening_m) $("recipe").textContent += " · Initial gap " + mm(data.initial_opening_m);
   }
   if (data.pickup_position_m) {
     const [x, y] = data.pickup_position_m;
@@ -237,7 +241,7 @@ async function seek(index) {
     const visible = mode === "demo" ? [] :
       Object.values(trial.visibility[index]).map(camera => camera[trial.item] || 0);
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
-    const drawer = trial.task === "open";
+    const drawer = trial.task === "open" || trial.task === "close";
     const poses = trial.motion[drawer ? trial.item : trial.item + ".body"];
     const change = drawer
       ? "Travel " + mm(Math.hypot(poses[tick][3] - poses[0][3], poses[tick][7] - poses[0][7]))

@@ -220,7 +220,9 @@ def run(workspace, scene, task, control, record):
             save_thumbnail(root, trial)
             summary["station"] = s.bench.support
             if s.component:
-                summary["handle_position_m"] = s.bench.handle.tolist()
+                summary["handle_position_m"] = s.bench.initial_handle.tolist()
+                if s.bench.closing:
+                    summary["initial_opening_m"] = s.bench.opening
             else:
                 pickup = next(p for p in s.places if p.name == s.bench.item)
                 summary["pickup_position_m"] = list(pickup.center)
@@ -343,6 +345,7 @@ def export(workspace, uid, kind):
                         "station",
                         "pickup_position_m",
                         "handle_position_m",
+                        "initial_opening_m",
                     )
                     if k in summary
                 },
