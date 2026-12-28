@@ -3,9 +3,12 @@
 from dataclasses import replace
 from random import Random
 
+from roboassets.kitchen_design import TEMPLATES
+
 from . import HOME
 
-KITCHENS = (HOME, "galley_kitchen", "corner_kitchen")
+KITCHENS = TEMPLATES
+LEGACY_KITCHENS = (HOME, "galley_kitchen", "corner_kitchen")
 # RGB, roughness and surface pattern. Contact geometry and friction stay fixed.
 FRONTS = {
     "teal": ((24, 83, 87), 0.54, "plain"),

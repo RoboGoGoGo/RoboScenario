@@ -48,11 +48,19 @@ class Station:
             self.items = (self.item,)
             preposition = "in" if self.destination == "bowl" else "on"
             self.instruction = f"Put the {target.label.lower()} {preposition} the {self.destination.replace('_', ' ')}."
-        places = load_layout(room)
+        generated = "recipe" in design
+        if generated:
+            from .layout import worktop
+
+            places = worktop(design, seed, self.items)
+            model = "mobile_panda"
+        else:
+            places = load_layout(room)
+            (model,) = ra.environment_info(room)["robots"]
+            places = tuple(finishes(places, design))
         if cooking:
             places = ra.cooking_setup(places)
-        layout = {p.name: p for p in finishes(places, design)}
-        (model,) = ra.environment_info(room)["robots"]
+        layout = {p.name: p for p in places}
         (park,) = [p for p in layout.values() if p.asset.name == model]
         rig = ra.robots.load_robot(model)
         if park.asset != ra.load(model, fidelity="L1"):

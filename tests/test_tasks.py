@@ -7,9 +7,11 @@ import pytest
 
 pytest.importorskip("roboassets")
 
+from roboassets.kitchen_design import FINISHES, SIZES
+
 from roboscenario import tasks
 from roboscenario.__main__ import main
-from roboscenario.shuffle import COUNTERS, FRONTS, KITCHENS
+from roboscenario.shuffle import KITCHENS
 
 
 def test_shuffle_covers_each_set_and_never_repeats_adjacent_choices():
@@ -18,10 +20,11 @@ def test_shuffle_covers_each_set_and_never_repeats_adjacent_choices():
     for a, b in zip([tasks.shuffle(2**32 - 1), *rows[:-1]], rows, strict=True):
         assert a["scene"] != b["scene"]
         assert a["object"] != b["object"]
-        assert all(a["design"][key] != b["design"][key] for key in a["design"])
+        assert a["design"]["recipe"]["size"] != b["design"]["recipe"]["size"]
     for i in range(0, 120, 6):
         assert {r["object"] for r in rows[i : i + 6]} == {t.key for t in tasks.TARGETS}
-        assert {r["scene"] for r in rows[i : i + 3]} == set(KITCHENS)
+    for i in range(0, 120, len(KITCHENS)):
+        assert {r["scene"] for r in rows[i : i + len(KITCHENS)]} == set(KITCHENS)
 
 
 def test_round_setup():
@@ -45,8 +48,8 @@ def test_round_setup():
             for parts in item["links"].values()
             for part in parts
         }
-        assert FRONTS[recipe["design"]["fronts"]][0] in finishes
-        assert COUNTERS[recipe["design"]["counter"]][0] in finishes
+        assert FINISHES["fronts"][recipe["design"]["fronts"]].rgb in finishes
+        assert FINISHES["counter"][recipe["design"]["counter"]].rgb in finishes
 
 
 def test_reject_unbound_object_or_action():
@@ -251,7 +254,8 @@ def test_policy_mount_matches_raised_review_camera_through_torso_travel():
 def test_put_block_visits_all_ten_destinations_and_objects():
     rows = [tasks.shuffle(i, "put") for i in range(200, 210)]
     assert {r["object"] for r in rows} == {t.key for t in tasks.PUT.targets}
-    assert {r["scene"] for r in rows} == set(KITCHENS)
+    assert len({r["scene"] for r in rows}) == 10
+    assert {r["design"]["recipe"]["size"] for r in rows} == set(SIZES)
     for row in rows:
         goal = tasks.resolve("put", row["object"], row["seed"])["target"]
         assert goal.destination

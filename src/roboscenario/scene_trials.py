@@ -12,7 +12,7 @@ from . import mobile, scara, workspace
 from .asset_room import FurnishedRoom
 from .kitchen.station import Station
 from .sensor_sources import KitchenArm, Mobile, Relay
-from .shuffle import KITCHENS
+from .shuffle import KITCHENS, LEGACY_KITCHENS
 from .tasks import TASKS as SIMPLE_TASKS
 
 FORMAT = "roboscenario.scene-trial/1"
@@ -27,7 +27,7 @@ def manipulation_catalog():
 
 
 def manipulation_control(scene, task):
-    if scene in KITCHENS and any(t.action == task for t in SIMPLE_TASKS):
+    if scene in (*KITCHENS, *LEGACY_KITCHENS) and any(t.action == task for t in SIMPLE_TASKS):
         return "teacher"
     return None
 
@@ -356,9 +356,12 @@ def execute(
 
         if control != "teacher" or mount is not None or target is not None:
             raise ValueError("Invalid pickup controller")
-        if shuffle(seed, task) != dict(seed=seed, scene=scene, object=object, design=design):
+        legacy = scene in LEGACY_KITCHENS
+        if shuffle(seed, task, legacy=legacy) != dict(
+            seed=seed, scene=scene, object=object, design=design
+        ):
             raise ValueError("Pickup settings disagree with the seed")
-        station = Station(seed, **resolve(task, object, seed), cooking=cooking)
+        station = Station(seed, **resolve(task, object, seed, legacy=legacy), cooking=cooking)
         data = simulate(station)
         return KitchenArm(station, data), station.instruction, data["effort"], score(station, data)
     if seed is not None:

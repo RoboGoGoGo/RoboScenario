@@ -10,7 +10,6 @@ from roboscenario.asset_inputs import environment_names
 from roboscenario.asset_room import from_environment
 from roboscenario.workspace import (
     BENCH,
-    DEFAULT_SCENE,
     catalog,
     describe,
     diagnostic_catalog,
@@ -33,10 +32,10 @@ def _check_motion(scene, report, samples):
 
 
 def test_all_catalog_scenes_resolve_to_real_placements_and_tasks():
-    home, galley, corner = catalog()
-    assert {galley["id"], corner["id"]} == {"galley_kitchen", "corner_kitchen"}
-    assert home["id"] == DEFAULT_SCENE == "home_kitchen"
-    assert home["tasks"] == len(set(home["goals"])) == 2
+    from roboassets.kitchen_design import TEMPLATES
+
+    assert {row["id"] for row in catalog()} == set(TEMPLATES)
+    assert all(row["tasks"] == len(set(row["goals"])) == 2 for row in catalog())
     rows = diagnostic_catalog()
     assert {r["id"] for r in rows} == {*environment_names(), BENCH}
     for row in rows:

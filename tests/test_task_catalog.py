@@ -46,7 +46,7 @@ def test_workspace_recipe_and_controller_agree():
 def test_manipulation_inventory(capsys):
     assert main(["tasks", "--json"]) == 0
     inventory = json.loads(capsys.readouterr().out)
-    assert set(inventory["kitchens"]) == {"home_kitchen", "galley_kitchen", "corner_kitchen"}
+    assert set(inventory["kitchens"]) == set(scene_trials.KITCHENS)
     action, put = inventory["actions"]
     assert put["action"] == "put"
     assert len({t["asset"] for t in put["targets"]}) == 10

@@ -2,8 +2,10 @@
 
 from dataclasses import dataclass
 
+from roboassets.kitchen_design import SIZES, VARIATIONS
+
 from .kitchen import DT
-from .shuffle import COUNTERS, FRONTS, KITCHENS, choose
+from .shuffle import COUNTERS, FRONTS, KITCHENS, LEGACY_KITCHENS, choose
 
 LIFT_M = 0.08
 HOLD_TICKS = 25
@@ -94,12 +96,27 @@ def catalog():
     return [task.describe() for task in TASKS]
 
 
-def shuffle(seed, action="lift"):
+def shuffle(seed, action="lift", *, legacy=False):
     if type(seed) is not int or not 0 <= seed < 2**32:
         raise ValueError("Expected a uint32 seed")
+    if not legacy:
+        from roboassets import kitchen_recipe
+
+        recipe = kitchen_recipe(
+            seed * 751 % VARIATIONS,
+            template=choose(seed, "template", KITCHENS),
+            size=choose(seed, "size", SIZES),
+            robot="mobile_panda",
+        )
+        return dict(
+            seed=seed,
+            scene=recipe["template"],
+            object=choose(seed, "object", _task(action).targets).key,
+            design=dict(**recipe["finishes"], recipe=recipe),
+        )
     return dict(
         seed=seed,
-        scene=choose(seed, "kitchen", KITCHENS),
+        scene=choose(seed, "kitchen", LEGACY_KITCHENS),
         object=choose(seed, "object", _task(action).targets).key,
         design=dict(
             fronts=choose(seed, "fronts", FRONTS), counter=choose(seed, "counter", COUNTERS)
@@ -107,8 +124,8 @@ def shuffle(seed, action="lift"):
     )
 
 
-def resolve(action, object_key, seed=100):
-    recipe = shuffle(seed, action)
+def resolve(action, object_key, seed=100, *, legacy=False):
+    recipe = shuffle(seed, action, legacy=legacy)
     for target in _task(action).targets:
         if target.key == object_key:
             return dict(room=recipe["scene"], target=target, design=recipe["design"])

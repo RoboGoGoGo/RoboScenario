@@ -59,7 +59,7 @@ def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
 
     if isinstance(payload_kg, bool) or not isfinite(payload_kg) or payload_kg <= 0:
         raise ValueError("Expected a positive finite payload in kg")
-    if scene is not None and (scene not in KITCHENS or (diagnostics and scene != HOME)):
+    if scene is not None and scene not in ((HOME,) if diagnostics else KITCHENS):
         raise ValueError(f"Unknown scene {scene!r}")
     result = dict(payload_kg=payload_kg, workspace=[], candidates=[])
     if diagnostics:

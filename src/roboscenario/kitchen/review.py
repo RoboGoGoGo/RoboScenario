@@ -10,6 +10,7 @@ import numpy as np
 
 from ..room_rgbd_capture import local_file
 from ..sensor_demo import FORMAT, load_trajectory, pose_at
+from .cameras import room_view
 
 SIZE = (1920, 1080)
 SAMPLES = 1
@@ -143,7 +144,9 @@ def render(folder):
         raise ValueError("Unexpected pickup camera pair")
     # Face the furnished walls from the open side of each kitchen.
     direction = 1 if base.root[0, 1] > 0.5 else -1
-    room = _lens(base.root, (1.48 * direction, 1.50, 2.30), (-0.23 * direction, -0.13, 0.78), 50)
+    room = room_view(places, SIZE) or _lens(
+        base.root, (1.48 * direction, 1.50, 2.30), (-0.23 * direction, -0.13, 0.78), 50
+    )
     renderer = DemoRenderer(SIZE, SAMPLES)
     track = dict(inspection=[k for k in VIEWS if k not in names], frames=[])
     doc = dict(
