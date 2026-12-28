@@ -58,8 +58,12 @@ def renderer(monkeypatch):
             return rg.Frame(
                 np.zeros((*shape, 3), np.uint8),
                 np.ones(shape, np.float32),
-                # Give each instance a stripe for the simulated camera coverage check.
-                np.broadcast_to(np.arange(shape[2], dtype=np.uint32), shape),
+                # Larger kitchens have more instance IDs than image columns.
+                # Give each ID eight pixels, the policy coverage threshold.
+                np.broadcast_to(
+                    np.arange(np.prod(self.shape), dtype=np.uint32).reshape(self.shape) // 8,
+                    shape,
+                ),
                 np.zeros((*shape, 3), np.float32),
             )
 
