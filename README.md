@@ -16,7 +16,12 @@ table and storage.
 ## Open the task workspace
 
 Use Python 3.11 or 3.12 and Git in a checkout of this repository. The
-launcher creates an isolated environment. Building the renderer requires
+launcher creates an isolated environment. It builds the pinned RoboAssets
+Python package from a sibling `roboassets` Git checkout when that revision
+is available locally. Otherwise pip fetches the pin. Temporary installation
+files go under `runs/launcher/tmp`.
+
+Building the renderer requires
 Rust and Cargo. Recording images requires a graphics driver and, on Linux,
 a Vulkan loader. A sibling RoboGraphics checkout can provide a local toolchain.
 

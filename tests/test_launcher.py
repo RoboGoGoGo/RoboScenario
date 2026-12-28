@@ -179,6 +179,8 @@ def test_managed_environment_refreshes_once_per_pin_change(tmp_path, monkeypatch
     installs = []
 
     def install(command, **options):
+        work = Path(options["env"]["TMPDIR"])
+        assert work == tmp_path / "runs/launcher/tmp" and work.is_dir()
         if command[2] == "venv":
             new = Path(command[-1]) / "bin/python"
             new.parent.mkdir(parents=True)
@@ -219,3 +221,48 @@ def test_laser_only_profile_without_graphics(tmp_path):
         json.dumps({"trials": [{"offsets_m": {}, "trajectory_sha256": "x"}]})
     )
     assert profile(["verify", "raw", str(tmp_path)]) == "sensors"
+
+
+def test_local_asset_archive_uses_exact_pin_and_excludes_studio(tmp_path):
+    import runpy
+    import tarfile
+    from pathlib import Path
+
+    launch = runpy.run_path(str(Path(__file__).parents[1] / "scripts/launch.py"))
+    assets = tmp_path / "roboassets"
+    root = tmp_path / "roboscenario"
+    root.mkdir()
+    assets.mkdir()
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=assets, text=True).strip()
+
+    git("init", "-q")
+    for name in ("pyproject.toml", "README.md", "LICENSE", "LICENSE-CONTENT", "LICENSING.md"):
+        (assets / name).touch()
+    (assets / "src").mkdir()
+    package = assets / "src/module.py"
+    package.write_text("pinned")
+    (assets / "studio").mkdir()
+    (assets / "studio/preview.bin").touch()
+    git("add", ".")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "pin")
+    pin = git("rev-parse", "HEAD")
+    package.write_text("local edits")
+
+    def resolve(revision):
+        (root / "pyproject.toml").write_text(
+            '[project]\ndependencies = ["physics"]\n[project.optional-dependencies]\n'
+            'asset-camera = ["roboassets[labels] @ git+https://github.com/RoboGoGoGo/'
+            f'RoboAssets.git@{revision}", "graphics"]\n'
+        )
+        with (root / "build.log").open("w") as log:
+            return launch["local_requirements"](root, "asset-camera", root, log)
+
+    archive = root / f"roboassets-{pin}.tar.gz"
+    assert resolve(pin) == ["physics", f"roboassets[labels] @ {archive.as_uri()}", "graphics"]
+    with tarfile.open(archive) as tree:
+        assert tree.extractfile("roboassets/src/module.py").read() == b"pinned"
+        assert not any("studio" in name for name in tree.getnames())
+    assert resolve("0" * 40) is None
+    assert package.read_text() == "local edits"

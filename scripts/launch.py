@@ -4,9 +4,59 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+
+def local_requirements(root, extra, work, log):
+    """Export the exact RoboAssets Python package without checking out Studio media."""
+    assets = root.parent / "roboassets"
+    if not (assets / ".git").exists():
+        return None
+    project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+    requirements = list(project["dependencies"])
+    for group in filter(None, extra.split(",")):
+        requirements.extend(project["optional-dependencies"][group])
+    for i, req in enumerate(requirements):
+        match = re.fullmatch(
+            r"(roboassets(?:\[.*?\])?) @ git\+https://github\.com/RoboGoGoGo/RoboAssets\.git@([0-9a-f]{40})",
+            req,
+        )
+        if not match:
+            continue
+        package, revision = match.groups()
+        archive = work / f"roboassets-{revision}.tar.gz"
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(assets),
+                "archive",
+                "--format=tar.gz",
+                "--prefix=roboassets/",
+                f"--output={archive}",
+                revision,
+                "pyproject.toml",
+                "README.md",
+                "LICENSE",
+                "LICENSE-CONTENT",
+                "LICENSING.md",
+                "src",
+            ],
+            stderr=log,
+            env={**os.environ, "TMPDIR": str(work), "GIT_NO_LAZY_FETCH": "1"},
+        )
+        if result.returncode:
+            # A shallow sibling may not contain the pin. Let pip fetch it as usual.
+            return None
+        print(f"Using local RoboAssets package at {revision}", file=log, flush=True)
+        requirements[i] = f"{package} @ {archive.as_uri()}"
+        return requirements
+    return None
 
 
 def interpreter(root, command):
@@ -42,33 +92,35 @@ def interpreter(root, command):
     env = cache / name
     python = env / "bin/python"
     marker = env / ".roboscenario-installed"
+    if python.is_file() and marker.is_file() and marker.read_text() == signature.hexdigest():
+        return str(python)
+    tmp = cache / "tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
+    build_env = {**os.environ, "TMPDIR": str(tmp), "PIP_CACHE_DIR": str(cache / "pip-cache")}
     if not python.is_file():
         print("Creating a local RoboScenario environment…", file=sys.stderr)
-        subprocess.run([sys.executable, "-m", "venv", str(env)], check=True)
-    if not marker.is_file() or marker.read_text() != signature.hexdigest():
-        profile = f"[{extra}]" if extra else ""
-        log = cache / f"install-{name}.log"
-        print(f"Installing RoboScenario{profile}. See {log}", file=sys.stderr)
-        with log.open("w") as stream:
-            # Different pinned Git commits can report the same package version.
-            # Refresh an incomplete installation even if package versions match.
+        subprocess.run([sys.executable, "-m", "venv", str(env)], check=True, env=build_env)
+    profile = f"[{extra}]" if extra else ""
+    log = cache / f"install-{name}.log"
+    print(f"Installing RoboScenario{profile}. See {log}", file=sys.stderr)
+    with log.open("w") as stream, TemporaryDirectory(dir=tmp) as work:
+        # Install the same declared dependencies, keeping the source checkout editable.
+        # Only the local archive path needs a separate step to avoid a second Git fetch.
+        requirements = local_requirements(root, extra, Path(work), stream)
+        editable = ["--editable", str(root) + profile]
+        steps = [requirements, ["--no-deps", *editable]] if requirements else [editable]
+        for args in steps:
             result = subprocess.run(
-                [
-                    str(python),
-                    "-m",
-                    "pip",
-                    "install",
-                    "--force-reinstall",
-                    "--editable",
-                    str(root) + profile,
-                ],
+                [str(python), "-m", "pip", "install", "--force-reinstall", *args],
                 stdout=stream,
                 stderr=subprocess.STDOUT,
-                env={**os.environ, "PIP_CACHE_DIR": str(cache / "pip-cache")},
+                env=build_env,
             )
-        if result.returncode:
-            sys.exit(f"{log.read_text()[-4000:]}\nRoboScenario setup failed. See {log}")
-        marker.write_text(signature.hexdigest())
+            if result.returncode:
+                break
+    if result.returncode:
+        sys.exit(f"{log.read_text()[-4000:]}\nRoboScenario setup failed. See {log}")
+    marker.write_text(signature.hexdigest())
     return str(python)
 
 
