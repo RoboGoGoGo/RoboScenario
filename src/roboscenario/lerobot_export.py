@@ -1,0 +1,243 @@
+"""Convert saved kitchen observation/effort pairs to a local LeRobot v3 dataset."""
+
+import argparse
+import io
+import json
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZipFile
+
+import numpy as np
+
+FPS = 10
+CONTROL_HZ = 250
+TICKS = CONTROL_HZ // FPS
+HEIGHT, WIDTH = 160, 224
+CAMERAS = ("onboard", "wrist")
+DEPTH_MIN_M, DEPTH_LIMIT_M = 0.01, 10.0
+
+
+def _archives(path):
+    """Read single episode ZIPs or a collection ZIP without extracting files."""
+    paths = sorted(path.glob("*.zip")) if path.is_dir() else [path]
+    for file in paths:
+        with ZipFile(file) as archive:
+            if "manifest.json" in archive.namelist():
+                yield archive
+            else:
+                members = [m for m in archive.infolist() if m.filename.endswith(".zip")]
+                if not members:
+                    raise ValueError(f"No VLA episodes in {file}")
+                for member in members:
+                    with ZipFile(io.BytesIO(archive.read(member))) as episode:
+                        yield episode
+
+
+def _workspace(workspace):
+    from . import workspace_runs
+
+    collection = workspace / "pickups"
+    for row in reversed(workspace_runs.history(collection)):
+        if row["vla"]:
+            data = workspace_runs.export(collection, row["id"], "vla")
+            with ZipFile(io.BytesIO(data)) as archive:
+                yield archive
+
+
+def _contract(meta):
+    joints = meta["joints"]
+    if (
+        meta["format"] != "roboscenario.vla-pairs/1"
+        or meta["passed"] is not True
+        or meta["robot"] != "mobile_panda"
+        or meta["action"] != "joint_effort"
+        or meta["control_hz"] != CONTROL_HZ
+        or sorted(meta["cameras"]) != list(CAMERAS)
+        or not meta["pairs"]
+        or not meta["instruction"].strip()
+        or not meta["trial"]
+        or len(joints) != 12
+        or len(set(joints)) != len(joints)
+    ):
+        raise ValueError("Expected passing Mobile Panda pairs with onboard and wrist RGB-D")
+    return joints
+
+
+def _features(joints):
+    state = [f"{key}.{j}" for key in ("q", "v") for j in joints]
+    effort = [f"tick_{t:02d}.{j}" for t in range(TICKS) for j in joints]
+    features = {
+        "observation.state": dict(dtype="float32", shape=(len(state),), names=state),
+        "action": dict(dtype="float32", shape=(len(effort),), names=effort),
+    }
+    for name in CAMERAS:
+        for group, channels in (("images", 3), ("depth", 1)):
+            feature = dict(
+                dtype="video",
+                shape=(channels, HEIGHT, WIDTH),
+                names=["channels", "height", "width"],
+            )
+            if channels == 1:
+                feature["info"] = {"is_depth_map": True}
+            features[f"observation.{group}.{name}"] = feature
+    return features
+
+
+def _frame(archive, meta, i, pair):
+    if (pair["tick"], pair["end_tick"]) != (i * TICKS, (i + 1) * TICKS):
+        raise ValueError(f"Nonconsecutive control interval at frame {i}")
+    n = len(meta["joints"])
+    actions = np.load(io.BytesIO(archive.read(pair["action"])), allow_pickle=False)
+    if actions.shape != (TICKS, n):
+        raise ValueError(f"Expected {TICKS} efforts per joint at frame {i}")
+    frame = {"action": actions.astype(np.float32).ravel(), "task": meta["instruction"]}
+    with np.load(io.BytesIO(archive.read(pair["observation"])), allow_pickle=False) as obs:
+        q, v = obs["q"], obs["v"]
+        if q.shape != (n,) or v.shape != (n,):
+            raise ValueError(f"Invalid joint state at frame {i}")
+        frame["observation.state"] = np.concatenate((q, v), dtype=np.float32)
+        if not all(np.isfinite(frame[k]).all() for k in ("action", "observation.state")):
+            raise ValueError(f"Nonfinite state or effort at frame {i}")
+        for name in CAMERAS:
+            rgb, depth = obs[name + "_rgb"], obs[name + "_depth_m"]
+            if rgb.shape != (HEIGHT, WIDTH, 3) or rgb.dtype != np.uint8:
+                raise ValueError(f"Invalid {name} RGB at frame {i}")
+            if depth.shape != (HEIGHT, WIDTH) or depth.dtype.kind != "f":
+                raise ValueError(f"Invalid {name} depth at frame {i}")
+            valid = np.isfinite(depth) & (depth >= DEPTH_MIN_M) & (depth <= DEPTH_LIMIT_M)
+            frame[f"observation.images.{name}"] = rgb
+            frame[f"observation.depth.{name}"] = np.where(valid, depth, 0).astype(np.float32)[None]
+    return frame
+
+
+def _writer(root, repo_id, joints):
+    from lerobot.configs.video import DepthEncoderConfig, RGBEncoderConfig
+    from lerobot.datasets.lerobot_dataset import LeRobotDataset
+
+    return LeRobotDataset.create(
+        repo_id=repo_id,
+        root=root,
+        robot_type="mobile_panda",
+        fps=FPS,
+        features=_features(joints),
+        rgb_encoder=RGBEncoderConfig(vcodec="h264", crf=15, preset="veryfast"),
+        depth_encoder=DepthEncoderConfig(
+            depth_min=0.0,
+            depth_max=DEPTH_LIMIT_M,
+            use_log=False,
+            preset="ultrafast",
+            # Keep keyframes independently seekable across concatenated episodes.
+            extra_options={
+                "x265-params": "lossless=1:log-level=error:pools=1:open-gop=0:scenecut=0"
+            },
+        ),
+        encoder_threads=2,
+        streaming_encoding=True,
+    )
+
+
+def _write(episodes, root, repo_id):
+    dataset = None
+    sources = []
+    seen = set()
+    frames = 0
+    try:
+        for archive in episodes:
+            meta = json.loads(archive.read("manifest.json"))
+            joints = _contract(meta)
+            if meta["trial"] in seen:
+                raise ValueError(f"Duplicate trial {meta['trial']}")
+            seen.add(meta["trial"])
+            if dataset is None:
+                joint_order = joints
+                dataset = _writer(root, repo_id, joints)
+            elif joints != joint_order:
+                raise ValueError("Joint order differs between recordings")
+            pairs = meta.pop("pairs")
+            invalid = dict.fromkeys(CAMERAS, 0)
+            for i, pair in enumerate(pairs):
+                frame = _frame(archive, meta, i, pair)
+                for name in CAMERAS:
+                    invalid[name] += int(np.count_nonzero(frame[f"observation.depth.{name}"] == 0))
+                dataset.add_frame(frame)
+            dataset.save_episode()
+            sources.append(
+                dict(
+                    episode_index=len(sources),
+                    frames=len(pairs),
+                    invalid_depth_pixels=invalid,
+                    source=meta,
+                )
+            )
+            frames += len(pairs)
+            print(f"Episode {len(sources)} · {meta['trial']} · {frames} frames", file=sys.stderr)
+    finally:
+        if dataset is not None:
+            dataset.finalize()
+    if not sources:
+        raise ValueError("No eligible kitchen recordings")
+    info = json.loads((root / "meta/info.json").read_text())
+    if (info["codebase_version"], info["total_episodes"], info["total_frames"]) != (
+        "v3.0",
+        len(sources),
+        frames,
+    ):
+        raise ValueError("Unexpected LeRobot version or incomplete dataset")
+    provenance = dict(
+        repo_id=repo_id,
+        control_hz=CONTROL_HZ,
+        action_shape=[TICKS, len(joint_order)],
+        action_order="tick,joint",
+        state_order=["q", "v"],
+        joints=joint_order,
+        valid_depth_m=[DEPTH_MIN_M, DEPTH_LIMIT_M],
+        invalid_depth_m=0,
+        episodes=sources,
+    )
+    (root / "meta/roboscenario.json").write_text(
+        json.dumps(provenance, indent=2, allow_nan=False) + "\n"
+    )
+    return dict(episodes=len(sources), frames=frames, control_ticks=frames * TICKS)
+
+
+def export(episodes, output, repo_id="local/roboscenario-kitchens"):
+    """Publish only a complete dataset, leaving the input and prior exports intact."""
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f"Choose a new output directory: {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent, prefix=".lerobot-") as temporary:
+        root = Path(temporary) / "dataset"
+        counts = _write(episodes, root, repo_id)
+        root.rename(output)
+    return counts
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="roboscenario lerobot", description=__doc__)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--workspace", type=Path, help="Workspace containing pickups/episodes")
+    source.add_argument(
+        "--pairs", type=Path, help="Native VLA episode ZIP, collection ZIP or ZIP directory"
+    )
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--repo-id", default="local/roboscenario-kitchens")
+    parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    default = (
+        args.checkout / "runs/workspace"
+        if args.checkout
+        else Path.home() / ".local/share/roboscenario"
+    )
+    episodes = (
+        _archives(args.pairs.expanduser())
+        if args.pairs
+        else _workspace((args.workspace or default).expanduser())
+    )
+    output = args.output.expanduser().absolute()
+    try:
+        counts = export(episodes, output, args.repo_id)
+    except (BadZipFile, KeyError, ValueError, OSError, ImportError) as e:
+        parser.error(str(e))
+    print(json.dumps(dict(output=str(output), **counts)))
+    return 0

@@ -112,6 +112,12 @@ a working RoboGraphics renderer. It prepares four 1080p views and an animated
 preview by default. Use `--no-demo` to collect just the policy data and poster.
 The terminal and browser share `runs/workspace/pickups/episodes/` in a checkout.
 
+To train from saved recordings, run
+`make lerobot ARGS="--output runs/lerobot-v3"` with Python 3.12.
+The [LeRobot v3 export](docs/vla-generation.md#export-a-lerobot-v3-dataset)
+keeps both RGB-D policy cameras and all 25 joint effort commands per frame.
+It reads the original recordings without rerunning the simulator.
+
 Read the [task rules](docs/kitchen.md), [collection guide](docs/vla-generation.md)
 and [sensor and replay guide](docs/robot-sensors.md). The controller uses
 known object poses. Its results measure simulated task execution. Learning

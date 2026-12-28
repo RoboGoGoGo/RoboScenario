@@ -43,6 +43,64 @@ can have `front_*` in place of `onboard_*`. Keep the two mounts distinct when
 training or comparing policies. The gallery’s camera filter reads the saved
 channels, so it also works for captures made before runtime tracking.
 
+## Export a LeRobot v3 dataset
+
+Use Python 3.12. The checkout launcher installs the optional LeRobot dependencies
+on first use. For an existing environment, install `.[assets,lerobot]` and set
+`PYTHON` to its interpreter. Choose one input and a new output directory.
+
+```sh
+make lerobot ARGS="--output runs/lerobot-v3"
+./roboscenario lerobot --workspace runs/other-workspace --output runs/other-training
+./roboscenario lerobot --pairs runs/pairs --output runs/from-pairs
+```
+
+The default checkout input is `runs/workspace`. The `--pairs` option also accepts
+a single episode ZIP or a collection ZIP. Use passing Mobile Panda recordings
+with onboard and wrist cameras and a consistent joint order. Duplicate trial
+IDs and gaps in the control timeline stop the export. The command writes a
+local [LeRobot v3 dataset](https://huggingface.co/docs/lerobot/en/lerobot-dataset-v3).
+It leaves the original observations and four HD demonstration views in place.
+
+Read the result with `lerobot[dataset]==0.7.0` in Python 3.12.
+
+```python
+from pathlib import Path
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
+
+dataset = LeRobotDataset(
+    "local/roboscenario-kitchens",
+    root=Path("runs/lerobot-v3"),
+    video_backend="pyav",
+    depth_output_unit="m",
+)
+sample = dataset[0]
+effort = sample["action"].reshape(25, 12)
+print(sample["task"], sample["observation.state"].shape, effort.shape)
+```
+
+Each row pairs one 10 Hz observation with the following 100 ms of control.
+The terminal observation has no following command and stays in the original.
+
+| Feature | Meaning |
+| --- | --- |
+| `observation.state` | 12 joint positions followed by 12 velocities, float32 |
+| `action` | 300 float32 values, ordered by control tick and then joint |
+| `observation.images.{onboard,wrist}` | 224 × 160 RGB saved as H.264 video |
+| `observation.depth.{onboard,wrist}` | 224 × 160 depth saved as 12-bit HEVC video |
+
+Configure the policy for a 300-value output per image interval. Apply the 25
+rows of `effort` in sequence at 250 Hz. Each row controls all 12 joints.
+RGB compression is lossy. Depth uses linear quantization over 0–10 m.
+Nonfinite values and distances outside 0.01–10 m become zero. Mask those
+pixels when using depth.
+
+All episodes start in the train split. Use `meta/roboscenario.json` to trace
+each episode back to its trial, kitchen, instruction and recorded runtime,
+check per-camera invalid depth counts and recover the joint order.
+When planning a holdout, group recordings with the same start together.
+Use the same repo ID when reading if you supplied `--repo-id` during export.
+
 ## Export checks
 
 A recording needs a [passing task outcome](kitchen.md) and usable RGB observations.

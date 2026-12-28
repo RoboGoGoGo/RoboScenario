@@ -69,9 +69,12 @@ def local_requirements(root, extra, work, log):
 
 
 def interpreter(root, command):
+    if command == "lerobot" and sys.version_info < (3, 12):
+        sys.exit("LeRobot export requires Python 3.12. Install it and rerun the command.")
     extra = {
         "workspace": "asset-camera",
         "collect": "asset-camera",
+        "lerobot": "assets,lerobot",
         "versions": "asset-camera",
         "room": "assets",
         "mobile": "assets",
@@ -172,7 +175,7 @@ def main():
         paths = ["src", "tests", "scripts"]
         subprocess.run([python, "-m", "ruff", "check", *paths], check=True)
         os.execvp(python, [python, "-m", "ruff", "format", "--check", *paths])
-    if command == "collect":
+    if command in ("collect", "lerobot"):
         args.extend(["--checkout", str(root)])
     if launching:
         args = ["--checkout", str(root), *args]

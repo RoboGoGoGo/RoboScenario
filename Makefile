@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 PORT ?= 8766
 ARGS ?=
-.PHONY: help roboscenario run foreground stop setup check describe generate vla test lint
+.PHONY: help roboscenario run foreground stop setup check describe generate vla lerobot test lint
 
 help:
 	@printf '%s\n' \
@@ -15,6 +15,7 @@ help:
 	    'make describe    List kitchen layouts and pickup targets' \
 	    'make generate    Record one shuffled pickup or set ARGS="--rounds 6 --seed 102"' \
 	    'make vla         Record pickups and export eligible ZIPs with ARGS="--output runs/pairs"' \
+	    'make lerobot     Export the saved kitchen collection with ARGS="--output runs/lerobot-v3"' \
 	    'make test        Run the local test suite' \
 	    'make lint        Check Python formatting and lint'
 
@@ -35,6 +36,8 @@ describe:
 	@./roboscenario tasks $(ARGS)
 generate vla:
 	@./roboscenario collect $(ARGS)
+lerobot:
+	@./roboscenario lerobot $(ARGS)
 test:
 	@PYTHON="$(or $(TEST_PYTHON),$(PYTHON))" ./roboscenario test $(ARGS)
 lint:
