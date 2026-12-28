@@ -47,7 +47,7 @@ class Task:
             criteria=self.criteria
             + (
                 ""
-                if self.action in ("open", "close")
+                if self.action not in ("lift", "put")
                 else f" Leave other objects within {MAX_SHIFT_M * 1000:g} mm of their starts."
             ),
             targets=[
@@ -101,7 +101,22 @@ CLOSE = Task(
     OPEN.targets,
     "Grasp the open drawer, guide it shut to within 5 mm, release and withdraw.",
 )
-TASKS = (LIFT, PUT, OPEN, CLOSE)
+OPEN_CABINET = Task(
+    "open_cabinet",
+    "Open cabinet",
+    (
+        Target("left_hinged_cabinet", "Left-hinged base cabinet", "cabinet"),
+        Target("right_hinged_cabinet", "Right-hinged base cabinet", "cabinet"),
+    ),
+    "Hold the vertical pull with both fingers, swing the door at least 30 degrees, release and withdraw.",
+)
+CLOSE_CABINET = Task(
+    "close_cabinet",
+    "Close cabinet",
+    OPEN_CABINET.targets,
+    "Guide the door shut to within one degree, release the pull and withdraw.",
+)
+TASKS = (LIFT, PUT, OPEN, CLOSE, OPEN_CABINET, CLOSE_CABINET)
 
 
 def _task(action):
@@ -148,7 +163,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
     for target in _task(action).targets:
         if target.key == object_key:
             options = dict(room=recipe["scene"], target=target, design=recipe["design"])
-            if action == "close":
+            if action in ("close", "close_cabinet"):
                 options["closing"] = True
             return options
     raise ValueError("Unknown pickup object")

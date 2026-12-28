@@ -47,6 +47,7 @@ function button(label, fn, image) {
   return el;
 }
 const pretty = key => key.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
+const degrees = n => (n * 180 / Math.PI).toFixed(1) + "°";
 const mm = n => (n * 1000).toFixed(1) + " mm";
 let stage, trial, recordings = [];
 let times = [], cursor = 0, frame = 0, mode = "policy", speed = 1;
@@ -73,6 +74,13 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (Number.isFinite(o.door_angle_rad)) {
+    const result = data.task === "open_cabinet" ? "Cabinet opened" : "Cabinet closed";
+    return (o.failure ? pretty(o.failure) : result) +
+      " · Final angle " + degrees(o.door_angle_rad) +
+      (o.events.release != null ? " · Handle released" : "") +
+      (!data.vla ? " · Not eligible for VLA export" : "");
+  }
   if (data.task === "open" || data.task === "close") {
     return (o.failure ? pretty(o.failure) + " · " : "") +
       (data.task === "close"
@@ -143,6 +151,7 @@ function showTrial(data, requested, tick) {
     const [x, y, z] = data.handle_position_m;
     $("recipe").textContent += " · " + pretty(data.object) + " at (" + x.toFixed(2) + ", " + y.toFixed(2) +
       ", " + z.toFixed(2) + ") m";
+    if (Number.isFinite(data.initial_angle_rad)) $("recipe").textContent += " · Initial angle " + degrees(data.initial_angle_rad);
     if (data.initial_opening_m) $("recipe").textContent += " · Initial gap " + mm(data.initial_opening_m);
   }
   if (data.pickup_position_m) {
@@ -241,11 +250,19 @@ async function seek(index) {
     const visible = mode === "demo" ? [] :
       Object.values(trial.visibility[index]).map(camera => camera[trial.item] || 0);
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
-    const drawer = trial.task === "open" || trial.task === "close";
-    const poses = trial.motion[drawer ? trial.item : trial.item + ".body"];
-    const change = drawer
-      ? "Travel " + mm(Math.hypot(poses[tick][3] - poses[0][3], poses[tick][7] - poses[0][7]))
-      : "Height change " + mm(poses[tick][11] - poses[0][11]);
+    const poses = trial.motion[trial.handle_position_m ? trial.item : trial.item + ".body"];
+    const start = poses[0], now = poses[tick];
+    let change;
+    if (Number.isFinite(trial.initial_angle_rad)) {
+      // The first column of the rigid transform is the door's local X axis.
+      const yaw = Math.atan2(start[0] * now[4] - start[4] * now[0],
+        start[0] * now[0] + start[4] * now[4]);
+      change = "Door angle " + degrees(Math.abs(trial.initial_angle_rad - Math.abs(yaw)));
+    } else if (trial.handle_position_m) {
+      change = "Travel " + mm(Math.hypot(now[3] - start[3], now[7] - start[7]));
+    } else {
+      change = "Height change " + mm(now[11] - start[11]);
+    }
     $("readout").textContent = pretty(trial.object) + " · " + change + " · Tick " + tick + warning;
     $("readout").title = $("readout").textContent;
     message("");

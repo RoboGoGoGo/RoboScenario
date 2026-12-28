@@ -221,7 +221,9 @@ def run(workspace, scene, task, control, record):
             summary["station"] = s.bench.support
             if s.component:
                 summary["handle_position_m"] = s.bench.initial_handle.tolist()
-                if s.bench.closing:
+                if s.component[1].pivot is not None:
+                    summary["initial_angle_rad"] = s.bench.opening
+                elif s.bench.closing:
                     summary["initial_opening_m"] = s.bench.opening
             else:
                 pickup = next(p for p in s.places if p.name == s.bench.item)
@@ -346,6 +348,7 @@ def export(workspace, uid, kind):
                         "pickup_position_m",
                         "handle_position_m",
                         "initial_opening_m",
+                        "initial_angle_rad",
                     )
                     if k in summary
                 },

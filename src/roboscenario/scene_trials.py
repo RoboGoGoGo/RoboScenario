@@ -27,7 +27,7 @@ def manipulation_catalog():
 
 
 def manipulation_control(scene, task):
-    if task in ("open", "close") and scene in LEGACY_KITCHENS:
+    if task not in ("lift", "put") and scene in LEGACY_KITCHENS:
         return None
     if scene in (*KITCHENS, *LEGACY_KITCHENS) and any(t.action == task for t in SIMPLE_TASKS):
         return "teacher"

@@ -294,3 +294,21 @@ def test_drawer_record_replays_slide_and_exports_robot_actions(
         )
         np.testing.assert_array_equal(controls, data["commands"])
         assert link not in meta["joints"]
+
+
+def test_cabinet_export_uses_angles_and_arm_commands(tmp_path, renderer, monkeypatch):
+    monkeypatch.setattr(workspace_runs, "pickup_runtime", lambda: {})
+    uid = tasks.record(tmp_path, 1131, action="close_cabinet")
+    data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
+    assert data["vla"] and data["object"] == "left_hinged_cabinet"
+    link = data["station"] + ".door"
+    assert data["item"] == link
+    first, last = np.array(data["motion"][link])[[0, -1]].reshape(2, 3, 4)
+    angle = np.arccos(first[:, 0] @ last[:, 0])
+    assert angle == pytest.approx(data["initial_angle_rad"] - data["outcome"]["door_angle_rad"])
+    with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as archive:
+        meta = json.loads(archive.read("manifest.json"))
+        assert meta["initial_angle_rad"] == data["initial_angle_rad"]
+        assert "initial_opening_m" not in meta
+        assert len(meta["pairs"]) == 45
+        assert link not in meta["joints"]

@@ -40,6 +40,8 @@ their saved geometry and original seed mapping.
 | Put in a bowl | Lime, plum, apricot |
 | Open and release | Top or middle drawer in front of the parked robot |
 | Close and withdraw | Top or middle drawer initially open by 130–215 mm |
+| Open cabinet | Left- or right-hinged base cabinet with a vertical pull |
+| Close cabinet | Left- or right-hinged base cabinet starting at least 30° open |
 
 For lifts the cups start together. Produce starts with another item and a bowl.
 For placements the destination starts across the worktop from the object.
@@ -79,7 +81,7 @@ The contact solver includes the arm, counter, pickup objects and a fixed
 destination for placements. The plate and board use a flat contact surface.
 The bowl and saucer use the measured well height and four straight rim walls
 to approximate the curved dish. Other kitchen equipment remains fixed.
-All four tasks require [camera coverage](vla-generation.md) for VLA export.
+All six tasks require [camera coverage](vla-generation.md) for VLA export.
 
 
 ## How drawer tasks are scored
@@ -110,3 +112,22 @@ furniture is fixed and screened for overlaps at 25 Hz. Drawer displacement
 comes from the simulated slide. The policy cameras track the moving drawer
 link for visibility. The measured slide position is available in the
 evaluation replay and does not enter the policy observations.
+
+## How cabinet tasks are scored
+
+The gripper approaches a base cabinet with one finger on each side of the
+vertical pull. Both pads must sustain more than 0.2 N on the moving pull for
+100 ms within 0.01 radians of the starting angle. The robot must maintain
+contact through 100 ms at the goal. Opening requires at least 30° of travel
+from closed. Closing requires a final angle within 1° of closed.
+
+After release the door must remain at the goal, varying by at most 0.002
+radians over the last 100 ms. The fingertips must back away at least 50 mm
+along the final door normal. Scoring uses the hinge state from the contact
+solver. The teacher limits the arc length on wide doors to keep the wrist
+clear of the platform. The rest of the kitchen, including shelf contents,
+remains fixed and is screened for overlaps at 25 Hz.
+
+The onboard camera stays at head height with a fixed downward tilt for
+both hinge sides. Its calibrated view and the wrist view are saved for VLA.
+The viewer reports the angle in degrees from the recorded door transform.

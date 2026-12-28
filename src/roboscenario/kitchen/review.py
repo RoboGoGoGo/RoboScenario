@@ -10,7 +10,7 @@ import numpy as np
 
 from ..room_rgbd_capture import local_file
 from ..sensor_demo import FORMAT, load_trajectory, pose_at
-from .cameras import room_frame, room_view
+from .cameras import cabinet_side, room_frame, room_view
 
 SIZE = (1920, 1080)
 SAMPLES = 1
@@ -25,7 +25,7 @@ def _lens(parent, eye, target, fovy):
     return lens
 
 
-def front_lens(root, world, pose, labels, items):
+def front_lens(root, world, pose, labels, items, places=()):
     """Keep the original fixed view unless cabinetry or the arm hides the pickup."""
     from robographics import Renderer
     from robographics.profiles import resized
@@ -40,6 +40,9 @@ def front_lens(root, world, pose, labels, items):
     target = (-0.20, -0.50, 0.76) if drawer else (0, -0.52, 1.02)
     if any(item.endswith(".drawer_1") for item in items):
         target = (-0.20, -0.50, 0.50)
+    side = cabinet_side(places, items)
+    if side:
+        target = (0.25 * side, -0.48, 0.71)
     best, score = None, -1
     for eye in (
         (-0.78, -0.03, 1.42),
@@ -49,7 +52,9 @@ def front_lens(root, world, pose, labels, items):
         (-0.42, -0.45, 1.68),
         (0.42, -0.45, 1.68),
     ):
-        lens = _lens(root, eye, target, 46 if drawer else 40)
+        if side:
+            eye = (-side * eye[0], eye[1], eye[2])
+        lens = _lens(root, eye, target, 52 if side else 46 if drawer else 40)
         camera = calibrated_camera(resized(lens, size))
         frame = renderer.render_worlds(world, camera, transforms=pose)
         if np.mean(frame.depth < 0.05) > 0.1:
@@ -177,15 +182,18 @@ def render(folder):
     if set(names) == {"onboard", "wrist"}:
         plate = None
         front = front_lens(
-            base.root, world, data["initial"], trial["instances"], trial["frames_without_coverage"]
+            base.root,
+            world,
+            data["initial"],
+            trial["instances"],
+            trial["frames_without_coverage"],
+            places,
         )
     elif set(names) == {"front", "wrist"}:
         plate = _mount(world, base)
     else:
         raise ValueError("Unexpected pickup camera pair")
-    room = room_view(
-        places, SIZE, drawer=any(".drawer_" in item for item in trial["frames_without_coverage"])
-    )
+    room = room_view(places, SIZE, items=trial["frames_without_coverage"])
     renderer = DemoRenderer(SIZE, SAMPLES)
     track = dict(inspection=[k for k in VIEWS if k not in names], frames=[])
     doc = dict(

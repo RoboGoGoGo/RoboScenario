@@ -26,9 +26,8 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False):
             raise ValueError("Expected finite bounded kitchen efforts")
     if station.component:
         bank, joint = station.component
-        drawer_index = bank.asset.joints.index(joint)
+        fixture_index = bank.asset.joints.index(joint)
         handle = next(p for p in bank.asset.parts if p.name == joint.name + "_pull")
-        axis = bank.root[:3, :3] @ joint.axis
         key = world.key(station.item, "q")
     states = [state]
     jaw = np.zeros((steps + 1, len(station.items), 2))
@@ -39,9 +38,9 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False):
         for hit in world.contacts:
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
-                if station.component and hit.fixture == drawer_index:
-                    center = station.handle + axis * states[-1][key]
-                    local = bank.root[:3, :3].T @ (hit.point - center)
+                if station.component and hit.fixture == fixture_index:
+                    frame = bank.root @ joint.transform(states[-1][key])
+                    local = frame[:3, :3].T @ (hit.point - frame[:3, 3]) - joint.handle
                     if (abs(local) <= handle.half + 0.002).all():
                         jaw[tick, 0, hit.sphere // 4] += force
                         continue

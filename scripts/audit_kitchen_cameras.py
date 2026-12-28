@@ -40,9 +40,11 @@ def audit(renderer, seed, plan=None, action=None):
         cal["far_clip_m"] = 100.0
         lenses[m.name] = resized(cal, (224, 160))
         lenses[m.name + "_demo"] = resized(cal, (320, 180))
-    lenses["room"] = room_view(station.places, (320, 180), drawer=bool(station.component))
+    lenses["room"] = room_view(station.places, (320, 180), items=station.items)
     world = WorldBatch([view.scene])
-    front = front_lens(base.root, world, world.transforms(), view.labels, station.items)
+    front = front_lens(
+        base.root, world, world.transforms(), view.labels, station.items, station.places
+    )
     lenses["front"] = resized(front, (320, 180))
     frames = renderer.render(view.scene, lenses)
     counts = {}
