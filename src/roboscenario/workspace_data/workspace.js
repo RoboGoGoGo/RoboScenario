@@ -7,7 +7,6 @@ const svgPaths = {
   history: "M3 12a9 9 0 1 0 2-6M3 3v5h5m4-1v5l3 2",
   cube: "m12 2 9 5v10l-9 5-9-5V7zm0 10 9-5m-9 5L3 7m9 5v10",
   top: "M3 3h18v18H3zM3 13h10V3m0 10h3m-3 0v3",
-  focus: "M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0",
   reset: "M3 11a9 9 0 1 1 2 7M3 4v7h7",
   mouse: "M5 10a7 7 0 0 1 14 0v4a7 7 0 1 1-14 0zm7-4v4",
   plus: "M4 12h16M12 4v16",
@@ -50,26 +49,14 @@ function button(label, fn, image) {
 const pretty = key => key.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 const mm = n => (n * 1000).toFixed(1) + " mm";
 const stage = new Stage();
-let scene, trial, catalog, busy = false, stopping = false;
+let trial, recordings = [], busy = false;
 let times = [], cursor = 0, frame = 0, mode = "policy", speed = 1;
 let generation = 0, playback = 0, animation = 0, playing = false;
 
-async function api(url, data) {
-  const response = await fetch(
-    url,
-    data
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        }
-      : {},
-  );
-  if (url === "/api/tasks" && response.status === 404)
-    throw Error("Run make roboscenario/run again to restart the previous server, then reload.");
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error || "Could not complete the request.");
-  return result;
+async function api(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error("Recording unavailable. Choose another saved pickup.");
+  return response.json();
 }
 function message(text, error = false) {
   $("message").className = error ? "error" : "";
@@ -77,49 +64,18 @@ function message(text, error = false) {
   $("message").hidden = !text;
 }
 function setURL() {
-  if (!scene) return;
-  const params = new URLSearchParams({seed: scene.seed});
-  if (trial?.id) {
-    params.set("trial", trial.id);
-    params.set("mode", mode);
-    params.set("tick", Math.round((times[frame] || 0) * trial.hz));
-  }
+  if (!trial) return;
+  const params = new URLSearchParams({
+    seed: trial.seed, trial: trial.id, mode, tick: Math.round(times[frame] * trial.hz),
+  });
   history.replaceState(null, "", "/?" + params);
-}
-
-function preview(data) {
-  stage.load(data?.instances || scene.instances);
-  stage.pose(scene.start_motion, 0);
-  stage.select(scene);
-  if (data) stage.reset("focus");
-}
-
-async function loadRound(seed) {
-  pause();
-  message("Setting up pickup…");
-  const next = await api("/api/tasks/shuffle/" + seed);
-  clearTrial();
-  scene = next;
-  const target = catalog.targets.find(t => t.key === scene.object);
-  $("scene-title").textContent = "Lift · " + target.label;
-  $("summary").textContent = pretty(scene.scene) + " · " + pretty(scene.subject);
-  $("instruction").textContent = scene.instruction;
-  $("recipe").replaceChildren();
-  for (const [key, value] of [
-    ["Kitchen", pretty(scene.scene)], ["Cabinets", pretty(scene.design.fronts)],
-    ["Counter", pretty(scene.design.counter)], ["Robot", pretty(scene.subject)],
-    ["Seed", String(scene.seed)],
-  ]) $("recipe").append(node("dt", key), node("dd", value));
-  preview();
-  message("");
-  setURL();
 }
 
 function describeResult(data) {
   const o = data.outcome;
   return (o.failure ? pretty(o.failure) + " · " : "") + "Peak lift " + mm(o.peak_rise_m) +
     " · Final height gain " + mm(o.final_delta_m[2]) +
-    (data.id && !data.vla ? " · Not eligible for VLA export" : "");
+    (!data.vla ? " · Not eligible for VLA export" : "");
 }
 function download(data) {
   const href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
@@ -141,63 +97,50 @@ function showOutcome(data) {
   out.hidden = false;
   out.className = data.outcome.passed ? "" : "bad";
   const heading = node("header", data.outcome.passed ? "Passed" : "Failed");
-  if (data.id) heading.append(downloadButton(data));
+  heading.append(downloadButton(data));
   out.replaceChildren(heading, node("p", describeResult(data)));
 }
 
-function showPreview(data) {
+function showTrial(data, requested, tick) {
   trial = data;
-  times = data.times;
+  $("scene-title").textContent = pretty(data.scene);
+  $("summary").textContent = pretty(data.robot) + " · Seed " + data.seed;
+  $("instruction").textContent = data.instruction;
+  $("recipe").textContent = pretty(data.design.fronts) + " cabinets · " + pretty(data.design.counter) + " counter";
+  $("inspector").hidden = $("timeline").hidden = false;
   showOutcome(data);
-  $("summary").textContent = "Simulation · " + pretty(scene.subject) + " · Unsaved";
-  $("seek").max = times.length - 1;
-  for (const id of ["play", "seek", "rewind", "speed"]) $(id).disabled = false;
-  message("");
-  stage.reset("focus");
-  seek(0);
-  play();
-}
-
-function showTrial(data, requested) {
-  trial = data;
-  showOutcome(data);
-  $("exports").hidden = false;
   $("capture").href = "/api/trials/" + data.id + "/capture.zip";
   $("vla").href = "/api/trials/" + data.id + "/vla.zip";
   $("vla").hidden = !data.vla;
   $("deck").hidden = false;
-  $("deck").classList.remove("folded");
-  $("fold").textContent = "Hide";
+  $("deck").classList.remove("large");
+  $("expand").textContent = "Expand";
+  $("stream").replaceChildren();
+  $("stream").hidden = true;
   const hd = !!data.sensors.trials[0].demos?.length;
-  $("render-hd").hidden = hd;
-  document
-    .querySelectorAll("[data-view]")
-    .forEach(
-      (b) => (b.disabled = b.dataset.view === "vla" ? !data.vla : b.dataset.view !== "policy" && !hd),
-    );
+  const views = document.querySelectorAll("[data-view]");
+  for (const button of views) {
+    const view = button.dataset.view;
+    button.hidden = view === "vla" ? !data.vla : view !== "policy" && !hd;
+  }
   for (const id of ["play", "seek", "rewind", "speed"]) $(id).disabled = false;
-  preview(data);
-  $("summary").textContent =
-    pretty(data.robot) + " · Saved trial " + data.id.slice(0, 8);
-  const view =
-    (data.vla && requested === "vla") || (hd && ["demo", "compare"].includes(requested))
-      ? requested
-      : "policy";
-  setMode(view, Number(data.tick || 0) / data.hz);
+  const view = Array.from(views).find(b => !b.hidden && b.dataset.view === requested);
+  setMode(view?.dataset.view || "policy", (Number(tick) || 0) / data.hz, true);
 }
-function setMode(next, time) {
+function setMode(next, time, opening = false) {
   pause();
   mode = next;
   $("pair").hidden = mode !== "vla";
-  frame = 0;
   times = bindReplay(trial, mode === "vla" ? "policy" : mode);
   $("streams").scrollTop = 0;
   $("seek").max = times.length - 1;
   document
     .querySelectorAll("[data-view]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === next));
+  frame = times.reduce((best, t, i) => Math.abs(time - t) < Math.abs(time - times[best]) ? i : best, 0);
+  if (opening) stage.load(trial, Math.round(times[frame] * trial.hz));
   setURL();
-  seek(times.reduce((best, t, i) => (Math.abs(time - t) < Math.abs(time - times[best]) ? i : best), 0));
+  seek(frame);
 }
 function renderPair(index, tick) {
   const panel = $("pair");
@@ -230,12 +173,6 @@ async function seek(index) {
   const id = ++generation;
   cursor = index;
   $("seek").value = index;
-  if (trial && !trial.id) {
-    frame = index;
-    stage.pose(trial.motion, index);
-    $("frame").textContent = times[index].toFixed(2) + " s";
-    return;
-  }
   try {
     if (!(await displayFrame(index)) || id !== generation) return;
     frame = index;
@@ -244,19 +181,12 @@ async function seek(index) {
     $("frame").textContent = times[index].toFixed(3) + " s";
     stage.pose(trial.motion, tick);
     if (mode === "vla") renderPair(index, tick);
-    const command = trial.commands[tick];
-    const visible =
-      mode !== "demo" ? Object.values(trial.visibility[index]).flatMap((c) => Object.values(c)) : [];
+    const visible = mode === "demo" ? [] :
+      Object.values(trial.visibility[index]).map(camera => camera[trial.item] || 0);
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
-    $("readout").textContent =
-      trial.instruction +
-      " · Tick " +
-      tick +
-      " · " +
-      (command
-        ? pretty(trial.action) + " [" + command.map((x) => Number(x).toFixed(3)).join(", ") + "]"
-        : "End of trial") +
-      warning;
+    const poses = trial.motion[trial.item + ".body"];
+    const rise = poses[tick][11] - poses[0][11];
+    $("readout").textContent = pretty(trial.object) + " · Height change " + mm(rise) + " · Tick " + tick + warning;
     $("readout").title = $("readout").textContent;
     message("");
   } catch {
@@ -294,23 +224,6 @@ async function play() {
   }
   schedule();
 }
-function clearTrial() {
-  pause();
-  trial = null;
-  cursor = frame = 0;
-  generation++;
-  bindReplay(null);
-  $("stream").replaceChildren();
-  $("stream").hidden = true;
-  $("outcome").hidden = $("exports").hidden = $("deck").hidden = true;
-  $("deck").classList.remove("large");
-  $("expand").textContent = "Expand";
-  $("seek").value = 0;
-  $("frame").textContent = "No trial yet";
-  for (const id of ["play", "seek", "rewind", "speed"]) $(id).disabled = true;
-  stage.pose(scene?.start_motion || {}, 0);
-  setURL();
-}
 $("play").onclick = () => (playing ? pause() : play());
 $("seek").oninput = () => {
   pause();
@@ -327,12 +240,7 @@ $("speed").onclick = () => {
 document
   .querySelectorAll("[data-view]")
   .forEach((b) => (b.onclick = () => setMode(b.dataset.view, times[frame])));
-$("fold").onclick = () => {
-  $("fold").textContent = $("deck").classList.toggle("folded") ? "Show" : "Hide";
-};
 $("expand").onclick = () => {
-  $("deck").classList.remove("folded");
-  $("fold").textContent = "Hide";
   $("expand").textContent = $("deck").classList.toggle("large") ? "Shrink" : "Expand";
 };
 $("copy").onclick = async () => {
@@ -346,85 +254,36 @@ $("copy").onclick = async () => {
   }
 };
 
-function refreshButtons() {
-  for (const name of ["setup", "history", "preview", "run", "render-hd"]) $(name).inert = busy;
-  $("shuffle").disabled = $("run").disabled = $("preview").disabled = busy || !scene;
-  const n = $("rounds").valueAsNumber;
-  $("run").textContent = n > 1 ? "Record " + n + " pickups" : "Record pickup";
-}
 async function perform(fn) {
   if (busy) return;
   busy = true;
-  stopping = false;
-  $("progress").textContent = "";
   pause();
-  refreshButtons();
+  $("history").disabled = $("shuffle").disabled = true;
   try {
     await fn();
   } catch (error) {
-    $("progress").textContent = error.message;
     message(error.message, true);
   } finally {
     busy = false;
-    $("stop").hidden = true;
-    refreshButtons();
+    $("history").disabled = $("shuffle").disabled = false;
   }
 }
-function nextRound() {
-  return loadRound((scene.seed + 1) >>> 0);
+async function refreshRecordings() {
+  recordings = await api("/api/trials");
+  $("count").textContent = recordings.length;
+  $("shuffle").hidden = recordings.length < 2;
 }
-$("shuffle").onclick = () => perform(nextRound);
-$("rounds").oninput = refreshButtons;
-$("preview").onclick = () => perform(async () => {
-  clearTrial();
-  message("Simulating pickup…");
-  showPreview(await api("/api/tasks/run", {seed: scene.seed}));
-});
-$("stop").onclick = () => {
-  stopping = true;
-  $("stop").disabled = true;
-};
-$("run").onclick = () => {
-  if (!$("rounds").reportValidity()) return;
-  perform(async () => {
-    const total = $("rounds").valueAsNumber;
-    const demo = $("hd").checked;
-    $("stop").hidden = total === 1;
-    $("stop").disabled = false;
-    let eligible = 0;
-    for (let i = 1; i <= total; i++) {
-      if (i > 1) {
-        $("stop").disabled = true;
-        await nextRound();
-        $("stop").disabled = false;
-      }
-      clearTrial();
-      $("progress").textContent = "Recording " + i + " of " + total;
-      message("Simulating and recording cameras…");
-      const data = await api("/api/tasks/record", {seed: scene.seed, demo});
-      if (data.vla) eligible++;
-      $("count").textContent = Number($("count").textContent) + 1;
-      $("progress").textContent = i + " recorded · " + eligible + " eligible for VLA";
-      if (stopping || i === total) {
-        message("");
-        showTrial(data, demo ? "compare" : "policy");
-        break;
-      }
-    }
-  });
-};
-$("render-hd").onclick = () => perform(async () => {
-  message("Rendering saved motion…");
-  const data = await api("/api/trials/render", {id: trial.id});
-  showTrial(data, "compare");
-});
-
-async function reopen(id, mode, tick) {
+async function reopen(id, view, tick) {
+  message("Loading pickup…");
   const data = await api("/api/trials/" + id);
-  await loadRound(data.seed);
-  data.tick = Number(tick) || 0;
-  showTrial(data, mode);
+  showTrial(data, view, tick);
 }
+$("shuffle").onclick = () => perform(async () => {
+  const others = recordings.filter(row => row.id !== trial?.id);
+  const different = others.filter(row => row.scene !== trial?.scene && row.object !== trial?.object);
+  const choices = different.length ? different : others;
+  await reopen(choices[Math.floor(Math.random() * choices.length)].id);
+});
 function listHistory(rows) {
   const entries = $("entries");
   entries.replaceChildren();
@@ -446,23 +305,24 @@ function listHistory(rows) {
   if (!entries.children.length) entries.append(node("p", "No matching pickups."));
 }
 $("history").onclick = () => perform(async () => {
-  const rows = await api("/api/trials");
-  $("count").textContent = rows.length;
+  await refreshRecordings();
   $("history-search").value = "";
-  $("history-search").oninput = () => listHistory(rows);
-  listHistory(rows);
+  $("history-search").oninput = () => listHistory(recordings);
+  listHistory(recordings);
   $("trials").showModal();
 });
 $("close-history").onclick = () => $("trials").close();
 perform(async () => {
-  const info = await api("/api/tasks");
-  catalog = info.actions[0];
-  $("criteria").textContent = catalog.criteria;
-  $("count").textContent = (await api("/api/trials")).length;
+  await refreshRecordings();
   const params = new URLSearchParams(location.search);
-  const saved = params.get("trial");
-  if (/^[0-9a-f]{32}$/.test(saved)) return reopen(saved, params.get("mode"), params.get("tick"));
-  const value = params.get("seed");
-  await loadRound(/^[0-9]{1,10}$/.test(value) && Number(value) < 2 ** 32
-    ? Number(value) : Math.floor(Math.random() * 2 ** 32));
+  const id = params.get("trial");
+  const seed = params.get("seed");
+  const saved = id ? recordings.find(row => row.id === id)
+    : seed !== null ? recordings.find(row => String(row.seed) === seed) : recordings[0];
+  if (!saved) {
+    $("summary").textContent = "";
+    message(recordings.length ? "Pickup unavailable. Choose a saved pickup." : "No saved pickups yet.");
+    return;
+  }
+  await reopen(saved.id, params.get("mode"), params.get("tick"));
 });

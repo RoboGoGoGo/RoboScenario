@@ -220,13 +220,6 @@ def read(workspace, uid, sensors):
     return {**summary, **data, "sensors": item}
 
 
-def studio(workspace, uid, sensors):
-    root = _path(workspace, uid)
-    _file(root, "manifest.json", _summary(root)["capture_sha256"])
-    render(root)
-    return read(workspace, uid, sensors)
-
-
 def export(workspace, uid, kind):
     """Export verification files or consecutive observation and next-command pairs."""
     root = _path(workspace, uid)

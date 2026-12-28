@@ -53,7 +53,6 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         app = running_app(port)
         assert app is not None and app["server_instance"] == managed["instance"]
 
-        url = f"http://127.0.0.1:{port}"
         trial = {"seed": 103}
 
         def local_request(path, host, origin=None, data=trial):
@@ -78,8 +77,7 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
             "/workspace.css",
             "/workspace.js",
             "/stage.js",
-            "/api/tasks",
-            "/api/tasks/shuffle/103",
+            "/api/trials",
             "/sensors",
             "/sensors.css",
             "/sensors.js",
@@ -88,20 +86,18 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         page = local_request("/", alias)[1]
         assert b"RoboScenario" in page and b"RoboPhysics" not in page and b"/physics" not in page
         assert b'data-view="vla"' in page and b'href="/vla"' not in page
-        assert b'id="shuffle"' in page and b'id="rounds"' in page
+        assert b'id="shuffle"' in page and b'id="rounds"' not in page
         for retired in (
+            "/api/tasks/shuffle/103",
             "/api/batches",
             "/monitor.html",
             "/api/scenes",
             "/api/diagnostics/home_kitchen",
         ):
             assert local_request(retired, alias)[0] == 404
-        assert local_request("/api/sensors", alias, f"http://{alias}")[0] == 403
         assert local_request("/favicon.ico", alias)[0] == 204
-        for data in (None, {}, dict(trial, filename="x"), {"seed": "x" * 5000}, {"seed": True}):
-            assert local_request("/api/tasks/run", alias, f"http://{alias}", data)[0] == 400
-        assert local_request("/api/tasks/run", alias, url)[0] == 403
-        assert local_request("/api/tasks/run", alias, "https://example.org")[0] == 403
+        for path in ("/api/sensors", "/api/tasks/run", "/api/tasks/record", "/api/trials/render"):
+            assert local_request(path, alias, f"http://{alias}")[0] == 405
         assert local_request("/", f"localhost:{port + 1}")[0] == 404
         assert local_request("/", f"example.org:{port}")[0] == 404
         assert local_request("/missing", alias)[0] == 404

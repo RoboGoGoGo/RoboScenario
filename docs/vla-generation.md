@@ -1,7 +1,7 @@
 # Collect pickup demonstrations
 
-Run the [workspace](../README.md#open-the-task-workspace) and choose **Rounds**,
-or run the same sequence from the checkout without opening a browser.
+Prepare a sequence offline from the checkout. The read-only
+[workspace](../README.md#open-the-task-workspace) lists completed pickups.
 
 ```sh
 make vla ARGS="--seed 102 --rounds 6 --output runs/pairs"
@@ -10,7 +10,7 @@ make vla ARGS="--seed 102 --rounds 6 --output runs/pairs"
 The command starts at seed 102, resets the robot and kitchen for each pickup,
 and ends at seed 107. Each completed round prints a JSON summary with the
 seed, room, target, finishes, recording ID, outcome and VLA eligibility.
-A failed attempt remains available in **Pickup history**. To resume a sequence,
+A failed attempt remains available in **Saved pickups**. To resume a sequence,
 start at the next seed and specify the remaining number of rounds.
 
 Each recording lives in `runs/workspace/pickups/episodes/<id>`. With

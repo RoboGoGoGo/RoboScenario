@@ -302,7 +302,7 @@ export class Stage {
     this.canvas=canvas;
     this.reset();
     new ResizeObserver(()=>this.draw()).observe(canvas);
-    for (const id of ["orbit","top","focus","reset"]) $(id).onclick=()=>this.reset(id);
+    for (const id of ["orbit","top","reset"]) $(id).onclick=()=>this.reset(id);
     $("more").onclick=()=>this.zoom(1.25);
     $("less").onclick=()=>this.zoom(.8);
     canvas.addEventListener("wheel",e=>{e.preventDefault();this.zoom(Math.exp(-e.deltaY*.0012))},{passive:false});
@@ -340,63 +340,49 @@ export class Stage {
       e.preventDefault();
     };
   }
-  load(items) {
-    this.items=items;
+  load(task, tick) {
+    const items=task.instances;
+    this.points=items.flatMap(item=>corners(item.bounds));
     this.groups=items.flatMap(item=>Object.entries(item.links).map(([link,parts])=>({
       id:item.name+"."+link,parts,pose:item.pose,item
     })));
     this.renderer.load(this.groups);
-    this.task=null;
+    this.task=task;
+    this.updatePoses(task.motion,tick);
     this.reset();
   }
-  pose(motion,index) {
+  updatePoses(motion,index) {
     if (!this.groups) return;
     for(const g of this.groups) g.pose=motion[g.id]?.[index] || g.item.pose;
     this.dirty=true;
+  }
+  pose(motion,index) {
+    this.updatePoses(motion,index);
     this.draw();
   }
-  select(task) {
-    const refocus=this.mode==="focus";
-    this.task=task;
-    $("focus").disabled=false;
-    if(refocus) this.reset("focus");
-    else this.draw();
-  }
   reset(mode="orbit") {
-    const focus=mode==="focus" && this.task;
-    this.mode=focus ? "focus" : mode==="top" || !this.orbit ? "top" : "orbit";
-    const top=this.mode==="top" || !this.orbit;
-    this.yaw=top ? 0 : focus ? 2.83 : .54;
-    this.pitch=top ? Math.PI/2 : focus ? .74 : .52;
+    this.mode=mode==="top" || !this.orbit ? "top" : "orbit";
+    this.yaw=this.mode==="top" ? 0 : .54;
+    this.pitch=this.mode==="top" ? Math.PI/2 : .6;
     this.z=1; this.pan=[0,0];this.dirty=true;
-    for(const id of ["top","orbit","focus"]) $(id).setAttribute("aria-pressed",id===this.mode);
-    $("focus").disabled=!this.task;
+    for(const id of ["top","orbit"]) $(id).setAttribute("aria-pressed",id===this.mode);
     this.draw();
   }
   zoom(factor) { this.z=clamp(this.z*factor,.25,12);this.draw() }
-  visible() {
-    if(this.mode!=="focus") return this.items;
-    const selected=[this.task.subject,...this.task.payload];
-    return this.items.filter(p=>selected.includes(p.name));
-  }
   draw() {
-    if(!this.items) return;
+    if(!this.groups) return;
     const canvas=this.canvas, w=canvas.clientWidth,h=canvas.clientHeight;
     if(w<1||h<1)return;
     const ratio=Math.min(2,window.devicePixelRatio);
     if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)) {
       canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
     }
-    const items=this.visible();
-    const groups=this.groups.filter(g=>items.includes(g.item));
-    const points=items.flatMap(item=>corners(item.bounds));
-    const cam=camera(points,this.yaw,this.pitch,w,h,this.z,add(this.pan,[0,10]),w<540?115:154);
-    this.renderer.draw(groups,cam,points,this.dirty,this.task?.target+".body");
+    const cam=camera(this.points,this.yaw,this.pitch,w,h,this.z,add(this.pan,[0,10]),w<540?115:154);
+    this.renderer.draw(this.groups,cam,this.points,this.dirty,this.task.item+".body");
     this.dirty=false;
     $("zoom").textContent=Math.round(this.z*100)+"%";
     $("markers").replaceChildren();
-    if(!this.task) return;
-    const group=groups.find(g=>g.item.name===this.task.target);
+    const group=this.groups.find(g=>g.item.name===this.task.item);
     if(!group) return;
     const p=group.item;
     const top=add(center(p.bounds),sub(translation(group.pose),translation(p.pose)));

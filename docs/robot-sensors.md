@@ -1,15 +1,15 @@
 # Record synchronized robot and room sensors
 
-## Run a scene and replay it
+## Replay a saved pickup
 
 Run `make run` and open [the workspace](http://localhost:8766/).
-Choose **Shuffle**, then **Record pickup**. Reopen a saved attempt with
-**Pickup history** or **Copy link**.
+Select **Saved pickups** or **Shuffle**. The kitchen opens at the saved
+pose and stays in view while you play the front and wrist observations.
 
 | Replay mode | What the timeline shows |
 | --- | --- |
 | Policy | The front and wrist cameras use 224 × 160 at 10 Hz. IDs show separate evaluation masks. |
-| Demo | Clean 1920 × 1080 RGB. Choose **Include 1080p demo** before recording or **Render HD** after it to use saved motion without another physics run. |
+| Demo | Clean 1920 × 1080 RGB for trials with a pregenerated presentation track. |
 | Compare | Each policy camera beside its presentation render at the identical simulation tick. |
 | VLA | An instruction, observation and the exact command sequence up to the next sample. The final observation has no next command. |
 

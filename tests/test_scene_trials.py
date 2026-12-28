@@ -101,7 +101,7 @@ def test_diagnostic_has_no_vla(tmp_path, renderer):
         workspace_runs.export(tmp_path, uid, "vla")
 
 
-def test_workspace_http_record_and_resume(tmp_path, renderer):
+def test_workspace_http_replay_saved_pickup(tmp_path, renderer):
     from threading import Thread
     from urllib.error import HTTPError
     from urllib.request import Request, urlopen
@@ -127,17 +127,15 @@ def test_workspace_http_record_and_resume(tmp_path, renderer):
             with pytest.raises(HTTPError) as error:
                 request("/api/diagnostics/robot_cafe")
             assert error.value.code == 404
-            scene = request("/api/tasks/shuffle/102")
-            config = dict(seed=102, demo=False)
-            for invalid in (dict(config, target="other"), dict(config, seed=-1)):
-                with pytest.raises(HTTPError) as error:
-                    request("/api/tasks/record", invalid)
-                assert error.value.code == 400
             assert request("/api/trials") == []
-            data = request("/api/tasks/record", config)
-            assert all(data[key] == scene[key] for key in ("scene", "seed", "object", "design"))
-            uid = data["id"]
+            with pytest.raises(HTTPError) as error:
+                request("/api/tasks/record", dict(seed=102, demo=False))
+            assert error.value.code == 405
+            uid = tasks.record(tmp_path / "pickups", 102)
             path = "/api/trials/" + uid
+            data = request(path)
+            assert data["seed"] == 102 and data["object"] == "mug"
+            assert any(item["model"] == "refrigerator" for item in data["instances"])
             assert request("/api/trials")[0]["id"] == uid
             assert request(path)["commands"] == data["commands"]
             with request(path + "/vla.zip") as archive:

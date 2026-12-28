@@ -9,7 +9,7 @@
   --soft: #e4f5f1;
   --hover: #f1f4f6;
   --top: 62px;
-  --right: clamp(292px, 22.4vw, 374px);
+  --right: clamp(360px, 36vw, 560px);
   --pad: clamp(17px, 1.55vw, 28px);
 }
 body, h1, h2, h3, dl, p { margin: 0 }
@@ -33,7 +33,7 @@ h2 { font-size: 17px; letter-spacing: -.025em; font-weight: 650 }
 h3 { display: block; font-size: 13px; font-weight: 620; letter-spacing: -.01em }
 .icon { color: #4c5b6a; width: 34px; height: 34px; flex: none }
 .mast, .tools, .local, .history-toggle, .stage-heading, .views, .scale, .timeline,
-.rule-head, .hint, .dialog-title, .run-entry, #outcome header { display: flex; align-items: center }
+.hint, .dialog-title, .run-entry, #outcome header { display: flex; align-items: center }
 .mast {
   height: var(--top); border-bottom: 1px solid var(--line);
   padding: 0 22px; gap: 18px; background: white; position: relative; z-index: 4
@@ -52,8 +52,8 @@ h3 { display: block; font-size: 13px; font-weight: 620; letter-spacing: -.01em }
 main { display: grid; grid-template-columns: minmax(0, 1fr) var(--right); height: calc(100dvh - var(--top)) }
 .inspector, .center { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
 .inspector { background: white; z-index: 2 }
-.dialog-title, .stage-heading, .stage-bottom, .rule-head, #outcome header { justify-content: space-between }
-#setup, #entries { overflow: auto; scrollbar-width: thin; scrollbar-color: #d9dfe4 transparent; overscroll-behavior: contain }
+.dialog-title, .stage-heading, .stage-bottom, #outcome header { justify-content: space-between }
+.inspector, #entries { overflow: auto; scrollbar-width: thin; scrollbar-color: #d9dfe4 transparent; overscroll-behavior: contain }
 .stage {
   background: radial-gradient(ellipse at 52% 42%, #fdfefe 4%, #f1f5f8 90%); position: relative; flex: 1;
   overflow: hidden; isolation: isolate; min-height: 0
@@ -104,7 +104,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) var(--right); height
 #message.error { color: #913b18 }
 .timeline { height: 64px; flex: none; gap: 10px; padding: 0 var(--pad); background: white; border-top: 1px solid var(--line) }
 #play { color: white; background: var(--accent); width: 33px; height: 33px; border-radius: 50% }
-#play:hover:enabled, .primary:hover:enabled { background: #005f59 }
+#play:hover:enabled { background: #005f59 }
 #play[disabled] { background: #8b99a6 }
 #rewind { width: 23px }
 #frame, #speed { font-size: 12px; font-variant-numeric: tabular-nums; color: #5e6c7d; white-space: nowrap }
@@ -112,13 +112,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) var(--right); height
 input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0 5px }
 #seek:disabled { opacity: .58 }
 .inspector { border-left: 1px solid var(--line) }
-#setup { padding: 20px var(--pad) 16px; flex: 1 }
-.rule { margin: 22px 0; padding-top: 19px; border-top: 1px solid var(--line) }
-.rule-head { gap: 6px }
-.rule p, #instruments p, #outcome p, dialog p { color: var(--muted); font-size: 12.5px; line-height: 1.55; margin: 8px 0 12px }
-.action { margin-top: auto; border-top: 1px solid var(--line); padding: 16px var(--pad) 19px }
-.primary { width: 100%; color: white; min-height: 44px; background: var(--accent); gap: 9px; font-size: 14px; font-weight: 600; border-radius: 8px; box-shadow: 0 2px 3px #00584f17 }
-.primary svg { width: 16px }
+#setup { padding: 20px var(--pad) 16px }
+#recipe, #outcome p, dialog p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 5px }
+.action { border-top: 1px solid var(--line); padding: 14px var(--pad) }
 #outcome { padding: 11px 13px; border-radius: 8px; background: #e9f8f2; color: #016e55; margin-bottom: 12px }
 #outcome.bad { color: #8e4a13; background: #fff3e6 }
 #outcome header { font-size: 13px; font-weight: 650 }
@@ -158,7 +154,8 @@ dialog p { margin: 5px 0 15px }
   #setup { padding-top: 14px }
   .action { padding-block: 12px }
   .marker { font-size: 10px; padding: 2px 6px }
-  .rule { margin: 16px 0 }
+  .mast .separator, .mast strong { display:none }
+  .stage-heading { flex-wrap:wrap }
 }
 @media (max-width: 540px) {
   .mast { gap: 6px }
@@ -169,11 +166,9 @@ dialog p { margin: 5px 0 15px }
 }
 /* Recorded channels share the scene transport. */
 body:not(.sensors) main { background:white }
-#deck { border-top:1px solid var(--line); background:#f4f7f8; flex:none; height:clamp(250px,38vh,520px); display:flex; flex-direction:column; min-height:0 }
-#deck.large { height:calc(100% - 65px) }
-.center:has(#deck.large:not([hidden]):not(.folded)) .stage { display:none }
-#deck.folded { height:auto }
-#deck.folded :is(#streams,#readout) {display:none}
+main:has(#inspector[hidden]) { grid-template-columns:1fr }
+#deck { border-top:1px solid var(--line); background:#f4f7f8; display:flex; flex-direction:column; flex:1; min-height:320px }
+#deck.large { position:fixed; inset:var(--top) 0 64px; z-index:3; min-height:0 }
 .bar,#exports {display:flex; align-items:center; gap:9px; flex-wrap:wrap}
 .bar { padding:7px 14px; border-bottom:1px solid var(--line); background:white; font-size:12px }
 .bar .modes {display:flex; padding:3px; background:#edf2f5; border-radius:8px; margin-right:auto}
@@ -181,15 +176,18 @@ body:not(.sensors) main { background:white }
 .bar > button:hover,#exports a:hover { background:var(--soft) }
 #streams {flex:1; min-height:0; overflow:auto}
 #deck #channels { margin:0; padding:10px 14px; gap:10px; grid-auto-rows:max-content }
-#streams:has(#pair:not([hidden])) { display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,44%);align-items:start }
-#streams:has(#pair:not([hidden])) #channels { grid-template-columns:minmax(0,1fr) }
-#pair { margin:10px 10px 10px 0; padding:12px; font-size:12px; border:1px solid var(--line);background:white;border-radius:10px; overflow:auto }
+#deck.large #streams:has(#pair:not([hidden])) { display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,44%);align-items:start }
+#deck.large #streams:has(#pair:not([hidden])) #channels { grid-template-columns:minmax(0,1fr) }
+#pair { margin:10px; padding:12px; font-size:12px; border:1px solid var(--line);background:white;border-radius:10px; overflow:auto }
 #pair p { margin:6px 0 14px }
 #pair table { margin-top:6px; border-collapse:collapse; font-variant-numeric:tabular-nums; text-align:right; width:100% }
 #pair td,#pair th { border-top:1px solid var(--line); padding:4px 6px; white-space:nowrap }
 #pair th {color:#006961}
 #deck #channels > .sensor { width:100% }
-#deck:not(.large) .sensor canvas { max-height:clamp(110px,calc(38vh - 167px),365px) }
+#deck:not(.large) .sensor canvas { aspect-ratio:auto; max-height:280px }
+#deck:not(.large) .sensor header { flex-direction:column; align-items:flex-start }
+#deck:not(.large) .sensor footer { flex-wrap:wrap; overflow-wrap:anywhere }
+#deck:not(.large) #channels { grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px; gap:8px }
 #deck .sensor header,#deck .sensor footer {min-height:30px;padding:5px 10px;gap:4px}
 #deck .sensor header h2 {font-size:13px}
 #deck .sensor footer {font-size:11px}
@@ -197,18 +195,16 @@ body:not(.sensors) main { background:white }
 #deck .vectors dl {grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
 #deck .vectors dl div {padding:7px 10px}
 #readout {padding:6px 14px;background:white;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px;color:#344956; font-variant-numeric:tabular-nums; border-top:1px solid var(--line)}
-#instruments {border-top:1px solid var(--line); margin-top:16px; padding-top:14px}
-#instruments label {font-size:13px;color:#415566}
-#instruments>label {display:flex;align-items:center;gap:5px}
-#instruments input {accent-color:var(--accent)}
-#rounds,#history-search {background:white; border:1px solid #d6dfe4; border-radius:7px; padding:6px; color:#172d3b; margin-top:4px; font-size:13px}
-#exports {margin-bottom:10px;gap:5px;font-size:12px}
+#history-search {background:white; border:1px solid #d6dfe4; border-radius:7px; padding:6px; color:#172d3b; margin-top:4px; font-size:13px}
+#exports {gap:5px;font-size:12px}
 #exports a,#exports button {padding:5px 7px}
 #history-search {width:100%;padding:9px}
 @media(max-width:780px){
- #deck,#deck.large {height:auto;max-height:72dvh}
+ #deck,#deck.large {position:static; flex:auto; height:auto; min-height:0; max-height:72dvh}
+ #deck.large {max-height:none}
+ #deck.large #streams {max-height:none}
  #streams {max-height:54dvh}
- #streams:has(#pair:not([hidden])) {display:block}
+ #deck.large #streams:has(#pair:not([hidden])) {display:block}
  #pair {margin:10px}
  #deck:not(.large) .sensor canvas {max-height:210px}
  .bar {gap:5px; padding:6px}
@@ -216,7 +212,7 @@ body:not(.sensors) main { background:white }
  #deck .modes button {font-size:11px;padding:4px}
 }
 #stream {max-width:155px;background:#f5f8fa;color:#294153;font-size:12px;border:1px solid #d2dee4;padding:5px 8px;border-radius:6px}
-#deck.folded #stream {display:none}
+
 #deck #channels:has(> .sensor:only-child), #deck #channels:has(> .sensor[hidden]):not([data-profile=compare]) {grid-template-columns:minmax(0,1fr)}
 @media(max-width:780px){ #stream {max-width:118px;font-size:11px} }
 
@@ -225,23 +221,9 @@ body:not(.sensors) main { background:white }
   .history-toggle b { display: none }
 }
 
-#shuffle, #preview, #stop { border:1px solid var(--line); border-radius:8px; padding:8px 14px }
-#shuffle { color:var(--accent); background:var(--soft) }
-#preview, #stop { width:100%; min-height:40px }
-#preview { margin-bottom:8px }
-#stop { margin-top:8px }
-#instruction { margin:16px 0; font-size:16px }
-#recipe { display:grid; grid-template-columns:auto 1fr; gap:8px; font-size:13px }
-#recipe dt, #progress { color:var(--muted) }
-#recipe dd { text-align:right; margin:0; font-weight:550 }
-#rounds { width:90px; margin:0 }
-#instruments label { margin-top:10px; gap:6px }
-.quantity { justify-content:space-between }
-#progress:not(:empty) { font-size:13px; margin-bottom:10px }
-.action { flex:none }
-@media (max-width:780px) {
-  .mast .separator, .mast strong { display:none }
-  .inspector #setup { overflow:visible; flex:auto }
-  .center { min-height:0 }
-  .stage-heading { flex-wrap:wrap }
+#shuffle { color:var(--accent); background:var(--soft); border-radius:8px; padding:8px 14px }
+#shuffle:hover:enabled { background:#cfede7 }
+@media (max-width: 380px) {
+  #deck:not(.large) #channels { grid-template-columns:minmax(0,1fr) }
+  #shuffle { padding:7px 9px }
 }

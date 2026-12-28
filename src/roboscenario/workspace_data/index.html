@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RoboScenario · Workspace</title>
+  <title>RoboScenario · Pickup replay</title>
   <link rel="stylesheet" href="/sensors.css">
   <link rel="stylesheet" href="/workspace.css">
   <script type="module" src="/workspace.js"></script>
@@ -19,11 +19,11 @@
       </svg>RoboScenario
     </a>
     <span class="separator"></span>
-    <strong>Pickup collection</strong>
+    <strong>Pickup replay</strong>
     <div class="tools">
-      <span class="local" id="status"><i></i>Local</span>
-      <button class="history-toggle" id="history" aria-label="Pickup history" aria-haspopup="dialog">
-        <span data-icon="history"></span><span class="history-text">Pickup history</span><b id="count">0</b>
+      <button id="shuffle" hidden>Shuffle</button>
+      <button class="history-toggle" id="history" aria-label="Saved pickups" aria-haspopup="dialog">
+        <span data-icon="history"></span><span class="history-text">Saved pickups</span><b id="count">0</b>
       </button>
     </div>
   </header>
@@ -32,11 +32,10 @@
     <section class="center" aria-labelledby="scene-title">
       <div class="stage" id="stage">
         <div class="stage-heading">
-          <div><h1 id="scene-title">RoboScenario</h1><p id="summary">Preparing kitchen…</p></div>
+          <div><h1 id="scene-title">RoboScenario</h1><p id="summary">Loading saved pickups…</p></div>
           <div class="views" role="group" aria-label="View controls">
-            <button class="icon" id="orbit" data-icon="cube" aria-pressed="true" aria-label="3D view" title="3D view"></button>
+            <button class="icon" id="orbit" data-icon="cube" aria-pressed="true" aria-label="Whole kitchen" title="Whole kitchen"></button>
             <button class="icon" id="top" data-icon="top" aria-pressed="false" aria-label="Top view" title="Top view"></button>
-            <button class="icon" id="focus" data-icon="focus" aria-pressed="false" aria-label="Focus on selection" title="Focus on selection"></button>
             <span></span>
             <button class="icon" id="reset" data-icon="reset" aria-label="Reset view" title="Reset view"></button>
           </div>
@@ -55,6 +54,19 @@
         </div>
         <div id="message" role="status" hidden></div>
       </div>
+      <div class="timeline" id="timeline" hidden role="group" aria-label="Trial playback">
+        <button id="play" class="icon" aria-label="Play trial" data-icon="play" disabled></button>
+        <button id="rewind" class="icon" aria-label="First frame" data-icon="rewind" title="First frame" disabled></button>
+        <input type="range" id="seek" value="0" min="0" max="1" aria-label="Playback frame" disabled>
+        <output id="frame">No trial yet</output>
+        <button id="speed" aria-label="Playback speed" title="Change playback speed" disabled>1×</button>
+      </div>
+    </section>
+    <aside class="inspector" id="inspector" aria-label="Pickup replay" hidden>
+      <div id="setup">
+        <h2 id="instruction"></h2>
+        <p id="recipe"></p>
+      </div>
       <section id="deck" hidden aria-label="Recorded observations">
         <div class="bar">
           <div class="modes" role="group" aria-label="Replay mode">
@@ -64,56 +76,25 @@
             <button data-view="vla" title="Image, instruction and next robot commands">VLA</button>
           </div>
           <select id="stream" aria-label="Show sensor" hidden></select>
-          <button id="render-hd">Render HD</button>
           <button id="expand" title="Expand or shrink observations">Expand</button>
-          <button id="fold">Hide</button>
         </div>
         <div id="streams"><div id="channels"></div><section id="pair" hidden></section></div>
         <div id="readout"></div>
       </section>
-      <div class="timeline" role="group" aria-label="Trial playback">
-        <button id="play" class="icon" aria-label="Play trial" data-icon="play" disabled></button>
-        <button id="rewind" class="icon" aria-label="First frame" data-icon="rewind" title="First frame" disabled></button>
-        <input type="range" id="seek" value="0" min="0" max="1" aria-label="Playback frame" disabled>
-        <output id="frame">No trial yet</output>
-        <button id="speed" aria-label="Playback speed" title="Change playback speed" disabled>1×</button>
-      </div>
-    </section>
-    <aside class="inspector" aria-label="Pickup collection">
-      <div id="setup">
-        <div class="rule-head"><h2>Lift</h2><button id="shuffle">Shuffle</button></div>
-        <p id="instruction"></p>
-        <dl id="recipe"></dl>
-        <section class="rule">
-          <h3>Success criteria</h3>
-          <p id="criteria"></p>
-        </section>
-        <section id="instruments">
-          <h3>Record pickups</h3>
-          <label class="quantity">Rounds <input id="rounds" type="number" min="1" step="1" value="1" required></label>
-          <p>Each round changes the kitchen, finishes and target. The robot resets automatically.</p>
-          <p>Front and wrist RGB-D · 224 × 160 · 10 Hz</p>
-          <label><input type="checkbox" id="hd"> Include 1080p demo</label>
-        </section>
-      </div>
       <div class="action">
-        <p id="progress" role="status"></p>
-        <div id="outcome" role="status" hidden></div>
-        <div id="exports" hidden><a id="capture">Dataset ZIP</a><a id="vla">VLA ZIP</a><button id="copy">Copy link</button></div>
-        <button id="preview">Preview motion</button>
-        <button id="run" class="primary" disabled>Record pickup</button>
-        <button id="stop" hidden>Stop after this pickup</button>
+        <div id="outcome" role="status"></div>
+        <div id="exports"><a id="capture">Dataset ZIP</a><a id="vla">VLA ZIP</a><button id="copy">Copy link</button></div>
       </div>
     </aside>
   </main>
 
   <dialog id="trials" aria-labelledby="history-title">
-    <div class="dialog-title"><h2 id="history-title">Pickup history</h2>
+    <div class="dialog-title"><h2 id="history-title">Saved pickups</h2>
       <button class="icon" id="close-history" aria-label="Close pickup history" data-icon="x"></button>
     </div>
     <input id="history-search" type="search" placeholder="Find a kitchen, object or seed" aria-label="Search pickups">
     <div id="entries"></div>
   </dialog>
-  <noscript>Enable JavaScript to run pickups.</noscript>
+  <noscript>Enable JavaScript to replay pickups.</noscript>
 </body>
 </html>

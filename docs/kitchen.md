@@ -1,9 +1,9 @@
 # Shuffled kitchen pickups
 
-Open [seed 102](http://localhost:8766/?seed=102) after starting the workspace.
-The Mobile Panda starts parked at the counter. Drag to orbit, use **Top view**
-to check placement and **Focus** to isolate the arm and pickup area. These
-controls change only the viewer camera.
+Choose **Saved pickups** in the [viewer](http://localhost:8766/).
+Every trial opens on its full recorded kitchen. Drag to orbit, use
+**Top view** to check placement and **Reset view** to return to the room.
+These controls change only the viewer camera.
 
 ## What changes in a round
 
@@ -20,10 +20,12 @@ keeping collision geometry and friction fixed. A cup starts beside the
 other cup. Produce starts with a second item and a bowl. Only the requested
 object should move.
 
-**Shuffle** advances the seed by one. Each choice is shuffled independently.
-For example, seeds 102–107 cover all six targets. Seeds 102–104 cover all
-three layouts. Reopening a seed restores the same setup with the same
-software and asset versions.
+**Shuffle** selects another saved trial, favoring a different kitchen
+and target. A link with a trial ID restores that recording. A seed-only
+link opens the most recent saved trial with that seed.
+
+During [offline collection](vla-generation.md), consecutive seeds vary the
+layout, finishes and target. Seeds 102–107 cover all six targets and three rooms.
 
 ## How the lift is scored
 

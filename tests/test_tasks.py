@@ -79,44 +79,36 @@ def test_failed_attempt_is_reported(capsys):
     assert result["object"] == "lime"
 
 
-def test_workspace_preview_only_accepts_seed(tmp_path, monkeypatch):
+def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     from io import BytesIO
     from types import SimpleNamespace
 
     from roboscenario import viewer
 
-    # Exercise HTTP parsing without binding a port or loading the camera renderer.
     monkeypatch.setattr(
         viewer,
         "ThreadingHTTPServer",
         lambda address, handler: SimpleNamespace(server_port=address[1], handler=handler),
     )
     server = viewer.make_server(8766, tmp_path)
-    calls = []
 
-    def simulate(action, obj, **options):
-        calls.append((action, obj, options))
-        return {"result": "ok"}
-
-    monkeypatch.setattr(tasks, "run", simulate)
-
-    def send(data, origin="http://localhost:8766"):
-        body = json.dumps(data).encode()
-        request = (
-            "POST /api/tasks/run HTTP/1.0\r\nHost: localhost:8766\r\n"
-            f"Origin: {origin}\r\nContent-Type: application/json\r\n"
-            f"Content-Length: {len(body)}\r\n\r\n"
-        ).encode() + body
+    def request(method, path, expected):
+        payload = (f"{method} {path} HTTP/1.0\r\nHost: localhost:8766\r\n\r\n").encode()
         output = bytearray()
-        stream = SimpleNamespace(makefile=lambda *args: BytesIO(request), sendall=output.extend)
+        stream = SimpleNamespace(makefile=lambda *args: BytesIO(payload), sendall=output.extend)
         server.handler(stream, ("127.0.0.1", 1), server)
-        return int(output.split()[1])
+        assert int(output.split()[1]) == expected
+        return output.split(b"\r\n\r\n", 1)[1]
 
-    payload = {"seed": 101}
-    assert send(payload, "https://example.org") == 403
-    assert send(dict(payload, save="trial")) == 400
-    assert send(payload) == 200
-    assert calls == [("lift", tasks.shuffle(101)["object"], {"seed": 101, "preview": True})]
+    page = request("GET", "/?seed=106&mode=policy&tick=0", 200)
+    assert b"Saved pickups" in page and b"Whole kitchen" in page
+    for field in ("preview", "run", "rounds", "hd", "stop", "render-hd", "focus"):
+        assert f'id="{field}"'.encode() not in page
+    assert json.loads(request("GET", "/api/trials", 200)) == []
+    request("GET", "/api/tasks/shuffle/106", 404)
+    for route in ("/api/tasks/run", "/api/tasks/record", "/api/trials/render"):
+        request("POST", route, 405)
+    assert not (tmp_path / "pickups").exists()
 
 
 def test_collect_visits_consecutive_rounds_and_exports_only_eligible(tmp_path, monkeypatch):

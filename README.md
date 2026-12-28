@@ -1,8 +1,7 @@
 # RoboScenario
 
-Shuffle a furnished kitchen, lift one object with the Mobile Panda and
-record the robot's camera observations and actions. Set the number of
-rounds to collect different layouts, materials and targets in sequence.
+Review saved Mobile Panda pickups in a complete 3D kitchen. The viewer
+plays recorded motion and synchronized front and wrist observations.
 
 ## Open the task workspace
 
@@ -18,17 +17,18 @@ the local Python environment and opens [the workspace](http://localhost:8766/).
 For a remote machine, run `make run ARGS=--no-browser` there and keep
 `make run REMOTE=user@host` open locally. Use `make stop` to stop the server.
 
-1. Press **Shuffle** to change the kitchen, cabinet fronts, worktop and target.
-   The robot resets in reach of the objects. The URL includes the seed.
-2. Choose **Preview motion** to simulate and score a lift without writing a recording.
-3. Set **Rounds** and press **Record pickup**. The first round uses the
-   displayed setup. Each subsequent round shuffles automatically. Keep the
-   tab open. **Stop after this pickup** finishes the current recording.
-4. In **Pickup history**, reopen a result and scrub the front and wrist
-   observations. **Dataset ZIP** includes the replay source. **VLA ZIP** is
-   available when the lift and camera checks pass.
+1. The latest saved pickup opens automatically. Choose **Saved pickups**
+   to find a specific trial, or **Shuffle** to switch recordings.
+2. Press **Play** or scrub the timeline. Drag to orbit, scroll to zoom
+   and use **Reset view** to fit the whole kitchen again.
+3. Use **Copy link** to reopen the recording at the same tick. **Dataset ZIP**
+   includes the replay source. **VLA ZIP** is available for eligible pickups.
 
-## Run from the terminal
+The viewer is read-only. It reads local episodes from
+`runs/workspace/pickups/episodes/`. A fresh checkout with no recordings
+shows an empty library.
+
+## Prepare recordings offline
 
 ```sh
 make describe
