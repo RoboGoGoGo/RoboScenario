@@ -135,6 +135,14 @@ function presentation(name) {
   const ctx = canvas.getContext("2d", { alpha: false });
   info.textContent = width + " × " + height + " · Studio RGB";
   canvas.classList.add("studio");
+  if (videoLinks[name]) {
+    const download = el("a", "↓ MP4", "video-link");
+    download.href = videoLinks[name];
+    download.download = "";
+    download.title = "Download " + label(name) + " video · " + height + "p";
+    download.setAttribute("aria-label", download.title);
+    header.append(download);
+  }
   const expand = el("button", "Full screen");
   expand.onclick = () => canvas.requestFullscreen();
   if (document.fullscreenEnabled) header.append(expand);
@@ -386,7 +394,7 @@ function signals() {
   return () => values.forEach((update) => update());
 }
 
-let draws;
+let draws, videoLinks = {};
 function setup() {
   channels.replaceChildren();
   const views = Object.keys(current.cameras).sort(
@@ -629,6 +637,9 @@ export function bindReplay(data, mode) {
   draws = null;
   if (!data) return [];
   source = data.sensors;
+  videoLinks = Object.fromEntries((data.videos || []).map(name =>
+    [name, "/api/trials/" + data.id + "/" + name + ".mp4"]
+  ));
   profile = mode;
   labels = data.labels;
   attempt = source.trials[0];

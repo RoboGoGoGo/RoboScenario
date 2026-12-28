@@ -193,6 +193,11 @@ def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
     (demo,) = trial["demos"]
     assert demo["views"] == ["room", "onboard", "front", "wrist"]
     assert demo["inspection"] == ["room", "front"]
+    assert data["videos"] == demo["views"]
+    for view in data["videos"]:
+        assert workspace_runs.video(tmp_path, uid, view)[4:8] == b"ftyp"
+    with pytest.raises(ValueError):
+        workspace_runs.video(tmp_path, uid, "../onboard")
     assert demo["times"] == trial["times"]
     assert demo["matched"] == list(range(pairs + 1))
     for i in range(4):

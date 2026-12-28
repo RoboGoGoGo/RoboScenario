@@ -21,12 +21,18 @@ plate from 0.75 m above it, roughly 1.62 m above the floor during these pickups.
 The lens sits to the left of the arm and looks down at the worktop with a
 54° vertical field of view. The arm enters from the right. Its aim stays
 fixed relative to the torso, independent of the target and grasp pose.
-New pickups use **Onboard** and the Mobile Panda’s installed **Wrist** mount
+New pickups use the Mobile Panda’s installed **Onboard** and **Wrist** mounts
 for policy RGB-D. **Front** is fixed in the room facing the worktop. Front and
 Room provide context in Demo. The recorded pair also drives Compare and VLA.
 Earlier episodes retain **Front** and **Wrist** as their recorded pair, with
 Room and Onboard as context. Changing a review camera leaves those inputs intact.
 The HD frames have their own checksums and share the policy timeline.
+
+**MP4** in each camera header downloads that view as a silent H.264 video.
+The viewer uses the indexed frames for exact scrubbing. Each video is encoded
+from the same frames and stored in `demo/kitchen/video/` under its episode.
+These files are separate from both training archives. A recording created
+with `--no-demo` has only the policy inputs.
 
 Use the stream selector to isolate a camera, scan or telemetry panel. Scrub
 to position the 3D scene at the displayed sample. Dropping back from Demo

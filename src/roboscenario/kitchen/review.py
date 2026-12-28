@@ -1,6 +1,7 @@
 """Render kitchen replays from recorded poses without modifying the training data."""
 
 import json
+import subprocess
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +10,6 @@ import numpy as np
 
 from ..room_rgbd_capture import local_file
 from ..sensor_demo import FORMAT, load_trajectory, pose_at
-from .cameras import ONBOARD_EYE, ONBOARD_FOV, ONBOARD_TARGET
 
 SIZE = (1920, 1080)
 SAMPLES = 1
@@ -26,7 +26,10 @@ def _lens(parent, eye, target, fovy):
 
 def onboard_lens(plate):
     """Rigid head-height mount with the working arm entering from the right."""
-    return _lens(plate, ONBOARD_EYE, ONBOARD_TARGET, ONBOARD_FOV)
+    from roboassets.robots import load_robot
+
+    camera = next(m for m in load_robot("mobile_panda").asset.sensors if m.name == "onboard")
+    return _lens(plate, camera.eye_m, camera.target_m, camera.fovy_deg)
 
 
 def _mount(world, base):
@@ -59,6 +62,63 @@ def save_preview(track, frames):
         quality=84,
         method=3,
     )
+
+
+def save_videos(track):
+    """Encode the original presentation frames without resimulating a pickup."""
+    from imageio_ffmpeg import get_ffmpeg_exe
+
+    raw = local_file(track, "manifest.json").read_bytes()
+    doc = json.loads(raw)
+    trial = doc["trials"]["0"]
+    if list(trial["cameras"]) != list(VIEWS) or doc["encoding"] != "jpg":
+        raise ValueError("Expected four kitchen JPEG views")
+    with TemporaryDirectory(dir=track, prefix=".video-") as tmp:
+        hashes = {}
+        for i, name in enumerate(VIEWS):
+            frames = []
+            for frame in trial["frames"]:
+                data = local_file(track, f"000/{frame['tick']:06}-{i}.jpg").read_bytes()
+                if sha256(data).hexdigest() != frame["sha256"][i]:
+                    raise ValueError("Kitchen frame checksum mismatch")
+                frames.append(data)
+            output = Path(tmp) / f"{name}.mp4"
+            subprocess.run(
+                [
+                    get_ffmpeg_exe(),
+                    "-v",
+                    "error",
+                    "-xerror",
+                    "-f",
+                    "mjpeg",
+                    "-framerate",
+                    str(doc["rate"]),
+                    "-threads",
+                    "2",
+                    "-i",
+                    "pipe:0",
+                    "-an",
+                    "-c:v",
+                    "libx264",
+                    "-threads",
+                    "3",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "16",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-movflags",
+                    "+faststart",
+                    str(output),
+                ],
+                input=b"".join(frames),
+                check=True,
+            )
+            hashes[name] = sha256(output.read_bytes()).hexdigest()
+        index = dict(demo_sha256=sha256(raw).hexdigest(), videos=hashes)
+        (Path(tmp) / "index.json").write_text(json.dumps(index))
+        Path(tmp).rename(track / "video")
 
 
 def render(folder):
@@ -133,5 +193,6 @@ def render(folder):
             raise ValueError("Pickup changed during render")
         (Path(temp) / "manifest.json").write_text(json.dumps(doc, allow_nan=False))
         save_preview(Path(temp), track["frames"])
+        save_videos(Path(temp))
         Path(temp).rename(dest)
     return len(track["frames"])

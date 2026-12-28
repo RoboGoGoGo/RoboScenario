@@ -3,7 +3,9 @@
 Browse saved Mobile Panda pickups in a full-width gallery. Each preview
 shows the pickup from the room camera. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
-New pickups use **Onboard + Wrist** for VLA. Older **Front + Wrist** recordings
+Each **Demo · 1080p** tile offers an **MP4** download. The four videos
+follow the same 10 Hz timeline as the saved frames.
+New pickups use the Mobile Panda’s built-in **Onboard + Wrist** cameras for VLA. Older **Front + Wrist** recordings
 keep their original observations. Filter by camera pair before exporting a dataset.
 
 ## Open the task workspace

@@ -159,6 +159,7 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
   color:#006961; font-weight:600; border:1px solid #c5ded9; padding:6px 10px; border-radius:7px
 }
 .bar > button:hover, #exports a:hover { background:var(--soft) }
+#demo-notice { margin:0; padding:8px var(--pad); font-size:13px; background:#fff5df; color:#74420c }
 #stream { max-width:180px; background:#f5f8fa; color:#294153; border:1px solid #d2dee4; padding:6px; border-radius:6px }
 #streams { flex:1; min-height:0; overflow:auto; padding:var(--pad) }
 #deck #channels { margin:0; gap:var(--pad); grid-auto-rows:max-content }
@@ -168,6 +169,11 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 }
 #deck .sensor header, #deck .sensor footer { padding:8px 13px; gap:6px }
 #deck .sensor footer { overflow-wrap:anywhere }
+#deck .video-link {
+  margin-left:auto; color:#006c63; font-size:12px; font-weight:600;
+  padding:4px 6px; white-space:nowrap; border-radius:5px
+}
+#deck .video-link:hover { background:#edf6f6 }
 #deck .vectors dl { grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr)) }
 #pair { margin-top:var(--pad); padding:14px; font-size:12px; border:1px solid var(--line); background:white; border-radius:10px; overflow:auto }
 #pair p { margin:6px 0 14px }
@@ -225,7 +231,8 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
   .inspector, .expanded .inspector { display:flex; border-left:none; border-top:1px solid var(--line) }
   .stage { flex:none; height:clamp(230px, 64vw, 380px) }
   .bar { gap:6px; padding:8px 12px; font-size:12px }
-  #stream { max-width:130px }
+  #demo-notice { margin:0; padding:8px var(--pad); font-size:13px; background:#fff5df; color:#74420c }
+#stream { max-width:130px }
 }
 @media (min-width: 581px) and (max-width: 780px) {
   #deck #channels { grid-template-columns:repeat(2,minmax(0,1fr)) }

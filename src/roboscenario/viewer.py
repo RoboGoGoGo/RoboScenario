@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v54"
+API_REVISION = "roboscenario-workspace-v55"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -73,7 +73,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             self.send_header(
                 "Content-Type",
                 mime
-                if mime in ("image/png", "image/jpeg", "image/webp", "application/zip")
+                if mime in ("image/png", "image/jpeg", "image/webp", "video/mp4", "application/zip")
                 else mime + "; charset=utf-8",
             )
             if download:
@@ -132,6 +132,14 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     clip = re.fullmatch(r"/api/trials/([0-9a-f]{32})/preview\.webp", self.path)
                     if clip:
                         return self._send(workspace_runs.preview(collection, clip[1]), "image/webp")
+                    clip = re.fullmatch(r"/api/trials/([0-9a-f]{32})/([a-z]+)\.mp4", self.path)
+                    if clip:
+                        uid, view = clip.groups()
+                        return self._send(
+                            workspace_runs.video(collection, uid, view),
+                            "video/mp4",
+                            download=f"{view}-{uid}.mp4",
+                        )
                     thumbnail = re.fullmatch(r"/api/trials/([0-9a-f]{32})/kitchen\.jpg", self.path)
                     if thumbnail:
                         return self._send(

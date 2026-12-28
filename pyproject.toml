@@ -13,15 +13,16 @@ license-files = ["LICENSE", "LICENSE-CONTENT", "NOTICE"]
 dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@0e19970fcd273fde89a565c6ebd7c138f69bc42a"]
 
 [project.optional-dependencies]
-assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@a1ed3377b656ad2770c2dcb90745182c67f80f53"]
+assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@8b9aba1e20738743b12f0db94d5c74d381822285"]
 asset-camera = [
-    "roboassets[labels] @ git+https://github.com/RoboGoGoGo/RoboAssets.git@a1ed3377b656ad2770c2dcb90745182c67f80f53",
+    "imageio-ffmpeg>=0.6",
+    "roboassets[labels] @ git+https://github.com/RoboGoGoGo/RoboAssets.git@8b9aba1e20738743b12f0db94d5c74d381822285",
     "robographics @ git+https://github.com/RoboGoGoGo/RoboGraphics.git@75290e85f04de56eb79c62f14f3e1d7f1bf25528",
 ]
 physics = []
 physics-cuda = ["robophysics[cuda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@0e19970fcd273fde89a565c6ebd7c138f69bc42a"]
 usd = ["usd-core>=24.11"]
-images = ["Pillow>=10.1"]
+images = ["Pillow>=10.1", "imageio-ffmpeg>=0.6"]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1", "build>=1.2,<2"]
 
 [project.scripts]

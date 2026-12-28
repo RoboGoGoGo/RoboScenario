@@ -219,16 +219,15 @@ def test_onboard_camera_tracks_torso_at_head_height():
 
 
 def test_policy_mount_matches_raised_review_camera_through_torso_travel():
-    from roboassets.sensors import parse_mount
     from robophysics.mounted_sensors import MountedFrames
 
-    from roboscenario.kitchen.cameras import POLICY_CAMERAS, extra_mounts
+    from roboscenario.kitchen.cameras import POLICY_CAMERAS
     from roboscenario.kitchen.review import onboard_lens
     from roboscenario.kitchen.station import Station
 
     station = Station(102, **tasks.resolve("lift", "mug", 102))
     arm = station.arm
-    mounts = [*arm.base.asset.sensors, *map(parse_mount, extra_mounts())]
+    mounts = arm.base.asset.sensors
     assert len({m.name for m in mounts}) == len(mounts)
     selected = {m.name: m for m in mounts if m.name in POLICY_CAMERAS}
     assert set(selected) == {"onboard", "wrist"}

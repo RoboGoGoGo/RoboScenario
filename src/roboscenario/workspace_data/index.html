@@ -63,14 +63,15 @@
       <section id="deck" hidden aria-label="Recorded observations">
         <div class="bar">
           <div class="modes" role="group" aria-label="Replay mode">
+            <button data-view="demo">Demo HD</button>
             <button data-view="policy">Policy</button>
-            <button data-view="demo">Demo</button>
             <button data-view="compare">Compare</button>
             <button data-view="vla" title="Image, instruction and next robot commands">VLA</button>
           </div>
           <select id="stream" aria-label="Show sensor" hidden></select>
           <button id="expand" aria-controls="inspector" aria-expanded="true" title="Hide kitchen and setup">Expand</button>
         </div>
+        <p id="demo-notice" role="status" hidden></p>
         <div id="streams"><div id="channels"></div><section id="pair" hidden></section></div>
         <div id="readout"></div>
       </section>

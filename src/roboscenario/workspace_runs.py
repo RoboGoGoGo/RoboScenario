@@ -72,6 +72,24 @@ def preview(workspace, uid):
     return _file(_path(workspace, uid), "demo/kitchen/preview.webp").read_bytes()
 
 
+def _videos(root):
+    """Only offer MP4s belonging to this exact four-view demo."""
+    index = "demo/kitchen/video/index.json"
+    if not (root / index).is_file():
+        return {}
+    doc = _read(root, index)
+    _file(root, "demo/kitchen/manifest.json", doc["demo_sha256"])
+    return doc["videos"]
+
+
+def video(workspace, uid, view):
+    root = _path(workspace, uid)
+    if view not in ("room", "onboard", "front", "wrist"):
+        raise ValueError("Unknown kitchen camera")
+    digest = _videos(root)[view]
+    return _file(root, f"demo/kitchen/video/{view}.mp4", digest).read_bytes()
+
+
 def history(workspace):
     folder = Path(workspace).resolve() / "episodes"
     result = []
@@ -80,7 +98,11 @@ def history(workspace):
             try:
                 root = _path(workspace, child.name)
                 result.append(
-                    dict(_summary(root), has_preview=(root / "demo/kitchen/preview.webp").is_file())
+                    dict(
+                        _summary(root),
+                        has_demo=(root / "demo/kitchen/manifest.json").is_file(),
+                        has_preview=(root / "demo/kitchen/preview.webp").is_file(),
+                    )
                 )
             except (ValueError, KeyError, TypeError, OSError):
                 continue
@@ -138,12 +160,10 @@ def run(workspace, scene, task, control, record):
     s, row, actions, outcome = episode
     diagnostic = s.action == "fixture_effort"
     installed = [] if diagnostic else [m.name for m in s.base.asset.sensors]
-    extra = None
     size = (width, width * 5 // 8)
     if kitchen:
-        from .kitchen.cameras import POLICY_CAMERAS, extra_mounts
+        from .kitchen.cameras import POLICY_CAMERAS
 
-        extra = extra_mounts()
         installed = list(POLICY_CAMERAS)
         size = (224, 160)
     selected = record.get("sensors", installed)
@@ -170,7 +190,6 @@ def run(workspace, scene, task, control, record):
             select=selected,
             room_camera=room,
             policy_size=size,
-            extra=extra,
             save_overview=True,
             _episode=episode,
         )
@@ -239,7 +258,11 @@ def read(workspace, uid, sensors):
     data = _read(root, "replay.json", summary["replay_sha256"])
     _file(root, "manifest.json", summary["capture_sha256"])
     item = sensors.register(root)
-    return {**summary, **data, "sensors": item}
+    try:
+        videos = list(_videos(root))
+    except (ValueError, OSError, KeyError, TypeError):
+        videos = []
+    return {**summary, **data, "sensors": item, "videos": videos}
 
 
 def export(workspace, uid, kind):

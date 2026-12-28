@@ -1,25 +1,6 @@
 """Torso and wrist RGB-D cameras for pickups, independent of target position."""
 
 POLICY_CAMERAS = ("onboard", "wrist")
-ONBOARD_EYE = (0.26, -0.13, 0.75)
-ONBOARD_TARGET = (0.04, -0.565, 0.165)
-ONBOARD_FOV = 54
-
-
-def extra_mounts():
-    """Add the raised camera alongside the wrist mount supplied by Mobile Panda."""
-    return [
-        dict(
-            kind="rgbd",
-            name="onboard",
-            site="mount_plate",
-            on_part=True,
-            eye_m=list(ONBOARD_EYE),
-            target_m=list(ONBOARD_TARGET),
-            up=[0, 0, 1],
-            fovy_deg=ONBOARD_FOV,
-        ),
-    ]
 
 
 def covered(trial, item, items):

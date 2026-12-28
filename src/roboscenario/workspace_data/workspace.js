@@ -137,7 +137,19 @@ function showTrial(data, requested, tick) {
   setExpanded(false);
   $("stream").replaceChildren();
   $("stream").hidden = true;
-  const hd = !!data.sensors.trials[0].demos?.length;
+  const demo = data.sensors.trials[0].demos?.[0];
+  const hd = !!demo;
+  const saved = recordings.find(row => row.id === data.id);
+  const notice = $("demo-notice");
+  notice.hidden = true;
+  if (!hd && (saved?.has_demo || saved?.has_preview)) {
+    notice.textContent = "HD demo unavailable. Showing policy inputs. Run make roboscenario/run and refresh to reload the viewer.";
+    notice.hidden = false;
+  } else if (hd && !data.videos) {
+    notice.textContent = "Run make roboscenario/run and refresh to enable MP4 downloads.";
+    notice.hidden = false;
+  }
+  document.querySelector('[data-view="demo"]').textContent = demo?.height >= 1080 ? "Demo · 1080p" : "Demo";
   const views = document.querySelectorAll("[data-view]");
   for (const button of views) {
     const view = button.dataset.view;
@@ -151,6 +163,8 @@ function showTrial(data, requested, tick) {
 function setMode(next, time, opening = false) {
   pause();
   mode = next;
+  // A single-camera selection from another mode must not hide the HD grid.
+  $("stream").value = "";
   $("pair").hidden = mode !== "vla";
   times = bindReplay(trial, mode);
   $("streams").scrollTop = 0;
@@ -327,7 +341,8 @@ function card(row) {
     else image.replaceWith(node("span", "Kitchen preview unavailable"));
   };
   image.src = base + (previews && row.has_preview !== false ? "preview.webp" : "kitchen.jpg");
-  const duration = node("span", (row.steps / row.hz).toFixed(1) + " s", "duration");
+  const demo = row.has_demo ?? row.has_preview;
+  const duration = node("span", (demo ? "HD · 4 views · " : "") + (row.steps / row.hz).toFixed(1) + " s", "duration");
   duration.prepend(icon("play"));
   preview.append(image, duration);
   const info = node("div", null, "details");
@@ -337,7 +352,8 @@ function card(row) {
   heading.append(node("h2", row.instruction.replace(/ and keep it raised\.$/, "")), badge);
   info.append(heading, node("p", pretty(row.scene) + " · Seed " + row.seed),
     node("p", pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter"),
-    node("p", pretty(policyCameras(row))));
+    ...(demo ? [node("p", "Demo · Room, Onboard, Front, Wrist")] : []),
+    node("p", "Policy · " + pretty(policyCameras(row))));
   link.append(preview, info);
   return link;
 }
