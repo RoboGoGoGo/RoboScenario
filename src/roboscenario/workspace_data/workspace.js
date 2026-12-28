@@ -433,8 +433,12 @@ async function openWorkspace() {
 
   const matches = selection();
   $("back").href = galleryURL();
-  const saved = recordings.find(row => params.has("trial")
-    ? row.id === params.get("trial") : String(row.seed) === params.get("seed"));
+  const id = params.get("trial");
+  const sameSeed = row => String(row.seed) === params.get("seed");
+  // A seed can have several tasks. Only redirect an old trial when its
+  // replacement explicitly identifies the original recording.
+  const exact = recordings.find(row => id === null ? sameSeed(row) : row.id === id);
+  const saved = exact ?? recordings.find(row => sameSeed(row) && row.supersedes?.includes(id));
   if (!saved) {
     $("summary").textContent = "";
     message("Pickup unavailable. Return to Recordings to choose another.");
@@ -448,6 +452,7 @@ async function openWorkspace() {
     reopen(choices[Math.floor(Math.random() * choices.length)].id);
   };
   await reopen(saved.id, params.get("mode"), params.get("tick"));
+  if (!exact && trial?.id === saved.id) $("summary").textContent += " · Regenerated recording";
 }
 
 openWorkspace().catch(() => {
