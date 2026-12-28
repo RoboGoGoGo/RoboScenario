@@ -1,8 +1,8 @@
 # RoboScenario
 
 Browse saved Mobile Panda lifts and [put tasks](http://localhost:8766/?task=put).
-Filter by task, kitchen, object or destination. Each preview
-shows the pickup from the room camera. Open a recording to watch **Room**,
+Filter by task, kitchen, object or destination. Each gallery preview
+shows the robot and worktop up close. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
 Each **Demo · 1080p** tile offers an **MP4** download. The four videos
 follow the same 10 Hz timeline as the saved frames.
@@ -24,7 +24,7 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
 `make run REMOTE=user@host` open locally. Use `make stop` to stop the server.
 
 1. Browse **VLA recordings**. Search by instruction or seed, or filter by
-   kitchen, object, cabinets, counter, camera pair and VLA status. Open a card to replay
+   task, kitchen, object, destination, cabinets, counter, camera pair and VLA status. Open a card to replay
    a pickup. **Recordings** returns to the filtered gallery. **Shuffle**
    switches between matching recordings.
 2. Press **Play** or scrub the timeline under the four views. **Expand**
@@ -35,8 +35,8 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
 
 The viewer is read-only. It reads local episodes from
 `runs/workspace/pickups/episodes/`. A fresh checkout with no recordings
-shows an empty library. **Pause previews** switches to the full-kitchen
-posters. Posters also appear for reduced motion or when a recording has
+shows an empty library. **Pause previews** keeps the same close-up
+as a still image. Posters also appear for reduced motion or when a recording has
 only policy observations.
 
 ## Check the recording environment

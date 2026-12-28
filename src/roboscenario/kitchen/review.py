@@ -10,7 +10,7 @@ import numpy as np
 
 from ..room_rgbd_capture import local_file
 from ..sensor_demo import FORMAT, load_trajectory, pose_at
-from .cameras import room_view
+from .cameras import gallery_frame, gallery_view, room_view
 
 SIZE = (1920, 1080)
 SAMPLES = 1
@@ -45,15 +45,18 @@ def _mount(world, base):
     return index
 
 
-def save_preview(track, frames):
-    """Encode the room view at the recorded cadence for inline gallery playback."""
+def save_preview(track, frames, world, places, data):
+    """Render the pickup from a fixed close-up without changing any replay camera."""
     from PIL import Image
+    from robographics.profiles import DemoRenderer
 
+    size = (960, 540)
+    lens = gallery_view(places, size)
+    renderer = DemoRenderer(size, samples=1)
     images = []
     for frame in frames:
-        with Image.open(track / "000" / f"{frame['tick']:06}-0.jpg") as image:
-            image.draft("RGB", (640, 360))
-            images.append(image.resize((640, 360), Image.Resampling.LANCZOS))
+        image = gallery_frame(renderer, world, pose_at(data, frame["tick"]), lens)
+        images.append(image.resize((640, 360), Image.Resampling.LANCZOS))
     images[0].save(
         track / "preview.webp",
         save_all=True,
@@ -195,7 +198,7 @@ def render(folder):
         if local_file(root, "manifest.json").read_bytes() != raw:
             raise ValueError("Pickup changed during render")
         (Path(temp) / "manifest.json").write_text(json.dumps(doc, allow_nan=False))
-        save_preview(Path(temp), track["frames"])
+        save_preview(Path(temp), track["frames"], world, places, data)
         save_videos(Path(temp))
         Path(temp).rename(dest)
     return len(track["frames"])

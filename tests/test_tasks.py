@@ -267,6 +267,34 @@ def test_policy_mount_matches_raised_review_camera_through_torso_travel():
         )
 
 
+@pytest.mark.parametrize("seed,action", [(303, "lift"), (308, "lift"), (315, "put")])
+def test_gallery_frames_the_worktop_independently_of_room_size(seed, action):
+    from roboscenario.kitchen.cameras import gallery_view, room_view
+    from roboscenario.kitchen.station import Station
+
+    recipe = tasks.shuffle(seed, action)
+    station = Station(seed, **tasks.resolve(action, recipe["object"], seed))
+    places = station.places
+    clip = gallery_view(places, (640, 360))
+    poster = gallery_view(places, (768, 432))
+    room = room_view(places, (1920, 1080))
+    pose = np.array(clip["camera_to_world_cv"])
+    np.testing.assert_allclose(pose, poster["camera_to_world_cv"])
+    assert not np.allclose(pose, room["camera_to_world_cv"])
+
+    def project(point):
+        x, y, depth = np.array(clip["K"]) @ (np.linalg.inv(pose) @ [*point, 1])[:3]
+        assert depth > 0
+        return x / depth, y / depth
+
+    for p in places:
+        if p.name in (*station.items, "destination"):
+            x, y = project(p.center)
+            assert 64 < x < 576 and 36 < y < 324
+    x, y, _ = station.arm.base.center
+    assert project([x, y, 0])[1] - project([x, y, 1.5])[1] > 180
+
+
 def test_room_camera_clears_split_level_fridge():
     from roboscenario.kitchen.cameras import room_view
     from roboscenario.kitchen.station import Station
