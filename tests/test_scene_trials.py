@@ -143,7 +143,9 @@ def test_workspace_http_replay_saved_pickup(tmp_path, renderer):
             path = "/api/trials/" + uid
             data = request(path)
             assert data["seed"] == 102 and data["object"] == "mug"
-            assert any(item["model"] == "refrigerator" for item in data["instances"])
+            fridge = next(item for item in data["instances"] if item["name"] == "refrigerator")
+            assert fridge["model"] == "refrigerator_french_door"
+            assert {"door", "door_right"} <= fridge["links"].keys()
             assert request("/api/trials")[0]["id"] == uid
             assert request(path)["commands"] == data["commands"]
             with request(path + "/vla.zip") as archive:

@@ -92,8 +92,9 @@ def test_joint_motion_is_recorded_in_the_placed_coordinate_frame():
     joint = "low_credenza.drawer_0_1"
     run = run_trial(name, joint, 20)
     _check_motion(describe(name), run, 151)
-    assert run["outcome"]["passed"] is False
     actual = run["outcome"].copy()
+    assert actual["passed"] is True
+    assert actual["rest_q"] < actual["task"]["goal"] <= actual["driven_q"]
     q = actual.pop("q")
     assert q[0] == actual["initial_q"] and q[-1] == actual["driven_q"]
     assert actual.pop("dt_s") == run["dt_s"] == 0.002
