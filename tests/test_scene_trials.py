@@ -50,6 +50,9 @@ def renderer(monkeypatch):
         def __init__(self, w, h, **options):
             self.shape = h, w
 
+        def render_worlds(self, worlds, camera, *, transforms):
+            return self.render_batch(worlds, (camera,))
+
         def render_batch(self, scene, cameras):
             shape = (len(cameras), *self.shape)
             return rg.Frame(
@@ -258,3 +261,25 @@ def test_only_successful_manipulation_is_eligible():
         dict(channels=["q"]),
     ):
         assert not workspace_runs._eligible(summary | change)
+
+
+def test_drawer_record_replays_slide_and_exports_robot_actions(tmp_path, renderer, monkeypatch):
+    monkeypatch.setattr(workspace_runs, "pickup_runtime", lambda: {})
+    uid = tasks.record(tmp_path, 700, action="open")
+    data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
+    assert data["vla"] and data["object"] == "top_drawer"
+    link = data["item"]
+    assert link == data["station"] + ".drawer_2"
+    slide = np.array(data["motion"][link])[:, 3::4]
+    assert len(slide) == 1126
+    assert np.linalg.norm(slide[-1] - slide[0]) == pytest.approx(data["outcome"]["drawer_travel_m"])
+    with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as archive:
+        meta = json.loads(archive.read("manifest.json"))
+        assert meta["handle_position_m"] == data["handle_position_m"]
+        assert len(meta["pairs"]) == 45
+        assert meta["cameras"] == ["onboard", "wrist"]
+        controls = np.concatenate(
+            [np.load(io.BytesIO(archive.read(p["action"]))) for p in meta["pairs"]]
+        )
+        np.testing.assert_array_equal(controls, data["commands"])
+        assert link not in meta["joints"]
