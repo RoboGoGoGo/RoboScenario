@@ -267,6 +267,21 @@ def test_policy_mount_matches_raised_review_camera_through_torso_travel():
         )
 
 
+def test_room_camera_clears_split_level_fridge():
+    from roboscenario.kitchen.cameras import room_view
+    from roboscenario.kitchen.station import Station
+
+    station = Station(205, **tasks.resolve("put", "egg", 205))
+    lens = room_view(station.places, (1920, 1080))
+    eye = np.asarray(lens["camera_to_world_cv"])[:3, 3]
+    fridge = next(p for p in station.places if p.asset.name.startswith("refrigerator"))
+    lo, hi = fridge.bounds
+    for place in (station.arm.base, station.receiver):
+        center = np.mean(place.bounds, axis=0)
+        sightline = np.linspace(center, eye, 500)
+        assert not ((sightline >= lo) & (sightline <= hi)).all(axis=1).any()
+
+
 def test_put_block_visits_all_ten_destinations_and_objects():
     rows = [tasks.shuffle(i, "put") for i in range(200, 210)]
     assert {r["object"] for r in rows} == {t.key for t in tasks.PUT.targets}

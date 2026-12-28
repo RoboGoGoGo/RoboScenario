@@ -25,18 +25,31 @@ def room_view(places, size):
         return None
     low, high = shell.bounds
     center = (low + high) / 2
-    direction = np.array([0.38, -1.0, 0.88])
-    direction /= np.linalg.norm(direction)
-    right = np.cross([0, 0, 1], direction)
-    right /= np.linalg.norm(right)
-    up = np.cross(direction, right)
     # Only the back and left walls reach the top. The two open edges
     # are at floor level. Fit the projected silhouette with a small margin.
     corners = np.array(list(product(*zip(low, high, strict=True))))
     corners = corners[~np.all(corners == (high[0], low[1], high[2]), axis=1)] - center
-    height = np.maximum(abs(corners @ up), abs(corners @ right) * size[1] / size[0])
-    distance = max(corners @ direction + 1.04 * height / np.tan(np.deg2rad(24)))
-    eye = center + direction * distance
+
+    def fit(direction):
+        direction = np.asarray(direction) / np.linalg.norm(direction)
+        right = np.cross([0, 0, 1], direction)
+        right /= np.linalg.norm(right)
+        up = np.cross(direction, right)
+        height = np.maximum(abs(corners @ up), abs(corners @ right) * size[1] / size[0])
+        distance = max(corners @ direction + 1.04 * height / np.tan(np.deg2rad(24)))
+        return center + direction * distance
+
+    eye = fit([0.38, -1.0, 0.88])
+    robot = next((p for p in places if p.name == "mobile_panda"), None)
+    if robot is not None:
+        # A refrigerator at the end of a peninsula can hide the entire arm.
+        sightline = np.linspace(np.asarray(robot.center) + [0, 0, 0.8], eye, 100)
+        for place in places:
+            if place.asset.name.startswith("refrigerator"):
+                lo, hi = place.bounds
+                if ((sightline >= lo) & (sightline <= hi)).all(axis=1).any():
+                    eye = fit([0.12, -1.0, 1.70])
+                    break
     lens = Pinhole(*size, eye, center, up=(0, 0, 1), fovy=48).calibration()
     lens["far_clip_m"] = 100.0
     return lens
