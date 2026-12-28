@@ -182,6 +182,25 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
   }
   .expanded #pair { margin:0 }
 }
+/* Fit the two rows to the space above the timeline. Telemetry follows below. */
+#deck #channels.four-views { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+#channels.four-views .sensor:not(.vectors) {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); position:relative
+}
+#deck .four-views .sensor header { padding:4px 9px; min-height:36px }
+#deck .four-views .sensor header h2 { font-size:13px }
+#deck .four-views .sensor header button { padding:3px 6px }
+#deck .four-views .sensor footer {
+  position:absolute; bottom:0; inset-inline:0; background:#0c1b26dc; color:white;
+  padding:4px 10px; font-size:11px; min-height:26px; pointer-events:none; visibility:hidden
+}
+#deck .four-views .sensor output { color:white }
+#deck .four-views .sensor canvas:hover + footer { visibility:visible }
+@media (min-width: 881px) {
+  #streams { container-type:size; padding:12px }
+  #deck .four-views .sensor:not(.vectors) { height:max(175px, calc((100cqh - 10px) / 2)) }
+  #deck .four-views .sensor canvas:not(:fullscreen) { height:100%; min-height:0; max-height:none }
+}
 @media (max-width: 1080px) {
   #deck .modes button { padding:4px 7px }
   #deck .sensor header h2 { font-size:14px }
@@ -193,6 +212,10 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
   #deck { flex:auto }
   #streams { flex:auto; max-height:60dvh; padding:12px }
   #deck #channels { gap:12px }
+  #deck .four-views .sensor:not(.vectors) { grid-template-rows:auto auto }
+  #deck .four-views .sensor header { padding:4px 6px; gap:2px }
+  #deck .four-views .sensor header h2 { font-size:12px }
+  #deck .four-views .sensor header button { font-size:11px; padding:3px 5px }
   #deck .sensor canvas:not(:fullscreen) { max-height:45dvh }
   #expand { display:none }
   .inspector, .expanded .inspector { display:flex; border-left:none; border-top:1px solid var(--line) }
@@ -217,8 +240,8 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 #back { display:flex; align-items:center; gap:5px; padding:8px 5px; font-weight:550 }
 #back:hover { color:var(--accent) }
 #gallery {
-  display:block; height:auto; max-width:1420px; margin:auto;
-  padding:clamp(24px, 3vw, 46px) clamp(16px, 4vw, 64px) 56px
+  display:block; width:100%;
+  padding:clamp(20px, 2vw, 36px) clamp(16px, 2vw, 40px) 48px
 }
 .gallery-title, .results, .card-title, .search, .duration {
   display:flex; align-items:center; gap:12px
@@ -238,9 +261,11 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
   color:#01655e; background:var(--soft); border-color:#90c9c2
 }
 .results { margin:18px 0 12px; font-size:13px; color:var(--muted); min-height:30px }
-#sort { margin-left:auto; color:#354354; font-weight:550; padding-block:5px }
+#previews { margin-left:auto; padding:6px; color:var(--accent); gap:5px }
+#previews svg { width:14px; height:14px }
+#sort { color:#354354; font-weight:550; padding-block:5px }
 #clear { color:var(--accent); padding:5px }
-#cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px }
+#cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(315px,1fr)); gap:clamp(14px,1.3vw,24px) }
 .record-card {
   display:block; border-radius:14px; overflow:hidden; background:white;
   border:1px solid #dce4e8; box-shadow:0 2px 4px #18374306;
@@ -277,6 +302,9 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
   .search { width:100% }
   #filters { grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:10px }
   #status { grid-column:1 / -1 }
+  #count { flex-basis:100% }
+  #previews { margin-left:0 }
+  #sort { margin-left:auto }
   .results { gap:6px; flex-wrap:wrap; margin:12px 0 8px }
   .details { padding:14px }
 }

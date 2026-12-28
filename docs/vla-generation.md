@@ -15,8 +15,9 @@ start at the next seed and specify the remaining number of rounds.
 
 Each recording lives in `runs/workspace/pickups/episodes/<id>`. With
 `--output`, each eligible pickup also writes `<id>.zip` in the chosen folder.
-Omit that option to export from a replay. Add `--demo` to render
-1080p presentation frames as part of collection.
+Omit that option to export from a replay. Collection renders a four-camera
+1080p demonstration and a looping gallery preview by default. Pass
+`--no-demo` to skip those renders. Both options export the same policy channels.
 
 ## Export checks
 

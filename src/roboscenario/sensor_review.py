@@ -91,6 +91,9 @@ def _demo(track, key, digest, doc):
         or data["capture_sha256"] != digest
     ):
         raise ValueError("Unmatched demo")
+    encoding = data.get("encoding", "png")
+    if encoding not in ("png", "jpg"):
+        raise ValueError("Unknown demo encoding")
     token = sha256(key.encode() + track.name.encode() + raw).hexdigest()
     items = {}
     if not isinstance(data["trials"], dict):
@@ -105,12 +108,20 @@ def _demo(track, key, digest, doc):
         cameras = recording["cameras"]
         recorded = {k for k, v in policy[0]["sensors"].items() if "calibration" in v}
         external = recording.get("external", False)
+        inspection = recording.get("inspection", [])
+        if inspection and (
+            inspection != ["room", "onboard"]
+            or recorded != {"front", "wrist"}
+            or list(cameras) != ["room", "onboard", "front", "wrist"]
+        ):
+            raise ValueError("Invalid kitchen demo")
         if (
             not isinstance(cameras, dict)
             or not cameras
             or type(external) is not bool
             or (external and (recorded or set(cameras) != {"overview"}))
-            or (not external and set(cameras) - recorded)
+            or not isinstance(inspection, list)
+            or (not external and set(cameras) - recorded - set(inspection))
         ):
             raise ValueError("Unknown demo view")
         first = next(iter(cameras.values()))
@@ -141,6 +152,8 @@ def _demo(track, key, digest, doc):
             id=token,
             name=track.name,
             views=list(cameras),
+            encoding=encoding,
+            inspection=inspection,
             external=external,
             width=w,
             height=h,
@@ -294,20 +307,27 @@ class SensorReview:
         if path == "/api/sensors":
             return self.catalog()
         image = re.fullmatch(
-            r"/api/sensors/([a-f0-9]{64})/(\d{1,9})/(\d{1,9})/(\d{1,9})\.png", path
+            r"/api/sensors/([a-f0-9]{64})/(\d{1,9})/(\d{1,9})/(\d{1,9})\.(png|jpg)", path
         )
         if image:
-            token, trial, index, view = image.groups()
+            token, trial, index, view, encoding = image.groups()
             try:
                 folder, items = self._demos[token]
-                _, refs = items[int(trial)]
+                info, refs = items[int(trial)]
+                if info["encoding"] != encoding:
+                    raise ValueError("Unexpected image encoding")
                 tick, hashes = refs[int(index)]
                 digest = hashes[int(view)]
-                png = folder / f"{int(trial):03}" / f"{tick:06}-{int(view)}.png"
-                if png.resolve() != png or not png.is_file() or png.stat().st_size > 64 << 20:
+                frame = folder / f"{int(trial):03}" / f"{tick:06}-{int(view)}.{encoding}"
+                if (
+                    frame.resolve() != frame
+                    or not frame.is_file()
+                    or frame.stat().st_size > 64 << 20
+                ):
                     raise ValueError("Invalid image location")
-                raw = png.read_bytes()
-                if sha256(raw).hexdigest() != digest or not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+                raw = frame.read_bytes()
+                signature = b"\xff\xd8" if encoding == "jpg" else b"\x89PNG\r\n\x1a\n"
+                if sha256(raw).hexdigest() != digest or not raw.startswith(signature):
                     raise ValueError("Changed image")
                 return raw
             except _ERRORS as exc:

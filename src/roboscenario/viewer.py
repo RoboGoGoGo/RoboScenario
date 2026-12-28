@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v52"
+API_REVISION = "roboscenario-workspace-v53"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -73,14 +73,15 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             self.send_header(
                 "Content-Type",
                 mime
-                if mime in ("image/png", "image/jpeg", "application/zip")
+                if mime in ("image/png", "image/jpeg", "image/webp", "application/zip")
                 else mime + "; charset=utf-8",
             )
             if download:
                 self.send_header("Content-Disposition", f'attachment; filename="{download}"')
             self.send_header("Content-Length", str(len(body)))
             self.send_header(
-                "Cache-Control", "private, max-age=600" if mime == "image/jpeg" else "no-store"
+                "Cache-Control",
+                "private, max-age=600" if mime in ("image/jpeg", "image/webp") else "no-store",
             )
             frame = "SAMEORIGIN" if self.path == "/sensors" else "DENY"
             self.send_header("X-Frame-Options", frame)
@@ -107,7 +108,9 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 try:
                     result = sensors.request(self.path)
                     if isinstance(result, bytes):
-                        return self._send(result, "image/png")
+                        return self._send(
+                            result, "image/jpeg" if self.path.endswith(".jpg") else "image/png"
+                        )
                     body = _encode(result)
                     return self._send(body)
                 except (BrokenPipeError, ConnectionResetError):
@@ -126,6 +129,9 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                             return self._send(b"[]")
                         stat = sensors.episodes.stat()
                         return self._send(trial_list((stat.st_ino, stat.st_mtime_ns)))
+                    clip = re.fullmatch(r"/api/trials/([0-9a-f]{32})/preview\.webp", self.path)
+                    if clip:
+                        return self._send(workspace_runs.preview(collection, clip[1]), "image/webp")
                     thumbnail = re.fullmatch(r"/api/trials/([0-9a-f]{32})/kitchen\.jpg", self.path)
                     if thumbnail:
                         return self._send(

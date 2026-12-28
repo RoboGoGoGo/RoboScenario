@@ -123,14 +123,15 @@ function showTrial(data, requested, tick) {
     button.hidden = view === "vla" ? !data.vla : view !== "policy" && !hd;
   }
   for (const id of ["play", "seek", "rewind", "speed"]) $(id).disabled = false;
-  const view = Array.from(views).find(b => !b.hidden && b.dataset.view === requested);
+  const preferred = requested || "demo";
+  const view = Array.from(views).find(b => !b.hidden && b.dataset.view === preferred);
   setMode(view?.dataset.view || "policy", (Number(tick) || 0) / data.hz, true);
 }
 function setMode(next, time, opening = false) {
   pause();
   mode = next;
   $("pair").hidden = mode !== "vla";
-  times = bindReplay(trial, mode === "vla" ? "policy" : mode);
+  times = bindReplay(trial, mode);
   $("streams").scrollTop = 0;
   $("seek").max = times.length - 1;
   document
@@ -290,15 +291,20 @@ function selection() {
   return rows;
 }
 
+let previews = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 function card(row) {
   const link = node("a", null, "record-card");
-  link.href = replayURL(row, "policy", 0);
+  link.href = replayURL(row, "demo", 0);
   const preview = node("div", null, "thumbnail");
   const image = node("img");
   image.alt = "";
   image.loading = "lazy";
-  image.onerror = () => image.replaceWith(node("span", "Kitchen preview unavailable"));
-  image.src = "/api/trials/" + row.id + "/kitchen.jpg";
+  const base = "/api/trials/" + row.id + "/";
+  image.onerror = () => {
+    if (image.src.endsWith("preview.webp")) image.src = base + "kitchen.jpg";
+    else image.replaceWith(node("span", "Kitchen preview unavailable"));
+  };
+  image.src = base + (previews && row.has_preview !== false ? "preview.webp" : "kitchen.jpg");
   const duration = node("span", (row.steps / row.hz).toFixed(1) + " s", "duration");
   duration.prepend(icon("play"));
   preview.append(image, duration);
@@ -322,6 +328,9 @@ function showCards() {
   $("clear").hidden = !matching;
   $("count").textContent = (matching ? rows.length + " of " : "") + recordings.length +
     (recordings.length === 1 ? " recording" : " recordings");
+  $("previews").hidden = !rows.some(row => row.has_preview !== false);
+  $("previews").textContent = previews ? "Pause previews" : "Play previews";
+  $("previews").prepend(icon(previews ? "pause" : "play"));
   $("cards").replaceChildren(...rows.map(card));
   if (!rows.length) $("cards").append(node("p", recordings.length
     ? "No recordings match these filters." : "No saved recordings yet.", "empty"));
@@ -361,6 +370,10 @@ async function openWorkspace() {
     $("filters").hidden = $("sort").hidden = !recordings.length;
     $("q").disabled = !recordings.length;
     for (const key of controls) $(key).oninput = showCards;
+    $("previews").onclick = () => {
+      previews = !previews;
+      showCards();
+    };
     $("clear").onclick = () => {
       for (const key of controls) if (key !== "sort") $(key).value = "";
       showCards();

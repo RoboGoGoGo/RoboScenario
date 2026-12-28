@@ -14,7 +14,12 @@ def main(argv=None):
     parser.add_argument(
         "--seed", type=int, default=randbits(32), help="First seed (default random)"
     )
-    parser.add_argument("--demo", action="store_true", help="Also render a 1080p demonstration")
+    parser.add_argument(
+        "--demo",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Render the four 1080p views and gallery preview (default on)",
+    )
     parser.add_argument("--workspace", type=Path, help="Use a custom viewer workspace")
     parser.add_argument("--output", type=Path, help="Write one VLA ZIP per eligible recording")
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)

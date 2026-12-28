@@ -64,11 +64,17 @@ async function decode(frame) {
 }
 
 async function studio(i) {
-  const { id, views, width, height } = demo;
+  const { id, views, width, height, inspection = [], encoding = "png" } = demo;
   const base = "/api/sensors/" + id + "/" + trial.value + "/" + i + "/";
+  // Keep the saved view index when selecting a subset of the HD cameras.
+  const selected = views.map((name, index) => [name, index]).filter(([name]) => {
+    if (profile === "demo") return true;
+    const context = inspection.includes(name);
+    return profile === "policy" ? context : !context;
+  });
   const pairs = await Promise.all(
-    views.map(async (name, n) => {
-      const response = await fetch(base + n + ".png");
+    selected.map(async ([name, n]) => {
+      const response = await fetch(base + n + "." + encoding);
       if (!response.ok) throw Error("Demo image unavailable");
       const bitmap = await createImageBitmap(await response.blob());
       if (bitmap.width !== width || bitmap.height !== height) throw Error("Demo dimensions changed");
@@ -79,9 +85,10 @@ async function studio(i) {
 }
 
 async function loadFrame(path, i) {
+  const policyOnly = profile === "policy" && (!demo?.inspection?.length || $("recording"));
   const [frame, images] = await Promise.all([
     profile === "demo" ? { cameras: {}, signals: {}, scans: {} } : get(path).then(decode),
-    profile === "policy" ? {} : studio(profile === "compare" ? demo.matched[i] : i),
+    policyOnly ? {} : studio(profile === "demo" ? i : demo.matched[i]),
   ]);
   return { ...frame, images };
 }
@@ -120,7 +127,7 @@ function panel(title, width, height, stream) {
 function presentation(name) {
   const { width, height } = current.images[name];
   const { canvas, header, info, value } = panel(
-    (demo.external ? "External view" : label(name)) + " · Demo",
+    (demo.external ? "External view" : label(name)) + (profile === "policy" ? " · Context" : " · Demo"),
     width,
     height,
     name,
@@ -407,7 +414,8 @@ function setup() {
   if (picker) {
     const keys = [...new Set(Array.from(channels.children, (c) => c.dataset.stream))];
     const last = picker.value;
-    picker.replaceChildren(new Option("All streams (" + keys.length + ")", ""));
+    const four = channels.querySelectorAll(".sensor canvas").length === 4;
+    picker.replaceChildren(new Option(four ? "All four views" : "All streams (" + keys.length + ")", ""));
     for (const key of keys)
       picker.add(
         new Option(
@@ -418,6 +426,7 @@ function setup() {
     picker.hidden = keys.length < 2;
     picker.value = keys.includes(last) ? last : "";
     picker.onchange = () => {
+      channels.classList.toggle("four-views", four && !picker.value);
       for (const card of channels.children)
         card.hidden = !!picker.value && card.dataset.stream !== picker.value;
       $("streams").scrollTop = 0;
@@ -623,7 +632,10 @@ export function bindReplay(data, mode) {
   profile = mode;
   labels = data.labels;
   attempt = source.trials[0];
-  demo = attempt.demos?.[0];
+  // VLA inspection must load just the actual policy observations.
+  const tracks = attempt.demos || [];
+  demo = mode === "vla" ? null : tracks.find(track => track.inspection?.length) || tracks[0];
+  if (mode === "vla") profile = "policy";
   channels.dataset.profile = mode;
   if (mode === "demo") attempt = { ...attempt, times: demo.times };
   return attempt.times;

@@ -3,7 +3,7 @@
 ## Replay a saved pickup
 
 Run `make run` and open [the workspace](http://localhost:8766/).
-Choose a card to open the front and wrist recordings on the left. The
+Choose a card to open the synchronized 2 × 2 grid on the left. The
 interactive kitchen on the right follows the same timeline and shows the
 robot setup and lift result. Use **Expand** to give the recording the full
 width, then **Show setup** to bring the kitchen back. On small screens
@@ -11,10 +11,15 @@ the kitchen appears below the player.
 
 | Replay mode | What the timeline shows |
 | --- | --- |
-| Policy | The front and wrist cameras use 224 × 160 at 10 Hz. IDs show separate evaluation masks. |
-| Demo | Clean 1920 × 1080 RGB for trials with a pregenerated presentation track. |
+| Demo | Room, Onboard, Front and Wrist at 1920 × 1080 and 10 Hz. This is the default when available. |
+| Policy | Front and Wrist show the saved 224 × 160 RGB-D observations. Room and Onboard provide context when available. IDs show separate evaluation masks. |
 | Compare | Each policy camera beside its presentation render at the identical simulation tick. |
 | VLA | An instruction, observation and the exact command sequence up to the next sample. The final observation has no next command. |
+
+**Room** is fixed in the kitchen. **Onboard** follows the robot’s lift plate.
+Both are rendered from saved poses for review. The VLA samples contain the
+original **Front** and **Wrist** observations and joint measurements.
+The HD frames have their own checksums and share the policy timeline.
 
 Use the stream selector to isolate a camera, scan or telemetry panel. Scrub
 to position the 3D scene at the displayed sample. Dropping back from Demo

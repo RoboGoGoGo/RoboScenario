@@ -14,7 +14,6 @@ import numpy as np
 from .room_rgbd_capture import sha256
 from .scene_trials import FORMAT, manipulation_control, recording, replay_motion
 from .sensor_capture import capture
-from .sensor_demo import render
 from .workspace import _instance
 
 
@@ -68,13 +67,20 @@ def thumbnail(workspace, uid):
     return _file(_path(workspace, uid), "kitchen.jpg").read_bytes()
 
 
+def preview(workspace, uid):
+    return _file(_path(workspace, uid), "demo/kitchen/preview.webp").read_bytes()
+
+
 def history(workspace):
     folder = Path(workspace).resolve() / "episodes"
     result = []
     if folder.is_dir() and not folder.is_symlink():
         for child in folder.iterdir():
             try:
-                result.append(_summary(_path(workspace, child.name)))
+                root = _path(workspace, child.name)
+                result.append(
+                    dict(_summary(root), has_preview=(root / "demo/kitchen/preview.webp").is_file())
+                )
             except (ValueError, KeyError, TypeError, OSError):
                 continue
     return sorted(result, key=lambda t: t["created"], reverse=True)
@@ -212,6 +218,11 @@ def run(workspace, scene, task, control, record):
         summary["replay_sha256"] = sha256(root / "replay.json")
         _write(root / "summary.json", summary)
         if demo:
+            if kitchen:
+                from .kitchen.review import render
+            else:
+                from .sensor_demo import render
+
             render(root)
         root.rename(destination)
     return uid

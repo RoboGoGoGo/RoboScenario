@@ -123,6 +123,11 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     image = folder / "kitchen.jpg"
     image.write_bytes(b"saved thumbnail")
     assert request("GET", route, 200) == b"saved thumbnail"
+    preview = f"/api/trials/{uid}/preview.webp"
+    request("GET", preview, 404)
+    (folder / "demo/kitchen").mkdir(parents=True)
+    (folder / "demo/kitchen/preview.webp").write_bytes(b"cached preview")
+    assert request("GET", preview, 200) == b"cached preview"
     image.rename(tmp_path / "outside.jpg")
     image.symlink_to(tmp_path / "outside.jpg")
     request("GET", route, 404)
@@ -151,7 +156,6 @@ def test_collect_visits_consecutive_rounds_and_exports_only_eligible(tmp_path, m
                 "3",
                 "--seed",
                 "102",
-                "--demo",
                 "--workspace",
                 str(tmp_path),
                 "--output",

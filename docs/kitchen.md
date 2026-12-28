@@ -3,7 +3,8 @@
 Choose a card in the [VLA recordings gallery](http://localhost:8766/).
 Filter by kitchen, object, cabinet finish, counter material or status.
 Bookmark the filtered URL to return to that selection.
-Every trial opens on its full recorded kitchen. Drag to orbit, use
+The four camera views share a timeline with the full recorded kitchen
+on the right. Drag the kitchen to orbit, use
 **Top view** to check placement and **Reset view** to return to the room.
 These controls change only the viewer camera.
 

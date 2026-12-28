@@ -1,7 +1,8 @@
 # RoboScenario
 
-Review saved Mobile Panda pickups in a complete 3D kitchen. The viewer
-plays recorded motion and synchronized front and wrist observations.
+Browse saved Mobile Panda pickups in a full-width gallery. Each preview
+shows the pickup from the room camera. Open a recording to watch **Room**,
+**Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
 
 ## Open the task workspace
 
@@ -21,16 +22,17 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
    kitchen, object, cabinets, counter and VLA status. Open a card to replay
    a pickup. **Recordings** returns to the filtered gallery. **Shuffle**
    switches between matching recordings.
-2. Press **Play** or scrub the timeline. Drag to orbit, scroll to zoom
-   and use **Reset view** to fit the whole kitchen again.
+2. Press **Play** or scrub the timeline under the four views. **Expand**
+   hides the setup. On the right, drag to orbit the kitchen, scroll to
+   zoom and use **Reset view** to fit the room again.
 3. Use **Copy link** to reopen the recording at the same tick. **Dataset ZIP**
    includes the replay source. **VLA ZIP** is available for eligible pickups.
 
 The viewer is read-only. It reads local episodes from
 `runs/workspace/pickups/episodes/`. A fresh checkout with no recordings
-shows an empty library. Each new pickup includes a full-kitchen
-`kitchen.jpg` thumbnail rendered offline from its initial pose. Older
-recordings without thumbnails still open normally.
+shows an empty library. **Pause previews** switches to the full-kitchen
+posters. Posters also appear for reduced motion or when a recording has
+only policy observations.
 
 ## Prepare recordings offline
 
@@ -43,8 +45,9 @@ make describe
 Omit the seed to start randomly. For a single simulation you can override
 the target, for example `./roboscenario task lift lime --seed 102`.
 Recording always uses the shuffled target for that seed. Collection needs
-a working RoboGraphics renderer. The terminal and browser share
-`runs/workspace/pickups/episodes/` in a checkout.
+a working RoboGraphics renderer. It prepares four 1080p views and an animated
+preview by default. Use `--no-demo` to collect just the policy data and poster.
+The terminal and browser share `runs/workspace/pickups/episodes/` in a checkout.
 
 Read the [pickup rules](docs/kitchen.md), [collection guide](docs/vla-generation.md)
 and [sensor and replay guide](docs/robot-sensors.md). The controller uses

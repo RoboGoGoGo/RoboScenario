@@ -169,15 +169,34 @@ def test_link_tracking_separates_robot_commands_and_fixture_motion(tmp_path, ren
     assert audit(path / "source", path)["verified"]
 
 
-def test_kitchen_manipulation(tmp_path, renderer):
+def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
     from PIL import Image
 
+    from roboscenario.kitchen import review
+
+    monkeypatch.setattr(review, "SIZE", (160, 90))
     pairs = 63
-    uid = tasks.record(tmp_path, 102)
+    uid = tasks.record(tmp_path, 102, demo=True)
     with Image.open(io.BytesIO(workspace_runs.thumbnail(tmp_path, uid))) as thumbnail:
         assert thumbnail.format == "JPEG" and thumbnail.size == (768, 432)
-    data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
+    with Image.open(io.BytesIO(workspace_runs.preview(tmp_path, uid))) as clip:
+        assert clip.format == "WEBP" and clip.size == (640, 360)
+    sensors = SensorReview(tmp_path)
+    data = workspace_runs.read(tmp_path, uid, sensors)
     assert data["passed"] and data["vla"] and data["robot"] == "mobile_panda"
+    trial = data["sensors"]["trials"][0]
+    assert trial["sensors"] == ["front", "wrist"]
+    (demo,) = trial["demos"]
+    assert demo["views"] == ["room", "onboard", "front", "wrist"]
+    assert demo["inspection"] == ["room", "onboard"]
+    assert demo["times"] == trial["times"]
+    assert demo["matched"] == list(range(pairs + 1))
+    for i in range(4):
+        path = f"/api/sensors/{demo['id']}/0/{pairs}/{i}"
+        with Image.open(io.BytesIO(sensors.request(path + ".jpg"))) as view:
+            assert view.format == "JPEG" and view.size == review.SIZE
+        with pytest.raises(ValueError):
+            sensors.request(path + ".png")
     assert data["seed"] == 102 and data["outcome"]["peak_rise_m"] >= 0.08
     assert len(data["motion"]["cortado_mug.body"]) == pairs * 25 + 1
     with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as dataset:
