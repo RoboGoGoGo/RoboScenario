@@ -9,6 +9,7 @@ from robophysics.arm import dynamics
 
 from .. import HOME
 from ..asset_arm import mount_tree
+from ..asset_inputs import load_layout
 from ..sensor_rig import start_group
 from . import counter, drive, fridge, pantry, shuttle, storage
 
@@ -225,7 +226,7 @@ class Station:
         if self.bare:
             self.skill = task.split("_")[0]
         (model,) = ra.environment_info(room)["robots"]
-        layout = {p.name: p for p in ra.place_environment(room)}
+        layout = {p.name: p for p in load_layout(room)}
         self.layout_hash = start_group(layout.values())
         (park,) = [p for p in layout.values() if p.asset.name == model]
         rig = ra.robots.load_robot(model)

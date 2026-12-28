@@ -31,7 +31,9 @@ def test_catalog_binding_and_matching_resets(room):
     a = Station(17, "lift", room)
     assert a.initial == Station(17, "place", room).initial == Station(17, "hold", room).initial
     assert Station(18, "lift", room).initial != a.initial
-    original = ra.place_environment(room)
+    original = ra.place_environment(
+        room, **({"robot": "preset"} if hasattr(ra, "robot_setups") else {})
+    )
     assert a.arm.base.asset.name == ra.environment_info(room)["robots"][0]
     assert a.arm.base.asset.movable and len(a.model.joint_names) == 12
     assert len(a.contact_parts) == 8

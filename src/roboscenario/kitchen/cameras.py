@@ -8,12 +8,11 @@ from ..room_rgbd_capture import local_file
 
 
 def capture(source, output, *, episode=None):
-    import roboassets as ra
-
+    from ..asset_inputs import load_layout
     from ..sensor_capture import capture as record
 
     info = json.loads(local_file(source, "manifest.json").read_bytes())
-    base = next(p for p in ra.place_environment(info["room"]) if p.asset.name == info["robot"])
+    base = next(p for p in load_layout(info["room"]) if p.asset.name == info["robot"])
 
     return record(
         source,

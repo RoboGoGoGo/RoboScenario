@@ -9,6 +9,7 @@ from roboassets.robots.inspection import inspection_head
 from robophysics.mounted_sensors import probe_loads
 
 from . import HOME, mobile, scara, workspace
+from .asset_inputs import load_layout
 from .asset_room import FurnishedRoom
 from .kitchen import counter, drive, fridge, pantry, shuttle, storage
 from .kitchen.station import (
@@ -50,7 +51,7 @@ def manipulation_catalog():
             tasks=len(TARGETS),
             goals=tuple(TARGETS),
             instructions={key: TASKS[key] for key in TARGETS},
-            objects=len(ra.place_environment(HOME)) + 1,
+            objects=len(load_layout(HOME)) + 1,
             ingredients=INGREDIENTS,
             food_sets=FOOD_SETS,
             fridge_goals=tuple(fridge.GOALS),

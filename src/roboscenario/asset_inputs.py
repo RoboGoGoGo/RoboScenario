@@ -67,7 +67,10 @@ def load_layout(name, *, archive=None, center=(0, 0, 0), yaw=0.0):
     """Load a shipped layout or the same Z-up placements from environments.zip."""
     if archive is None:
         if name in ra.ENVIRONMENTS:
-            return ra.place_environment(name, center, yaw=yaw)
+            # Scenario layouts reproduce the authored demonstration, including
+            # its robot and cargo. Earlier RoboAssets releases did this implicitly.
+            options = {"robot": "preset"} if hasattr(ra, "robot_setups") else {}
+            return ra.place_environment(name, center, yaw=yaw, **options)
         if name in ROOMS:
             return tuple(_robot_room(name, center, yaw))
         raise ValueError(f"Unknown RoboAssets environment {name!r}")

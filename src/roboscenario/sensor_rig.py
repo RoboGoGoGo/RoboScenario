@@ -1,5 +1,6 @@
 """Bind a scene inventory to synchronized poses from one replay source."""
 
+import json
 from dataclasses import replace
 from hashlib import sha256
 
@@ -13,8 +14,11 @@ def start_group(places):
     """Group matched starts across sensor, instance name and controller changes."""
     records = []
     for p in places:
-        model = replace(p.asset, name="assembly", sensors=())
-        records.append((model.dumps(), p.root.astype("<f8").tobytes()))
+        # Some collision profiles are validated by catalog ID. Normalize the
+        # serialized record only after validating the original model.
+        model = json.loads(replace(p.asset, sensors=()).dumps())
+        model["asset"]["name"] = "assembly"
+        records.append((json.dumps(model, sort_keys=True), p.root.astype("<f8").tobytes()))
     digest = sha256()
     for model, pose in sorted(records):
         digest.update(sha256(model.encode()).digest() + pose)

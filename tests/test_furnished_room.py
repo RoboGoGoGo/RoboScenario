@@ -14,7 +14,9 @@ from roboscenario.asset_room import from_environment
 @pytest.mark.parametrize("name", ra.ENVIRONMENTS)
 def test_loads_the_original_layout_and_scores_initial_state(name):
     room = from_environment(name, payload_kg=0.5)
-    assert room.places == ra.place_environment(name)
+    assert room.places == ra.place_environment(
+        name, **({"robot": "preset"} if hasattr(ra, "robot_setups") else {})
+    )
     assert len({t.name for t in room.tasks}) == len(room.tasks)
     assert len({t.component for t in room.tasks}) == len(room.tasks)
     world = room.world()
