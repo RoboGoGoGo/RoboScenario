@@ -8,11 +8,12 @@ import webbrowser
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
+from pathlib import Path
 from threading import Lock
 
-from . import HOME
+from . import tasks
 
-API_REVISION = "roboscenario-workspace-v49"
+API_REVISION = "roboscenario-workspace-v50"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -20,8 +21,6 @@ _STATIC = {
     "/sensors.css": ("sensors.css", "text/css"),
     "/workspace.css": ("workspace.css", "text/css"),
     "/workspace.js": ("workspace.js", "text/javascript"),
-    "/monitor.html": ("monitor.html", "text/html"),
-    "/monitor.js": ("monitor.js", "text/javascript"),
     "/stage.js": ("stage.js", "text/javascript"),
 }
 
@@ -52,59 +51,14 @@ def _encode(value):
 def make_server(port, workspace, server_instance=None, checkout=None):
     from .sensor_review import SensorReview
 
-    sensors = SensorReview(workspace, checkout)
+    workspace = Path(workspace).resolve()
+    collection = workspace / "pickups"
+    sensors = SensorReview(workspace, checkout, collection=collection)
     simulation = Lock()
 
-    @lru_cache(maxsize=1)
-    def batches():
-        from .kitchen.monitor import Batches
-
-        return Batches(sensors.root)
-
-    @lru_cache(maxsize=1)
-    def scene_list():
-        from .scene_trials import manipulation_catalog
-
-        return _encode(manipulation_catalog())
-
     @lru_cache(maxsize=8)
-    def scene_detail(
-        name,
-        diagnostics=False,
-        single=False,
-        seed=None,
-        ingredients=None,
-        board=False,
-        bare=False,
-        mobile=False,
-        two_way=False,
-        stacked=False,
-        transfer=None,
-        refrigerated=False,
-        shelf="groceries",
-    ):
-        if name != HOME:
-            raise ValueError("Unknown workspace scene")
-        from .scene_trials import describe, manipulation
-
-        return _encode(
-            describe(name)
-            if diagnostics
-            else manipulation(
-                name,
-                single=single,
-                seed=seed,
-                ingredients=ingredients,
-                board=board,
-                bare=bare,
-                mobile=mobile,
-                two_way=two_way,
-                stacked=stacked,
-                transfer=transfer,
-                refrigerated=refrigerated,
-                shelf=shelf,
-            )
-        )
+    def preview(seed):
+        return _encode(tasks.round_setup(seed))
 
     @lru_cache(maxsize=1)
     def trial_list(revision):
@@ -112,7 +66,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         # removed trials both change the parent directory timestamp.
         from .workspace_runs import history
 
-        return _encode([trial for trial in history(workspace) if trial["scene"] == HOME])
+        return _encode(history(collection))
 
     class Handler(BaseHTTPRequestHandler):
         def _local_request(self, *, post=False):
@@ -181,11 +135,13 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                         404, "Sensor frame unavailable. Refresh the list or verify the recording."
                     )
             try:
-                if self.path == "/api/batches" or self.path.startswith("/api/batches/"):
-                    result = batches().request(self.path)
-                    if isinstance(result, bytes):
-                        return self._send(result, "image/jpeg")
-                    return self._send(_encode(result))
+                if self.path == "/api/tasks":
+                    from .task_catalog import catalog
+
+                    return self._send(_encode(catalog()))
+                match = re.fullmatch(r"/api/tasks/shuffle/([0-9]{1,10})", self.path)
+                if match:
+                    return self._send(preview(int(match[1])))
                 if self.path == "/api/trials" or self.path.startswith("/api/trials/"):
                     from . import workspace_runs
 
@@ -201,43 +157,9 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                         return self._error(404, "Unknown trial")
                     uid, kind = match.groups()
                     if kind:
-                        payload = workspace_runs.export(workspace, uid, kind)
+                        payload = workspace_runs.export(collection, uid, kind)
                         return self._send(payload, "application/zip", download=f"{kind}-{uid}.zip")
-                    return self._send(_encode(workspace_runs.read(workspace, uid, sensors)))
-                if self.path == "/api/scenes":
-                    return self._send(scene_list())
-                if self.path.startswith("/api/scenes/"):
-                    path = self.path.removeprefix("/api/scenes/")
-                    setup, _, seed = path.partition("/start/")
-                    setup, sep, foods = setup.partition("/items/")
-                    setup, storage_path, transfer = setup.partition("/storage/")
-                    setup, fridge_path, shelf = setup.partition("/fridge/")
-                    return self._send(
-                        scene_detail(
-                            setup.removesuffix("/single")
-                            .removesuffix("/board")
-                            .removesuffix("/counter")
-                            .removesuffix("/island")
-                            .removesuffix("/shuttle")
-                            .removesuffix("/stacked")
-                            .removesuffix("/fridge"),
-                            refrigerated=bool(fridge_path) or setup.endswith("/fridge"),
-                            shelf=shelf if fridge_path else "groceries",
-                            mobile=setup.endswith("/island"),
-                            two_way=setup.endswith("/shuttle"),
-                            transfer=transfer if storage_path else None,
-                            stacked=setup.endswith("/stacked"),
-                            bare=setup.endswith("/counter"),
-                            board=setup.endswith("/board"),
-                            single=setup.endswith("/single"),
-                            ingredients=tuple(foods.split(",")) if sep else None,
-                            seed=int(seed) if seed else None,
-                        )
-                    )
-                if self.path.startswith("/api/diagnostics/"):
-                    return self._send(
-                        scene_detail(self.path.removeprefix("/api/diagnostics/"), True)
-                    )
+                    return self._send(_encode(workspace_runs.read(collection, uid, sensors)))
             except ModuleNotFoundError as exc:
                 if exc.name == "roboassets":
                     return self._missing_assets()
@@ -251,13 +173,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         def do_POST(self):
             if (
                 not self._local_request(post=True)
-                or self.path
-                not in (
-                    "/api/tasks/run",
-                    "/api/trials",
-                    "/api/trials/render",
-                    "/api/batches/render",
-                )
+                or self.path not in ("/api/tasks/run", "/api/tasks/record", "/api/trials/render")
                 or self.headers.get_content_type() != "application/json"
             ):
                 return self.send_error(403)
@@ -271,49 +187,28 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 request = json.loads(self.rfile.read(size))
                 if not isinstance(request, dict):
                     raise ValueError
-                if self.path == "/api/tasks/run":
-                    if set(request) != {"action", "object", "seed"}:
-                        raise ValueError
-                elif self.path == "/api/batches/render":
-                    if set(request) != {"batch", "attempt"}:
-                        raise ValueError
-                elif self.path == "/api/trials/render":
-                    if set(request) != {"id"}:
-                        raise ValueError
-                elif (
-                    set(request)
-                    not in (
-                        {"scene", "task", "control"},
-                        {"scene", "task", "control", "record"},
-                    )
-                    or request["scene"] != HOME
-                ):
+                fields = {
+                    "/api/tasks/run": {"seed"},
+                    "/api/tasks/record": {"seed", "demo"},
+                    "/api/trials/render": {"id"},
+                }
+                if set(request) != fields[self.path]:
                     raise ValueError
             except (TypeError, ValueError, RecursionError):
                 return self._error(400, "Invalid request")
             if not simulation.acquire(blocking=False):
                 return self._error(409, "Another trial is running. Try again when it finishes.")
             try:
-                from .workspace import run_trial
+                from . import workspace_runs
 
                 if self.path == "/api/tasks/run":
-                    from .tasks import run
-
-                    result = run(
-                        request["action"], request["object"], seed=request["seed"], preview=True
-                    )
-                elif self.path == "/api/batches/render":
-                    result = batches().render(**request)
-                elif self.path == "/api/trials/render" or "record" in request:
-                    from . import workspace_runs
-
-                    if self.path == "/api/trials/render":
-                        result = workspace_runs.studio(workspace, request["id"], sensors)
-                    else:
-                        uid = workspace_runs.run(workspace, **request)
-                        result = workspace_runs.read(workspace, uid, sensors)
+                    recipe = tasks.shuffle(request["seed"])
+                    result = tasks.run("lift", recipe["object"], seed=recipe["seed"], preview=True)
+                elif self.path == "/api/trials/render":
+                    result = workspace_runs.studio(collection, request["id"], sensors)
                 else:
-                    result = run_trial(**request)
+                    uid = tasks.record(collection, **request)
+                    result = workspace_runs.read(collection, uid, sensors)
                 body = _encode(result)
             except ModuleNotFoundError as exc:
                 if exc.name == "roboassets":

@@ -62,14 +62,12 @@ def local_requirements(root, extra, work, log):
 def interpreter(root, command):
     extra = {
         "workspace": "asset-camera",
-        "check-workspace": "asset-camera",
+        "collect": "asset-camera",
         "room": "assets",
         "mobile": "assets",
         "sensors": "asset-camera",
         "sensor-inventory": "assets",
         "scara": "assets",
-        "kitchen": "assets",
-        "kitchen-camera": "asset-camera",
         "mobile-camera": "asset-camera",
         "task": "assets",
         "tasks": "assets",
@@ -149,17 +147,12 @@ def main():
     root = Path(__file__).resolve().parents[1]
     args = sys.argv[1:]
     command = args[0] if args else ""
-    if args[:2] in (["kitchen", "capture"], ["kitchen", "batch"], ["kitchen", "hd"]):
-        command = "kitchen-camera"
     if args[:2] == ["mobile", "camera"]:
         command = "mobile-camera"
     if command == "sensors":
         command = sensor_profile(args[1:])
     launching = not command or command.startswith("-")
     python = os.environ.get("PYTHON") or interpreter(root, "workspace" if launching else command)
-    if command == "check-workspace":
-        script = root / "scripts/check_workspace.py"
-        os.execvp(python, [python, str(script), *args[1:]])
     if command == "python":
         os.execvp(python, [python, *args[1:]])
     if command in ("test", "lint"):
@@ -169,6 +162,8 @@ def main():
         paths = ["src", "tests", "scripts"]
         subprocess.run([python, "-m", "ruff", "check", *paths], check=True)
         os.execvp(python, [python, "-m", "ruff", "format", "--check", *paths])
+    if command == "collect":
+        args.extend(["--checkout", str(root)])
     if launching:
         args = ["--checkout", str(root), *args]
     os.execvp(python, [python, "-m", "roboscenario", *args])

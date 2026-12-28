@@ -6,12 +6,8 @@ The [first offline implementation](curriculum.md) covers scene inventory,
 panel motion proposals, candidate generation, replay scoring and experiment
 planning. The exit tests below still require physical and learning evidence.
 
-The [VLA data generation roadmap](vla-generation.md) develops steps 3–5
-below. It describes how to test reusable manipulation skills in authored
-rooms before evaluating them in an unfamiliar room. The
-[Home Kitchen composite task plan](kitchen-composite-tasks.md) applies
-this approach to repeated deliveries, object containment and appliance
-state in one continuous trial.
+The [pickup collection guide](vla-generation.md) documents the current
+simulated baseline for steps 3–5.
 
 ## From reusable rooms to verified tasks
 
@@ -21,8 +17,7 @@ scenario should specify the selected robot, sensors, controller, initial
 state, instruction, action budget and success checks. Preserve the recorded
 attempts so another team can replay the results.
 
-Use the [Home Kitchen collection](kitchen.md) as the regression case
-for the 1.0 release. The broader curriculum below is a research proposal.
+Use the [shuffled pickups](kitchen.md) as the regression case. The broader curriculum below is a research proposal.
 It does not describe additional selectable scenes.
 
 ## Delivery order

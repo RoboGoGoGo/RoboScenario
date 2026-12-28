@@ -46,35 +46,7 @@ def test_workspace_recipe_and_controller_agree():
 def test_manipulation_inventory(capsys):
     assert main(["tasks", "--json"]) == 0
     inventory = json.loads(capsys.readouterr().out)
-    assert not inventory["candidates"]
-    rows = inventory["workspace"]
-    assert len(rows) == 306
-    assert {r["scene"] for r in rows} == {"home_kitchen"}
-    assert {r["task"] for r in rows if r["family"] == "mobile_panda"} == {
-        "lift_mug",
-        "lift_cup",
-        "mug_grinder",
-        "cup_grinder",
-        "mug_beans",
-        *scene_trials.FOOD_GOALS,
-        *scene_trials.BOARD_GOALS,
-        *scene_trials.counter.GOALS,
-        *scene_trials.drive.GOALS,
-        *scene_trials.shuttle.GOALS,
-        *scene_trials.storage.GOALS,
-        *scene_trials.pantry.GOALS,
-        *scene_trials.fridge.GOALS,
-    }
-    assert {r["family"] for r in rows} == {"mobile_panda"}
-    (home,) = scene_trials.manipulation_catalog()
-    instructions = {r["task"]: r["instruction"] for r in rows}
-    assert home["instructions"] == instructions
-    assert main(["kitchen", "tasks"]) == 0
-    assert json.loads(capsys.readouterr().out) == instructions
-    for row in rows:
-        assert scene_trials.manipulation_control(row["scene"], row["task"]) == row["control"]
-    for old in ("galley_kitchen", "corner_kitchen", "scara_relays", "robot_cafe"):
-        with pytest.raises(ValueError, match="Unknown scene"):
-            task_catalog.catalog(scene=old)
-        with pytest.raises(ValueError):
-            scene_trials.manipulation(old)
+    assert set(inventory["kitchens"]) == {"home_kitchen", "galley_kitchen", "corner_kitchen"}
+    (action,) = inventory["actions"]
+    assert action["action"] == "lift"
+    assert {t["key"] for t in action["targets"]} == {"mug", "cup", "lime", "plum", "tomato", "egg"}

@@ -1,5 +1,5 @@
 include roboscenario Makefile MISSION.md LICENSING.md
-recursive-include scripts *.py *.cjs
+recursive-include scripts *.py
 recursive-include src/roboscenario/workspace_data *.html *.css *.js
 recursive-include examples *.py *.json
-recursive-include docs *.md *.json *.jpg *.png
+recursive-include docs *.md *.json

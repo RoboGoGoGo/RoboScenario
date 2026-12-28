@@ -55,30 +55,20 @@ def _scene_tasks(name, payload_kg):
 
 def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
     from . import HOME
+    from .shuffle import KITCHENS
 
     if isinstance(payload_kg, bool) or not isfinite(payload_kg) or payload_kg <= 0:
         raise ValueError("Expected a positive finite payload in kg")
-    if scene is not None and scene != HOME:
+    if scene is not None and (scene not in KITCHENS or (diagnostics and scene != HOME)):
         raise ValueError(f"Unknown scene {scene!r}")
     result = dict(payload_kg=payload_kg, workspace=[], candidates=[])
     if diagnostics:
         for group, row in _scene_tasks(HOME, payload_kg):
             result[group].append(row)
     else:
-        from .kitchen.station import TARGETS, TASKS
-        from .tasks import TASKS as SIMPLE_TASKS
+        from .tasks import catalog as actions
 
-        result["actions"] = [task.describe() for task in SIMPLE_TASKS]
-        result["workspace"] = [
-            dict(
-                scene=HOME,
-                task=goal,
-                control="teacher",
-                family="mobile_panda",
-                instruction=TASKS[goal],
-            )
-            for goal in TARGETS
-        ]
+        return dict(kitchens=[scene] if scene else list(KITCHENS), actions=actions())
     return result
 
 
@@ -101,17 +91,16 @@ def main(argv=None):
         print(json.dumps(data, indent=2, allow_nan=False))
         return 0
     if not args.diagnostics:
-        print("Simple tasks · ./roboscenario task ACTION OBJECT")
+        print("Kitchens", ", ".join(data["kitchens"]))
+        print("./roboscenario task ACTION [OBJECT] [--seed N]")
         for action in data["actions"]:
             objects = ", ".join(t["key"] for t in action["targets"])
             print(f"  {action['action']}  {action['label']} ({objects})")
-        print()
+        return 0
     for group, label in (
         ("workspace", "Workspace controllers"),
         ("candidates", "Candidates without a robot controller"),
     ):
-        if not args.diagnostics and group == "candidates":
-            continue
         rows = data[group]
         counts = Counter(row["family"] for row in rows)
         print(f"{label} ({len(rows)})", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))

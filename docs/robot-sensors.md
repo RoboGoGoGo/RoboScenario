@@ -2,11 +2,9 @@
 
 ## Run a scene and replay it
 
-Run `make run`, open [the workspace](http://localhost:8766/) in Home Kitchen. Choose a manipulation task. **Run trial &
-record** starts from the original placement and saves the result locally.
-Reopen a previous run through **Trial history** or **Copy link**. Choosing
-a task reopens its most recent recording, including failed attempts.
-Changing the settings under **Next recording** affects the next trial.
+Run `make run` and open [the workspace](http://localhost:8766/).
+Choose **Shuffle**, then **Record pickup**. Reopen a saved attempt with
+**Pickup history** or **Copy link**.
 
 | Replay mode | What the timeline shows |
 | --- | --- |
@@ -25,12 +23,12 @@ from an unobstructed image. A link can be too small even with zero aim error.
 
 The Mobile Panda records 12 joint efforts at 250 Hz. Each 10 Hz image
 pair precedes 25 control ticks. Inspect the [kitchen scoring rules](kitchen.md)
-for the contact, transport and release requirements of each setup.
+for the grip, height and hold requirements.
 
 ### Download or verify a recording
 
 The default checkout workspace saves each completed run under
-`runs/workspace/episodes/<id>`. **Dataset ZIP** contains the scene specification
+`runs/workspace/pickups/episodes/<id>`. **Dataset ZIP** contains the scene specification
 in `source/manifest.json`, the sensors/2 manifest with calibrations, policy
 observations, separate evaluation labels, motion and the replay trace.
 After unpacking to a fresh directory, independently rerun the simulation
@@ -40,7 +38,7 @@ and compare the arrays using the same renderer and package versions.
 ./roboscenario sensors verify unpacked/source unpacked
 ```
 
-**VLA ZIP** requires a passing manipulation task, RGB and the designated arm controller. It contains a
+**VLA ZIP** requires a passing lift and [camera coverage](vla-generation.md). It contains a
 `roboscenario.vla-pairs/1` manifest, observation NPZs and command NPYs
 for half-open intervals `[tick, end_tick)`. Pair inputs exclude
 `previous_action`, evaluation labels and presentation renders. Keep failed
@@ -51,37 +49,9 @@ unpack **Dataset ZIP** and pass `SensorRun(root / "source", root)` to
 for this verification. Keep different control and channel shapes in
 separate datasets.
 
-### Check Home Kitchen locally
+## Standalone sensor recordings
 
-```sh
-make vla ARGS="--output runs/scene-vla"
-./roboscenario check-workspace
-```
-
-The first command reuses passing recordings or creates missing ones, then
-writes a new directory with `index.json` and one VLA ZIP per task. Omit
-`--output` to keep exports available on demand in the workspace. Allow
-substantial time and disk space for 169 tasks. Use
-`./roboscenario check-workspace --catalog-only` to inspect bindings without collecting. Failed examples remain in history.
-The second command checks existing examples, demo alignment, sensor reads,
-ZIP integrity and every command interval without recording. Both accept
-`--scene` and `--port`. These catalog checks do not train a policy.
-
-For a browser check with Node, `playwright-core` and Chromium installed,
-run `CHROMIUM_PATH=/path/to/chromium node scripts/check_workspace_browser.cjs`.
-It opens the default coffee setup, scrubs the VLA and camera views, checks
-sensor selection and reloads the recorded trial.
-
-For the scene and batch controls, run
-`CHROMIUM_PATH=/path/to/chromium node scripts/check_scene_batches.cjs`.
-This check uses a mixed-room plan in the browser and leaves saved trials alone.
-
-## Watch older recordings
-
-The remaining sections document standalone sensor tools for existing data and diagnostics. These examples are outside the Home Kitchen task catalog.
-
-Choose **Trial history** and select **Standalone sensor recordings**, or open
-[the recording browser](http://127.0.0.1:8766/sensors). The checkout scans
+Open [the recording browser](http://127.0.0.1:8766/sensors). The checkout scans
 `runs/<capture>` and `runs/<group>/<capture>`. With a custom workspace,
 save CLI captures under `<workspace>/sensors/`. Press **Refresh** after capture.
 

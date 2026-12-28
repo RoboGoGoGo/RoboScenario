@@ -18,6 +18,10 @@ def main(argv=None):
         from .physics import main as physics_main
 
         return physics_main(args_in[1:])
+    if args_in and args_in[0] == "collect":
+        from .collect import main as collect_main
+
+        return collect_main(args_in[1:])
     if args_in and args_in[0] == "task":
         from .tasks import main as task_main
 
@@ -31,10 +35,6 @@ def main(argv=None):
         from .mobile_trials import main as mobile_main
 
         return mobile_main(args_in[1:])
-    if args_in and args_in[0] == "kitchen":
-        from .kitchen.cli import main as kitchen_main
-
-        return kitchen_main(args_in[1:])
     if args_in and args_in[0] == "scara":
         from .scara_trials import main as scara_main
 
@@ -69,10 +69,10 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("sensors", help="Discover, record and verify robot cameras and lidar")
     sub.add_parser("physics", help="Collect and replay RoboPhysics batches")
+    sub.add_parser("collect", help="Record shuffled pickups with front and wrist cameras")
     sub.add_parser("task", help="Run an action on an object, e.g. task lift mug")
     sub.add_parser("tasks", help="List manipulation tasks or diagnostics")
     sub.add_parser("mobile", help="Run and replay matched kinematic docking tasks")
-    sub.add_parser("kitchen", help="Collect and replay catalog kitchen trials")
     sub.add_parser("scara", help="Collect and replay physical relay transfers")
     sub.add_parser("curriculum", help="Generate task candidates, score episodes and plan practice")
     room = sub.add_parser(
@@ -103,17 +103,20 @@ def main(argv=None):
                 .resolve()
             )
             if args.check:
-                from .scene_trials import manipulation, manipulation_catalog
+                from .shuffle import KITCHENS
+                from .tasks import TASKS, round_setup
                 from .viewer import app_url
 
-                scenes = manipulation_catalog()
-                initial = manipulation(scenes[0]["id"])
+                first = TASKS[0]
+                initial = round_setup(100)
                 result = {
                     "workspace": str(workspace),
                     "url": app_url(args.port),
-                    "scene": initial["id"],
-                    "scenes": len(scenes),
-                    "tasks": sum(scene["tasks"] for scene in scenes),
+                    "scene": initial["scene"],
+                    "scenes": len(KITCHENS),
+                    "tasks": len(TASKS),
+                    "actions": [task.action for task in TASKS],
+                    "objects": len(first.targets),
                 }
             elif args.background or args.stop:
                 from .server_control import start_background, stop_background

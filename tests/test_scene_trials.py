@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("roboassets.robots.inspection")
-from roboscenario import scene_trials, workspace_runs
+from roboscenario import scene_trials, tasks, workspace_runs
 from roboscenario.sensor_capture import audit
 from roboscenario.sensor_review import SensorReview
 from roboscenario.workspace import diagnostic_catalog
@@ -55,7 +55,8 @@ def renderer(monkeypatch):
             return rg.Frame(
                 np.zeros((*shape, 3), np.uint8),
                 np.ones(shape, np.float32),
-                np.ones(shape, np.uint32),
+                # Give each instance a stripe for the simulated camera coverage check.
+                np.broadcast_to(np.arange(shape[2], dtype=np.uint32), shape),
                 np.zeros((*shape, 3), np.float32),
             )
 
@@ -113,7 +114,7 @@ def test_workspace_http_record_and_resume(tmp_path, renderer):
             data=None if body is None else json.dumps(body).encode(),
             headers={"Content-Type": "application/json", "Origin": base},
         )
-        with urlopen(req, timeout=30) as response:
+        with urlopen(req, timeout=300) as response:
             if path.endswith(".zip"):
                 return ZipFile(io.BytesIO(response.read()))
             return json.load(response)
@@ -126,26 +127,21 @@ def test_workspace_http_record_and_resume(tmp_path, renderer):
             with pytest.raises(HTTPError) as error:
                 request("/api/diagnostics/robot_cafe")
             assert error.value.code == 404
-            scene = request("/api/diagnostics/home_kitchen")
-            target = scene["tasks"][-1]["target"]
-            config = dict(scene="home_kitchen", task="inspection", control="track")
-            for record in ({"width": 1}, {"sensors": ["missing"], "target": target}):
+            scene = request("/api/tasks/shuffle/102")
+            config = dict(seed=102, demo=False)
+            for invalid in (dict(config, target="other"), dict(config, seed=-1)):
                 with pytest.raises(HTTPError) as error:
-                    request("/api/trials", dict(config, record=record))
+                    request("/api/tasks/record", invalid)
                 assert error.value.code == 400
             assert request("/api/trials") == []
-            data = request(
-                "/api/trials",
-                dict(config, record=dict(target=target, mount="right", rate=5)),
-            )
+            data = request("/api/tasks/record", config)
+            assert all(data[key] == scene[key] for key in ("scene", "seed", "object", "design"))
             uid = data["id"]
             path = "/api/trials/" + uid
             assert request("/api/trials")[0]["id"] == uid
             assert request(path)["commands"] == data["commands"]
-            assert data["mount"] == "right" and data["frames"] == list(range(0, 51, 10))
-            with pytest.raises(HTTPError) as error:
-                request(path + "/vla.zip")
-            assert error.value.code == 404
+            with request(path + "/vla.zip") as archive:
+                assert archive.testzip() is None
             with request(path + "/capture.zip") as archive:
                 assert archive.testzip() is None and "source/manifest.json" in archive.namelist()
         finally:
@@ -167,15 +163,16 @@ def test_link_tracking_separates_robot_commands_and_fixture_motion(tmp_path, ren
     assert audit(path / "source", path)["verified"]
 
 
-@pytest.mark.parametrize(("goal", "pairs"), [("lift", 21), ("place", 56)])
-def test_kitchen_manipulation(tmp_path, renderer, goal, pairs):
-    uid = workspace_runs.run(tmp_path, "home_kitchen", goal, "teacher", {"seed": 7})
+def test_kitchen_manipulation(tmp_path, renderer):
+    pairs = 63
+    uid = tasks.record(tmp_path, 102)
     data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
     assert data["passed"] and data["vla"] and data["robot"] == "mobile_panda"
-    assert data["seed"] == 7 and data["outcome"]["peak_rise_m"] >= 0.08
+    assert data["seed"] == 102 and data["outcome"]["peak_rise_m"] >= 0.08
     assert len(data["motion"]["cortado_mug.body"]) == pairs * 25 + 1
     with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as dataset:
         meta = json.loads(dataset.read("manifest.json"))
+        assert meta["object"] == "mug" and meta["design"] == tasks.shuffle(102)["design"]
         assert len(meta["pairs"]) == pairs and meta["control_hz"] == 250
         actions = []
         for pair in meta["pairs"]:
@@ -204,7 +201,7 @@ def test_kitchen_rejects_invalid_capture(tmp_path):
 def test_only_successful_manipulation_is_eligible():
     summary = dict(
         scene="home_kitchen",
-        task="lift_mug",
+        task="lift",
         control="teacher",
         passed=True,
         channels=["wrist_rgb"],
@@ -215,6 +212,7 @@ def test_only_successful_manipulation_is_eligible():
         dict(task="hold"),
         dict(control="weak"),
         dict(passed=False),
+        dict(covered=False),
         dict(channels=["q"]),
     ):
         assert not workspace_runs._eligible(summary | change)

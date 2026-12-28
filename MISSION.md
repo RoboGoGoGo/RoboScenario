@@ -4,11 +4,11 @@
 
 Our research goal is to turn the physical world into a curriculum for robot intelligence. We want a robotics team to scan a workplace or home, find out what its robot can do there, and use each failure to design a better next exercise.
 
-RoboScenario 1.0 focuses on [Home Kitchen](docs/kitchen.md). The Mobile
-Panda can open a drawer or refrigerator, grasp an ingredient, turn toward
-another work surface and place the requested object. The current catalog
-uses authored setups. Automatically turning an unfamiliar room into a
-verified training curriculum remains a research goal.
+The current [pickup collection](docs/kitchen.md) uses a parked Mobile
+Panda in three furnished kitchens. Each round gives the same lift task
+a different target, layout and surface finishes. This provides a controlled
+way to compare recorded behavior across settings. Automatically turning an
+unfamiliar room into a verified training curriculum remains a research goal.
 
 ## What belongs in each project
 

@@ -16,7 +16,7 @@ def test_cli_setup_does_not_start_server_or_create_workspace(tmp_path, capsys):
     assert main(["--workspace", str(tmp_path / "absent"), "--check"]) == 0
     summary = json.loads(capsys.readouterr().out)
     assert "8766" in summary["url"] and summary["scene"] == "home_kitchen"
-    assert summary["scenes"] == 1 and summary["tasks"] == 306
+    assert summary["scenes"] == 3 and summary["tasks"] == 1
     assert not (tmp_path / "absent").exists()
 
 
@@ -54,7 +54,7 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         assert app is not None and app["server_instance"] == managed["instance"]
 
         url = f"http://127.0.0.1:{port}"
-        trial = {"scene": "robot_cafe", "task": "tray_service_robot.dock", "control": "reference"}
+        trial = {"seed": 103}
 
         def local_request(path, host, origin=None, data=trial):
             conn = HTTPConnection("127.0.0.1", port, timeout=10)
@@ -73,14 +73,13 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         alias = f"localhost:{port}"
         for route in (
             "/",
-            "/?scene=robot_cafe",
+            "/?seed=103",
             "/api/app",
             "/workspace.css",
             "/workspace.js",
             "/stage.js",
-            "/monitor.html",
-            "/monitor.js",
-            "/api/batches",
+            "/api/tasks",
+            "/api/tasks/shuffle/103",
             "/sensors",
             "/sensors.css",
             "/sensors.js",
@@ -89,39 +88,20 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         page = local_request("/", alias)[1]
         assert b"RoboScenario" in page and b"RoboPhysics" not in page and b"/physics" not in page
         assert b'data-view="vla"' in page and b'href="/vla"' not in page
-        assert b'id="scene-page"' in page and b'id="batch-jump"' in page
-        assert b'id="monitor-tab"' not in page and b'id="archives"' not in page
-        assert b'id="history-scope"' in page
-        assert local_request("/api/batches/unknown/status", alias)[0] == 404
-        request_hd = {"batch": "0" * 64, "attempt": 1}
-        assert local_request("/api/batches/render", alias, url, request_hd)[0] == 403
-        assert local_request("/api/batches/render", alias, f"http://{alias}", request_hd)[0] == 400
-        for retired in ("/vla", "/vla.css", "/vla.js", "/api/vla", "/api/vla/unknown"):
+        assert b'id="shuffle"' in page and b'id="rounds"' in page
+        for retired in (
+            "/api/batches",
+            "/monitor.html",
+            "/api/scenes",
+            "/api/diagnostics/home_kitchen",
+        ):
             assert local_request(retired, alias)[0] == 404
         assert local_request("/api/sensors", alias, f"http://{alias}")[0] == 403
-        assert local_request("/physics", alias)[0] == 404
-        assert local_request("/run", alias, f"http://{alias}")[0] == 403
-        assert local_request("/api/scenes/unknown", alias)[0] == 404
-        assert local_request("/api/scenes/../../.git", alias)[0] == 404
-        scenes = json.loads(local_request("/api/scenes", alias)[1])
-        assert [(s["id"], s["tasks"]) for s in scenes] == [("home_kitchen", 306)]
-        for old in ("galley_kitchen", "corner_kitchen", "scara_relays", "robot_cafe"):
-            assert local_request("/api/scenes/" + old, alias)[0] == 404
-            assert (
-                local_request("/api/trials", alias, f"http://{alias}", {**trial, "scene": old})[0]
-                == 400
-            )
         assert local_request("/favicon.ico", alias)[0] == 204
-        for data in (
-            None,
-            {},
-            {**trial, "filename": "x"},
-            {**trial, "scene": "x" * 5000},
-            {**trial, "control": "?"},
-        ):
-            assert local_request("/api/trials", alias, f"http://{alias}", data)[0] == 400
-        assert local_request("/api/trials", alias, url)[0] == 403
-        assert local_request("/api/trials", alias, "https://example.org")[0] == 403
+        for data in (None, {}, dict(trial, filename="x"), {"seed": "x" * 5000}, {"seed": True}):
+            assert local_request("/api/tasks/run", alias, f"http://{alias}", data)[0] == 400
+        assert local_request("/api/tasks/run", alias, url)[0] == 403
+        assert local_request("/api/tasks/run", alias, "https://example.org")[0] == 403
         assert local_request("/", f"localhost:{port + 1}")[0] == 404
         assert local_request("/", f"example.org:{port}")[0] == 404
         assert local_request("/missing", alias)[0] == 404

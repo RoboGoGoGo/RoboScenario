@@ -8,246 +8,28 @@ from roboassets.robots.door import door_operator
 from roboassets.robots.inspection import inspection_head
 from robophysics.mounted_sensors import probe_loads
 
-from . import HOME, mobile, scara, workspace
-from .asset_inputs import load_layout
+from . import mobile, scara, workspace
 from .asset_room import FurnishedRoom
-from .kitchen import counter, drive, fridge, pantry, shuttle, storage
-from .kitchen.station import (
-    BOARD_GOALS,
-    BOARD_MOVES,
-    BOARD_SETS,
-    CHOICES,
-    FOOD_GOALS,
-    FOOD_SETS,
-    INGREDIENTS,
-    ITEM,
-    TARGETS,
-    TASKS,
-    Station,
-    default_ingredients,
-    food_goals,
-)
+from .kitchen.station import Station
 from .sensor_sources import KitchenArm, Mobile, Relay
+from .shuffle import KITCHENS
 from .tasks import TASKS as SIMPLE_TASKS
 
 FORMAT = "roboscenario.scene-trial/1"
 MOUNTS = {"left": (-0.38, -0.32), "right": (0.38, -0.32), "rear": (0.0, 0.4)}
 
 
-# A scene enters the manipulation workspace only with a controller that grasps
-# and moves an object and an independent physical outcome check.
-SINGLE_GOALS = ("lift", "place")
-
-
-def kitchen_seed(task):
-    return 100 if task in TARGETS else 7
-
-
 def manipulation_catalog():
     return [
-        dict(
-            id=HOME,
-            kind="kitchen",
-            collection="kitchen",
-            tasks=len(TARGETS),
-            actions=[task.describe() for task in SIMPLE_TASKS],
-            goals=tuple(TARGETS),
-            instructions={key: TASKS[key] for key in TARGETS},
-            objects=len(load_layout(HOME)) + 1,
-            ingredients=INGREDIENTS,
-            food_sets=FOOD_SETS,
-            fridge_goals=tuple(fridge.GOALS),
-            fridge_shelves={key: fridge.goals(key) for key in fridge.SHELF_GOALS},
-            meals=fridge.fruit_bowl.MEALS,
-            refrigerators=fridge.MODELS,
-            refrigerator_handles={key: fridge.handle_layout(key) for key in fridge.MODELS},
-            island_goals={key: default_ingredients(key) for key in drive.GOALS},
-            storage_goals=storage.PROFILES,
-            storage_items=storage.ITEMS,
-            storage_pairs=storage.PAIRS,
-            stacked_goals=pantry.ITEMS,
-            stacked_pairs=pantry.PAIRS,
-            shuttle_goals=shuttle.ITEMS,
-            shuttle_pairs=shuttle.PAIRS,
-            counter_items=counter.OBJECTS,
-            counter_sets=counter.SETS,
-            counter_goals={key: default_ingredients(key) for key in counter.GOALS},
-            board_sets=BOARD_SETS,
-            board_goals={key: default_ingredients(key) for key in BOARD_GOALS},
-        )
+        dict(id=room, tasks=len(SIMPLE_TASKS), goals=[t.action for t in SIMPLE_TASKS])
+        for room in KITCHENS
     ]
 
 
 def manipulation_control(scene, task):
-    if scene == HOME and (task in TARGETS or task in SINGLE_GOALS):
+    if scene in KITCHENS and task == "lift":
         return "teacher"
     return None
-
-
-def manipulation(
-    name,
-    *,
-    single=False,
-    seed=None,
-    ingredients=None,
-    board=False,
-    bare=False,
-    mobile=False,
-    two_way=False,
-    stacked=False,
-    transfer=None,
-    refrigerated=False,
-    shelf="groceries",
-):
-    if refrigerated and (
-        name != "home_kitchen" or ingredients is not None or single or mobile or board or bare
-    ):
-        raise ValueError("Refrigerator retrieval requires the Home kitchen fridge setup")
-    if transfer is not None and (
-        not ingredients or stacked or board or bare or mobile or refrigerated or two_way
-    ):
-        raise ValueError("Choose a storage setup and its groceries")
-    if stacked and (not ingredients or board or bare or mobile or refrigerated or two_way):
-        raise ValueError("Choose the stack in bottom-to-top order")
-    if two_way and (not ingredients or board or bare or mobile or refrigerated):
-        raise ValueError("Choose two items for the island shuttle")
-    if mobile and (not ingredients or board or bare):
-        raise ValueError("Select ingredients for the island route")
-    if bare and (not ingredients or board):
-        raise ValueError("Choose open counter items without a board")
-    if board and not ingredients:
-        raise ValueError("Choose ingredients for the cutting board")
-    if ingredients is not None and (single or name != "home_kitchen"):
-        raise ValueError("Ingredients require Home kitchen")
-    if name != HOME:
-        raise ValueError("No manipulation tasks for this scene")
-    goals = SINGLE_GOALS if single else tuple(CHOICES)
-    if refrigerated:
-        goals = fridge.goals(shelf)
-    if transfer is not None:
-        goals = storage.goals(transfer, ingredients)
-    elif stacked:
-        goals = pantry.goals(ingredients)
-    elif two_way:
-        goals = shuttle.goals(ingredients)
-    elif ingredients is not None:
-        goals = food_goals(ingredients, board=board, bare=bare, mobile=mobile)
-    if seed is None:
-        seed = kitchen_seed(goals[0])
-    station = Station(seed, goals[0], name, ingredients=ingredients)
-    arm = station.arm
-    if two_way:
-        origin = next(p.center for p in station.places if p.name == station.items[0])
-    reset = dict(zip(station.model.joint_names, station.start, strict=True))
-    motion = {
-        arm.base.name + "." + key: [workspace._matrix(arm.base.root @ transform)]
-        for key, transform in arm.rig.transforms(reset).items()
-        if key != "base"
-    }
-    if transfer:
-        link = station.support + "." + station.door.name
-        q = station.initial["state"][station.world.key(link, "q")]
-        motion[link] = [workspace._matrix(station.cold.root @ station.door.transform(q))]
-    return dict(
-        id=name,
-        ingredients=station.ingredients,
-        board=board,
-        bare=bare,
-        delivery=mobile,
-        shuttle=two_way,
-        stacked=stacked,
-        refrigerated=refrigerated,
-        **(dict(shelf=shelf) if refrigerated else {}),
-        start_motion=motion,
-        storage=transfer,
-        instances=[
-            workspace._instance(place, arm.rig if place == arm.base else None)
-            for place in station.places
-        ],
-        tasks=[
-            dict(
-                id=goal,
-                goal=goal,
-                target=TARGETS.get(goal, (ITEM, None))[0],
-                landmark=TARGETS.get(goal, (ITEM, None))[1],
-                kind="kitchen",
-                instruction=TASKS[goal],
-                subject=arm.base.name,
-                payload=[
-                    *(station.stock if refrigerated else station.items),
-                    station.support,
-                    *([station.surface] if refrigerated and station.surface else []),
-                    *(["right_bowl"] if goal in fridge.fruit_bowl.LEFT else []),
-                    *(
-                        [fridge.TABLE]
-                        if transfer and storage.dining(transfer)
-                        else [drive.ISLAND, "cup", "bowl"]
-                        if mobile or two_way or transfer
-                        else []
-                    ),
-                    *(
-                        [fridge.TABLE, "napkin_dispenser"]
-                        if refrigerated
-                        else []
-                        if ingredients
-                        else ["coffee_grinder", "espresso_beans"]
-                    ),
-                ],
-                **(dict(ingredients=station.ingredients) if ingredients else {}),
-                **(dict(moves=BOARD_MOVES[goal]) if board else {}),
-                **(
-                    dict(shuttle=True, stops=shuttle.destinations(shuttle.GOALS[goal][1], origin))
-                    if two_way
-                    else dict(delivery=True, target_m=drive.target(drive.GOALS[goal][1]))
-                    if mobile
-                    else {}
-                ),
-                **(
-                    dict(
-                        refrigerated=True,
-                        stock=station.stock,
-                        target_m=list(fridge.fruit_bowl.CENTER)
-                        if goal in fridge.fruit_bowl.MEALS
-                        else fridge.target(fridge.GOALS[goal][1]),
-                    )
-                    if refrigerated
-                    else {}
-                ),
-                **(dict(skill=goal.split("_")[0]) if bare or stacked else {}),
-                **(dict(storage=transfer, target_m=storage.target(goal, seed)) if transfer else {}),
-                **(
-                    dict(
-                        trips=[
-                            dict(item=station.items[i], target_m=dest)
-                            for i, _, dest, _ in storage.transfers(station, goal)
-                        ]
-                    )
-                    if transfer and transfer.split("_")[0] in storage.ROUTES
-                    else dict(
-                        meal=fridge.fruit_bowl.pickup_order(goal, seed),
-                        **(
-                            dict(
-                                bowls={
-                                    name: fridge.fruit_bowl.vessel(goal, name)
-                                    for name in fridge.fruit_bowl.PRODUCE
-                                },
-                                right_target_m=list(fridge.fruit_bowl.RIGHT_CENTER),
-                            )
-                            if goal in fridge.fruit_bowl.LEFT
-                            else {}
-                        ),
-                    )
-                    if goal in fridge.fruit_bowl.MEALS
-                    else {}
-                ),
-                **(dict(stacked=True, offsets=pantry.SIDES) if stacked else {}),
-                controls=["teacher"],
-                sensors=["front", "wrist"],
-                seed=seed,
-            )
-            for goal in goals
-        ],
-    )
 
 
 def _room(name):
@@ -553,27 +335,26 @@ def _push(room, p, j, task, control):
     )
 
 
-def execute(scene, task, control, mount=None, target=None, seed=None, ingredients=None):
-    if (
-        ingredients is not None
-        and task not in FOOD_GOALS
-        and task not in BOARD_GOALS
-        and task not in counter.GOALS
-        and task not in drive.GOALS
-        and task not in storage.GOALS
-        and task not in shuttle.GOALS
-        and task not in pantry.GOALS
-    ):
-        raise ValueError("Unexpected kitchen ingredients")
+def execute(
+    scene,
+    task,
+    control,
+    mount=None,
+    target=None,
+    seed=None,
+    design=None,
+    object=None,
+):
     if manipulation_control(scene, task) == "teacher":
         from .kitchen.outcomes import score
         from .kitchen.trials import execute as simulate
+        from .tasks import resolve, shuffle
 
         if control != "teacher" or mount is not None or target is not None:
-            raise ValueError("Invalid kitchen controller")
-        station = Station(
-            kitchen_seed(task) if seed is None else seed, task, scene, ingredients=ingredients
-        )
+            raise ValueError("Invalid pickup controller")
+        if shuffle(seed) != dict(seed=seed, scene=scene, object=object, design=design):
+            raise ValueError("Pickup settings disagree with the seed")
+        station = Station(seed, **resolve(task, object, seed))
         data = simulate(station)
         return KitchenArm(station, data), station.instruction, data["effort"], score(station, data)
     if seed is not None:
@@ -643,17 +424,12 @@ def replay_motion(s, steps, *, stride=1):
         root, positions, _ = s.pose(tick, None)
         if s.rig:
             for link, t in s.rig.transforms(positions).items():
-                if link != "base" or (isinstance(s, KitchenArm) and s.bench.mobile):
+                if link != "base":
                     motion[s.base.name + "." + link].append(workspace._matrix(root @ t))
         elif isinstance(s, Mobile):
             motion[s.base.name + ".body"].append(workspace._matrix(root))
         for name, t in s.roots.items():
             motion[name + ".body"].append(workspace._matrix(t))
-        if isinstance(s, KitchenArm) and (s.bench.fridge or s.bench.storage):
-            p = s.bench.cold
-            motion[p.name + "." + s.bench.door.name].append(
-                workspace._matrix(p.root @ s.bench.door.transform(s.arrays["door_q"][tick]))
-            )
         if getattr(s, "component", None):
             p, j = s.component
             motion[p.name + "." + j.name].append(

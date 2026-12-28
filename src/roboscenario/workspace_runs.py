@@ -12,7 +12,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from .room_rgbd_capture import sha256
-from .scene_trials import FORMAT, kitchen_seed, manipulation_control, recording, replay_motion
+from .scene_trials import FORMAT, manipulation_control, recording, replay_motion
 from .sensor_capture import capture
 from .sensor_demo import render
 from .workspace import _instance
@@ -56,9 +56,12 @@ def _summary(root):
     summary = _read(root, "summary.json")
     if summary["id"] != root.name:
         raise ValueError("Trial ID mismatch")
-    # Reclassify old files on read without altering archived recordings.
     summary["vla"] = _eligible(summary)
     return summary
+
+
+def summary(workspace, uid):
+    return _summary(_path(workspace, uid))
 
 
 def history(workspace):
@@ -76,7 +79,8 @@ def history(workspace):
 def run(workspace, scene, task, control, record):
     if not isinstance(record, dict) or record.keys() - {
         "seed",
-        "ingredients",
+        "object",
+        "design",
         "mount",
         "target",
         "rate",
@@ -104,20 +108,14 @@ def run(workspace, scene, task, control, record):
     spec = dict(scene=scene, task=task, control=control)
     kitchen = manipulation_control(scene, task) == "teacher"
     if kitchen:
-        from .kitchen.station import default_ingredients
-
-        if record.keys() - {"seed", "demo", "ingredients"}:
-            raise ValueError("Kitchen trials use fixed front and wrist cameras")
-        ingredients = record.get("ingredients", default_ingredients(task))
-        if ingredients is not None:
-            spec["ingredients"] = (
-                list(ingredients) if isinstance(ingredients, tuple) else ingredients
-            )
-        spec["seed"] = record.get("seed", kitchen_seed(task))
-        if spec["seed"] is None:
-            raise ValueError("Expected a kitchen seed")
-    elif "seed" in record or "ingredients" in record:
-        raise ValueError("Only kitchen trials accept a seed")
+        if (
+            record.keys() - {"seed", "demo", "design", "object"}
+            or not {"seed", "object", "design"} <= record.keys()
+        ):
+            raise ValueError("Expected a shuffled pickup and fixed front and wrist cameras")
+        spec.update(seed=record["seed"], design=record["design"], object=record["object"])
+    elif record.keys() & {"seed", "design", "object"}:
+        raise ValueError("Only pickup trials accept a seed")
     elif task == "inspection":
         spec.update(mount=record.get("mount", "left"), target=record.get("target"))
     elif control == "follow":
@@ -131,14 +129,7 @@ def run(workspace, scene, task, control, record):
     if kitchen:
         from .kitchen.cameras import mounts
 
-        extra = mounts(
-            s.base,
-            s.base.center,
-            mobile=s.bench.mobile,
-            storage=s.bench.storage,
-            refrigerated=s.bench.fridge,
-            refrigerator=s.bench.cold.asset.name if s.bench.fridge else None,
-        )
+        extra = mounts(s.base, s.base.center)
         installed = [m["name"] for m in extra]
         size = (224, 160)
     selected = record.get("sensors", installed)
@@ -189,12 +180,11 @@ def run(workspace, scene, task, control, record):
             hz=s.hz,
             capture_sha256=sha256(root / "manifest.json"),
         )
-        if kitchen and s.bench.paired:
+        if kitchen:
             from .kitchen.cameras import covered
 
             summary.update(
                 item=s.bench.item,
-                landmark=s.bench.landmark,
                 covered=covered(trial, s.bench.item, s.bench.items),
             )
         summary["vla"] = _eligible(summary)
@@ -296,7 +286,7 @@ def export(workspace, uid, kind):
                 trial=uid,
                 **{
                     k: summary[k]
-                    for k in ("scene", "task", "item", "landmark", "seed")
+                    for k in ("scene", "task", "item", "seed", "design", "object")
                     if k in summary
                 },
                 source_sha256=summary["capture_sha256"],

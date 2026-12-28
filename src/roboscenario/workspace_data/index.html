@@ -10,7 +10,6 @@
 </head>
 <body>
   <header class="mast">
-    <button class="icon menu" id="menu" aria-label="Browse tasks" aria-controls="library" aria-expanded="false" data-icon="menu"></button>
     <a class="brand" href="/" aria-label="RoboScenario workspace">
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <path fill="#10b7ac" d="M18 1 33 9.3 18 17.7 3 9.3Z"/>
@@ -20,40 +19,21 @@
       </svg>RoboScenario
     </a>
     <span class="separator"></span>
-    <button id="scene-name" title="Return to scene controls"></button>
-    <button id="batch-jump" aria-controls="batch-panel" hidden>
-      <span id="batch-label">Cameras</span><span id="batch-summary"></span><span data-icon="chevron"></span>
-    </button>
+    <strong>Pickup collection</strong>
     <div class="tools">
       <span class="local" id="status"><i></i>Local</span>
-      <button class="history-toggle" id="history" aria-label="Trial history" aria-haspopup="dialog">
-        <span data-icon="history"></span><span class="history-text">Trial history</span><b id="count">0</b>
+      <button class="history-toggle" id="history" aria-label="Pickup history" aria-haspopup="dialog">
+        <span data-icon="history"></span><span class="history-text">Pickup history</span><b id="count">0</b>
       </button>
     </div>
   </header>
 
   <main id="workspace-panel">
-    <div id="curtain" hidden></div>
-    <aside class="library" id="library" aria-label="Task library">
-      <div class="library-heading">
-        <h2>Tasks <span id="scene-count"></span></h2>
-        <button id="close-library" class="icon menu" aria-label="Close task library" data-icon="x"></button>
-      </div>
-      <label class="search">
-        <span data-icon="search"></span>
-        <input id="search" type="search" placeholder="Search tasks or ingredients" aria-label="Search tasks or ingredients" autocomplete="off">
-      </label>
-      <nav id="scenes" aria-label="Available tasks"></nav>
-    </aside>
-
-    <div id="scene-page">
-    <div id="scene-controls">
     <section class="center" aria-labelledby="scene-title">
       <div class="stage" id="stage">
         <div class="stage-heading">
-          <div><h1 id="scene-title">RoboScenario</h1><p id="summary">Loading tasks…</p></div>
+          <div><h1 id="scene-title">RoboScenario</h1><p id="summary">Preparing kitchen…</p></div>
           <div class="views" role="group" aria-label="View controls">
-            <button id="shelf" hidden aria-pressed="false" title="Inspect groceries with the doors hidden. Trials start closed.">Shelf view</button>
             <button class="icon" id="orbit" data-icon="cube" aria-pressed="true" aria-label="3D view" title="3D view"></button>
             <button class="icon" id="top" data-icon="top" aria-pressed="false" aria-label="Top view" title="Top view"></button>
             <button class="icon" id="focus" data-icon="focus" aria-pressed="false" aria-label="Focus on selection" title="Focus on selection"></button>
@@ -63,7 +43,6 @@
         </div>
         <div id="world">
           <canvas id="canvas" aria-label="Interactive scene. Drag to orbit, shift-drag to pan and scroll to zoom." tabindex="0"></canvas>
-          <svg id="path" aria-hidden="true"></svg>
           <div id="markers" aria-hidden="true"></div>
         </div>
         <div class="stage-bottom">
@@ -99,121 +78,42 @@
         <output id="frame">No trial yet</output>
         <button id="speed" aria-label="Playback speed" title="Change playback speed" disabled>1×</button>
       </div>
-      <button id="recording-preview" aria-controls="batch-panel" hidden>
-        <span id="camera-strip" aria-hidden="true"></span>
-        <span class="preview-caption"><strong id="preview-title"></strong><small id="preview-info"></small></span>
-        <span data-icon="play"></span>
-      </button>
     </section>
-
-    <aside class="inspector" aria-label="Scene inspector">
-      <div class="tabs" role="group" aria-label="Inspector">
-        <button id="tasks-tab" aria-pressed="true">Tasks <span></span></button>
-        <button id="objects-tab" aria-pressed="false">Objects <span></span></button>
+    <aside class="inspector" aria-label="Pickup collection">
+      <div id="setup">
+        <div class="rule-head"><h2>Lift</h2><button id="shuffle">Shuffle</button></div>
+        <p id="instruction"></p>
+        <dl id="recipe"></dl>
+        <section class="rule">
+          <h3>Success criteria</h3>
+          <p id="criteria"></p>
+        </section>
+        <section id="instruments">
+          <h3>Record pickups</h3>
+          <label class="quantity">Rounds <input id="rounds" type="number" min="1" step="1" value="1" required></label>
+          <p>Each round changes the kitchen, finishes and target. The robot resets automatically.</p>
+          <p>Front and wrist RGB-D · 224 × 160 · 10 Hz</p>
+          <label><input type="checkbox" id="hd"> Include 1080p demo</label>
+        </section>
       </div>
-      <div id="task-pane" hidden>
-        <div id="setup">
-          <section id="simple-task" hidden>
-            <h3>Task</h3>
-            <div id="actions" class="options" role="group" aria-label="Action"></div>
-            <h3>Target object</h3>
-            <div id="targets" role="group" aria-label="Target object"></div>
-            <p id="instruction"></p>
-          </section>
-          <details id="scene-options" open>
-          <summary>Scene and other commands</summary>
-          <label for="subject" id="subject-label">Robot</label>
-          <div class="select-wrap">
-            <span id="subject-icon" data-icon="robot"></span>
-            <select id="subject"></select><span data-icon="chevron"></span>
-          </div>
-          <div id="worktop" hidden>
-            <h3>Counter setup</h3>
-            <div class="item-fields">
-              <select id="surface" aria-label="Counter setup">
-                <option value="coffee">Coffee cups</option>
-                <option value="bowl">Bowl</option>
-                <option value="board">Cutting board</option>
-                <option value="counter">Open counter</option>
-                <option value="stacked">Stacked pantry items</option>
-                <option value="island">Drive to island</option>
-                <option value="shuttle">Island shuttle</option>
-                <option value="fridge">Refrigerator</option>
-                <option value="storage">Storage transfers</option>
-              </select>
-            </div>
-            <div id="fridge-options" class="item-fields" hidden>
-              <select id="refrigerator" aria-label="Refrigerator model"></select>
-              <label for="fridge-shelf">Shelf contents</label>
-              <select id="fridge-shelf"></select>
-            </div>
-            <div id="storage-options" class="item-fields" hidden>
-              <select id="storage-route" aria-label="Storage route"></select>
-              <select id="storage-items" aria-label="Storage groceries"></select>
-            </div>
-            <div id="stacked-options" class="item-fields" hidden>
-              <select id="stacked-items" aria-label="Starting stack"></select>
-            </div>
-            <div id="shuttle-options" class="item-fields" hidden>
-              <select id="shuttle-items" aria-label="Coffee counter and island items"></select>
-            </div>
-            <div id="foods" class="item-fields">
-              <select id="item-one" aria-label="First ingredient"></select>
-              <select id="item-two" aria-label="Second ingredient"></select>
-            </div>
-          </div>
-          <h3>Task</h3>
-          <div id="tasks" role="group" aria-label="Task"></div>
-          </details>
-          <div class="rule">
-            <div class="rule-head"><h3>Success criteria</h3><span id="method"></span></div>
-            <p id="criteria"></p>
-            <dl id="details"></dl>
-          </div>
-          <div id="controls"></div>
-          <section id="instruments">
-            <h3 id="recording-title">Next recording</h3>
-            <div id="mounts"></div>
-            <div id="kitchen-settings" hidden>
-              <label>Start seed <input id="seed" type="number" min="0" max="4294967295" step="1" required></label>
-            </div>
-            <div class="settings">
-              <label>Policy size<select id="width"><option value="160">160 × 100</option><option value="320">320 × 200</option></select></label>
-              <label>Sampling<select id="rate"><option>5</option><option selected>10</option><option>20</option></select> Hz</label>
-            </div>
-            <label id="record-option" hidden><input type="checkbox" id="record"> Save trial with cameras</label>
-            <p id="camera-info" hidden>Front + wrist RGB-D · 224 × 160 · 10 Hz</p>
-            <label id="demo-option"><input type="checkbox" id="hd"> Include 1080p demo</label>
-          </section>
-          <section id="recent"></section>
-        </div>
-        <div class="action">
-          <div id="outcome" role="status" hidden></div>
-          <div id="exports" hidden><a id="capture">Dataset ZIP</a><a id="vla">VLA ZIP</a><button id="copy">Copy link</button></div>
-          <button id="run" class="primary" disabled><span data-icon="play"></span><span id="run-text">Run trial &amp; record</span></button>
-        </div>
-      </div>
-      <div id="objects-pane" hidden>
-        <p id="inspect-note"></p>
-        <div id="objects"></div>
+      <div class="action">
+        <p id="progress" role="status"></p>
+        <div id="outcome" role="status" hidden></div>
+        <div id="exports" hidden><a id="capture">Dataset ZIP</a><a id="vla">VLA ZIP</a><button id="copy">Copy link</button></div>
+        <button id="preview">Preview motion</button>
+        <button id="run" class="primary" disabled>Record pickup</button>
+        <button id="stop" hidden>Stop after this pickup</button>
       </div>
     </aside>
-    </div>
-    <section id="batch-panel" aria-label="Scene cameras and batch activity" hidden></section>
-    </div>
   </main>
 
   <dialog id="trials" aria-labelledby="history-title">
-    <div class="dialog-title"><h2 id="history-title">Trial history</h2>
-      <button class="icon" id="close-history" data-icon="x" aria-label="Close history"></button></div>
-    <p>Saved on this machine. Select a trial to reopen its scene, motion and observations.</p>
-    <select id="history-scope" aria-label="Recording source">
-      <option value="scene">Current scene</option>
-      <option value="sensors">Standalone sensor recordings</option>
-    </select>
-    <input id="history-search" type="search" placeholder="Filter by scene, robot or task" aria-label="Filter trial history">
+    <div class="dialog-title"><h2 id="history-title">Pickup history</h2>
+      <button class="icon" id="close-history" aria-label="Close pickup history" data-icon="x"></button>
+    </div>
+    <input id="history-search" type="search" placeholder="Find a kitchen, object or seed" aria-label="Search pickups">
     <div id="entries"></div>
   </dialog>
-  <noscript>Enable JavaScript to inspect scenes and run trials.</noscript>
+  <noscript>Enable JavaScript to run pickups.</noscript>
 </body>
 </html>

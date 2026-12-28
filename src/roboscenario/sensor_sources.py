@@ -3,7 +3,6 @@
 import json
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import roboassets as ra
@@ -111,57 +110,34 @@ class Relay:
         bounded = np.clip(q, *self.bench.arm.physics.limits.T)
         positions = dict(zip(self.joints, bounded, strict=True))
         state = self.world.observe()
-        moving = self.bench.items if "door_q" in a else self.focus
-        for i, name in enumerate(moving):
+        for i, name in enumerate(self.focus):
             for channel in ("position", "rotation"):
                 state[self.world.key(name + ".body", channel)] = a[channel][tick, i]
-        if "door_q" in a:
-            state[self.world.key(self.bench.support + "." + self.bench.door.name, "q")] = a[
-                "door_q"
-            ][tick]
-        if "fixture" in a:
-            state[self.bench.joint_key] = a["fixture"][tick]
         self.state = state
         self.roots = {}
-        for i, name in enumerate(moving):
+        for i, name in enumerate(self.focus):
             body = np.eye(4)
             body[:3, 3], body[:3, :3] = a["position"][tick, i], a["rotation"][tick, i]
             self.roots[name] = body @ self.inverse[name]
-        root = a["base_pose"][tick] if "base_pose" in a else self.base.root
         if view is not None:
             view.update(self.world, state)
-            rig = self.rig
-            if "base_pose" in a:
-                # Visuals.set_robot multiplies every link by the initial placement.
-                # Include the measured change of base pose for the chassis as well.
-                delta = self.inverse_base @ root
-                rig = SimpleNamespace(
-                    asset=rig.asset,
-                    joints=rig.joints,
-                    transforms=lambda pose: {
-                        k: delta @ t for k, t in self.rig.transforms(pose).items()
-                    },
-                )
-            view.set_robot(self.base.name, rig, positions)
-        return root, positions, {"q": q, "v": a["v"][tick]}
+            view.set_robot(self.base.name, self.rig, positions)
+        return self.base.root, positions, {"q": q, "v": a["v"][tick]}
 
 
 class KitchenArm(Relay):
     """Render all native placements, holding scenery outside the contact solver at reset."""
 
     def __init__(self, station, arrays):
-        from .kitchen.station import DT
+        from .kitchen import DT
 
         self.bench = station
         self.world = ra.make_world(station.places, dt=DT)
         self.rig = station.arm.rig
         self.base = station.arm.base
-        self.inverse_base = np.linalg.inv(self.base.root)
         self.places = station.places
         self.stationary = [p for p in self.places if p != self.base and p.name not in station.items]
         self.focus = list(station.items)
-        if station.fridge or getattr(station, "storage", None):
-            self.focus.append(station.support)
         self.inverse = {
             p.name: np.linalg.inv(body_frame(p.asset)[0])
             for p in self.places
@@ -185,13 +161,6 @@ def recordings(path, archive, control_hz):
         if control_hz is not None or archive is not None:
             raise ValueError("Scene trials already specify their layout and clock")
         yield recording(doc["spec"])
-    elif fmt == "roboscenario.kitchen/2":
-        from .kitchen.trials import replay
-
-        if control_hz is not None or archive is not None:
-            raise ValueError("Kitchen trials already specify their layout and clock")
-        station, row, data = replay(path)
-        yield KitchenArm(station, data), row, data["effort"], row["outcome"]
     elif fmt == scara_trials.FORMAT:
         if control_hz is not None:
             raise ValueError("SCARA recordings already define the rate")

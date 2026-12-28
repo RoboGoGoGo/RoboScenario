@@ -6,14 +6,14 @@
     {
       "slug": "roboscenario/getting-started",
       "title": "Getting started",
-      "description": "Generate and replay Home Kitchen demonstrations with the Mobile Panda.",
+      "description": "Shuffle kitchens and record Mobile Panda pickups.",
       "group": "roboscenario",
       "source": "README.md"
     },
     {
       "slug": "roboscenario/kitchen",
-      "title": "Home Kitchen tasks",
-      "description": "Choose objects, collect matched trials and inspect the four camera views.",
+      "title": "Shuffled kitchen pickups",
+      "description": "Inspect the room, robot reset, target and physical lift criteria.",
       "group": "roboscenario",
       "source": "docs/kitchen.md"
     },
@@ -54,17 +54,10 @@
     },
     {
       "slug": "roboscenario/vla-generation",
-      "title": "VLA data generation roadmap",
-      "description": "Discover scene tasks, verify robot actions and plan evaluation splits for household demonstrations.",
+      "title": "Collect pickup demonstrations",
+      "description": "Record consecutive pickups and export eligible camera and action pairs.",
       "group": "roboscenario",
       "source": "docs/vla-generation.md"
-    },
-    {
-      "slug": "roboscenario/kitchen-composite-tasks",
-      "title": "Home Kitchen composite tasks",
-      "description": "Compare Home Kitchen with RoboCasa365 and plan multi-object demonstrations with measurable outcomes.",
-      "group": "roboscenario",
-      "source": "docs/kitchen-composite-tasks.md"
     }
   ]
 }

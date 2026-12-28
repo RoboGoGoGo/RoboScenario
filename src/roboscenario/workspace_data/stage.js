@@ -274,34 +274,13 @@ class Plan {
   }
 }
 
-function label(text,xy,goal=false){
+function label(text,xy){
   const el=document.createElement("span");
-  el.className=goal?"marker goal":"marker";
+  el.className="marker";
   el.textContent=text;
   el.style.left=xy[0]+"px"; el.style.top=xy[1]+"px";
   $("markers").append(el);
 }
-function targetMark(cam,p,radius) {
-  const ring=document.createElementNS("http://www.w3.org/2000/svg","polygon");
-  const points=Array.from({length:32},(_,i)=>{
-    const a=i*Math.PI/16;
-    return cam.project(add(p,[radius*Math.cos(a),radius*Math.sin(a),0])).join(",");
-  });
-  ring.setAttribute("points",points.join(" "));
-  ring.setAttribute("fill","#21bfa249");ring.setAttribute("stroke","#00786a");
-  ring.setAttribute("stroke-width",1.7);
-  $("path").append(ring);
-}
-function route(a,b) {
-  const attr={x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#007f77","stroke-width":2.2,"stroke-dasharray":"5 6","stroke-linecap":"round"};
-  for (const [color,width] of [["#ffffffce",4.8],["#007f77",2.3]]) {
-    const line=document.createElementNS("http://www.w3.org/2000/svg","line");
-    for(const [key,value] of Object.entries({...attr,stroke:color,"stroke-width":width})) line.setAttribute(key,value);
-    $("path").append(line);
-  }
-}
-
-
 export class Stage {
   constructor() {
     let canvas=$("canvas");
@@ -323,7 +302,7 @@ export class Stage {
     this.canvas=canvas;
     this.reset();
     new ResizeObserver(()=>this.draw()).observe(canvas);
-    for (const id of ["orbit","top","focus","shelf","reset"]) $(id).onclick=()=>this.reset(id);
+    for (const id of ["orbit","top","focus","reset"]) $(id).onclick=()=>this.reset(id);
     $("more").onclick=()=>this.zoom(1.25);
     $("less").onclick=()=>this.zoom(.8);
     canvas.addEventListener("wheel",e=>{e.preventDefault();this.zoom(Math.exp(-e.deltaY*.0012))},{passive:false});
@@ -367,8 +346,7 @@ export class Stage {
       id:item.name+"."+link,parts,pose:item.pose,item
     })));
     this.renderer.load(this.groups);
-    this.task=null;this.isolated=null;
-    $("shelf").hidden=true;
+    this.task=null;
     this.reset();
   }
   pose(motion,index) {
@@ -380,56 +358,25 @@ export class Stage {
   select(task) {
     const refocus=this.mode==="focus";
     this.task=task;
-    $("shelf").hidden=!task.stock;
-    this.isolated=null;
     $("focus").disabled=false;
     if(refocus) this.reset("focus");
     else this.draw();
   }
-  inspect(item) {
-    this.isolated=item;
-    $("focus").disabled=false;
-    this.reset("focus");
-  }
   reset(mode="orbit") {
-    const shelf=mode==="shelf" && this.task?.stock;
-    this.mode=mode==="focus"||mode==="top"||shelf ? mode : this.orbit ? "orbit" : "top";
-    if(!this.orbit && this.mode==="orbit") this.mode="top";
-    this.yaw=this.mode==="top"||!this.orbit?0:.54;
-    this.pitch=this.mode==="top"||!this.orbit?Math.PI/2:.52;
+    const focus=mode==="focus" && this.task;
+    this.mode=focus ? "focus" : mode==="top" || !this.orbit ? "top" : "orbit";
+    const top=this.mode==="top" || !this.orbit;
+    this.yaw=top ? 0 : focus ? 2.83 : .54;
+    this.pitch=top ? Math.PI/2 : focus ? .74 : .52;
     this.z=1; this.pan=[0,0];this.dirty=true;
-    if(this.mode==="shelf") {
-      this.isolated=null;
-      // Look across the rows to separate the fruit from the tall carton.
-      const bottle=this.items.find(p=>p.name==="water_bottle");
-      const carton=this.items.find(p=>p.name==="milk_carton");
-      this.yaw=this.orbit && bottle && carton ? .39*Math.sign(bottle.pose[3]-carton.pose[3]) : 0;
-      this.pitch=this.orbit ? .43 : Math.PI/2;
-    }
-    if(this.mode==="focus" && !this.isolated && this.task?.ingredients && this.orbit) {
-      // Look across the counter from the counter side so the forearm cannot hide a pickup.
-      this.yaw=2.83;
-      this.pitch=.74;
-    }
-    if(this.mode==="focus" && !this.isolated && this.task?.kind==="fixture" && this.orbit) {
-      const obj=this.items.find(item=>item.name===this.task.subject);
-      this.yaw=Math.atan2(obj.pose[4],obj.pose[0])+.38;
-      this.pitch=.32;
-    }
-    if (this.mode==="focus"&&!this.isolated&&!this.task) return this.reset("orbit");
-    for(const id of ["top","orbit","focus","shelf"]) $(id).setAttribute("aria-pressed",id===this.mode);
-    $("focus").disabled=!this.isolated&&!this.task;
+    for(const id of ["top","orbit","focus"]) $(id).setAttribute("aria-pressed",id===this.mode);
+    $("focus").disabled=!this.task;
     this.draw();
   }
   zoom(factor) { this.z=clamp(this.z*factor,.25,12);this.draw() }
   visible() {
-    if(this.mode==="shelf")
-      return this.items.filter(p=>this.task.stock.includes(p.name)||p.name==="refrigerator");
     if(this.mode!=="focus") return this.items;
-    if(this.isolated) return [this.isolated];
-    const t=this.task;
-    if(t.kind==="arm") return this.items;
-    const selected=[t.subject,t.station,...(t.payload||[])];
+    const selected=[this.task.subject,...this.task.payload];
     return this.items.filter(p=>selected.includes(p.name));
   }
   draw() {
@@ -441,128 +388,20 @@ export class Stage {
       canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
     }
     const items=this.visible();
-    // Cut away the doors for inspection only. Poses and sensor captures stay intact.
-    const shelf=this.mode==="shelf";
-    const groups=this.groups.filter(g=>items.includes(g.item) &&
-      (!shelf || g.item.name!=="refrigerator" || (this.orbit && g.id==="refrigerator.fixed")));
-    const detail=this.mode==="focus" && !this.isolated && this.task?.kind==="arm";
-    const points=items.filter(item=>shelf ? item.name!=="refrigerator" : !detail||item.name!=="bench").flatMap(item=>corners(item.bounds));
-    if(this.mode==="focus" && !this.isolated && this.task?.target_m) points.push(this.task.target_m);
+    const groups=this.groups.filter(g=>items.includes(g.item));
+    const points=items.flatMap(item=>corners(item.bounds));
     const cam=camera(points,this.yaw,this.pitch,w,h,this.z,add(this.pan,[0,10]),w<540?115:154);
-    this.renderer.draw(groups,cam,points,this.dirty,shelf ? this.task.target+".body" : this.task?.id);
+    this.renderer.draw(groups,cam,points,this.dirty,this.task?.target+".body");
     this.dirty=false;
     $("zoom").textContent=Math.round(this.z*100)+"%";
-    $("markers").replaceChildren();$("path").replaceChildren();
-    if(this.isolated||!this.task) return;
-    const t=this.task;
-    const group=groups.find(g=>g.item.name===(t.kind==="kitchen"?t.target:t.item||t.subject));
+    $("markers").replaceChildren();
+    if(!this.task) return;
+    const group=groups.find(g=>g.item.name===this.task.target);
     if(!group) return;
-    function objectTop(g) {
-      const p=g.item;
-      const top=add(center(p.bounds),sub(translation(g.pose),translation(p.pose)));
-      top[2]+=(p.bounds[1][2]-p.bounds[0][2])*.5;
-      return top;
-    }
-    const p=group.item, top=objectTop(group);
-    if(t.kind==="mobile"){
-      const base=translation(group.pose);
-      const a=cam.project(top),b=cam.project(t.target_m);
-      if(t.goal!=="hold" && Math.hypot(...sub(cam.project(base),b))>30) {
-        targetMark(cam,t.target_m,.12);
-        route(cam.project(base),b);
-        if(Math.abs(a[0]-b[0])>84||Math.abs(a[1]-b[1])>36) label(t.goal==="dock"?"Dock":"Stop",b,true);
-      }
-      label(p.name==="tray_service_robot"?"Tray robot":"Robot",a);
-    } else if(t.kind==="kitchen"){
-      const title={milk_carton:"Milk carton",baby_food_jar:"Baby food jar",tomato_paste:"Tomato paste tin",salad_tomato:"Tomato",porcelain_demitasse:"Porcelain cup",cortado_mug:"Cortado mug"};
-      const itemName=name=>title[name] || name[0].toUpperCase()+name.slice(1);
-      if (this.mode==="focus" && ["slide","carry","show","swap"].includes(t.skill)) {
-        // Work area center on the pickup line, in the parked robot frame.
-        const base=items.find(item=>item.name===t.subject).pose;
-        const axis=turn(base,[1,0,0]);
-        const start=center(p.bounds);
-        start[2]=p.bounds[0][2]+.001;
-        const goal=sub(start,mul(axis,dot(axis,sub(start,translation(base)))));
-        targetMark(cam,goal,.037);
-      }
-      if (t.stacked && this.mode==="focus") {
-        const base=items.find(item=>item.name===t.subject).pose;
-        const axis=turn(base,[1,0,0]);
-        const start=center(p.bounds);
-        const origin=sub(start,mul(axis,dot(axis,sub(start,translation(base)))));
-        origin[2]=items.find(item=>item.name===t.payload[0]).bounds[0][2]+.001;
-        for (const [side,offset] of Object.entries(t.offsets)) {
-          const final=side===t.landmark;
-          if (!final && !["spread","rebuild"].includes(t.skill)) continue;
-          const goal=add(origin,mul(axis,offset));
-          targetMark(cam,goal,.04);
-          const caption=final ? (t.skill==="spread" || t.skill==="unstack" ? t.ingredients[1] : "Stack")
-            : t.skill==="spread" ? t.ingredients[0] : "Set aside";
-          label(itemName(caption)+" · "+side,cam.project(goal),true);
-        }
-      }
-      if (t.trips && this.mode==="focus") {
-        t.trips.forEach(({item,target_m},i)=>{
-          targetMark(cam,target_m,.04);
-          label((i+1)+". "+itemName(item),cam.project(target_m),true);
-        });
-        return;
-      }
-      if (t.meal && this.mode==="focus") {
-        for (const [index, name] of t.meal.entries()) {
-          const item=groups.find(g=>g.item.name===name);
-          if(item) label((index+1)+'. '+itemName(name),cam.project(objectTop(item)));
-        }
-        if(t.bowls) {
-          for (const [key, side, position] of [["bowl","Left",t.target_m],["right_bowl","Right",t.right_target_m]]) {
-            const foods=t.meal.filter(name=>t.bowls[name]===key).map(name=>itemName(name));
-            label(side+" · "+foods.join(" + "),cam.project(position),true);
-          }
-        } else label("Serving bowl",cam.project(t.target_m),true);
-        return;
-      }
-      if (t.storage && this.mode==="focus") {
-        targetMark(cam,t.target_m,.04);
-        const destination=t.storage.startsWith("stow_") ? itemName(t.storage.split("_")[1]) : "Island";
-        label(destination+" · "+t.landmark,cam.project(t.target_m),true);
-      }
-      if (t.shuttle && this.mode==="focus") {
-        t.stops.forEach((point,i)=>{
-          targetMark(cam,point,.045);
-          const order=t.stops.length>1 ? (i+1)+". " : "";
-          const name=point[1]<0 ? t.ingredients[0] : t.ingredients[1];
-          label(order+itemName(name)+(point[1]<0 ? " → island" : " → counter"),cam.project(point),true);
-        });
-        return;
-      }
-      if (t.shuttle && t.landmark==="exchange") {
-        const second=groups.find(g=>g.item.name===t.payload[1]);
-        if(second) label("2. "+itemName(second.item.name),cam.project(objectTop(second)));
-        label("1. "+itemName(t.target),cam.project(top));
-        return;
-      }
-      if ((t.delivery || t.refrigerated) && this.mode==="focus") {
-        targetMark(cam,t.target_m,.05);
-        label((t.refrigerated ? "Table · " : "Island · ")+t.landmark,cam.project(t.target_m),true);
-      }
-      if (t.moves && this.mode==="focus") {
-        t.moves.forEach(([name,side],i)=>{
-          const item=groups.find(g=>g.item.name===name);
-          const order=t.moves.length>1 ? (i+1)+". " : "";
-          if(item) label(order+itemName(name)+" → "+side,cam.project(objectTop(item)));
-        });
-      } else label(itemName(t.target),cam.project(top));
-    } else if(t.kind==="fixture"){
-      const link=groups.find(g=>g.id===t.id);
-      const m=p.pose;
-      const diff=sub(t.handle_m,translation(m));
-      const local=[0,1,2].map(i=>dot([m[i],m[4+i],m[8+i]],diff));
-      label(t.station==="operator"?"Door":"Joint",cam.project(point(link.pose,local)));
-    } else if(t.item){
-      const a=cam.project(top),b=cam.project(t.target_m);
-      targetMark(cam,t.target_m,.015);
-      if(Math.abs(a[0]-b[0])>82||Math.abs(a[1]-b[1])>35)label("Target",b,true);
-      label(t.item==="left"?"Left relay":"Right relay",a);
-    }
+    const p=group.item;
+    const top=add(center(p.bounds),sub(translation(group.pose),translation(p.pose)));
+    top[2]+=(p.bounds[1][2]-p.bounds[0][2])*.5;
+    const name=this.task.object;
+    label(name[0].toUpperCase()+name.slice(1),cam.project(top));
   }
 }

@@ -207,9 +207,9 @@ def _decode(raw, mounts):
 class SensorReview:
     """Only catalogued captures can be requested. No paths come from the browser."""
 
-    def __init__(self, workspace, checkout=None):
+    def __init__(self, workspace, checkout=None, *, collection=None):
         workspace = Path(workspace).resolve()
-        self.episodes = workspace / "episodes"
+        self.episodes = (collection or workspace) / "episodes"
         self.root = workspace / "sensors"
         if checkout is not None and workspace == Path(checkout).resolve() / "runs/workspace":
             self.root = workspace.parent

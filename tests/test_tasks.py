@@ -7,48 +7,57 @@ import pytest
 
 pytest.importorskip("roboassets")
 
-from roboscenario import HOME, task_catalog, tasks
+from roboscenario import tasks
 from roboscenario.__main__ import main
-from roboscenario.kitchen.station import TASKS, Station, default_ingredients
-from roboscenario.scene_trials import manipulation, manipulation_catalog
+from roboscenario.shuffle import COUNTERS, FRONTS, KITCHENS
 
 
-def test_task_choices_match_workspace():
-    (home,) = manipulation_catalog()
-    assert home["actions"] == task_catalog.catalog()["actions"]
-    assert {a["action"]: len(a["targets"]) for a in home["actions"]} == {"lift": 6, "place": 4}
-    starts = {}
-    for action in home["actions"]:
-        for target in action["targets"]:
-            spec = tasks.resolve(action["action"], target["key"])
-            assert spec["room"] == HOME
-            assert spec["task"] == target["command"]
-            assert spec["ingredients"] == default_ingredients(spec["task"])
-            station = Station(100, **spec)
-            assert station.item == target["asset"]
-            setup = spec["ingredients"]
-            assert starts.setdefault(setup, station.initial) == station.initial
-            scene = manipulation(HOME, seed=100, ingredients=setup)
-            row = next(t for t in scene["tasks"] if t["id"] == spec["task"])
-            assert row["target"] == station.item
-            assert row["instruction"] == TASKS[spec["task"]]
+def test_shuffle_covers_each_set_and_never_repeats_adjacent_choices():
+    rows = [tasks.shuffle(i) for i in range(120)]
+    assert rows == [tasks.shuffle(i) for i in range(120)]
+    for a, b in zip([tasks.shuffle(2**32 - 1), *rows[:-1]], rows, strict=True):
+        assert a["scene"] != b["scene"]
+        assert a["object"] != b["object"]
+        assert all(a["design"][key] != b["design"][key] for key in a["design"])
+    for i in range(0, 120, 6):
+        assert {r["object"] for r in rows[i : i + 6]} == {t.key for t in tasks.TARGETS}
+        assert {r["scene"] for r in rows[i : i + 3]} == set(KITCHENS)
 
 
-def test_reject_unbound_object_or_action(tmp_path):
-    path = tmp_path / "bad"
+def test_round_setup():
+    for seed in range(102, 108):
+        recipe = tasks.shuffle(seed)
+        scene = tasks.round_setup(seed)
+        assert recipe.items() <= scene.items()
+        names = {item["name"] for item in scene["instances"]}
+        assert scene["target"] in scene["payload"] and scene["subject"] in names
+        assert set(scene["payload"]) <= names
+        assert scene["start_motion"]
+        finishes = {
+            tuple(part["rgb"])
+            for item in scene["instances"]
+            if item["model"] == "cabinet"
+            for parts in item["links"].values()
+            for part in parts
+        }
+        assert FRONTS[recipe["design"]["fronts"]][0] in finishes
+        assert COUNTERS[recipe["design"]["counter"]][0] in finishes
+
+
+def test_reject_unbound_object_or_action():
     for action, obj in [("place", "mug"), ("lift", "bowl"), ("unknown", "lime")]:
         with pytest.raises(ValueError):
-            tasks.run(action, obj, save=path)
-    with pytest.raises(ValueError):
-        tasks.run("lift", "egg", seed=True, save=path)
-    assert not path.exists()
+            tasks.run(action, obj)
+    for seed in (True, -1, 2**32, 2.5):
+        with pytest.raises(ValueError):
+            tasks.shuffle(seed)
 
 
 def test_preview_is_scored_and_keeps_last_pose():
     import roboassets as ra
     from roboassets.solids import body_frame
 
-    result = tasks.run("lift", "mug", seed=100, preview=True)
+    result = tasks.run("lift", "mug", seed=102, preview=True)
     assert result["outcome"]["passed"]
     assert result["times"][0] == 0
     assert result["times"][-1] == pytest.approx(6.3)
@@ -63,17 +72,14 @@ def test_preview_is_scored_and_keeps_last_pose():
     json.dumps(result, allow_nan=False)
 
 
-def test_failed_attempt_is_recorded_and_reported(tmp_path, capsys):
-    path = tmp_path / "negative"
-    assert main(["task", "lift", "lime", "--control", "stationary", "--save", str(path)]) == 1
+def test_failed_attempt_is_reported(capsys):
+    assert main(["task", "lift", "lime", "--control", "stationary"]) == 1
     result = json.loads(capsys.readouterr().out)
     assert result["outcome"]["failure"] == "no_grasped_lift"
-    assert result["task"] == "lift_lime"
-    assert result["outcome"] == json.loads((path / "manifest.json").read_text())["outcome"]
-    assert (path / "trace.npz").exists()
+    assert result["object"] == "lime"
 
 
-def test_workspace_preview_only_accepts_action_object_and_seed(tmp_path, monkeypatch):
+def test_workspace_preview_only_accepts_seed(tmp_path, monkeypatch):
     from io import BytesIO
     from types import SimpleNamespace
 
@@ -106,8 +112,68 @@ def test_workspace_preview_only_accepts_action_object_and_seed(tmp_path, monkeyp
         server.handler(stream, ("127.0.0.1", 1), server)
         return int(output.split()[1])
 
-    payload = {"action": "lift", "object": "lime", "seed": 101}
+    payload = {"seed": 101}
     assert send(payload, "https://example.org") == 403
     assert send(dict(payload, save="trial")) == 400
     assert send(payload) == 200
-    assert calls == [("lift", "lime", {"seed": 101, "preview": True})]
+    assert calls == [("lift", tasks.shuffle(101)["object"], {"seed": 101, "preview": True})]
+
+
+def test_collect_visits_consecutive_rounds_and_exports_only_eligible(tmp_path, monkeypatch):
+    from roboscenario import workspace_runs
+
+    seen = []
+
+    def record(root, seed, demo):
+        assert root == tmp_path / "pickups"
+        assert demo
+        seen.append(seed)
+        return str(seed)
+
+    monkeypatch.setattr(tasks, "record", record)
+    monkeypatch.setattr(workspace_runs, "summary", lambda root, uid: dict(vla=uid != "103"))
+    monkeypatch.setattr(workspace_runs, "export", lambda root, uid, kind: kind.encode())
+    pairs = tmp_path / "pairs"
+    assert (
+        main(
+            [
+                "collect",
+                "--rounds",
+                "3",
+                "--seed",
+                "102",
+                "--demo",
+                "--workspace",
+                str(tmp_path),
+                "--output",
+                str(pairs),
+            ]
+        )
+        == 0
+    )
+    assert seen == [102, 103, 104]
+    assert sorted(p.name for p in pairs.iterdir()) == ["102.zip", "104.zip"]
+
+
+def test_lift_requires_continuous_bilateral_grasp_without_support(monkeypatch):
+    from types import SimpleNamespace
+
+    from roboscenario.kitchen import outcomes
+
+    monkeypatch.setattr(outcomes, "_clear", lambda station, data: True)
+    station = SimpleNamespace(items=["mug", "cup"], item="mug")
+    n = tasks.HOLD_TICKS + 2
+    data = dict(
+        position=np.zeros((n, 2, 3)),
+        jaw_n=np.zeros((n, 2, 2)),
+        support_n=np.zeros((n, 2)),
+        contact_n=np.zeros(n),
+    )
+    data["position"][1:, 0, 2] = tasks.LIFT_M
+    data["jaw_n"][:, 0, :] = 1
+    assert outcomes.score(station, data)["passed"]
+    data["support_n"][-1, 0] = 1
+    assert outcomes.score(station, data)["failure"] == "lost_grasp"
+    data["support_n"][-1, 0] = 0
+    data["jaw_n"][:, 0, 1] = 0
+    assert outcomes.score(station, data)["failure"] == "no_grasped_lift"
