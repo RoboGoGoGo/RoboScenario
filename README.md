@@ -1,8 +1,8 @@
 # RoboScenario
 
 Browse saved Mobile Panda lifts and [put tasks](http://localhost:8766/?task=put).
-Filter by task, kitchen, object or destination. Each gallery preview
-shows the robot and worktop up close. Open a recording to watch **Room**,
+Filter by task, kitchen, object or destination. The **Room** camera and
+gallery card share a close-up of the robot and worktop. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
 Each **Demo · 1080p** tile offers an **MP4** download. The four videos
 follow the same 10 Hz timeline as the saved frames.

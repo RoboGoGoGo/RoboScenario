@@ -10,7 +10,7 @@ import numpy as np
 
 from ..room_rgbd_capture import local_file
 from ..sensor_demo import FORMAT, load_trajectory, pose_at
-from .cameras import gallery_frame, gallery_view, room_view
+from .cameras import room_frame, room_view
 
 SIZE = (1920, 1080)
 SAMPLES = 1
@@ -45,18 +45,15 @@ def _mount(world, base):
     return index
 
 
-def save_preview(track, frames, world, places, data):
-    """Render the pickup from a fixed close-up without changing any replay camera."""
+def save_preview(track, frames):
+    """Use the actual Room frames for the animated close-up on the gallery card."""
     from PIL import Image
-    from robographics.profiles import DemoRenderer
 
-    size = (960, 540)
-    lens = gallery_view(places, size)
-    renderer = DemoRenderer(size, samples=1)
     images = []
     for frame in frames:
-        image = gallery_frame(renderer, world, pose_at(data, frame["tick"]), lens)
-        images.append(image.resize((640, 360), Image.Resampling.LANCZOS))
+        with Image.open(track / "000" / f"{frame['tick']:06}-0.jpg") as image:
+            image.draft("RGB", (640, 360))
+            images.append(image.resize((640, 360), Image.Resampling.LANCZOS))
     images[0].save(
         track / "preview.webp",
         save_all=True,
@@ -145,11 +142,7 @@ def render(folder):
         plate = _mount(world, base)
     else:
         raise ValueError("Unexpected pickup camera pair")
-    # Face the furnished walls from the open side of each kitchen.
-    direction = 1 if base.root[0, 1] > 0.5 else -1
-    room = room_view(places, SIZE) or _lens(
-        base.root, (1.48 * direction, 1.50, 2.30), (-0.23 * direction, -0.13, 0.78), 50
-    )
+    room = room_view(places, SIZE)
     renderer = DemoRenderer(SIZE, SAMPLES)
     track = dict(inspection=[k for k in VIEWS if k not in names], frames=[])
     doc = dict(
@@ -184,9 +177,12 @@ def render(folder):
                 track["cameras"] = {k: cameras[k] for k in VIEWS}
             hashes = []
             for i, name in enumerate(VIEWS):
-                rgb = renderer.render(world, pose, cameras[name])
+                if name == "room":
+                    image = room_frame(renderer, world, pose, cameras[name])
+                else:
+                    image = Image.fromarray(renderer.render(world, pose, cameras[name]))
                 path = target / f"{tick:06}-{i}.jpg"
-                Image.fromarray(rgb).save(path, quality=94, subsampling=0)
+                image.save(path, quality=94, subsampling=0)
                 hashes.append(sha256(path.read_bytes()).hexdigest())
             track["frames"].append(
                 dict(
@@ -198,7 +194,7 @@ def render(folder):
         if local_file(root, "manifest.json").read_bytes() != raw:
             raise ValueError("Pickup changed during render")
         (Path(temp) / "manifest.json").write_text(json.dumps(doc, allow_nan=False))
-        save_preview(Path(temp), track["frames"], world, places, data)
+        save_preview(Path(temp), track["frames"])
         save_videos(Path(temp))
         Path(temp).rename(dest)
     return len(track["frames"])

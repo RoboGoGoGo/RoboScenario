@@ -4,9 +4,14 @@ Choose a card in the [VLA recordings gallery](http://localhost:8766/).
 Filter by task, kitchen, object, destination, cabinet finish, counter material,
 camera pair or status.
 Bookmark the filtered URL to return to that selection.
-The animated card and its still poster share a fixed close-up of the robot
-and worktop. The camera checks both sides of the aisle for obstructions.
-The full-room replay and the policy observations use separate cameras.
+The **Room** replay and MP4 use the same fixed close-up as the gallery
+card. The camera checks both sides of the aisle for obstructions. The
+animated preview uses the Room frames and the still poster uses the same
+camera pose. The Room view fills empty background pixels with light gray.
+
+Some kitchen layouts have open sides. Rays through those openings can miss
+all surfaces. In the raw policy observations these pixels have black RGB,
+missing depth and no instance ID. The Room background is for display only.
 The four camera views share a timeline with the full recorded kitchen
 on the right. Drag the kitchen to orbit, use
 **Top view** to check placement and **Reset view** to return to the room.

@@ -268,19 +268,19 @@ def test_policy_mount_matches_raised_review_camera_through_torso_travel():
 
 
 @pytest.mark.parametrize("seed,action", [(303, "lift"), (308, "lift"), (315, "put")])
-def test_gallery_frames_the_worktop_independently_of_room_size(seed, action):
-    from roboscenario.kitchen.cameras import gallery_view, room_view
+def test_room_and_gallery_share_worktop_closeup(seed, action):
+    from roboscenario.kitchen.cameras import room_view
     from roboscenario.kitchen.station import Station
 
     recipe = tasks.shuffle(seed, action)
     station = Station(seed, **tasks.resolve(action, recipe["object"], seed))
     places = station.places
-    clip = gallery_view(places, (640, 360))
-    poster = gallery_view(places, (768, 432))
+    clip = room_view(places, (640, 360))
+    poster = room_view(places, (768, 432))
     room = room_view(places, (1920, 1080))
     pose = np.array(clip["camera_to_world_cv"])
     np.testing.assert_allclose(pose, poster["camera_to_world_cv"])
-    assert not np.allclose(pose, room["camera_to_world_cv"])
+    np.testing.assert_allclose(pose, room["camera_to_world_cv"])
 
     def project(point):
         x, y, depth = np.array(clip["K"]) @ (np.linalg.inv(pose) @ [*point, 1])[:3]
