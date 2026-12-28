@@ -27,7 +27,7 @@ def room_view(places, size):
     for place in places:
         if place.name == base.name:
             continue
-        if place.name == "kitchen_shell":
+        if place.name in {"kitchen_shell", "kitchen_enclosure", "ceiling"}:
             for part in place.asset.parts:
                 mid = (place.root @ [*part.center, 1])[:3]
                 half = abs(place.root[:3, :3]) @ part.half
@@ -45,7 +45,7 @@ def room_view(places, size):
     side = 1 if base.root[0, 1] > 0.5 else -1
     eyes = [
         (sign * x, y, z)
-        for x, y, z in ((1.78, 0.95, 2.34), (1.32, 1.14, 2.58), (0.85, 0.85, 2.85))
+        for x, y, z in ((1.78, 0.95, 2.34), (1.32, 1.14, 2.58), (1.15, 1.20, 2.50))
         for sign in (side, -side)
     ]
     eye = min(eyes, key=blocked)
@@ -57,11 +57,10 @@ def room_view(places, size):
 
 
 def room_frame(renderer, world, pose, lens):
-    """Fill the open sides of the kitchen with the gallery background."""
+    """Use the raw camera image, including walls and ceiling."""
     from PIL import Image
 
     rgb = renderer.render(world, pose, lens)
-    rgb[~rgb.any(axis=-1)] = (232, 239, 242)
     return Image.fromarray(rgb)
 
 

@@ -61,7 +61,7 @@ def worktop(design, seed, items):
         inv = np.linalg.inv(counter.root)
         layout = {}
         for p in places:
-            if p.name in ("ceiling", mug.name, robot.name) or p.name in items:
+            if p.name in (mug.name, robot.name) or p.name in items:
                 continue
             x, y, z, _ = inv @ [*p.center, 1]
             if abs(x) <= width and abs(y) <= depth and top - 1e-5 <= z < top + 0.22:

@@ -25,6 +25,39 @@ def _lens(parent, eye, target, fovy):
     return lens
 
 
+def front_lens(root, world, pose, labels, items):
+    """Keep the original fixed view unless cabinetry or the arm hides the pickup."""
+    from robographics import Renderer
+    from robographics.profiles import resized
+    from robographics.sensors import calibrated_camera
+
+    size = (320, 180)
+    renderer = Renderer(*size, quality="training")
+    masks = [[v for k, v in labels.items() if k.split(".")[0] == item] for item in items]
+    best, score = None, -1
+    for eye in (
+        (-0.78, -0.03, 1.42),
+        (-0.55, -0.17, 1.53),
+        (0.78, -0.03, 1.42),
+        (0.55, -0.17, 1.53),
+        (-0.42, -0.45, 1.68),
+        (0.42, -0.45, 1.68),
+    ):
+        lens = _lens(root, eye, (0, -0.52, 1.02), 40)
+        camera = calibrated_camera(resized(lens, size))
+        frame = renderer.render_worlds(world, camera, transforms=pose)
+        if np.mean(frame.depth < 0.05) > 0.1:
+            continue
+        visible = min(np.isin(frame.instance, ids).sum() for ids in masks)
+        if visible > score:
+            best, score = lens, visible
+        if score >= 8:
+            break
+    if best is None:
+        raise ValueError("All front camera positions are obstructed")
+    return best
+
+
 def onboard_lens(plate):
     """Rigid head-height mount with the working arm entering from the right."""
     from roboassets.robots import load_robot
@@ -137,7 +170,9 @@ def render(folder):
     # Always use the saved calibration for the policy pair.
     if set(names) == {"onboard", "wrist"}:
         plate = None
-        front = _lens(base.root, (-0.78, -0.03, 1.42), (0, -0.52, 1.02), 40)
+        front = front_lens(
+            base.root, world, data["initial"], trial["instances"], trial["frames_without_coverage"]
+        )
     elif set(names) == {"front", "wrist"}:
         plate = _mount(world, base)
     else:

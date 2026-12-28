@@ -275,6 +275,7 @@ def test_room_and_gallery_share_worktop_closeup(seed, action):
     recipe = tasks.shuffle(seed, action)
     station = Station(seed, **tasks.resolve(action, recipe["object"], seed))
     places = station.places
+    assert {"ceiling", "kitchen_enclosure"} <= {p.name for p in places}
     clip = room_view(places, (640, 360))
     poster = room_view(places, (768, 432))
     room = room_view(places, (1920, 1080))

@@ -113,7 +113,12 @@ class Rig:
             if "profile" in config:
                 from robographics.profiles import policy_renderer, resolution
 
-                self.renderer = policy_renderer()
+                # Match the overhead shadows in kitchen replays without changing
+                # the rendering profile of existing open-room captures.
+                if "kitchen_enclosure" in self.scene.places:
+                    self.renderer = SensorRenderer(quality="studio", shadow_size=1024)
+                else:
+                    self.renderer = policy_renderer()
                 self.sizes = {}
                 for name in self.views:
                     size = sizes.get(name, config.get("policy_size"))

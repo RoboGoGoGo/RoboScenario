@@ -9,6 +9,19 @@ follow the same 10 Hz timeline as the saved frames.
 New pickups use the Mobile Panda’s built-in **Onboard + Wrist** cameras for VLA. Older **Front + Wrist** recordings
 keep their original observations. Filter by camera pair before exporting a dataset.
 
+The interactive setup uses a cutaway. Recordings keep the walls, hall and ceiling.
+The Front camera stays fixed during the task. If the usual spot is obstructed,
+the renderer checks alternate positions at reset. Neither policy mount moves
+to improve visibility.
+
+Run `./roboscenario python scripts/audit_kitchen_cameras.py` to check all
+30 layouts at five sizes, or append `--seeds 306 310 543` for specific pickups.
+The audit renders the reset pose in both camera aspect ratios and reports
+missing geometry, invalid depth, near obstructions and target visibility.
+It exits nonzero if a view has missing geometry, more than 0.1% invalid depth,
+over 10% near pixels, an invisible target in Room or Front, or fewer than
+eight target pixels in both policy cameras.
+
 ## Open the task workspace
 
 Run these commands from the RoboScenario checkout.

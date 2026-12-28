@@ -345,7 +345,8 @@ export class Stage {
     };
   }
   load(task, tick) {
-    const items=task.instances;
+    // Only the orbiting setup view uses a cutaway.
+    const items=task.instances.filter(item=>!["ceiling","kitchen_enclosure"].includes(item.name));
     this.points=items.flatMap(item=>corners(item.bounds));
     this.groups=items.flatMap(item=>Object.entries(item.links).map(([link,parts])=>({
       id:item.name+"."+link,parts,pose:item.pose,item
