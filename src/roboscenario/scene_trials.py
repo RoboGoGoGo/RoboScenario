@@ -344,7 +344,11 @@ def execute(
     seed=None,
     design=None,
     object=None,
+    cooking=False,
 ):
+    # Old capture manifests predate the gas range and separate lids.
+    if type(cooking) is not bool or (cooking and seed is None):
+        raise ValueError("Invalid kitchen equipment selection")
     if manipulation_control(scene, task) == "teacher":
         from .kitchen.outcomes import score
         from .kitchen.trials import execute as simulate
@@ -354,7 +358,7 @@ def execute(
             raise ValueError("Invalid pickup controller")
         if shuffle(seed) != dict(seed=seed, scene=scene, object=object, design=design):
             raise ValueError("Pickup settings disagree with the seed")
-        station = Station(seed, **resolve(task, object, seed))
+        station = Station(seed, **resolve(task, object, seed), cooking=cooking)
         data = simulate(station)
         return KitchenArm(station, data), station.instruction, data["effort"], score(station, data)
     if seed is not None:

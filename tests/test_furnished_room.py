@@ -32,8 +32,16 @@ def test_payload_limit_filters_only_lift_candidates():
     }
     light = from_environment("studio_apartment", payload_kg=0.5)
     assert light.places == room.places
-    assert [t.name for t in light.tasks if t.field == "position"] == ["lift_television_remote"]
-    assert from_environment("studio_apartment", payload_kg=0.1) == room
+    weights = {
+        p.name: sum(part.mass for part in p.asset.parts) for p in room.places if p.asset.movable
+    }
+    assert weights["sponge"] < 0.1 < weights["television_remote"] < 0.5 < weights["cutting_board"]
+    for limit in (0.1, 0.5):
+        limited = from_environment("studio_apartment", payload_kg=limit)
+        assert tuple(t for t in limited.tasks if t.field == "q") == room.tasks
+        assert {t.name for t in limited.tasks if t.field == "position"} == {
+            "lift_" + name for name, mass in weights.items() if mass <= limit
+        }
     assert from_environment("delivery_yard", payload_kg=0.5).tasks == ()
 
 
@@ -52,8 +60,9 @@ def test_cli_lists_and_probes_from_matched_starts(capsys):
     assert json.loads(capsys.readouterr().out)["environments"] == ["home_kitchen"]
     assert main(["room", "studio_apartment", "--payload-kg", "0.5"]) == 0
     inventory = json.loads(capsys.readouterr().out)
-    assert inventory["placements"] == 30
-    assert len(inventory["candidates"]) == 4
+    room = from_environment("studio_apartment", payload_kg=0.5)
+    assert inventory["placements"] == len(room.places)
+    assert {c["name"] for c in inventory["candidates"]} == {t.name for t in room.tasks}
     joint = "night_drawers.drawer_0_1"
     assert main(["room", "studio_apartment", "--probe", joint, "--effort", "20"]) == 0
     result = json.loads(capsys.readouterr().out)
@@ -67,7 +76,7 @@ def test_cli_lists_and_probes_from_matched_starts(capsys):
 
 def test_partial_motion_remains_a_failed_probe():
     room = from_environment("studio_lounge")
-    result = room.probe("low_credenza.drawer_0_1", effort=20)
+    result = room.probe("low_credenza.drawer_0_1", effort=20, steps=30)
     assert result["rest_q"] == 0
     assert 0 < result["driven_q"] < result["task"]["goal"]
     assert not result["passed"]

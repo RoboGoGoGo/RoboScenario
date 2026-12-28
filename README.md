@@ -3,6 +3,8 @@
 Browse saved Mobile Panda pickups in a full-width gallery. Each preview
 shows the pickup from the room camera. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
+New pickups use **Onboard + Wrist** for VLA. Older **Front + Wrist** recordings
+keep their original observations. Filter by camera pair before exporting a dataset.
 
 ## Open the task workspace
 
@@ -19,7 +21,7 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
 `make run REMOTE=user@host` open locally. Use `make stop` to stop the server.
 
 1. Browse **VLA recordings**. Search by instruction or seed, or filter by
-   kitchen, object, cabinets, counter and VLA status. Open a card to replay
+   kitchen, object, cabinets, counter, camera pair and VLA status. Open a card to replay
    a pickup. **Recordings** returns to the filtered gallery. **Shuffle**
    switches between matching recordings.
 2. Press **Play** or scrub the timeline under the four views. **Expand**
@@ -46,7 +48,8 @@ and rejects mismatched or shadowed imports. Keep `PYTHON` and `PYTHONPATH`
 unset to use the managed packages.
 
 New recordings save `runtime` in the source manifest, episode summary and VLA
-manifest. A checkout also records the RoboScenario commit and whether the
+manifest. Open **Recording versions** under the kitchen to inspect these commits.
+A checkout also records the RoboScenario commit and whether the
 source has local edits. Existing recordings without this field still play and
 export. Keep the original source and environment for exact resimulation.
 

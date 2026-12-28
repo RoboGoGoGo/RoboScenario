@@ -33,6 +33,11 @@ def test_round_setup():
         assert scene["target"] in scene["payload"] and scene["subject"] in names
         assert set(scene["payload"]) <= names
         assert scene["start_motion"]
+        assert len([n for n in names if n.endswith("_lid")]) == 1
+        stove = next(item for item in scene["instances"] if item["name"] == "oven")
+        assert {"front_left", "front_right", "rear_left", "rear_right"} <= stove["links"].keys()
+        lid = next(item for item in scene["instances"] if item["name"].endswith("_lid"))
+        assert any("vertices" in part for part in lid["links"]["body"])
         finishes = {
             tuple(part["rgb"])
             for item in scene["instances"]
@@ -102,6 +107,7 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
 
     page = request("GET", "/?seed=106&mode=policy&tick=0", 200)
     assert b"VLA recordings" in page and b"Whole kitchen" in page
+    assert b'id="cameras"' in page and b'id="versions"' in page
     assert b'id="gallery"' in page and b"<dialog" not in page
     playback, setup = page.split(b'<aside class="inspector"')
     assert b'id="channels"' in playback and b'id="timeline"' in playback
@@ -210,3 +216,33 @@ def test_onboard_camera_tracks_torso_at_head_height():
         plate @ local,
         atol=1e-7,
     )
+
+
+def test_policy_mount_matches_raised_review_camera_through_torso_travel():
+    from roboassets.sensors import parse_mount
+    from robophysics.mounted_sensors import MountedFrames
+
+    from roboscenario.kitchen.cameras import POLICY_CAMERAS, extra_mounts
+    from roboscenario.kitchen.review import onboard_lens
+    from roboscenario.kitchen.station import Station
+
+    station = Station(102, **tasks.resolve("lift", "mug", 102))
+    arm = station.arm
+    mounts = [*arm.base.asset.sensors, *map(parse_mount, extra_mounts())]
+    assert len({m.name for m in mounts}) == len(mounts)
+    selected = {m.name: m for m in mounts if m.name in POLICY_CAMERAS}
+    assert set(selected) == {"onboard", "wrist"}
+    sensor = selected["onboard"]
+    assert sensor.on_part and sensor.site == "mount_plate"
+    frames = MountedFrames(arm.base.asset, selected.values(), robot=arm.rig)
+    plate = next(part for part in arm.base.asset.parts if part.name == "mount_plate")
+    for lift in (0, 0.10, 0.19):
+        pose = frames.poses(arm.base.root, {"torso": lift})["onboard"]
+        expected = arm.base.root.copy()
+        expected[:3, 3] = (arm.base.root @ np.r_[plate.center, 1])[:3]
+        expected[2, 3] += lift
+        np.testing.assert_allclose(pose, expected)
+        eye = (pose @ np.r_[sensor.eye_m, 1])[:3]
+        np.testing.assert_allclose(
+            eye, np.array(onboard_lens(expected)["camera_to_world_cv"])[:3, 3]
+        )

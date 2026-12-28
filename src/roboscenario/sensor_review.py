@@ -110,8 +110,8 @@ def _demo(track, key, digest, doc):
         external = recording.get("external", False)
         inspection = recording.get("inspection", [])
         if inspection and (
-            inspection != ["room", "onboard"]
-            or recorded != {"front", "wrist"}
+            recorded not in ({"front", "wrist"}, {"onboard", "wrist"})
+            or inspection != [k for k in cameras if k not in recorded]
             or list(cameras) != ["room", "onboard", "front", "wrist"]
         ):
             raise ValueError("Invalid kitchen demo")

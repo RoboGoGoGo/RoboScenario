@@ -9,6 +9,7 @@ import numpy as np
 
 from ..room_rgbd_capture import local_file
 from ..sensor_demo import FORMAT, load_trajectory, pose_at
+from .cameras import ONBOARD_EYE, ONBOARD_FOV, ONBOARD_TARGET
 
 SIZE = (1920, 1080)
 SAMPLES = 1
@@ -25,7 +26,7 @@ def _lens(parent, eye, target, fovy):
 
 def onboard_lens(plate):
     """Rigid head-height mount with the working arm entering from the right."""
-    return _lens(plate, (0.26, -0.13, 0.75), (0.04, -0.565, 0.165), 54)
+    return _lens(plate, ONBOARD_EYE, ONBOARD_TARGET, ONBOARD_FOV)
 
 
 def _mount(world, base):
@@ -71,12 +72,20 @@ def render(folder):
     (trial,) = capture["trials"]
     world, places, names, data = load_trajectory(root, trial, 0)
     (base,) = [p for p in places if p.name == trial["instance"]]
-    plate = _mount(world, base)
+    # Earlier episodes recorded the fixed front camera instead of the head mount.
+    # Always use the saved calibration for the policy pair.
+    if set(names) == {"onboard", "wrist"}:
+        plate = None
+        front = _lens(base.root, (-0.78, -0.03, 1.42), (0, -0.52, 1.02), 40)
+    elif set(names) == {"front", "wrist"}:
+        plate = _mount(world, base)
+    else:
+        raise ValueError("Unexpected pickup camera pair")
     # Face the furnished walls from the open side of each kitchen.
     direction = 1 if base.root[0, 1] > 0.5 else -1
     room = _lens(base.root, (1.48 * direction, 1.50, 2.30), (-0.23 * direction, -0.13, 0.78), 50)
     renderer = DemoRenderer(SIZE, SAMPLES)
-    track = dict(inspection=["room", "onboard"], frames=[])
+    track = dict(inspection=[k for k in VIEWS if k not in names], frames=[])
     doc = dict(
         format=FORMAT,
         capture_sha256=sha256(raw).hexdigest(),
@@ -93,11 +102,12 @@ def render(folder):
         for frame in trial["frames"]:
             tick = frame["tick"]
             pose = pose_at(data, tick)
-            cameras = dict(
-                room=room,
-                onboard=onboard_lens(pose[plate]),
-            )
-            for name in ("front", "wrist"):
+            cameras = {"room": room}
+            if plate is None:
+                cameras["front"] = front
+            else:
+                cameras["onboard"] = onboard_lens(pose[plate])
+            for name in names:
                 cal = frame["sensors"][name]["calibration"]
                 if not np.array_equal(
                     data["cameras"][tick, names.index(name)], cal["camera_to_world_cv"]
@@ -105,7 +115,7 @@ def render(folder):
                     raise ValueError("Camera pose differs from policy capture")
                 cameras[name] = resized(cal, SIZE)
             if not track["frames"]:
-                track["cameras"] = cameras
+                track["cameras"] = {k: cameras[k] for k in VIEWS}
             hashes = []
             for i, name in enumerate(VIEWS):
                 rgb = renderer.render(world, pose, cameras[name])

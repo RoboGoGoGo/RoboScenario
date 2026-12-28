@@ -118,7 +118,11 @@ h3 { display: block; font-size: 13px; font-weight: 620; letter-spacing: -.01em }
 input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0 5px }
 #seek:disabled { opacity: .58 }
 #setup { padding: 18px var(--pad); margin-bottom: auto }
-#recipe, #outcome p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 5px }
+#versions { margin-top: 8px; font-size: 13px }
+#versions summary { cursor: pointer; color: var(--accent) }
+#versions dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin-top: 6px }
+#versions dd { margin: 0; font-family: monospace; align-self: center }
+#recipe, #policy-pair, #outcome p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 5px }
 .action { border-top: 1px solid var(--line); padding: 14px var(--pad) }
 #outcome { padding: 11px 13px; border-radius: 8px; background: #e9f8f2; color: #016e55; margin-bottom: 12px }
 #outcome.bad { color: #8e4a13; background: #fff3e6 }
@@ -255,7 +259,7 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 .search svg { color:var(--muted) }
 .search input { flex:1; height:100%; outline:none }
 .search:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--soft) }
-#filters { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:10px; margin-top:24px }
+#filters { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:10px; margin-top:24px }
 #filters select { text-overflow:ellipsis; padding-right:5px }
 #filters select:has(option:checked:not([value=""])) {
   color:#01655e; background:var(--soft); border-color:#90c9c2

@@ -123,8 +123,10 @@ def run(workspace, scene, task, control, record):
             record.keys() - {"seed", "demo", "design", "object"}
             or not {"seed", "object", "design"} <= record.keys()
         ):
-            raise ValueError("Expected a shuffled pickup and fixed front and wrist cameras")
-        spec.update(seed=record["seed"], design=record["design"], object=record["object"])
+            raise ValueError("Expected a shuffled pickup and onboard and wrist cameras")
+        spec.update(
+            seed=record["seed"], design=record["design"], object=record["object"], cooking=True
+        )
     elif record.keys() & {"seed", "design", "object"}:
         raise ValueError("Only pickup trials accept a seed")
     elif task == "inspection":
@@ -139,10 +141,10 @@ def run(workspace, scene, task, control, record):
     extra = None
     size = (width, width * 5 // 8)
     if kitchen:
-        from .kitchen.cameras import mounts
+        from .kitchen.cameras import POLICY_CAMERAS, extra_mounts
 
-        extra = mounts(s.base, s.base.center)
-        installed = [m["name"] for m in extra]
+        extra = extra_mounts()
+        installed = list(POLICY_CAMERAS)
         size = (224, 160)
     selected = record.get("sensors", installed)
     if (
@@ -310,6 +312,7 @@ def export(workspace, uid, kind):
                 control_hz=trial["control_hz"],
                 passed=trial["outcome"]["passed"],
                 start_group=trial["start_group"],
+                cameras=[k.removesuffix("_rgb") for k in summary["channels"] if k.endswith("_rgb")],
                 pairs=pairs,
             )
             source = _read(root, "source/manifest.json", doc["source_sha256"])

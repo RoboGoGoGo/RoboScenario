@@ -6,6 +6,7 @@ import numpy as np
 from roboassets.model import frame
 from roboassets.robots.bodywork import casings, rotation, skin
 from roboassets.solids import body_frame
+from roboassets.trim import shells
 
 from . import HOME, mobile, scara
 from .asset_inputs import approaches, environment_names
@@ -24,6 +25,7 @@ def _parts(place, rig=None):
     # As in RoboAssets.Visuals, draw angled skins and rounded shapes while keeping the
     # original collision model for simulation. Group by moving link, including arm links.
     panels = casings(place.asset.name)
+    surfaces = shells(place.asset)
     owners = {m: j.name for j in rig.joints for m in j.members} if rig else {}
     for part in place.asset.parts:
         if not part.visible:
@@ -32,7 +34,23 @@ def _parts(place, rig=None):
         size, bevel = part.size, part.bevel
         local = frame(part.center)
         panel = skin(part, panels.get(part.name))
-        if panel:
+        mesh = {}
+        if part.name in surfaces:
+            vertices, faces, normals, _ = surfaces[part.name]
+            if normals is None:
+                triangles = vertices[faces]
+                a, b, c = triangles.transpose(1, 0, 2)
+                face_normals = np.cross(b - a, c - a)
+                normals = np.zeros_like(vertices)
+                for indices in faces.T:
+                    np.add.at(normals, indices, face_normals)
+                normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-10)
+            mesh = dict(
+                vertices=vertices.round(6).tolist(),
+                normals=normals.round(5).tolist(),
+                faces=faces.tolist(),
+            )
+        elif panel:
             size = panel.primitive()[1] if panel.kind == "cylinder" else panel.size
             bevel = panel.edge
             local[:3, :3] = rotation(panel.angles)
@@ -43,6 +61,7 @@ def _parts(place, rig=None):
         yield (
             link,
             {
+                **mesh,
                 "pose": _matrix(local),
                 "size": list(size),
                 "bevel": bevel,

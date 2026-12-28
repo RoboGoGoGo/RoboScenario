@@ -12,7 +12,7 @@ the kitchen appears below the player.
 | Replay mode | What the timeline shows |
 | --- | --- |
 | Demo | Room, Onboard, Front and Wrist at 1920 × 1080 and 10 Hz. This is the default when available. |
-| Policy | Front and Wrist show the saved 224 × 160 RGB-D observations. Room and Onboard provide context when available. IDs show separate evaluation masks. |
+| Policy | The recorded pair shows saved 224 × 160 RGB-D observations. IDs show separate evaluation masks. |
 | Compare | Each policy camera beside its presentation render at the identical simulation tick. |
 | VLA | An instruction, observation and the exact command sequence up to the next sample. The final observation has no next command. |
 
@@ -21,8 +21,11 @@ plate from 0.75 m above it, roughly 1.62 m above the floor during these pickups.
 The lens sits to the left of the arm and looks down at the worktop with a
 54° vertical field of view. The arm enters from the right. Its aim stays
 fixed relative to the torso, independent of the target and grasp pose.
-Both are rendered from saved poses for review. The VLA samples contain the
-original **Front** and **Wrist** observations and joint measurements.
+New pickups use **Onboard** and the Mobile Panda’s installed **Wrist** mount
+for policy RGB-D. **Front** is fixed in the room facing the worktop. Front and
+Room provide context in Demo. The recorded pair also drives Compare and VLA.
+Earlier episodes retain **Front** and **Wrist** as their recorded pair, with
+Room and Onboard as context. Changing a review camera leaves those inputs intact.
 The HD frames have their own checksums and share the policy timeline.
 
 Use the stream selector to isolate a camera, scan or telemetry panel. Scrub

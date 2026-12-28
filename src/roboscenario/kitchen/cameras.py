@@ -1,31 +1,23 @@
-"""Fixed front and wrist RGB-D cameras for all pickups."""
+"""Torso and wrist RGB-D cameras for pickups, independent of target position."""
 
-import numpy as np
+POLICY_CAMERAS = ("onboard", "wrist")
+ONBOARD_EYE = (0.26, -0.13, 0.75)
+ONBOARD_TARGET = (0.04, -0.565, 0.165)
+ONBOARD_FOV = 54
 
 
-def mounts(base, center):
-    def point(x, y, z):
-        return (np.asarray(center) + base.root[:3, :3] @ [x, y, z]).tolist()
-
+def extra_mounts():
+    """Add the raised camera alongside the wrist mount supplied by Mobile Panda."""
     return [
         dict(
             kind="rgbd",
-            instance="@world",
-            name="front",
-            site="world",
-            eye_m=point(-0.78, -0.03, 1.42),
-            target_m=point(0, -0.52, 1.02),
+            name="onboard",
+            site="mount_plate",
+            on_part=True,
+            eye_m=list(ONBOARD_EYE),
+            target_m=list(ONBOARD_TARGET),
             up=[0, 0, 1],
-            fovy_deg=40,
-        ),
-        dict(
-            kind="rgbd",
-            name="wrist",
-            site="wrist",
-            eye_m=[0, 0.085, 0.01],
-            target_m=[0, 0, -0.11],
-            up=[0, -1, 0],
-            fovy_deg=85,
+            fovy_deg=ONBOARD_FOV,
         ),
     ]
 

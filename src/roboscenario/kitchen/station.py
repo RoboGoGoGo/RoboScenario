@@ -37,13 +37,16 @@ def _adjust(rig, pose, offset):
 
 
 class Station:
-    def __init__(self, seed, room, target, design):
+    def __init__(self, seed, room, target, design, *, cooking=True):
         self.seed, self.room, self.design = seed, room, design
         self.item = target.asset
         self.instruction = f"Lift the {target.label.lower()} and keep it raised."
         food = target.companions != CUPS
         self.items = target.companions + (("bowl",) if food else ())
-        layout = {p.name: p for p in finishes(load_layout(room), design)}
+        places = load_layout(room)
+        if cooking:
+            places = ra.cooking_setup(places)
+        layout = {p.name: p for p in finishes(places, design)}
         (model,) = ra.environment_info(room)["robots"]
         (park,) = [p for p in layout.values() if p.asset.name == model]
         rig = ra.robots.load_robot(model)

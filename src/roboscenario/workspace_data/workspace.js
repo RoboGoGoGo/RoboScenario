@@ -101,7 +101,28 @@ function showOutcome(data) {
   out.replaceChildren(heading, node("p", describeResult(data)));
 }
 
+function policyCameras(row) {
+  return row.channels.filter(key => key.endsWith("_rgb")).map(key => key.slice(0, -4)).join(" + ");
+}
+
+function showVersions(data) {
+  $("policy-pair").textContent = "Policy cameras · " + pretty(policyCameras(data));
+  const versions = $("versions");
+  versions.hidden = !data.runtime;
+  const list = versions.querySelector("dl");
+  list.replaceChildren();
+  for (const name of ["RoboScenario", "RoboPhysics", "RoboGraphics", "RoboAssets"]) {
+    const entry = data.runtime?.[name.toLowerCase()];
+    if (!entry) continue;
+    const hash = entry.commit ? " · " + entry.commit.slice(0, 8) : "";
+    const value = node("dd", entry.version + hash + (entry.dirty ? " (edited)" : ""));
+    value.title = entry.commit || "";
+    list.append(node("dt", name), value);
+  }
+}
+
 function showTrial(data, requested, tick) {
+  showVersions(data);
   trial = data;
   $("scene-title").textContent = pretty(data.scene);
   $("summary").textContent = pretty(data.robot) + " · Seed " + data.seed;
@@ -265,6 +286,7 @@ const fields = {
   object: row => row.object,
   fronts: row => row.design.fronts,
   counter: row => row.design.counter,
+  cameras: policyCameras,
   status: row => row.vla ? "ready" : row.passed ? "review" : "failed",
 };
 const controls = ["q", ...Object.keys(fields), "sort"];
@@ -282,7 +304,7 @@ function selection() {
     }
     if (!terms) return true;
     const text = [row.instruction, row.task, row.robot, row.item, row.object, row.scene,
-      row.design.fronts, row.design.counter, "seed", row.seed].join(" ").toLowerCase();
+      row.design.fronts, row.design.counter, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
     const searchable = text + " " + text.replaceAll("_", " ");
     return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
   });
@@ -314,7 +336,8 @@ function card(row) {
   const heading = node("div", null, "card-title");
   heading.append(node("h2", row.instruction.replace(/ and keep it raised\.$/, "")), badge);
   info.append(heading, node("p", pretty(row.scene) + " · Seed " + row.seed),
-    node("p", pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter"));
+    node("p", pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter"),
+    node("p", pretty(policyCameras(row))));
   link.append(preview, info);
   return link;
 }
@@ -358,7 +381,7 @@ async function openWorkspace() {
   $("gallery").hidden = replay;
   $("workspace-panel").hidden = $("replay-tools").hidden = !replay;
   recordings = await api("/api/trials");
-  for (const key of ["kitchen", "object", "fronts", "counter"]) {
+  for (const key of ["kitchen", "object", "fronts", "counter", "cameras"]) {
     const values = new Set(recordings.map(fields[key]));
     for (const value of [...values].sort()) $(key).add(new Option(pretty(value), value));
   }

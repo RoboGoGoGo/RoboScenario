@@ -51,7 +51,11 @@ function meshes(groups) {
         return i;
       };
       const quad=(a,b,c,d)=>indices.push(a,b,c,a,c,d);
-      if (part.ellipsoid) {
+      if (part.vertices) {
+        const start=vertices.length/11;
+        part.vertices.forEach((p,i)=>vertex(p,part.normals[i]));
+        for (const [a,b,c] of part.faces) indices.push(start+a,start+b,start+c);
+      } else if (part.ellipsoid) {
         // Scale the unit sphere in local coordinates. Normals use the
         // inverse scale so flattened and tilted panels light correctly.
         const radii=mul(size,.5), segments=32, rings=16;

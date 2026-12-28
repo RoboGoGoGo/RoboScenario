@@ -36,6 +36,7 @@
       <select id="object" aria-label="Object"><option value="">All objects</option></select>
       <select id="fronts" aria-label="Cabinet finish"><option value="">All cabinets</option></select>
       <select id="counter" aria-label="Counter material"><option value="">All counters</option></select>
+      <select id="cameras" aria-label="Policy cameras"><option value="">All camera pairs</option></select>
       <select id="status" aria-label="VLA status">
         <option value="">All statuses</option>
         <option value="ready">VLA ready</option>
@@ -108,6 +109,11 @@
       <div id="setup">
         <h2 id="instruction"></h2>
         <p id="recipe"></p>
+        <p id="policy-pair"></p>
+        <details id="versions" hidden>
+          <summary>Recording versions</summary>
+          <dl></dl>
+        </details>
       </div>
       <div class="action">
         <div id="outcome" role="status"></div>

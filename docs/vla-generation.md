@@ -19,6 +19,13 @@ Omit that option to export from a replay. Collection renders a four-camera
 1080p demonstration and a looping gallery preview by default. Pass
 `--no-demo` to skip those renders. Both options export the same policy channels.
 
+The VLA manifest lists the policy `cameras` and, for versioned captures, the
+`runtime` that produced the observations. New samples contain `onboard_rgb`,
+`onboard_depth_m`, `wrist_rgb`, `wrist_depth_m`, `q` and `v`. Earlier exports
+can have `front_*` in place of `onboard_*`. Keep the two mounts distinct when
+training or comparing policies. The gallery’s camera filter reads the saved
+channels, so it also works for captures made before runtime tracking.
+
 ## Export checks
 
 A pickup needs a [passing lift](kitchen.md) and usable RGB observations.

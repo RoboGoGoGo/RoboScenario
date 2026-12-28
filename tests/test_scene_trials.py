@@ -187,10 +187,10 @@ def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
     data = workspace_runs.read(tmp_path, uid, sensors)
     assert data["passed"] and data["vla"] and data["robot"] == "mobile_panda"
     trial = data["sensors"]["trials"][0]
-    assert trial["sensors"] == ["front", "wrist"]
+    assert trial["sensors"] == ["onboard", "wrist"]
     (demo,) = trial["demos"]
     assert demo["views"] == ["room", "onboard", "front", "wrist"]
-    assert demo["inspection"] == ["room", "onboard"]
+    assert demo["inspection"] == ["room", "front"]
     assert demo["times"] == trial["times"]
     assert demo["matched"] == list(range(pairs + 1))
     for i in range(4):
@@ -204,14 +204,15 @@ def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
     with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as dataset:
         meta = json.loads(dataset.read("manifest.json"))
         assert meta["runtime"] == data["runtime"] == stack
+        assert meta["cameras"] == ["onboard", "wrist"]
         assert meta["object"] == "mug" and meta["design"] == tasks.shuffle(102)["design"]
         assert len(meta["pairs"]) == pairs and meta["control_hz"] == 250
         actions = []
         for pair in meta["pairs"]:
             with np.load(io.BytesIO(dataset.read(pair["observation"]))) as obs:
                 assert set(obs.files) == {
-                    "front_rgb",
-                    "front_depth_m",
+                    "onboard_rgb",
+                    "onboard_depth_m",
                     "wrist_rgb",
                     "wrist_depth_m",
                     "q",

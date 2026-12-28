@@ -1,7 +1,7 @@
 # Shuffled kitchen pickups
 
 Choose a card in the [VLA recordings gallery](http://localhost:8766/).
-Filter by kitchen, object, cabinet finish, counter material or status.
+Filter by kitchen, object, cabinet finish, counter material, camera pair or status.
 Bookmark the filtered URL to return to that selection.
 The four camera views share a timeline with the full recorded kitchen
 on the right. Drag the kitchen to orbit, use
@@ -29,6 +29,13 @@ link opens the most recent saved trial with that seed.
 
 During [offline collection](vla-generation.md), consecutive seeds vary the
 layout, finishes and target. Seeds 102–107 cover all six targets and three rooms.
+
+The new layout uses RoboAssets cooking equipment in all three rooms.
+The range has four independent controls and the lid on the stovetop pot
+has its own rigid body. The lift task keeps those fixtures and cookware
+at rest. Only the chosen pickup objects, the gripper and their support
+participate in the pickup contact simulation. A saved source records the
+equipment choice so an earlier layout does not silently gain extra parts.
 
 ## How the lift is scored
 
