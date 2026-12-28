@@ -218,8 +218,12 @@ def run(workspace, scene, task, control, record):
             from .kitchen.cameras import covered, save_thumbnail
 
             save_thumbnail(root, trial)
-            pickup = next(p for p in s.places if p.name == s.bench.item)
-            summary.update(station=s.bench.support, pickup_position_m=list(pickup.center))
+            summary["station"] = s.bench.support
+            if s.component:
+                summary["handle_position_m"] = s.bench.handle.tolist()
+            else:
+                pickup = next(p for p in s.places if p.name == s.bench.item)
+                summary["pickup_position_m"] = list(pickup.center)
             if s.bench.destination:
                 summary["destination"] = s.bench.destination
 
@@ -338,6 +342,7 @@ def export(workspace, uid, kind):
                         "destination",
                         "station",
                         "pickup_position_m",
+                        "handle_position_m",
                     )
                     if k in summary
                 },

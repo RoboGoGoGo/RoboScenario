@@ -15,16 +15,16 @@ from robophysics.mounted_sensors import MountedFrames
 from roboscenario import tasks
 from roboscenario.kitchen.cameras import POLICY_CAMERAS, room_view
 from roboscenario.kitchen.review import front_lens
-from roboscenario.kitchen.station import Station
+from roboscenario.kitchen.station import build_station
 
 
-def audit(renderer, seed, plan=None):
-    action = "put" if seed >= 312 else "lift"
+def audit(renderer, seed, plan=None, action=None):
+    action = action or ("put" if seed >= 312 else "lift")
     args = tasks.resolve(action, tasks.shuffle(seed, action)["object"], seed)
     if plan is not None:
         recipe = ra.kitchen_recipe(plan_seed(plan), robot="mobile_panda")
         args.update(room=recipe["template"], design=dict(**recipe["finishes"], recipe=recipe))
-    station = Station(seed, **args)
+    station = build_station(seed, **args)
     base, rig = station.arm.base, station.arm.rig
     q = dict(zip(station.model.joint_names, station.start, strict=True))
     view = ra.Visuals(station.places, label_resolution=0)
@@ -48,7 +48,11 @@ def audit(renderer, seed, plan=None):
     for name, f in frames.items():
         missing = int(np.count_nonzero(f.instance == 0))
         invalid = int(np.count_nonzero(~np.isfinite(f.depth) | (f.depth <= 0)))
-        ids = [v for k, v in view.labels.items() if k.split(".")[0] == station.item]
+        ids = [
+            v
+            for k, v in view.labels.items()
+            if k == station.item or k.startswith(station.item + ".")
+        ]
         visible = int(np.isin(f.instance, ids).sum())
         near = float((f.depth < 0.05).mean())
         counts[name] = dict(
@@ -81,6 +85,7 @@ def main():
     parser.add_argument(
         "--plans", type=int, nargs="+", help="Limit the matrix to these plan indices"
     )
+    parser.add_argument("--task", choices=[t.action for t in tasks.TASKS])
     options = parser.parse_args()
     renderer = SensorRenderer(quality="studio", shadow_size=1024)
     cases = (
@@ -91,7 +96,7 @@ def main():
     failed = False
     for seed, plan in cases:
         try:
-            row = audit(renderer, seed, plan)
+            row = audit(renderer, seed, plan, options.task)
         except ValueError as e:
             row = dict(seed=seed, plan=plan, failures=[str(e)])
         print(json.dumps(row), flush=True)

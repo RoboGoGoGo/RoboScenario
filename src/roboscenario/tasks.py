@@ -1,4 +1,4 @@
-"""Lift and place objects in shuffled kitchens."""
+"""Manipulate objects and fixtures in shuffled kitchens."""
 
 from dataclasses import dataclass
 
@@ -45,7 +45,11 @@ class Task:
             action=self.action,
             label=self.label,
             criteria=self.criteria
-            + f" Leave other objects within {MAX_SHIFT_M * 1000:g} mm of their starts.",
+            + (
+                ""
+                if self.action == "open"
+                else f" Leave other objects within {MAX_SHIFT_M * 1000:g} mm of their starts."
+            ),
             targets=[
                 dict(
                     key=t.key,
@@ -82,7 +86,13 @@ PUT = Task(
     ),
     "Lift, carry, release and leave the object settled at its destination.",
 )
-TASKS = (LIFT, PUT)
+OPEN = Task(
+    "open",
+    "Open drawer",
+    (Target("top_drawer", "Top drawer", "drawers"),),
+    "Grasp the top pull with both fingers, open at least 170 mm, release and leave it open.",
+)
+TASKS = (LIFT, PUT, OPEN)
 
 
 def _task(action):
@@ -135,9 +145,9 @@ def resolve(action, object_key, seed=100, *, legacy=False):
 def setup(action, object_key, seed):
     """Build the requested start directly, including the arm's actual reset pose."""
     from . import workspace
-    from .kitchen.station import Station
+    from .kitchen.station import build_station
 
-    station = Station(seed, **resolve(action, object_key, seed))
+    station = build_station(seed, **resolve(action, object_key, seed))
     arm = station.arm
     reset = dict(zip(station.model.joint_names, station.start, strict=True))
     return dict(
@@ -148,8 +158,8 @@ def setup(action, object_key, seed):
         design=station.design,
         instruction=station.instruction,
         subject=arm.base.name,
-        target=station.item,
-        payload=[*station.items, station.support],
+        target=station.support if station.component else station.item,
+        payload=[*station.bodies, station.support],
         instances=[
             workspace._instance(place, arm.rig if place == arm.base else None)
             for place in station.places
@@ -182,14 +192,14 @@ def record(workspace, seed, demo=False, *, action="lift"):
 def run(action, object_key, *, seed=100, control="teacher", preview=False):
     """Simulate and score one pickup without cameras."""
     from .kitchen.outcomes import score
-    from .kitchen.station import Station
+    from .kitchen.station import build_station
     from .kitchen.trials import run_controller
 
     spec = resolve(action, object_key, seed)
     if control not in ("teacher", "weak", "stationary"):
         raise ValueError("Choose teacher, weak or stationary control")
     playback = {}
-    station = Station(seed, **spec)
+    station = build_station(seed, **spec)
     data = run_controller(station, control)
     outcome = score(station, data)
     instruction = station.instruction

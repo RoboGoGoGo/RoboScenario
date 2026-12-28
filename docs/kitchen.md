@@ -1,4 +1,4 @@
-# Shuffled kitchen pickups
+# Shuffled kitchen tasks
 
 Choose a card in the [VLA recordings gallery](http://localhost:8766/).
 Filter by task, kitchen, object, destination, cabinet finish, counter material,
@@ -7,11 +7,10 @@ Bookmark the filtered URL to return to that selection.
 The **Room** replay and MP4 use the same fixed close-up as the gallery
 card. The camera checks both sides of the aisle for obstructions. The
 animated preview uses the Room frames and the still poster uses the same
-camera pose. The Room view fills empty background pixels with light gray.
+camera pose. New recordings include the ceiling, enclosing walls and hall.
+The interactive setup hides these for an unobstructed cutaway. Earlier
+recordings with open sides can have missing background pixels.
 
-Some kitchen layouts have open sides. Rays through those openings can miss
-all surfaces. In the raw policy observations these pixels have black RGB,
-missing depth and no instance ID. The Room background is for display only.
 The four camera views share a timeline with the full recorded kitchen
 on the right. Drag the kitchen to orbit, use
 **Top view** to check placement and **Reset view** to return to the room.
@@ -39,6 +38,7 @@ their saved geometry and original seed mapping.
 | Put on a cutting board | Tomato, shallot, garlic bulb |
 | Put on a plate | Egg, kiwi |
 | Put in a bowl | Lime, plum, apricot |
+| Open and release | Top drawer in front of the parked robot |
 
 For lifts the cups start together. Produce starts with another item and a bowl.
 For placements the destination starts across the worktop from the object.
@@ -78,4 +78,22 @@ The contact solver includes the arm, counter, pickup objects and a fixed
 destination for placements. The plate and board use a flat contact surface.
 The bowl and saucer use the measured well height and four straight rim walls
 to approximate the curved dish. Other kitchen equipment remains fixed.
-Both tasks require [camera coverage](vla-generation.md) for VLA export.
+All three tasks require [camera coverage](vla-generation.md) for VLA export.
+
+
+## How opening a drawer is scored
+
+The Mobile Panda approaches the horizontal pull with one finger above it
+and one below. Both pads must register more than 0.2 N against the pull
+for 100 ms while the drawer is within 10 mm of closed. Contact must
+continue until the drawer has been open by at least 170 mm for 100 ms.
+Both pads must then release. Over the final 100 ms, travel must vary by
+at most 2 mm and end at or beyond 170 mm. Moving another drawer in the
+same bank by more than 5 mm or striking another surface fails the task.
+
+The robot applies joint efforts at 250 Hz. The solver models the finger
+pads, drawer bank and loose articles inside the selected drawer. The other
+furniture is fixed and screened for overlaps at 25 Hz. Drawer displacement
+comes from the simulated slide. The policy cameras track the moving drawer
+link for visibility. The measured slide position is available in the
+evaluation replay and does not enter the policy observations.

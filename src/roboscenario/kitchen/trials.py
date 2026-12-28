@@ -24,18 +24,32 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False):
             or (np.abs(controls.astype(float)) > station.model.effort).any()
         ):
             raise ValueError("Expected finite bounded kitchen efforts")
+    if station.component:
+        bank, joint = station.component
+        drawer_index = bank.asset.joints.index(joint)
+        handle = next(p for p in bank.asset.parts if p.name == joint.name + "_pull")
+        axis = bank.root[:3, :3] @ joint.axis
+        key = world.key(station.item, "q")
     states = [state]
     jaw = np.zeros((steps + 1, len(station.items), 2))
-    support = np.zeros((steps + 1, len(station.items)))
+    support = np.zeros((steps + 1, len(station.bodies)))
     contact = np.zeros(steps + 1)
     for tick, effort in enumerate(controls, 1):
         states.append(world.step({"arm.effort": effort}))
         for hit in world.contacts:
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
+                if station.component and hit.fixture == drawer_index:
+                    center = station.handle + axis * states[-1][key]
+                    local = bank.root[:3, :3].T @ (hit.point - center)
+                    if (abs(local) <= handle.half + 0.002).all():
+                        jaw[tick, 0, hit.sphere // 4] += force
+                        continue
                 if hit.fixture is not None or hit.fixed is not None:
                     contact[tick] += force
-                if hit.body is not None:
+                if hit.body is not None and station.component:
+                    contact[tick] += force
+                elif hit.body is not None:
                     jaw[tick, hit.body, hit.sphere // 4] += force
             elif hit.body is not None and (hit.fixed is not None or hit.fixture is not None):
                 support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
@@ -49,8 +63,12 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False):
         support_n=support,
     )
     for field in ("position", "rotation", "velocity", "angular_momentum"):
-        keys = [world.key(name + ".body", field) for name in station.items]
+        keys = [world.key(name + ".body", field) for name in station.bodies]
         data[field] = np.array([[s[k] for k in keys] for s in states])
+    if station.component:
+        data["travel"] = np.array([s[key] for s in states])
+        others = [world.key(f"{bank.name}.{j.name}", "q") for j in bank.asset.joints if j != joint]
+        data["other_drawers"] = np.array([[s[k] for k in others] for s in states])
     if not all(np.isfinite(x).all() for x in data.values()):
         raise ValueError("Nonfinite kitchen state")
     return data

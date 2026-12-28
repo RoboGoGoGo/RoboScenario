@@ -94,6 +94,7 @@ class Relay:
             self.stationary = [saved[bench.table.name]]
             self.rig = replace(self.rig, asset=self.base.asset)
         self.focus = list(report["objects"])
+        self.bodies = self.focus
         self.joints = report["joints"]
         self.hz = round(1 / report["dt_s"])
 
@@ -110,12 +111,14 @@ class Relay:
         bounded = np.clip(q, *self.bench.arm.physics.limits.T)
         positions = dict(zip(self.joints, bounded, strict=True))
         state = self.world.observe()
-        for i, name in enumerate(self.focus):
+        for i, name in enumerate(self.bodies):
             for channel in ("position", "rotation"):
                 state[self.world.key(name + ".body", channel)] = a[channel][tick, i]
+        if getattr(self, "component", None):
+            state[self.world.key(self.bench.item, "q")] = self.travel[tick]
         self.state = state
         self.roots = {}
-        for i, name in enumerate(self.focus):
+        for i, name in enumerate(self.bodies):
             body = np.eye(4)
             body[:3, 3], body[:3, :3] = a["position"][tick, i], a["rotation"][tick, i]
             self.roots[name] = body @ self.inverse[name]
@@ -136,12 +139,22 @@ class KitchenArm(Relay):
         self.rig = station.arm.rig
         self.base = station.arm.base
         self.places = station.places
-        self.stationary = [p for p in self.places if p != self.base and p.name not in station.items]
+        self.component = station.component
+        if self.component:
+            self.travel = arrays["travel"]
+        self.stationary = [
+            p
+            for p in self.places
+            if p != self.base
+            and p.name not in station.bodies
+            and (not self.component or p.name != station.support)
+        ]
         self.focus = list(station.items)
+        self.bodies = station.bodies
         self.inverse = {
             p.name: np.linalg.inv(body_frame(p.asset)[0])
             for p in self.places
-            if p.name in station.items
+            if p.name in self.bodies
         }
         self.joints = list(station.model.joint_names)
         self.hz = round(1 / DT)

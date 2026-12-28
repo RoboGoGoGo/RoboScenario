@@ -29,6 +29,9 @@ COUNTERS = {
 def choose(seed, channel, options):
     """Shuffle in independent blocks, avoiding repeats at block boundaries."""
 
+    if len(options) == 1:
+        return options[0]
+
     def block(index):
         items = list(options)
         Random(f"pickup-v1/{channel}/{index}").shuffle(items)

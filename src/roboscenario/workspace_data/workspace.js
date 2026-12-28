@@ -54,7 +54,7 @@ let generation = 0, playback = 0, animation = 0, playing = false;
 
 async function api(url) {
   const response = await fetch(url);
-  if (!response.ok) throw Error("Recording unavailable. Choose another saved pickup.");
+  if (!response.ok) throw Error("Recording unavailable. Choose another saved recording.");
   return response.json();
 }
 function message(text, error = false) {
@@ -73,6 +73,12 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (data.task === "open") {
+    return (o.failure ? pretty(o.failure) + " · " : "") +
+      "Drawer opened " + mm(o.drawer_travel_m) +
+      (o.events.release != null ? " · Handle released" : "") +
+      (!data.vla ? " · Not eligible for VLA export" : "");
+  }
   return (o.failure ? pretty(o.failure) + " · " : "") + "Peak lift " + mm(o.peak_rise_m) +
     (Number.isFinite(o.placement_error_m) ? " · Placement error " + mm(o.placement_error_m) :
       " · Final height gain " + mm(o.final_delta_m[2])) +
@@ -131,6 +137,10 @@ function showTrial(data, requested, tick) {
   $("summary").textContent = pretty(data.robot) + " · Seed " + data.seed;
   $("instruction").textContent = data.instruction;
   $("recipe").textContent = pretty(data.design.fronts) + " cabinets · " + pretty(data.design.counter) + " counter";
+  if (data.handle_position_m) {
+    const [x, y] = data.handle_position_m;
+    $("recipe").textContent += " · Top drawer at (" + x.toFixed(2) + ", " + y.toFixed(2) + ") m";
+  }
   if (data.pickup_position_m) {
     const [x, y] = data.pickup_position_m;
     $("recipe").textContent += " · Pickup on " + pretty(data.station) +
@@ -227,9 +237,12 @@ async function seek(index) {
     const visible = mode === "demo" ? [] :
       Object.values(trial.visibility[index]).map(camera => camera[trial.item] || 0);
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
-    const poses = trial.motion[trial.item + ".body"];
-    const rise = poses[tick][11] - poses[0][11];
-    $("readout").textContent = pretty(trial.object) + " · Height change " + mm(rise) + " · Tick " + tick + warning;
+    const drawer = trial.task === "open";
+    const poses = trial.motion[drawer ? trial.item : trial.item + ".body"];
+    const change = drawer
+      ? "Travel " + mm(Math.hypot(poses[tick][3] - poses[0][3], poses[tick][7] - poses[0][7]))
+      : "Height change " + mm(poses[tick][11] - poses[0][11]);
+    $("readout").textContent = pretty(trial.object) + " · " + change + " · Tick " + tick + warning;
     $("readout").title = $("readout").textContent;
     message("");
   } catch {
@@ -389,7 +402,7 @@ function showCards() {
 async function reopen(id, view, tick) {
   pause();
   $("shuffle").disabled = true;
-  message("Loading pickup…");
+  message("Loading recording…");
   try {
     const data = await api("/api/trials/" + id);
     stage ??= new Stage();
@@ -441,7 +454,7 @@ async function openWorkspace() {
   const saved = exact ?? recordings.find(row => sameSeed(row) && row.supersedes?.includes(id));
   if (!saved) {
     $("summary").textContent = "";
-    message("Pickup unavailable. Return to Recordings to choose another.");
+    message("Recording unavailable. Return to Recordings to choose another.");
     return;
   }
   $("shuffle").hidden = matches.length < 2;

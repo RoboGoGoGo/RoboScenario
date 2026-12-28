@@ -33,7 +33,11 @@ def front_lens(root, world, pose, labels, items):
 
     size = (320, 180)
     renderer = Renderer(*size, quality="training")
-    masks = [[v for k, v in labels.items() if k.split(".")[0] == item] for item in items]
+    masks = [
+        [v for k, v in labels.items() if k == item or k.startswith(item + ".")] for item in items
+    ]
+    drawer = any(".drawer_" in item for item in items)
+    target = (-0.20, -0.50, 0.76) if drawer else (0, -0.52, 1.02)
     best, score = None, -1
     for eye in (
         (-0.78, -0.03, 1.42),
@@ -43,7 +47,7 @@ def front_lens(root, world, pose, labels, items):
         (-0.42, -0.45, 1.68),
         (0.42, -0.45, 1.68),
     ):
-        lens = _lens(root, eye, (0, -0.52, 1.02), 40)
+        lens = _lens(root, eye, target, 46 if drawer else 40)
         camera = calibrated_camera(resized(lens, size))
         frame = renderer.render_worlds(world, camera, transforms=pose)
         if np.mean(frame.depth < 0.05) > 0.1:

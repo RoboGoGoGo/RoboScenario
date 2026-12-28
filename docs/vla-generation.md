@@ -1,27 +1,29 @@
-# Collect pickup demonstrations
+# Collect kitchen demonstrations
 
 Prepare a sequence offline from the checkout. The read-only
-[workspace](../README.md#open-the-task-workspace) lists completed pickups.
+[workspace](../README.md#open-the-task-workspace) lists completed recordings.
 
 ```sh
 make vla ARGS="--seed 102 --rounds 6 --output runs/pairs"
 make vla ARGS="--task put --seed 200 --rounds 10 --output runs/pairs"
+make vla ARGS="--task open --seed 690 --rounds 10 --output runs/pairs"
 ```
 
 The first command collects six lifts. The second collects ten placements.
+The third collects ten top-drawer openings across different kitchens.
 The first seed is exact. The collector advances through seeds, skipping
 repeats until it has used every object, template and size in each respective
 cycle. Each accepted seed recreates its own setup independently. Starting a
 new collection resets the cycles.
 
 Each round prints a JSON summary with the actual seed, recipe, object,
-supporting cabinet, world pickup coordinates in meters, recording ID, outcome
+supporting cabinet, pickup or handle coordinates in meters, recording ID, outcome
 and VLA eligibility. Put recordings also include the destination. These
 setup fields travel with the VLA manifest. Use the **Failed** filter to
 review unsuccessful attempts.
 
 Each recording lives in `runs/workspace/pickups/episodes/<id>`. With
-`--output`, each eligible pickup also writes `<id>.zip` in the chosen folder.
+`--output`, each eligible recording also writes `<id>.zip` in the chosen folder.
 Omit that option to export from a replay. Collection renders a four-camera
 1080p demonstration and a looping gallery preview by default. Pass
 `--no-demo` to skip those renders. Both options export the same policy channels.
@@ -35,13 +37,14 @@ channels, so it also works for captures made before runtime tracking.
 
 ## Export checks
 
-A pickup needs a [passing lift or placement](kitchen.md) and usable RGB observations.
-At reset, every pickup object needs at least eight visible pixels in one
+A recording needs a [passing task outcome](kitchen.md) and usable RGB observations.
+At reset, each target needs at least eight visible pixels in one
 camera. The target must meet the coverage threshold in at least one camera
 at every policy sample. The two cameras may cover different parts of the motion.
 
-A complete recording has 64 observations at 10 Hz. Each of the first 63
-is paired with the next 25 joint effort commands. The terminal observation
+A lift or placement has 64 observations at 10 Hz. A drawer opening has 46
+observations at 10 Hz. Each nonterminal observation is paired with the
+next 25 joint effort commands. The terminal observation
 has no following action. See [sensor timing and verification](robot-sensors.md)
 for the archive contents and replay command.
 

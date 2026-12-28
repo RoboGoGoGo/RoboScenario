@@ -10,7 +10,7 @@ from robophysics.mounted_sensors import probe_loads
 
 from . import mobile, scara, workspace
 from .asset_room import FurnishedRoom
-from .kitchen.station import Station
+from .kitchen.station import build_station
 from .sensor_sources import KitchenArm, Mobile, Relay
 from .shuffle import KITCHENS, LEGACY_KITCHENS
 from .tasks import TASKS as SIMPLE_TASKS
@@ -27,6 +27,8 @@ def manipulation_catalog():
 
 
 def manipulation_control(scene, task):
+    if task == "open" and scene in LEGACY_KITCHENS:
+        return None
     if scene in (*KITCHENS, *LEGACY_KITCHENS) and any(t.action == task for t in SIMPLE_TASKS):
         return "teacher"
     return None
@@ -361,7 +363,7 @@ def execute(
             seed=seed, scene=scene, object=object, design=design
         ):
             raise ValueError("Pickup settings disagree with the seed")
-        station = Station(seed, **resolve(task, object, seed, legacy=legacy), cooking=cooking)
+        station = build_station(seed, **resolve(task, object, seed, legacy=legacy), cooking=cooking)
         data = simulate(station)
         return KitchenArm(station, data), station.instruction, data["effort"], score(station, data)
     if seed is not None:

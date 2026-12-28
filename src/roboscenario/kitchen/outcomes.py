@@ -20,6 +20,8 @@ def _first(mask, after=0, window=WINDOW):
 
 def score(station, data):
     """Measure object motion, bilateral forces and support without teacher targets."""
+    if getattr(station, "component", None):
+        return _drawer_score(station, data)
     index = station.items.index(station.item)
     position = data["position"][:, index]
     change = position - position[0]
@@ -92,7 +94,8 @@ def _clear(station, data):
     room and moving box axes with a 1 mm tolerance. This can reject a near miss
     and does not establish continuous collision freedom.
     """
-    moving = (station.item,)
+    component = getattr(station, "component", None)
+    moving = station.bodies if component else (station.item,)
     objects = []
     base = station.arm.base
     rig = station.arm.rig
@@ -102,13 +105,15 @@ def _clear(station, data):
             p = station.pad
         if p.name in moving:
             objects.append(
-                (station.items.index(p.name), p.asset.parts, np.linalg.inv(body_frame(p.asset)[0]))
+                (station.bodies.index(p.name), p.asset.parts, np.linalg.inv(body_frame(p.asset)[0]))
             )
             continue
         if p.name == base.name:
             continue
         R = p.root[:3, :3]
         for b in p.asset.parts:
+            if component and p.name == station.support and b.link == component[1].name:
+                continue
             if b.visible or (b.collision and not p.asset.movable):
                 centers.append(R @ b.center + p.root[:3, 3])
                 half.append(abs(R) @ b.half)
@@ -124,6 +129,10 @@ def _clear(station, data):
         mount = base.root
         transforms = {key: mount @ value for key, value in poses.items()}
         moving_parts = [(parts, None)]
+        if component:
+            bank, joint = component
+            slide = bank.root @ joint.transform(data["travel"][i])
+            moving_parts.append(([b for b in bank.asset.parts if b.link == joint.name], slide))
         for index, body_parts, inverse in objects:
             root = np.eye(4)
             root[:3, 3] = data["position"][i, index]
@@ -145,3 +154,37 @@ def _clear(station, data):
                     if np.all(abs((center - c[j]) @ r) < h[j] @ abs(r) + part.half - 0.001):
                         return False
     return True
+
+
+def _drawer_score(station, data):
+    """Require observed bilateral handle contact during travel and a stable release."""
+    travel = data["travel"]
+    jaw = data["jaw_n"][:, 0]
+    held = (jaw > 0.2).all(axis=1)
+    grasp = _first(held & (travel < 0.01))
+    opened = _first(held & (travel >= 0.17), after=grasp or 0)
+    released = _first((jaw < 0.1).all(axis=1) & (travel >= 0.17), after=opened or 0)
+    others = float(np.abs(data["other_drawers"]).max())
+    failure = None
+    if grasp is None:
+        failure = "no_handle_grasp"
+    elif opened is None or not held[grasp:opened].all():
+        failure = "lost_handle"
+    elif released is None or (jaw[-WINDOW:] >= 0.1).any():
+        failure = "no_release"
+    elif travel[-1] < 0.17 or np.ptp(travel[-WINDOW:]) > 0.002:
+        failure = "drawer_not_settled"
+    elif others > MAX_SHIFT_M:
+        failure = "other_drawer_moved"
+    elif (data["contact_n"] > 0.1).any():
+        failure = "jaw_hit_fixture"
+    elif not _clear(station, data):
+        failure = "scenery_overlap"
+    return dict(
+        passed=failure is None,
+        failure=failure,
+        events=dict(grasp=grasp, open=opened, release=released),
+        drawer_travel_m=float(travel[-1]),
+        peak_travel_m=float(travel.max()),
+        other_shift_m=others,
+    )

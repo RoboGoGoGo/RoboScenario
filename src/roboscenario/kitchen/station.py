@@ -36,7 +36,17 @@ def _adjust(rig, pose, offset):
     raise ValueError("Object outside wrist adjustment range")
 
 
+def build_station(seed, room, target, design, *, cooking=True):
+    if target.asset == "drawers":
+        from .drawer import DrawerStation
+
+        return DrawerStation(seed, room, target, design, cooking=cooking)
+    return Station(seed, room, target, design, cooking=cooking)
+
+
 class Station:
+    component = None
+
     def __init__(self, seed, room, target, design, *, cooking=True):
         self.seed, self.room, self.design = seed, room, design
         self.item = target.asset
@@ -48,6 +58,7 @@ class Station:
             self.items = (self.item,)
             preposition = "in" if self.destination == "bowl" else "on"
             self.instruction = f"Put the {target.label.lower()} {preposition} the {self.destination.replace('_', ' ')}."
+        self.bodies = self.items
         generated = "recipe" in design
         if generated:
             from .layout import worktop
@@ -173,12 +184,16 @@ class Station:
                 u = i / n
                 ref = start + (end - start) * (u**3 * (10 - 15 * u + 6 * u * u))
                 rate = (end - start) * (30 * u * u * (1 - u) ** 2 / (n * DT))
-                state = self.world.observe()
-                q, v = state["arm.q"], state["arm.v"]
-                mass, bias, *_ = dynamics(self.model.arm, q, v)
-                effort = bias + mass @ (85**2 * (ref - q) + 170 * (rate - v))
-                if grasp:
-                    force = grip_n
-                    effort[self.jaws] = [-force, force]
-                yield np.clip(effort, -self.model.effort, self.model.effort)
+                yield track(self, ref, rate, grip_n if grasp else None)
             start = end
+
+
+def track(station, ref, rate, grip_n):
+    """Computed-torque tracking with independent force control while gripping."""
+    state = station.world.observe()
+    q, v = state["arm.q"], state["arm.v"]
+    mass, bias, *_ = dynamics(station.model.arm, q, v)
+    effort = bias + mass @ (85**2 * (ref - q) + 170 * (rate - v))
+    if grip_n is not None:
+        effort[station.jaws] = [-grip_n, grip_n]
+    return np.clip(effort, -station.model.effort, station.model.effort)

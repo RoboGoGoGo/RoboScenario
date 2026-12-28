@@ -1,6 +1,7 @@
 # RoboScenario
 
-Browse saved Mobile Panda lifts and [put tasks](http://localhost:8766/?task=put).
+Browse saved Mobile Panda lifts, [put tasks](http://localhost:8766/?task=put)
+and [drawer openings](http://localhost:8766/?task=open).
 Filter by task, kitchen, object or destination. The **Room** camera and
 gallery card share a close-up of the robot and worktop. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
@@ -15,7 +16,7 @@ the renderer checks alternate positions at reset. Neither policy mount moves
 to improve visibility.
 
 Run `./roboscenario python scripts/audit_kitchen_cameras.py` to check all
-30 layouts at five sizes, or append `--seeds 306 310 543` for specific pickups.
+30 layouts at five sizes, or append `--seeds 306 310 543` for specific pickups. Add `--task open` to check drawer views.
 The audit renders the reset pose in both camera aspect ratios and reports
 missing geometry, invalid depth, near obstructions and target visibility.
 It exits nonzero if a view has missing geometry, more than 0.1% invalid depth,
@@ -38,13 +39,13 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
 
 1. Browse **VLA recordings**. Search by instruction or seed, or filter by
    task, kitchen, object, destination, cabinets, counter, camera pair and VLA status. Open a card to replay
-   a pickup. **Recordings** returns to the filtered gallery. **Shuffle**
+   a task. **Recordings** returns to the filtered gallery. **Shuffle**
    switches between matching recordings.
 2. Press **Play** or scrub the timeline under the four views. **Expand**
    hides the setup. On the right, drag to orbit the kitchen, scroll to
    zoom and use **Reset view** to fit the room again.
 3. Use **Copy link** to reopen the recording at the same tick. **Dataset ZIP**
-   includes the replay source. **VLA ZIP** is available for eligible pickups.
+   includes the replay source. **VLA ZIP** is available for eligible recordings.
 
 The viewer is read-only. It reads local episodes from
 `runs/workspace/pickups/episodes/`. A fresh checkout with no recordings
@@ -90,11 +91,13 @@ make describe
 ./roboscenario task lift --seed 102
 ./roboscenario collect --seed 102 --rounds 6 --output runs/pairs
 ./roboscenario collect --task put --seed 200 --rounds 10 --output runs/pairs
+./roboscenario task open --seed 700
+./roboscenario collect --task open --seed 690 --rounds 10 --output runs/pairs
 ```
 
 The put batch uses ten objects, ten RoboAssets kitchen templates and ten
 pickup sites across all five room sizes. New collections draw from 30 templates.
-Each recording saves its own kitchen recipe and pickup position.
+Each recording saves its kitchen recipe and pickup or handle position.
 Earlier lifts retain their original rooms.
 
 Omit the seed to start randomly. For a single simulation you can override
@@ -104,7 +107,7 @@ a working RoboGraphics renderer. It prepares four 1080p views and an animated
 preview by default. Use `--no-demo` to collect just the policy data and poster.
 The terminal and browser share `runs/workspace/pickups/episodes/` in a checkout.
 
-Read the [pickup rules](docs/kitchen.md), [collection guide](docs/vla-generation.md)
+Read the [task rules](docs/kitchen.md), [collection guide](docs/vla-generation.md)
 and [sensor and replay guide](docs/robot-sensors.md). The controller uses
 known object poses. Its results measure simulated task execution. Learning
 and transfer to unfamiliar rooms are [research goals](MISSION.md).
