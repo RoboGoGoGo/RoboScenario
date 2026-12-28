@@ -10,12 +10,12 @@ make vla ARGS="--seed 102 --rounds 6 --output runs/pairs"
 The command starts at seed 102, resets the robot and kitchen for each pickup,
 and ends at seed 107. Each completed round prints a JSON summary with the
 seed, room, target, finishes, recording ID, outcome and VLA eligibility.
-A failed attempt remains available in **Saved pickups**. To resume a sequence,
+Use the **Failed** filter to review unsuccessful attempts. To resume a sequence,
 start at the next seed and specify the remaining number of rounds.
 
 Each recording lives in `runs/workspace/pickups/episodes/<id>`. With
 `--output`, each eligible pickup also writes `<id>.zip` in the chosen folder.
-Omit that option to export on demand from history. Add `--demo` to render
+Omit that option to export from a replay. Add `--demo` to render
 1080p presentation frames as part of collection.
 
 ## Export checks

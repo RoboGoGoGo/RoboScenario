@@ -1,6 +1,8 @@
 # Shuffled kitchen pickups
 
-Choose **Saved pickups** in the [viewer](http://localhost:8766/).
+Choose a card in the [VLA recordings gallery](http://localhost:8766/).
+Filter by kitchen, object, cabinet finish, counter material or status.
+Bookmark the filtered URL to return to that selection.
 Every trial opens on its full recorded kitchen. Drag to orbit, use
 **Top view** to check placement and **Reset view** to return to the room.
 These controls change only the viewer camera.
@@ -20,8 +22,8 @@ keeping collision geometry and friction fixed. A cup starts beside the
 other cup. Produce starts with a second item and a bowl. Only the requested
 object should move.
 
-**Shuffle** selects another saved trial, favoring a different kitchen
-and target. A link with a trial ID restores that recording. A seed-only
+**Shuffle** selects another matching trial when several are available,
+favoring a different kitchen and target. A link with a trial ID restores that recording. A seed-only
 link opens the most recent saved trial with that seed.
 
 During [offline collection](vla-generation.md), consecutive seeds vary the

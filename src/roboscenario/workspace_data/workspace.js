@@ -3,8 +3,8 @@ import { Stage } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
 const svgPaths = {
-  x: "m6 6 12 12M6 18 18 6",
-  history: "M3 12a9 9 0 1 0 2-6M3 3v5h5m4-1v5l3 2",
+  back: "M20 12H4m7-7-7 7 7 7",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6",
   cube: "m12 2 9 5v10l-9 5-9-5V7zm0 10 9-5m-9 5L3 7m9 5v10",
   top: "M3 3h18v18H3zM3 13h10V3m0 10h3m-3 0v3",
   reset: "M3 11a9 9 0 1 1 2 7M3 4v7h7",
@@ -48,8 +48,7 @@ function button(label, fn, image) {
 }
 const pretty = key => key.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 const mm = n => (n * 1000).toFixed(1) + " mm";
-const stage = new Stage();
-let trial, recordings = [], busy = false;
+let stage, trial, recordings = [];
 let times = [], cursor = 0, frame = 0, mode = "policy", speed = 1;
 let generation = 0, playback = 0, animation = 0, playing = false;
 
@@ -63,12 +62,13 @@ function message(text, error = false) {
   $("message").textContent = text;
   $("message").hidden = !text;
 }
+function replayURL(row, view, tick) {
+  const params = new URLSearchParams({seed: row.seed, trial: row.id, mode: view, tick});
+  for (const [key, value] of filters) params.set(key, value);
+  return "/?" + params;
+}
 function setURL() {
-  if (!trial) return;
-  const params = new URLSearchParams({
-    seed: trial.seed, trial: trial.id, mode, tick: Math.round(times[frame] * trial.hz),
-  });
-  history.replaceState(null, "", "/?" + params);
+  if (trial) history.replaceState(null, "", replayURL(trial, mode, Math.round(times[frame] * trial.hz)));
 }
 
 function describeResult(data) {
@@ -254,75 +254,139 @@ $("copy").onclick = async () => {
   }
 };
 
-async function perform(fn) {
-  if (busy) return;
-  busy = true;
+const params = new URLSearchParams(location.search);
+let filters;
+const fields = {
+  kitchen: row => row.scene,
+  object: row => row.object,
+  fronts: row => row.design.fronts,
+  counter: row => row.design.counter,
+  status: row => row.vla ? "ready" : row.passed ? "review" : "failed",
+};
+const controls = ["q", ...Object.keys(fields), "sort"];
+
+function selection() {
+  filters = new URLSearchParams();
+  for (const key of controls) {
+    const value = $(key).value.trim();
+    if (value) filters.set(key, value);
+  }
+  const terms = filters.get("q")?.toLowerCase().split(/\s+/);
+  const rows = recordings.filter(row => {
+    for (const [key, field] of Object.entries(fields)) {
+      if (filters.has(key) && filters.get(key) !== field(row)) return false;
+    }
+    if (!terms) return true;
+    const text = [row.instruction, row.task, row.robot, row.item, row.object, row.scene,
+      row.design.fronts, row.design.counter, "seed", row.seed].join(" ").toLowerCase();
+    const searchable = text + " " + text.replaceAll("_", " ");
+    return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
+  });
+  if ($("sort").value === "oldest") rows.reverse();
+  if ($("sort").value === "seed") rows.sort((a, b) => a.seed - b.seed);
+  return rows;
+}
+
+function card(row) {
+  const link = node("a", null, "record-card");
+  link.href = replayURL(row, "policy", 0);
+  const preview = node("div", null, "thumbnail");
+  const image = node("img");
+  image.alt = "";
+  image.loading = "lazy";
+  image.onerror = () => image.replaceWith(node("span", "Kitchen preview unavailable"));
+  image.src = "/api/trials/" + row.id + "/kitchen.jpg";
+  const duration = node("span", (row.steps / row.hz).toFixed(1) + " s", "duration");
+  duration.prepend(icon("play"));
+  preview.append(image, duration);
+  const info = node("div", null, "details");
+  const status = fields.status(row);
+  const badge = node("span", {ready: "VLA ready", review: "Review only", failed: "Failed"}[status], "badge " + status);
+  const heading = node("div", null, "card-title");
+  heading.append(node("h2", row.instruction.replace(/ and keep it raised\.$/, "")), badge);
+  info.append(heading, node("p", pretty(row.scene) + " · Seed " + row.seed),
+    node("p", pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter"));
+  link.append(preview, info);
+  return link;
+}
+
+function galleryURL() {
+  return filters.size ? "/?" + filters : "/";
+}
+function showCards() {
+  const rows = selection();
+  const matching = filters.size > Number(filters.has("sort"));
+  $("clear").hidden = !matching;
+  $("count").textContent = (matching ? rows.length + " of " : "") + recordings.length +
+    (recordings.length === 1 ? " recording" : " recordings");
+  $("cards").replaceChildren(...rows.map(card));
+  if (!rows.length) $("cards").append(node("p", recordings.length
+    ? "No recordings match these filters." : "No saved recordings yet.", "empty"));
+  history.replaceState(null, "", galleryURL());
+}
+
+async function reopen(id, view, tick) {
   pause();
-  $("history").disabled = $("shuffle").disabled = true;
+  $("shuffle").disabled = true;
+  message("Loading pickup…");
   try {
-    await fn();
+    const data = await api("/api/trials/" + id);
+    stage ??= new Stage();
+    showTrial(data, view, tick);
+    document.title = pretty(data.object) + " · Seed " + data.seed + " · RoboScenario";
   } catch (error) {
     message(error.message, true);
   } finally {
-    busy = false;
-    $("history").disabled = $("shuffle").disabled = false;
+    $("shuffle").disabled = false;
   }
 }
-async function refreshRecordings() {
+
+async function openWorkspace() {
+  const replay = params.has("trial") || params.has("seed");
+  $("gallery").hidden = replay;
+  $("workspace-panel").hidden = $("replay-tools").hidden = !replay;
   recordings = await api("/api/trials");
-  $("count").textContent = recordings.length;
-  $("shuffle").hidden = recordings.length < 2;
-}
-async function reopen(id, view, tick) {
-  message("Loading pickup…");
-  const data = await api("/api/trials/" + id);
-  showTrial(data, view, tick);
-}
-$("shuffle").onclick = () => perform(async () => {
-  const others = recordings.filter(row => row.id !== trial?.id);
-  const different = others.filter(row => row.scene !== trial?.scene && row.object !== trial?.object);
-  const choices = different.length ? different : others;
-  await reopen(choices[Math.floor(Math.random() * choices.length)].id);
-});
-function listHistory(rows) {
-  const entries = $("entries");
-  entries.replaceChildren();
-  const query = $("history-search").value.toLowerCase();
-  for (const row of rows) {
-    const title = pretty(row.scene) + " · " + pretty(row.object) + " · " + row.seed;
-    if (!title.toLowerCase().includes(query)) continue;
-    const entry = button("", () => {
-      $("trials").close();
-      perform(() => reopen(row.id));
-    });
-    const name = node("span", title);
-    name.append(node("small", new Date(row.created).toLocaleString() + (row.vla ? " · VLA" : "")));
-    entry.append(node("span", row.passed ? "Pass" : "Fail", row.passed ? "verdict" : "verdict fail"), name);
-    const wrapper = node("div", null, "run-entry");
-    wrapper.append(entry);
-    entries.append(wrapper);
+  for (const key of ["kitchen", "object", "fronts", "counter"]) {
+    const values = new Set(recordings.map(fields[key]));
+    for (const value of [...values].sort()) $(key).add(new Option(pretty(value), value));
   }
-  if (!entries.children.length) entries.append(node("p", "No matching pickups."));
-}
-$("history").onclick = () => perform(async () => {
-  await refreshRecordings();
-  $("history-search").value = "";
-  $("history-search").oninput = () => listHistory(recordings);
-  listHistory(recordings);
-  $("trials").showModal();
-});
-$("close-history").onclick = () => $("trials").close();
-perform(async () => {
-  await refreshRecordings();
-  const params = new URLSearchParams(location.search);
-  const id = params.get("trial");
-  const seed = params.get("seed");
-  const saved = id ? recordings.find(row => row.id === id)
-    : seed !== null ? recordings.find(row => String(row.seed) === seed) : recordings[0];
-  if (!saved) {
-    $("summary").textContent = "";
-    message(recordings.length ? "Pickup unavailable. Choose a saved pickup." : "No saved pickups yet.");
+  for (const key of controls) {
+    $(key).value = params.get(key) || "";
+    if ($(key).selectedIndex === -1) $(key).selectedIndex = 0;
+  }
+  if (!replay) {
+    $("filters").hidden = $("sort").hidden = !recordings.length;
+    $("q").disabled = !recordings.length;
+    for (const key of controls) $(key).oninput = showCards;
+    $("clear").onclick = () => {
+      for (const key of controls) if (key !== "sort") $(key).value = "";
+      showCards();
+    };
+    showCards();
     return;
   }
+
+  const matches = selection();
+  $("back").href = galleryURL();
+  const saved = recordings.find(row => params.has("trial")
+    ? row.id === params.get("trial") : String(row.seed) === params.get("seed"));
+  if (!saved) {
+    $("summary").textContent = "";
+    message("Pickup unavailable. Return to Recordings to choose another.");
+    return;
+  }
+  $("shuffle").hidden = matches.length < 2;
+  $("shuffle").onclick = () => {
+    const others = matches.filter(row => row.id !== trial?.id);
+    const different = others.filter(row => row.scene !== trial?.scene && row.object !== trial?.object);
+    const choices = different.length ? different : others;
+    reopen(choices[Math.floor(Math.random() * choices.length)].id);
+  };
   await reopen(saved.id, params.get("mode"), params.get("tick"));
+}
+
+openWorkspace().catch(() => {
+  const error = "Could not load recordings. Refresh to try again.";
+  if ($("gallery").hidden) message(error, true);
+  else $("count").textContent = error;
 });

@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v51"
+API_REVISION = "roboscenario-workspace-v52"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -126,6 +126,11 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                             return self._send(b"[]")
                         stat = sensors.episodes.stat()
                         return self._send(trial_list((stat.st_ino, stat.st_mtime_ns)))
+                    thumbnail = re.fullmatch(r"/api/trials/([0-9a-f]{32})/kitchen\.jpg", self.path)
+                    if thumbnail:
+                        return self._send(
+                            workspace_runs.thumbnail(collection, thumbnail[1]), "image/jpeg"
+                        )
                     match = re.fullmatch(
                         r"/api/trials/([0-9a-f]{32})(?:/(capture|vla)\.zip)?", self.path
                     )

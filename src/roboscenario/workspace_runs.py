@@ -64,6 +64,10 @@ def summary(workspace, uid):
     return _summary(_path(workspace, uid))
 
 
+def thumbnail(workspace, uid):
+    return _file(_path(workspace, uid), "kitchen.jpg").read_bytes()
+
+
 def history(workspace):
     folder = Path(workspace).resolve() / "episodes"
     result = []
@@ -181,7 +185,9 @@ def run(workspace, scene, task, control, record):
             capture_sha256=sha256(root / "manifest.json"),
         )
         if kitchen:
-            from .kitchen.cameras import covered
+            from .kitchen.cameras import covered, save_thumbnail
+
+            save_thumbnail(root, trial)
 
             summary.update(
                 item=s.bench.item,

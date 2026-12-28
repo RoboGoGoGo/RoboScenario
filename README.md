@@ -17,8 +17,10 @@ the local Python environment and opens [the workspace](http://localhost:8766/).
 For a remote machine, run `make run ARGS=--no-browser` there and keep
 `make run REMOTE=user@host` open locally. Use `make stop` to stop the server.
 
-1. The latest saved pickup opens automatically. Choose **Saved pickups**
-   to find a specific trial, or **Shuffle** to switch recordings.
+1. Browse **VLA recordings**. Search by instruction or seed, or filter by
+   kitchen, object, cabinets, counter and VLA status. Open a card to replay
+   a pickup. **Recordings** returns to the filtered gallery. **Shuffle**
+   switches between matching recordings.
 2. Press **Play** or scrub the timeline. Drag to orbit, scroll to zoom
    and use **Reset view** to fit the whole kitchen again.
 3. Use **Copy link** to reopen the recording at the same tick. **Dataset ZIP**
@@ -26,7 +28,9 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
 
 The viewer is read-only. It reads local episodes from
 `runs/workspace/pickups/episodes/`. A fresh checkout with no recordings
-shows an empty library.
+shows an empty library. Each new pickup includes a full-kitchen
+`kitchen.jpg` thumbnail rendered offline from its initial pose. Older
+recordings without thumbnails still open normally.
 
 ## Prepare recordings offline
 

@@ -3,7 +3,7 @@
 ## Replay a saved pickup
 
 Run `make run` and open [the workspace](http://localhost:8766/).
-Select **Saved pickups** or **Shuffle**. The kitchen opens at the saved
+Choose a recording card. The kitchen opens at the saved
 pose and stays in view while you play the front and wrist observations.
 
 | Replay mode | What the timeline shows |

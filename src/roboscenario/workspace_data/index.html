@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RoboScenario · Pickup replay</title>
+  <title>RoboScenario · VLA recordings</title>
   <link rel="stylesheet" href="/sensors.css">
   <link rel="stylesheet" href="/workspace.css">
   <script type="module" src="/workspace.js"></script>
 </head>
 <body>
   <header class="mast">
-    <a class="brand" href="/" aria-label="RoboScenario workspace">
+    <a class="brand" href="/" aria-label="RoboScenario home">
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <path fill="#10b7ac" d="M18 1 33 9.3 18 17.7 3 9.3Z"/>
         <path fill="#027d78" d="M3 12.9 16.4 20.4V35L3 27.5Z"/>
@@ -18,17 +18,44 @@
         <path fill="#fff" d="M18 7 22.4 9.4 18 11.9 13.6 9.4Z"/>
       </svg>RoboScenario
     </a>
-    <span class="separator"></span>
-    <strong>Pickup replay</strong>
-    <div class="tools">
+    <div class="tools" id="replay-tools" hidden>
+      <a id="back" href="/"><span data-icon="back"></span>Recordings</a>
       <button id="shuffle" hidden>Shuffle</button>
-      <button class="history-toggle" id="history" aria-label="Saved pickups" aria-haspopup="dialog">
-        <span data-icon="history"></span><span class="history-text">Saved pickups</span><b id="count">0</b>
-      </button>
     </div>
   </header>
 
-  <main id="workspace-panel">
+  <main id="gallery" hidden>
+    <div class="gallery-title">
+      <h1>VLA recordings</h1>
+      <label class="search"><span data-icon="search"></span>
+        <input type="search" id="q" placeholder="Search objects, seeds or instructions" aria-label="Search recordings">
+      </label>
+    </div>
+    <div id="filters" role="group" aria-label="Filter recordings" hidden>
+      <select id="kitchen" aria-label="Kitchen"><option value="">All kitchens</option></select>
+      <select id="object" aria-label="Object"><option value="">All objects</option></select>
+      <select id="fronts" aria-label="Cabinet finish"><option value="">All cabinets</option></select>
+      <select id="counter" aria-label="Counter material"><option value="">All counters</option></select>
+      <select id="status" aria-label="VLA status">
+        <option value="">All statuses</option>
+        <option value="ready">VLA ready</option>
+        <option value="review">Review only</option>
+        <option value="failed">Failed</option>
+      </select>
+    </div>
+    <div class="results">
+      <span id="count" role="status">Loading recordings…</span>
+      <button id="clear" hidden>Clear filters</button>
+      <select id="sort" aria-label="Sort recordings" hidden>
+        <option value="">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="seed">Seed number</option>
+      </select>
+    </div>
+    <div id="cards"></div>
+  </main>
+
+  <main id="workspace-panel" hidden>
     <section class="center" aria-labelledby="scene-title">
       <div class="stage" id="stage">
         <div class="stage-heading">
@@ -88,13 +115,6 @@
     </aside>
   </main>
 
-  <dialog id="trials" aria-labelledby="history-title">
-    <div class="dialog-title"><h2 id="history-title">Saved pickups</h2>
-      <button class="icon" id="close-history" aria-label="Close pickup history" data-icon="x"></button>
-    </div>
-    <input id="history-search" type="search" placeholder="Find a kitchen, object or seed" aria-label="Search pickups">
-    <div id="entries"></div>
-  </dialog>
   <noscript>Enable JavaScript to replay pickups.</noscript>
 </body>
 </html>

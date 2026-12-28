@@ -60,6 +60,14 @@ def renderer(monkeypatch):
                 np.zeros((*shape, 3), np.float32),
             )
 
+    class FakeDemo:
+        def __init__(self, size, samples):
+            self.shape = (*reversed(size), 3)
+
+        def render(self, world, pose, camera):
+            return np.zeros(self.shape, np.uint8)
+
+    monkeypatch.setattr(rg.profiles, "DemoRenderer", FakeDemo)
     monkeypatch.setattr(rg, "Renderer", Fake)
 
 
@@ -162,8 +170,12 @@ def test_link_tracking_separates_robot_commands_and_fixture_motion(tmp_path, ren
 
 
 def test_kitchen_manipulation(tmp_path, renderer):
+    from PIL import Image
+
     pairs = 63
     uid = tasks.record(tmp_path, 102)
+    with Image.open(io.BytesIO(workspace_runs.thumbnail(tmp_path, uid))) as thumbnail:
+        assert thumbnail.format == "JPEG" and thumbnail.size == (768, 432)
     data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
     assert data["passed"] and data["vla"] and data["robot"] == "mobile_panda"
     assert data["seed"] == 102 and data["outcome"]["peak_rise_m"] >= 0.08

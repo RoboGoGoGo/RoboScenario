@@ -101,14 +101,28 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
         return output.split(b"\r\n\r\n", 1)[1]
 
     page = request("GET", "/?seed=106&mode=policy&tick=0", 200)
-    assert b"Saved pickups" in page and b"Whole kitchen" in page
+    assert b"VLA recordings" in page and b"Whole kitchen" in page
+    assert b'id="gallery"' in page and b"<dialog" not in page
+    assert request("GET", "/?kitchen=galley_kitchen&object=lime", 200) == page
     for field in ("preview", "run", "rounds", "hd", "stop", "render-hd", "focus"):
         assert f'id="{field}"'.encode() not in page
     assert json.loads(request("GET", "/api/trials", 200)) == []
     request("GET", "/api/tasks/shuffle/106", 404)
     for route in ("/api/tasks/run", "/api/tasks/record", "/api/trials/render"):
         request("POST", route, 405)
+    uid = "a" * 32
+    route = f"/api/trials/{uid}/kitchen.jpg"
+    request("GET", route, 404)
     assert not (tmp_path / "pickups").exists()
+
+    folder = tmp_path / "pickups" / "episodes" / uid
+    folder.mkdir(parents=True)
+    image = folder / "kitchen.jpg"
+    image.write_bytes(b"saved thumbnail")
+    assert request("GET", route, 200) == b"saved thumbnail"
+    image.rename(tmp_path / "outside.jpg")
+    image.symlink_to(tmp_path / "outside.jpg")
+    request("GET", route, 404)
 
 
 def test_collect_visits_consecutive_rounds_and_exports_only_eligible(tmp_path, monkeypatch):
