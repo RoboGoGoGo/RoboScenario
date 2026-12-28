@@ -68,6 +68,44 @@ def test_frame_roundtrip_and_capture_scope(tmp_path, legacy):
     assert frame["signals"] == {"imu_gyro_rad_s": [1, 2, 3]}
 
 
+@pytest.mark.parametrize(("policy", "context"), [("front", "onboard"), ("onboard", "front")])
+def test_kitchen_review_keeps_the_recorded_camera_pair(tmp_path, policy, context):
+    folder = tmp_path / "sensors/pickup"
+    recording(folder)
+    source = folder / "manifest.json"
+    capture = json.loads(source.read_bytes())
+    trial = capture["trials"][0]
+    trial["control_hz"] = 250
+    trial["frames"][0]["sensors"] = {k: {"calibration": {}} for k in (policy, "wrist")}
+    source.write_text(json.dumps(capture))
+
+    views = ["room", "onboard", "front", "wrist"]
+    track = dict(
+        cameras={k: dict(width=1920, height=1080) for k in views},
+        inspection=["room", context],
+        frames=[dict(tick=0, sha256=["a" * 64] * 4)],
+    )
+    demo = dict(
+        format="roboscenario.demo/1",
+        capture_sha256=sha256(source.read_bytes()).hexdigest(),
+        trials={"0": track},
+    )
+    path = folder / "demo/kitchen/manifest.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(demo))
+    review = SensorReview(tmp_path)
+    row = review.catalog()[0]["trials"][0]
+    assert row["sensors"] == [policy, "wrist"]
+    assert row["demos"][0]["views"] == views
+    assert row["demos"][0]["inspection"] == ["room", context]
+
+    # A mislabeled HD track must not hide or reclassify the policy observations.
+    track["inspection"] = ["room", policy]
+    path.write_text(json.dumps(demo))
+    row = review.catalog()[0]["trials"][0]
+    assert "demos" not in row and row["sensors"] == [policy, "wrist"]
+
+
 def test_only_indexed_hash_checked_observations(tmp_path):
     folder = tmp_path / "sensors/example"
     path, _, _ = recording(folder)
