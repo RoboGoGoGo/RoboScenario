@@ -11,9 +11,10 @@ from .. import HOME
 from ..asset_arm import mount_tree
 from ..asset_inputs import load_layout
 from ..sensor_rig import start_group
+from ..tasks import CUP_TARGETS, FOOD_TARGETS, LIFT, PLACE
+from . import DT as DT
 from . import counter, drive, fridge, pantry, shuttle, storage
 
-DT = 0.004
 ROOMS = (HOME,)
 # Station also reconstructs v2 recordings from previous kitchen layouts.
 REPLAY_ROOMS = (*ROOMS, "galley_kitchen", "corner_kitchen")
@@ -22,20 +23,16 @@ SINGLE_TASKS = {
     "place": "Move the cortado mug across the counter and set it down in front of the coffee grinder.",
     "hold": "Keep the arm still and leave the mug on the counter.",
 }
-ITEM = "cortado_mug"
-
-
-CUP = "porcelain_demitasse"
+ITEM, CUP = (t.asset for t in CUP_TARGETS)
 CUPS = (ITEM, CUP)
 # Keep the small cup at the beans unseen during development.
 CHOICES = {
-    "lift_mug": (ITEM, None),
-    "lift_cup": (CUP, None),
+    **{LIFT.command(t): (t.asset, LIFT.destination) for t in CUP_TARGETS},
     "mug_grinder": (ITEM, "coffee_grinder"),
     "cup_grinder": (CUP, "coffee_grinder"),
     "mug_beans": (ITEM, "espresso_beans"),
 }
-OBJECTS = {ITEM: "cortado mug", CUP: "porcelain cup"}
+OBJECTS = {t.asset: t.label.lower() for t in CUP_TARGETS}
 LANDMARKS = {"coffee_grinder": "coffee grinder", "espresso_beans": "coffee beans"}
 TASKS = {
     **SINGLE_TASKS,
@@ -55,9 +52,7 @@ TASKS = {
 INGREDIENTS = counter.INGREDIENTS
 FOOD_SETS = counter.FOOD_SETS
 FOOD_GOALS = {
-    goal: (asset, landmark)
-    for key, asset in INGREDIENTS.items()
-    for goal, landmark in [(f"lift_{key}", None), (f"{key}_bowl", "bowl")]
+    task.command(t): (t.asset, task.destination) for t in FOOD_TARGETS for task in (LIFT, PLACE)
 }
 # Board sides are from the parked robot's perspective (it faces local -Y).
 BOARD = "cutting_board"
@@ -97,9 +92,9 @@ TARGETS = {
     **pantry.GOALS,
     **storage.GOALS,
 }
-for key in INGREDIENTS:
-    TASKS[f"lift_{key}"] = f"Pick up the {key} and keep it raised."
-    TASKS[f"{key}_bowl"] = f"Put the {key} in the bowl."
+for target in FOOD_TARGETS:
+    TASKS[LIFT.command(target)] = f"Pick up the {target.key} and keep it raised."
+    TASKS[PLACE.command(target)] = f"Put the {target.key} in the bowl."
 
 
 def food_goals(ingredients, *, board=False, bare=False, mobile=False):
@@ -120,7 +115,12 @@ def food_goals(ingredients, *, board=False, bare=False, mobile=False):
         return tuple(
             key for key, moves in BOARD_MOVES.items() if all(a in assets for a, _ in moves)
         )
-    return tuple(goal for k in ingredients for goal in (f"lift_{k}", f"{k}_bowl"))
+    return tuple(
+        goal
+        for k in ingredients
+        for goal, (asset, _) in FOOD_GOALS.items()
+        if asset == INGREDIENTS[k]
+    )
 
 
 def default_ingredients(task):

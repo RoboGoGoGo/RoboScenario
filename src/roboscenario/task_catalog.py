@@ -66,7 +66,9 @@ def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
             result[group].append(row)
     else:
         from .kitchen.station import TARGETS, TASKS
+        from .tasks import TASKS as SIMPLE_TASKS
 
+        result["actions"] = [task.describe() for task in SIMPLE_TASKS]
         result["workspace"] = [
             dict(
                 scene=HOME,
@@ -98,6 +100,12 @@ def main(argv=None):
     if args.json:
         print(json.dumps(data, indent=2, allow_nan=False))
         return 0
+    if not args.diagnostics:
+        print("Simple tasks · ./roboscenario task ACTION OBJECT")
+        for action in data["actions"]:
+            objects = ", ".join(t["key"] for t in action["targets"])
+            print(f"  {action['action']}  {action['label']} ({objects})")
+        print()
     for group, label in (
         ("workspace", "Workspace controllers"),
         ("candidates", "Candidates without a robot controller"),

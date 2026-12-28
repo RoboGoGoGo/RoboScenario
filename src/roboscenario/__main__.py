@@ -18,6 +18,10 @@ def main(argv=None):
         from .physics import main as physics_main
 
         return physics_main(args_in[1:])
+    if args_in and args_in[0] == "task":
+        from .tasks import main as task_main
+
+        return task_main(args_in[1:])
     if args_in and args_in[0] == "tasks":
         from .task_catalog import main as tasks_main
 
@@ -65,6 +69,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("sensors", help="Discover, record and verify robot cameras and lidar")
     sub.add_parser("physics", help="Collect and replay RoboPhysics batches")
+    sub.add_parser("task", help="Run an action on an object, e.g. task lift mug")
     sub.add_parser("tasks", help="List manipulation tasks or diagnostics")
     sub.add_parser("mobile", help="Run and replay matched kinematic docking tasks")
     sub.add_parser("kitchen", help="Collect and replay catalog kitchen trials")

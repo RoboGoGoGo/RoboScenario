@@ -190,7 +190,7 @@ def _manifest(station, controller, data, digest):
     )
 
 
-def _run(station, controller, efforts=None):
+def run_controller(station, controller, efforts=None):
     if controller not in ("teacher", "stationary", "weak", "supplied"):
         raise ValueError("Unknown kitchen controller")
     if controller == "weak" and station.skill == "hold":
@@ -226,7 +226,7 @@ def collect(
     if efforts is not None and controller != "supplied":
         raise ValueError("External efforts require the supplied controller")
     station = Station(seed, task, room, ingredients=ingredients)
-    data = _run(station, controller, efforts)
+    data = run_controller(station, controller, efforts)
     path.mkdir(parents=True)
     with (path / "trace.npz").open("xb") as stream:
         np.savez_compressed(stream, **data)
@@ -265,7 +265,7 @@ def replay(path):
     if saved["initial"] != station.initial:
         raise ValueError("Kitchen model or initial state changed")
     with np.load(trace, allow_pickle=False) as arrays:
-        data = _run(station, saved["controller"], arrays["effort"])
+        data = run_controller(station, saved["controller"], arrays["effort"])
         if sorted(data) != sorted(arrays.files):
             raise ValueError("Unexpected kitchen trace fields")
         for name, x in data.items():

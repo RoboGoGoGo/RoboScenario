@@ -1,7 +1,9 @@
 # RoboScenario
 
-Generate, score and replay robot demonstrations in **Home Kitchen** with the
-single-arm, wheeled **Mobile Panda**. [RoboAssets](https://github.com/RoboGoGoGo/RoboAssets)
+Choose a task and an object, then run the robot and inspect the result.
+Start with **Lift** or **Place in bowl**. RoboScenario sets up the
+**Mobile Panda** in **Home Kitchen** and scores the physical interaction.
+[RoboAssets](https://github.com/RoboGoGoGo/RoboAssets)
 provides the room, appliances, groceries and robot. RoboPhysics simulates the
 motion and contacts. RoboGraphics renders the cameras.
 
@@ -23,17 +25,51 @@ make check
 make run
 ```
 
-Open [Home Kitchen](http://localhost:8766/?scene=home_kitchen). Search
-**Tasks** by ingredient, action or destination. Try **drawer lime left**.
-The task opens with the correct drawer, groceries and placement rule.
-**Run trial & record** saves a new attempt. Use **Batch cameras** for
-ongoing collection and **Trial history** to reopen a recording.
+Open [Lift a mug](http://localhost:8766/) and select **Run task**. The
+3D view plays the simulated motion. Drag the timeline to inspect the grasp.
+A preview leaves no recording on disk. Enable **Save trial with cameras**
+to record front and wrist views and reopen the result in **Trial history**.
+The workspace offers a VLA download when a successful teacher trial meets
+the camera coverage checks.
+
+| Task | Objects | Success check |
+| --- | --- | --- |
+| Lift | Cortado mug, porcelain cup, tomato, egg, lime, plum | Both fingers hold the object at least 80 mm above its start without counter support for the final 100 ms. |
+| Place in bowl | Tomato, egg, lime, plum | Lift, carry and release the object so it settles upright inside the bowl. |
+
+Try [Lift a lime](http://localhost:8766/?scene=home_kitchen&task=lift_lime&seed=100)
+and switch to **Place in bowl**. The starting objects and seed stay the
+same. The score checks the requested object, rejects jaw contact with
+fixtures and limits movement of other items to 5 mm. Changing the seed
+changes the starting poses.
+
+Expand **All commands** or search for **drawer lime left** to run a longer
+task. **Scene and other commands** opens the full setup controls.
+Use **Batch cameras** to follow ongoing collection.
 
 For a remote server, use `make run ARGS=--no-browser` there. Keep
 `make run REMOTE=user@host` open on your computer. In the parent project
 use `make roboscenario/run` with the same options.
 
 ![Search for a lime retrieval and inspect its drawer setup](docs/home-kitchen.png)
+
+## Run a task without cameras
+
+The command line uses the same action and object choices. These examples
+run the physics controller without a graphics driver.
+
+```sh
+./roboscenario task lift mug
+./roboscenario task lift lime --seed 100
+./roboscenario task place lime --seed 100 --save runs/lime-example
+./roboscenario kitchen replay runs/lime-example
+```
+
+Each run prints the instruction, outcome and measured motion as JSON.
+A failed task exits with status 1. Try `--control stationary` or
+`--control weak` for negative examples. Use a fresh directory for
+`--save` to keep the physics trace and score. Existing command IDs and
+recording formats remain available for replay.
 
 ## Record a matched comparison
 

@@ -137,7 +137,7 @@ const mm = (n) => +(n * 1000).toFixed(2) + " mm";
 const angle = (n) => +((n * 180) / Math.PI).toFixed(1) + "°";
 const tasksTab = $("tasks-tab"),
   objectsTab = $("objects-tab");
-let stage, selectBatchTask;
+let stage, selectBatchTask, action, targetObject;
 let trials = [],
   times = [],
   cursor = 0,
@@ -186,11 +186,36 @@ $("close-library").onclick = $("curtain").onclick = () => showLibrary(false);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") showLibrary(false);
 });
+function openTarget(target) {
+  if (busy) return;
+  const seed = $("seed").checkValidity() ? $("seed").valueAsNumber : 100;
+  return openScene(catalog[0].id, target.command, null, target.ingredients, seed);
+}
+
+function actionButton(entry) {
+  const el = button(entry.label, () => {
+    const target = entry.targets.find(t => t.asset === task?.target) || entry.targets[0];
+    openTarget(target);
+  });
+  el.dataset.action = entry.action;
+  el.setAttribute("aria-pressed", entry === action);
+  return el;
+}
+
 function renderLibrary() {
   const list = $("scenes");
   list.replaceChildren();
   const query = $("search").value.trim().toLowerCase();
   const home = catalog[0];
+  if (!query) {
+    list.append(node("h3", "Simple tasks"));
+    for (const entry of home.actions) {
+      const el = actionButton(entry);
+      el.prepend(icon(entry.action === "lift" ? "arm" : "transfer"));
+      el.append(node("small", entry.targets.length + " objects"));
+      list.append(el);
+    }
+  }
   const groups = new Map();
   for (const id of home.goals) {
     const text = home.instructions[id];
@@ -209,14 +234,19 @@ function renderLibrary() {
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group).push(id);
   }
+  const commands = node("details");
+  commands.id = "commands";
+  commands.open = !!query || (!!task && !action);
+  commands.append(node("summary", query ? "Search results" : "All commands"));
+  if (groups.size) list.append(commands);
   for (const [heading, goals] of groups) {
-    list.append(node("h3", heading));
+    commands.append(node("h3", heading));
     for (const id of goals) {
       const el = button(pretty(id), () => openScene(home.id, id), "arm");
       el.dataset.goal = id;
       el.setAttribute("aria-current", id === task?.id);
       el.title = home.instructions[id];
-      list.append(el);
+      commands.append(el);
     }
   }
   if (!groups.size) list.append(node("p", "No matching tasks."));
@@ -455,7 +485,7 @@ async function openScene(id, taskId = null, saved = null, items = null, seed = n
     if (changed) attachCollection();
     else returnToScene();
     const active = $("scenes").querySelector('[aria-current="true"]');
-    if (active) active.scrollIntoView({ block: "nearest" });
+    if (active && $("commands")?.open && !action) active.scrollIntoView({ block: "nearest" });
     message("");
   } catch (err) {
     if (rid === requestId) message(err.message, true);
@@ -465,9 +495,9 @@ function setURL() {
   const params = new URLSearchParams({ scene: scene.id });
   if (task) params.set("task", task.id);
   if (scene.ingredients) params.set("items", scene.ingredients.join(","));
-  if (!trial && task?.kind === "kitchen" && !scene.diagnostics)
+  if (!trial?.id && task?.kind === "kitchen" && !scene.diagnostics)
     params.set("seed", scene.nextSeed ?? task.seed);
-  if (trial) {
+  if (trial?.id) {
     params.set("trial", trial.id);
     params.set("mode", mode);
     const tick = Math.round(times[frame] * trial.hz);
@@ -475,6 +505,54 @@ function setURL() {
   }
   history.replaceState(null, "", "/?" + params + location.hash);
 }
+function updateRecording() {
+  const record = !action || $("record").checked;
+  $("record-option").hidden = !action;
+  $("recording-title").hidden = !!action;
+  $("camera-info").hidden = !record || task?.kind !== "kitchen";
+  $("demo-option").hidden = !record;
+  $("run-text").textContent = record ? "Run trial & record" : "Run task";
+}
+$("record").onchange = updateRecording;
+
+function taskHeading() {
+  const title = action ? action.label + " · " + targetObject.label : pretty(scene.id);
+  $("scene-title").textContent = title;
+  document.title = title + " · RoboScenario";
+  $("summary").textContent = action
+    ? pretty(task.subject) + " · " + pretty(scene.id)
+    : scene.instances.length + " objects · " + scene.tasks.length + " tasks";
+}
+
+function showTaskOptions(saved) {
+  // Custom ingredient lists keep the full editor so the preview and run always match.
+  const actions = catalog[0].actions;
+  action = actions.find(entry => entry.targets.some(t => t.command === task.id &&
+    String(t.ingredients || "") === String(scene.ingredients || "")));
+  targetObject = action?.targets.find(t => t.command === task.id);
+  $("simple-task").hidden = !action;
+  tasksTab.querySelector("span").hidden = !!action;
+  const options = $("scene-options");
+  options.open = !action;
+  options.querySelector("summary").hidden = !action;
+  if (action) {
+    $("actions").replaceChildren(...actions.map(actionButton));
+    $("targets").replaceChildren(...action.targets.map(t => {
+      const el = button(t.label, () => openTarget(t));
+      el.setAttribute("aria-pressed", t === targetObject);
+      el.dataset.object = t.key;
+      return el;
+    }));
+    $("instruction").textContent = task.instruction;
+    if (saved) $("record").checked = true;
+  }
+  for (const el of $("scenes").querySelectorAll("[data-action]"))
+    el.setAttribute("aria-pressed", el.dataset.action === action?.action);
+  if ($("commands") && !$("search").value.trim()) $("commands").open = !action;
+  taskHeading();
+  updateRecording();
+}
+
 function taskDetails(t) {
   const kind = t.kind;
   const detail = $("details");
@@ -488,7 +566,7 @@ function taskDetails(t) {
     const paired = !["lift", "place"].includes(t.id);
     const lift = t.id.startsWith("lift");
     if (t.trips || t.meal) row("Loaded trips", String((t.trips || t.meal).length));
-    $("criteria").textContent = t.bowls
+    $("criteria").textContent = action ? action.criteria : t.bowls
       ? t.instruction + " Make four separate deliveries. Keep both bowls on the table and release the handle after closing the door."
       : t.meal
       ? t.instruction + " Make three separate deliveries. Keep the bowl on the table and leave the other groceries undisturbed. Release the handle after the door closes."
@@ -591,7 +669,8 @@ function selectTask(next, saved = null, sceneChanging = false) {
   if (busy) return;
   clearTrial();
   task = next;
-  for (const el of $("scenes").querySelectorAll("button"))
+  showTaskOptions(saved);
+  for (const el of $("scenes").querySelectorAll("[data-goal]"))
     el.setAttribute("aria-current", el.dataset.goal === task.id);
 
   setURL();
@@ -860,7 +939,7 @@ function preview(saved) {
         : task,
   );
   if (shelf) stage.reset("shelf");
-  else if (refocus) stage.reset("focus");
+  else if (refocus || action) stage.reset("focus");
 }
 function matchesScene(t, current = scene) {
   return (
@@ -951,14 +1030,30 @@ function describeResult(data) {
     mm(o.target_error_m)
   );
 }
-function showTrial(data, requested) {
-  trial = data;
+function showOutcome(data) {
   const out = $("outcome");
   out.hidden = false;
   out.className = data.outcome.passed ? "" : "bad";
   const heading = node("header", data.outcome.passed ? "Passed" : "Failed");
-  heading.append(downloadButton(data));
+  if (data.id) heading.append(downloadButton(data));
   out.replaceChildren(heading, node("p", describeResult(data)));
+}
+
+function showPreview(data) {
+  trial = data;
+  times = data.times;
+  showOutcome(data);
+  $("summary").textContent = "Simulation · " + pretty(task.subject) + " · Unsaved";
+  $("seek").max = times.length - 1;
+  for (const id of ["play", "seek", "rewind", "speed"]) $(id).disabled = false;
+  message("");
+  seek(0);
+  play();
+}
+
+function showTrial(data, requested) {
+  trial = data;
+  showOutcome(data);
   $("exports").hidden = false;
   $("capture").href = "/api/trials/" + data.id + "/capture.zip";
   $("vla").href = "/api/trials/" + data.id + "/vla.zip";
@@ -1028,6 +1123,12 @@ async function seek(index) {
   const id = ++generation;
   cursor = index;
   $("seek").value = index;
+  if (trial && !trial.id) {
+    frame = index;
+    stage.pose(trial.motion, index);
+    $("frame").textContent = times[index].toFixed(2) + " s";
+    return;
+  }
   try {
     if (!(await displayFrame(index)) || id !== generation) return;
     frame = index;
@@ -1100,9 +1201,9 @@ function clearTrial() {
   $("seek").value = 0;
   $("frame").textContent = "No trial yet";
   for (const id of ["play", "seek", "rewind", "speed"]) $(id).disabled = true;
-  stage.pose({}, 0);
-  if (scene) {
-    $("summary").textContent = scene.instances.length + " objects · " + scene.tasks.length + " tasks";
+  stage.pose(scene?.start_motion || {}, 0);
+  if (scene && task) {
+    taskHeading();
     setURL();
   }
 }
@@ -1148,7 +1249,8 @@ function setBusy(value) {
     el.inert = value;
   $("run").disabled = value;
   $("run").setAttribute("aria-busy", value);
-  $("run-text").textContent = value ? "Recording…" : "Run trial & record";
+  if (value) $("run-text").textContent = action && !$("record").checked ? "Running…" : "Recording…";
+  else updateRecording();
 }
 async function submit(hdOnly) {
   if (!task || busy) return;
@@ -1170,8 +1272,16 @@ async function submit(hdOnly) {
   if (hdOnly) pause();
   else clearTrial();
   setBusy(true);
-  message(hdOnly ? "Rendering from saved motion…" : "Running simulation and recording sensors…");
+  const simulate = !hdOnly && action && !$("record").checked;
+  message(simulate ? "Simulating contact and motion…" : hdOnly ? "Rendering from saved motion…" : "Running simulation and recording sensors…");
   try {
+    if (simulate) {
+      const data = await api("/api/tasks/run", {
+        action: action.action, object: targetObject.key, seed: record.seed,
+      });
+      showPreview(data);
+      return;
+    }
     const data = hdOnly
       ? await api("/api/trials/render", { id: trial.id })
       : await api("/api/trials", { scene: scene.id, task: task.id, control, record });
@@ -1329,6 +1439,11 @@ async function start() {
     }
     if (/^[0-9a-f]{32}$/.test(params.get("trial")) && trials.some(t => t.id === params.get("trial")))
       return reopen(params.get("trial"));
+    if (!params.has("task") && !params.has("items") && !monitorLink()) {
+      const seed = params.get("seed");
+      if (/^[0-9]{1,10}$/.test(seed) && Number(seed) < 2 ** 32) $("seed").value = seed;
+      return openTarget(catalog[0].actions[0].targets[0]);
+    }
     let selected = catalog.find((r) => r.id === id);
     // Bookmarks from the standalone monitor may have only a batch ID.
     if (!id && monitorLink()) {

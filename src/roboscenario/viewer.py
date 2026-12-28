@@ -12,7 +12,7 @@ from threading import Lock
 
 from . import HOME
 
-API_REVISION = "roboscenario-workspace-v48"
+API_REVISION = "roboscenario-workspace-v49"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -251,7 +251,13 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         def do_POST(self):
             if (
                 not self._local_request(post=True)
-                or self.path not in ("/api/trials", "/api/trials/render", "/api/batches/render")
+                or self.path
+                not in (
+                    "/api/tasks/run",
+                    "/api/trials",
+                    "/api/trials/render",
+                    "/api/batches/render",
+                )
                 or self.headers.get_content_type() != "application/json"
             ):
                 return self.send_error(403)
@@ -265,7 +271,10 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 request = json.loads(self.rfile.read(size))
                 if not isinstance(request, dict):
                     raise ValueError
-                if self.path == "/api/batches/render":
+                if self.path == "/api/tasks/run":
+                    if set(request) != {"action", "object", "seed"}:
+                        raise ValueError
+                elif self.path == "/api/batches/render":
                     if set(request) != {"batch", "attempt"}:
                         raise ValueError
                 elif self.path == "/api/trials/render":
@@ -287,7 +296,13 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             try:
                 from .workspace import run_trial
 
-                if self.path == "/api/batches/render":
+                if self.path == "/api/tasks/run":
+                    from .tasks import run
+
+                    result = run(
+                        request["action"], request["object"], seed=request["seed"], preview=True
+                    )
+                elif self.path == "/api/batches/render":
                     result = batches().render(**request)
                 elif self.path == "/api/trials/render" or "record" in request:
                     from . import workspace_runs

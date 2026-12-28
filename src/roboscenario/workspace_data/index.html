@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="mast">
-    <button class="icon menu" id="menu" aria-label="Browse Home Kitchen tasks" aria-controls="library" aria-expanded="false" data-icon="menu"></button>
+    <button class="icon menu" id="menu" aria-label="Browse tasks" aria-controls="library" aria-expanded="false" data-icon="menu"></button>
     <a class="brand" href="/" aria-label="RoboScenario workspace">
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <path fill="#10b7ac" d="M18 1 33 9.3 18 17.7 3 9.3Z"/>
@@ -51,7 +51,7 @@
     <section class="center" aria-labelledby="scene-title">
       <div class="stage" id="stage">
         <div class="stage-heading">
-          <div><h1 id="scene-title">RoboScenario</h1><p id="summary">Loading Home Kitchen…</p></div>
+          <div><h1 id="scene-title">RoboScenario</h1><p id="summary">Loading tasks…</p></div>
           <div class="views" role="group" aria-label="View controls">
             <button id="shelf" hidden aria-pressed="false" title="Inspect groceries with the doors hidden. Trials start closed.">Shelf view</button>
             <button class="icon" id="orbit" data-icon="cube" aria-pressed="true" aria-label="3D view" title="3D view"></button>
@@ -113,6 +113,15 @@
       </div>
       <div id="task-pane" hidden>
         <div id="setup">
+          <section id="simple-task" hidden>
+            <h3>Task</h3>
+            <div id="actions" class="options" role="group" aria-label="Action"></div>
+            <h3>Target object</h3>
+            <div id="targets" role="group" aria-label="Target object"></div>
+            <p id="instruction"></p>
+          </section>
+          <details id="scene-options" open>
+          <summary>Scene and other commands</summary>
           <label for="subject" id="subject-label">Robot</label>
           <div class="select-wrap">
             <span id="subject-icon" data-icon="robot"></span>
@@ -155,6 +164,7 @@
           </div>
           <h3>Task</h3>
           <div id="tasks" role="group" aria-label="Task"></div>
+          </details>
           <div class="rule">
             <div class="rule-head"><h3>Success criteria</h3><span id="method"></span></div>
             <p id="criteria"></p>
@@ -162,17 +172,18 @@
           </div>
           <div id="controls"></div>
           <section id="instruments">
-            <h3>Next recording</h3>
+            <h3 id="recording-title">Next recording</h3>
             <div id="mounts"></div>
             <div id="kitchen-settings" hidden>
-              <p>Front + wrist RGB-D · 224 × 160 · 10 Hz</p>
               <label>Start seed <input id="seed" type="number" min="0" max="4294967295" step="1" required></label>
             </div>
             <div class="settings">
               <label>Policy size<select id="width"><option value="160">160 × 100</option><option value="320">320 × 200</option></select></label>
               <label>Sampling<select id="rate"><option>5</option><option selected>10</option><option>20</option></select> Hz</label>
             </div>
-            <label><input type="checkbox" id="hd"> Include 1080p demo</label>
+            <label id="record-option" hidden><input type="checkbox" id="record"> Save trial with cameras</label>
+            <p id="camera-info" hidden>Front + wrist RGB-D · 224 × 160 · 10 Hz</p>
+            <label id="demo-option"><input type="checkbox" id="hd"> Include 1080p demo</label>
           </section>
           <section id="recent"></section>
         </div>

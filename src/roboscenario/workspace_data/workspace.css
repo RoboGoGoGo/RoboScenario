@@ -379,3 +379,26 @@ body:not(.sensors) main { background:white }
   #recording-preview { display:grid; grid-template-columns:1fr auto }
   #camera-strip { width:100%; grid-column:1 / -1 }
 }
+
+/* Choose an action before opening the room configuration. */
+#scenes [data-action] { font-weight: 600; font-size: 14px; min-height: 44px }
+#scenes [data-action][aria-pressed=true], #targets [aria-pressed=true] {
+  color: #006960; background: var(--soft); border-color: var(--accent)
+}
+#scenes [aria-pressed=true] svg { color: var(--accent) }
+#commands, #scene-options:has(summary:not([hidden])) { border-top: 1px solid var(--line); margin-top: 16px }
+#commands summary, #scene-options summary {
+  font-size: 13px; font-weight: 600; color: #435569; cursor: pointer; padding: 13px 0
+}
+#commands summary { padding-inline: 10px }
+#actions { margin-bottom: 18px }
+#targets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 9px; gap: 7px }
+#targets button { font-size: 13px; min-height: 41px; padding: 6px; border: 1px solid #dce2e8 }
+#instruction { margin-top: 14px; font-size: 14px; line-height: 1.45; font-weight: 550 }
+#simple-task:not([hidden]) ~ .rule { margin-top: 0 }
+#camera-info { font-size: 12px; color: var(--muted); margin: 6px 0 }
+@media (max-width: 525px) {
+  .stage-heading > div:first-child { min-width: 0 }
+  .stage-heading h1 { font-size: 17px }
+  .stage-heading .views { flex-shrink: 0 }
+}

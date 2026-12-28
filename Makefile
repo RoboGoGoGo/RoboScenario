@@ -8,12 +8,13 @@ VLA_TASK ?= scenes
 
 help:
 	@printf '%s\n' \
-	    'make run         Open the scene workspace with batch cameras on port $(PORT)' \
+	    'make run         Open the task workspace on port $(PORT)' \
 	    'make run REMOTE=user@host  Forward the remote workspace over SSH' \
 	    'make foreground  Run the viewer in this terminal' \
 	    'make stop        Stop the managed viewer for this checkout' \
 	    'make setup       Prepare the workspace and sensor renderer' \
 	    'make check       Check the scenario catalog without opening a browser' \
+	    './roboscenario task lift mug    Simulate and score a mug lift' \
 	    'make describe    List Home Kitchen tasks' \
 	    'make generate    Collect a Home Kitchen batch and verify it' \
 	    'make vla         Record and verify Home Kitchen manipulation examples' \

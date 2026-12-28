@@ -3,7 +3,9 @@
 import numpy as np
 from roboassets.solids import body_frame
 
-WINDOW = 25  # 100 ms at 250 Hz
+from ..tasks import HOLD_TICKS, LIFT_M, MAX_SHIFT_M
+
+WINDOW = HOLD_TICKS
 
 
 def _first(mask, after=0, window=WINDOW):
@@ -51,7 +53,7 @@ def score(station, data):
     jaws = data["jaw_n"][:, index]
     supported = data["support_n"][:, index] > 0.1
     held = (jaws > 0.2).all(axis=1) & ~supported
-    raised = held & (z >= 0.08)
+    raised = held & (z >= LIFT_M)
     lifted = _first(raised)
     events = {"lift": lifted}
     error = None
@@ -112,7 +114,7 @@ def score(station, data):
                 continue
             pos = data["position"][:, j]
             shifts[name] = float(np.linalg.norm(pos - pos[0], axis=1).max())
-            if shifts[name] > 0.005 or (data["jaw_n"][:, j] > 0.1).any():
+            if shifts[name] > MAX_SHIFT_M or (data["jaw_n"][:, j] > 0.1).any():
                 error = "disturbed_" + name
         extra = dict(other_shift_m=max(shifts.values()), shifts_m=shifts)
     elif station.paired:
@@ -120,7 +122,7 @@ def score(station, data):
         pos = data["position"][:, other]
         shift = float(np.linalg.norm(pos - pos[0], axis=1).max())
         extra = dict(other=station.items[other], other_shift_m=shift)
-        if shift > 0.005 or (data["jaw_n"][:, other] > 0.1).any():
+        if shift > MAX_SHIFT_M or (data["jaw_n"][:, other] > 0.1).any():
             error = "disturbed_other_cup"
     if (data["contact_n"] > 0.1).any():
         error = "jaw_hit_fixture"
@@ -321,7 +323,7 @@ def _score_board(station, data):
     for j, name in enumerate(station.items):
         if name not in targets:
             shifts[name] = float(np.linalg.norm(change[:, j], axis=1).max())
-            if shifts[name] > 0.005 or (data["jaw_n"][:, j] > 0.1).any():
+            if shifts[name] > MAX_SHIFT_M or (data["jaw_n"][:, j] > 0.1).any():
                 return result("disturbed_" + name)
 
     previous = 0

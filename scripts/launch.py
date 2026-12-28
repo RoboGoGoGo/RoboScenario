@@ -21,6 +21,7 @@ def interpreter(root, command):
         "kitchen": "assets",
         "kitchen-camera": "asset-camera",
         "mobile-camera": "asset-camera",
+        "task": "assets",
         "tasks": "assets",
         "python": "asset-camera",
         "curriculum": "usd",

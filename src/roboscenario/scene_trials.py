@@ -28,6 +28,7 @@ from .kitchen.station import (
     food_goals,
 )
 from .sensor_sources import KitchenArm, Mobile, Relay
+from .tasks import TASKS as SIMPLE_TASKS
 
 FORMAT = "roboscenario.scene-trial/1"
 MOUNTS = {"left": (-0.38, -0.32), "right": (0.38, -0.32), "rear": (0.0, 0.4)}
@@ -49,6 +50,7 @@ def manipulation_catalog():
             kind="kitchen",
             collection="kitchen",
             tasks=len(TARGETS),
+            actions=[task.describe() for task in SIMPLE_TASKS],
             goals=tuple(TARGETS),
             instructions={key: TASKS[key] for key in TARGETS},
             objects=len(load_layout(HOME)) + 1,
@@ -632,11 +634,12 @@ def recording(spec):
     return s, dict(instruction=instruction, controller=spec["control"]), actions, outcome
 
 
-def replay_motion(s, steps):
+def replay_motion(s, steps, *, stride=1):
     from collections import defaultdict
+    from itertools import chain
 
     motion = defaultdict(list)
-    for tick in range(steps + 1):
+    for tick in chain(range(0, steps, stride), (steps,)):
         root, positions, _ = s.pose(tick, None)
         if s.rig:
             for link, t in s.rig.transforms(positions).items():
