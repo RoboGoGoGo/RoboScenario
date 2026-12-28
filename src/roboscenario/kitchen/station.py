@@ -42,7 +42,12 @@ class Station:
         self.item = target.asset
         self.instruction = f"Lift the {target.label.lower()} and keep it raised."
         food = target.companions != CUPS
+        self.destination = target.destination
         self.items = target.companions + (("bowl",) if food else ())
+        if self.destination:
+            self.items = (self.item,)
+            preposition = "in" if self.destination == "bowl" else "on"
+            self.instruction = f"Put the {target.label.lower()} {preposition} the {self.destination.replace('_', ' ')}."
         places = load_layout(room)
         if cooking:
             places = ra.cooking_setup(places)
@@ -74,6 +79,11 @@ class Station:
                 layout[name] = replace(mug, center=tuple(point))
             else:
                 layout[name] = ra.Place(name, ra.load(name, fidelity="L1"), point, mug.yaw)
+        if self.destination:
+            from .placement import landing
+
+            self.receiver, self.pad, self.floor = landing(self.destination, mug, base, x)
+            layout[self.receiver.name] = self.receiver
         item = layout[self.item]
         self.places = tuple(layout.values())
         (support,) = [
@@ -99,7 +109,12 @@ class Station:
         self.start[self.jaws] = 0
         self.start[self.model.joint_names.index("torso")] += rng.uniform(-0.015, 0.015)
         session = self.arm.connect(
-            [base, support, *(layout[name] for name in self.items)],
+            [
+                base,
+                support,
+                *(layout[name] for name in self.items),
+                *([self.pad] if self.destination else []),
+            ],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
             dt=DT,
         )
@@ -118,7 +133,17 @@ class Station:
         move(pose, 200, False)
         move(pose, 75, True)
         move(raised, 200, True)
-        move(raised, 925, True)
+        if self.destination:
+            goal = float((self.receiver.root[:3, 3] - base.root[:3, 3]) @ base.root[:3, 0])
+            low, high = self._poses(item, goal)
+            low["torso"] += self.receiver.asset.bounds[1, 2] + 0.009
+            move(high, 325, True)
+            move(low, 200, True)
+            move(low, 75, False)
+            move(high, 200, False)
+            move(high, 125, False)
+        else:
+            move(raised, 925, True)
         self.steps = sum(n for _, n, _ in self.moves)
 
     def _poses(self, item, x):

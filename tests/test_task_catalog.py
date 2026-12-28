@@ -47,6 +47,14 @@ def test_manipulation_inventory(capsys):
     assert main(["tasks", "--json"]) == 0
     inventory = json.loads(capsys.readouterr().out)
     assert set(inventory["kitchens"]) == {"home_kitchen", "galley_kitchen", "corner_kitchen"}
-    (action,) = inventory["actions"]
+    action, put = inventory["actions"]
+    assert put["action"] == "put"
+    assert len({t["asset"] for t in put["targets"]}) == 10
+    assert {t["destination"] for t in put["targets"]} == {
+        "saucer",
+        "plate",
+        "bowl",
+        "cutting_board",
+    }
     assert action["action"] == "lift"
     assert {t["key"] for t in action["targets"]} == {"mug", "cup", "lime", "plum", "tomato", "egg"}

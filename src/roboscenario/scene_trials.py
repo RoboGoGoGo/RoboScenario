@@ -27,7 +27,7 @@ def manipulation_catalog():
 
 
 def manipulation_control(scene, task):
-    if scene in KITCHENS and task == "lift":
+    if scene in KITCHENS and any(t.action == task for t in SIMPLE_TASKS):
         return "teacher"
     return None
 
@@ -356,7 +356,7 @@ def execute(
 
         if control != "teacher" or mount is not None or target is not None:
             raise ValueError("Invalid pickup controller")
-        if shuffle(seed) != dict(seed=seed, scene=scene, object=object, design=design):
+        if shuffle(seed, task) != dict(seed=seed, scene=scene, object=object, design=design):
             raise ValueError("Pickup settings disagree with the seed")
         station = Station(seed, **resolve(task, object, seed), cooking=cooking)
         data = simulate(station)

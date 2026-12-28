@@ -144,7 +144,8 @@ def test_collect_visits_consecutive_rounds_and_exports_only_eligible(tmp_path, m
 
     seen = []
 
-    def record(root, seed, demo):
+    def record(root, seed, demo, action):
+        assert action == "lift"
         assert root == tmp_path / "pickups"
         assert demo
         seen.append(seed)
@@ -245,3 +246,31 @@ def test_policy_mount_matches_raised_review_camera_through_torso_travel():
         np.testing.assert_allclose(
             eye, np.array(onboard_lens(expected)["camera_to_world_cv"])[:3, 3]
         )
+
+
+def test_put_block_visits_all_ten_destinations_and_objects():
+    rows = [tasks.shuffle(i, "put") for i in range(200, 210)]
+    assert {r["object"] for r in rows} == {t.key for t in tasks.PUT.targets}
+    assert {r["scene"] for r in rows} == set(KITCHENS)
+    for row in rows:
+        goal = tasks.resolve("put", row["object"], row["seed"])["target"]
+        assert goal.destination
+    with pytest.raises(ValueError):
+        tasks.resolve("lift", "garlic")
+
+
+def test_put_requires_transport_release_and_stable_support():
+    from roboscenario.kitchen import outcomes, trials
+    from roboscenario.kitchen.station import Station
+
+    station = Station(204, **tasks.resolve("put", "lime", 204))
+    data = trials.execute(station)
+    result = outcomes.score(station, data)
+    assert result["passed"] and result["destination"] == "bowl"
+    assert result["placement_error_m"] < 0.025
+    events = result["events"]
+    assert events["lift"] < events["carry"] < events["release"] <= events["place"]
+    for key, change in [("jaw_n", 1.0), ("support_n", 0.0), ("velocity", 0.1), ("position", 0.0)]:
+        bad = data[key].copy()
+        bad[-1] = change
+        assert not outcomes.score(station, {**data, key: bad})["passed"]

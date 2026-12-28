@@ -10,6 +10,7 @@ from . import tasks, workspace_runs
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="roboscenario collect", description=__doc__)
+    parser.add_argument("--task", choices=[t.action for t in tasks.TASKS], default="lift")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument(
         "--seed", type=int, default=randbits(32), help="First seed (default random)"
@@ -36,7 +37,7 @@ def main(argv=None):
         args.output.mkdir(parents=True, exist_ok=True)
     for offset in range(args.rounds):
         seed = (args.seed + offset) % 2**32
-        uid = tasks.record(collection, seed, demo=args.demo)
+        uid = tasks.record(collection, seed, demo=args.demo, action=args.task)
         row = workspace_runs.summary(collection, uid)
         if args.output and row["vla"]:
             with (args.output / f"{uid}.zip").open("xb") as stream:

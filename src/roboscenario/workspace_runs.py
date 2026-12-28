@@ -218,6 +218,8 @@ def run(workspace, scene, task, control, record):
             from .kitchen.cameras import covered, save_thumbnail
 
             save_thumbnail(root, trial)
+            if s.bench.destination:
+                summary["destination"] = s.bench.destination
 
             summary.update(
                 item=s.bench.item,
@@ -324,7 +326,7 @@ def export(workspace, uid, kind):
                 trial=uid,
                 **{
                     k: summary[k]
-                    for k in ("scene", "task", "item", "seed", "design", "object")
+                    for k in ("scene", "task", "item", "seed", "design", "object", "destination")
                     if k in summary
                 },
                 source_sha256=summary["capture_sha256"],

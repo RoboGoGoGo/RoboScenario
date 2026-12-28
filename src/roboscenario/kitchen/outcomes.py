@@ -31,8 +31,34 @@ def score(station, data):
     lifted = _first(raised)
     events = {"lift": lifted}
     error = None
+    placement = {}
     if lifted is None:
         error = "no_grasped_lift"
+    elif getattr(station, "destination", None):
+        # Score the observed object root, not the planned fingertip position.
+        item = next(p for p in station.places if p.name == station.item)
+        inverse = np.linalg.inv(body_frame(item.asset)[0])
+        rotation = data["rotation"][:, index]
+        roots = position + rotation @ inverse[:3, 3]
+        delta = roots - station.receiver.root[:3, 3]
+        distance = np.linalg.norm(delta[:, :2], axis=1)
+        above = distance <= 0.025
+        carried = _first(above & held, after=lifted)
+        released = (jaws < 0.05).all(axis=1)
+        upright = (rotation @ inverse[:3, 2])[:, 2] > 0.98
+        slow = np.linalg.norm(data["velocity"][:, index], axis=1) < 0.01
+        settled = above & upright & slow & (abs(delta[:, 2] - station.floor) < 0.002)
+        settled &= supported & released
+        events["carry"] = carried
+        events["release"] = None if carried is None else _first(released, after=carried)
+        events["place"] = None if carried is None else _first(settled, after=carried)
+        placement = dict(destination=station.destination, placement_error_m=float(distance[-1]))
+        if carried is None:
+            error = "lost_before_destination"
+        elif events["release"] is None or not released[-WINDOW:].all():
+            error = "not_released"
+        elif not settled[-WINDOW:].all():
+            error = "not_settled_on_destination"
     elif not raised[-WINDOW:].all():
         error = "lost_grasp"
     shifts = {}
@@ -43,13 +69,14 @@ def score(station, data):
         shifts[name] = float(np.linalg.norm(pos - pos[0], axis=1).max())
         if shifts[name] > MAX_SHIFT_M or (data["jaw_n"][:, j] > 0.1).any():
             error = "disturbed_" + name
-    extra = dict(other_shift_m=max(shifts.values()), shifts_m=shifts)
+    extra = dict(other_shift_m=max(shifts.values(), default=0.0), shifts_m=shifts)
     if (data["contact_n"] > 0.1).any():
         error = "jaw_hit_fixture"
     if error is None and not _clear(station, data):
         error = "scenery_overlap"
     return dict(
         **extra,
+        **placement,
         passed=error is None,
         failure=error,
         events=events,
@@ -71,6 +98,8 @@ def _clear(station, data):
     rig = station.arm.rig
     centers, half, names = [], [], []
     for p in station.places:
+        if getattr(station, "destination", None) and p.name == station.receiver.name:
+            p = station.pad
         if p.name in moving:
             objects.append(
                 (station.items.index(p.name), p.asset.parts, np.linalg.inv(body_frame(p.asset)[0]))

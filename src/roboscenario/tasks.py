@@ -1,4 +1,4 @@
-"""Lift objects in shuffled kitchens."""
+"""Lift and place objects in shuffled kitchens."""
 
 from dataclasses import dataclass
 
@@ -15,7 +15,8 @@ class Target:
     key: str
     label: str
     asset: str
-    companions: tuple[str, ...]
+    companions: tuple[str, ...] = ()
+    destination: str | None = None
 
 
 CUPS = ("cortado_mug", "porcelain_demitasse")
@@ -43,7 +44,15 @@ class Task:
             label=self.label,
             criteria=self.criteria
             + f" Leave other objects within {MAX_SHIFT_M * 1000:g} mm of their starts.",
-            targets=[dict(key=t.key, label=t.label, asset=t.asset) for t in self.targets],
+            targets=[
+                dict(
+                    key=t.key,
+                    label=t.label,
+                    asset=t.asset,
+                    **({"destination": t.destination} if t.destination else {}),
+                )
+                for t in self.targets
+            ],
         )
 
 
@@ -54,20 +63,44 @@ LIFT = Task(
     f"Keep the object at least {LIFT_M * 1000:g} mm above its start, held by both fingers "
     f"without counter support for the final {HOLD_TICKS * DT * 1000:g} ms.",
 )
-TASKS = (LIFT,)
+PUT = Task(
+    "put",
+    "Put",
+    (
+        Target("mug", "Cortado mug", CUPS[0], destination="saucer"),
+        Target("cup", "Porcelain cup", CUPS[1], destination="saucer"),
+        Target("tomato", "Tomato", "salad_tomato", destination="cutting_board"),
+        Target("egg", "Egg", "egg", destination="plate"),
+        Target("lime", "Lime", "lime", destination="bowl"),
+        Target("plum", "Plum", "plum", destination="bowl"),
+        Target("kiwi", "Kiwi", "kiwi", destination="plate"),
+        Target("apricot", "Apricot", "apricot", destination="bowl"),
+        Target("shallot", "Shallot", "shallot", destination="cutting_board"),
+        Target("garlic", "Garlic bulb", "garlic", destination="cutting_board"),
+    ),
+    "Lift, carry, release and leave the object settled at its destination.",
+)
+TASKS = (LIFT, PUT)
+
+
+def _task(action):
+    for task in TASKS:
+        if task.action == action:
+            return task
+    raise ValueError(f"Unknown action {action!r}")
 
 
 def catalog():
     return [task.describe() for task in TASKS]
 
 
-def shuffle(seed):
+def shuffle(seed, action="lift"):
     if type(seed) is not int or not 0 <= seed < 2**32:
         raise ValueError("Expected a uint32 seed")
     return dict(
         seed=seed,
         scene=choose(seed, "kitchen", KITCHENS),
-        object=choose(seed, "object", LIFT.targets).key,
+        object=choose(seed, "object", _task(action).targets).key,
         design=dict(
             fronts=choose(seed, "fronts", FRONTS), counter=choose(seed, "counter", COUNTERS)
         ),
@@ -75,10 +108,8 @@ def shuffle(seed):
 
 
 def resolve(action, object_key, seed=100):
-    if action != LIFT.action:
-        raise ValueError(f"Unknown action {action!r}")
-    recipe = shuffle(seed)
-    for target in TARGETS:
+    recipe = shuffle(seed, action)
+    for target in _task(action).targets:
         if target.key == object_key:
             return dict(room=recipe["scene"], target=target, design=recipe["design"])
     raise ValueError("Unknown pickup object")
@@ -118,14 +149,14 @@ def round_setup(seed):
     return setup(LIFT.action, shuffle(seed)["object"], seed)
 
 
-def record(workspace, seed, demo=False):
+def record(workspace, seed, demo=False, *, action="lift"):
     from . import workspace_runs
 
-    recipe = shuffle(seed)
+    recipe = shuffle(seed, action)
     return workspace_runs.run(
         workspace,
         recipe["scene"],
-        LIFT.action,
+        action,
         "teacher",
         dict(seed=seed, demo=demo, design=recipe["design"], object=recipe["object"]),
     )
@@ -186,7 +217,7 @@ def main(argv=None):
     try:
         result = run(
             args.action,
-            args.object or shuffle(args.seed)["object"],
+            args.object or shuffle(args.seed, args.action)["object"],
             seed=args.seed,
             control=args.control,
         )

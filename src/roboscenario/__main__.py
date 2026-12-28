@@ -112,7 +112,6 @@ def main(argv=None):
                 from .tasks import TASKS, round_setup
                 from .viewer import app_url
 
-                first = TASKS[0]
                 initial = round_setup(100)
                 result = {
                     "workspace": str(workspace),
@@ -121,7 +120,7 @@ def main(argv=None):
                     "scenes": len(KITCHENS),
                     "tasks": len(TASKS),
                     "actions": [task.action for task in TASKS],
-                    "objects": len(first.targets),
+                    "objects": len({t.asset for action in TASKS for t in action.targets}),
                 }
             elif args.background or args.stop:
                 from .server_control import start_background, stop_background
