@@ -56,44 +56,8 @@
   </main>
 
   <main id="workspace-panel" hidden>
-    <section class="center" aria-labelledby="scene-title">
-      <div class="stage" id="stage">
-        <div class="stage-heading">
-          <div><h1 id="scene-title">RoboScenario</h1><p id="summary">Loading saved pickups…</p></div>
-          <div class="views" role="group" aria-label="View controls">
-            <button class="icon" id="orbit" data-icon="cube" aria-pressed="true" aria-label="Whole kitchen" title="Whole kitchen"></button>
-            <button class="icon" id="top" data-icon="top" aria-pressed="false" aria-label="Top view" title="Top view"></button>
-            <span></span>
-            <button class="icon" id="reset" data-icon="reset" aria-label="Reset view" title="Reset view"></button>
-          </div>
-        </div>
-        <div id="world">
-          <canvas id="canvas" aria-label="Interactive scene. Drag to orbit, shift-drag to pan and scroll to zoom." tabindex="0"></canvas>
-          <div id="markers" aria-hidden="true"></div>
-        </div>
-        <div class="stage-bottom">
-          <div class="hint"><span data-icon="mouse"></span><span id="hint">Drag to orbit · Shift-drag to pan · Scroll to zoom</span></div>
-          <div class="scale">
-            <button id="less" class="icon" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button>
-            <output id="zoom">100%</output>
-            <button id="more" class="icon" data-icon="plus" aria-label="Zoom in" title="Zoom in"></button>
-          </div>
-        </div>
-        <div id="message" role="status" hidden></div>
-      </div>
-      <div class="timeline" id="timeline" hidden role="group" aria-label="Trial playback">
-        <button id="play" class="icon" aria-label="Play trial" data-icon="play" disabled></button>
-        <button id="rewind" class="icon" aria-label="First frame" data-icon="rewind" title="First frame" disabled></button>
-        <input type="range" id="seek" value="0" min="0" max="1" aria-label="Playback frame" disabled>
-        <output id="frame">No trial yet</output>
-        <button id="speed" aria-label="Playback speed" title="Change playback speed" disabled>1×</button>
-      </div>
-    </section>
-    <aside class="inspector" id="inspector" aria-label="Pickup replay" hidden>
-      <div id="setup">
-        <h2 id="instruction"></h2>
-        <p id="recipe"></p>
-      </div>
+    <section class="playback" aria-label="Pickup replay">
+      <div id="message" role="status">Loading pickup…</div>
       <section id="deck" hidden aria-label="Recorded observations">
         <div class="bar">
           <div class="modes" role="group" aria-label="Replay mode">
@@ -103,11 +67,47 @@
             <button data-view="vla" title="Image, instruction and next robot commands">VLA</button>
           </div>
           <select id="stream" aria-label="Show sensor" hidden></select>
-          <button id="expand" title="Expand or shrink observations">Expand</button>
+          <button id="expand" aria-controls="inspector" aria-expanded="true" title="Hide kitchen and setup">Expand</button>
         </div>
         <div id="streams"><div id="channels"></div><section id="pair" hidden></section></div>
         <div id="readout"></div>
       </section>
+      <div class="timeline" id="timeline" hidden role="group" aria-label="Trial playback">
+        <button id="play" class="icon" aria-label="Play trial" data-icon="play" disabled></button>
+        <button id="rewind" class="icon" aria-label="First frame" data-icon="rewind" title="First frame" disabled></button>
+        <input type="range" id="seek" value="0" min="0" max="1" aria-label="Playback frame" disabled>
+        <output id="frame">No trial yet</output>
+        <button id="speed" aria-label="Playback speed" title="Change playback speed" disabled>1×</button>
+      </div>
+    </section>
+    <aside class="inspector" id="inspector" aria-labelledby="scene-title" hidden>
+      <div class="stage-heading">
+        <div><h1 id="scene-title"></h1><p id="summary"></p></div>
+        <div class="views" role="group" aria-label="View controls">
+          <button class="icon" id="orbit" data-icon="cube" aria-pressed="true" aria-label="Whole kitchen" title="Whole kitchen"></button>
+          <button class="icon" id="top" data-icon="top" aria-pressed="false" aria-label="Top view" title="Top view"></button>
+          <span></span>
+          <button class="icon" id="reset" data-icon="reset" aria-label="Reset view" title="Reset view"></button>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <div id="world">
+          <canvas id="canvas" aria-label="Interactive scene. Drag to orbit, shift-drag to pan and scroll to zoom." tabindex="0"></canvas>
+          <div id="markers" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="stage-bottom">
+        <div class="hint"><span data-icon="mouse"></span><span id="hint">Drag to orbit · Scroll to zoom</span></div>
+        <div class="scale">
+          <button id="less" class="icon" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button>
+          <output id="zoom">100%</output>
+          <button id="more" class="icon" data-icon="plus" aria-label="Zoom in" title="Zoom in"></button>
+        </div>
+      </div>
+      <div id="setup">
+        <h2 id="instruction"></h2>
+        <p id="recipe"></p>
+      </div>
       <div class="action">
         <div id="outcome" role="status"></div>
         <div id="exports"><a id="capture">Dataset ZIP</a><a id="vla">VLA ZIP</a><button id="copy">Copy link</button></div>

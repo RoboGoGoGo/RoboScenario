@@ -103,6 +103,9 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     page = request("GET", "/?seed=106&mode=policy&tick=0", 200)
     assert b"VLA recordings" in page and b"Whole kitchen" in page
     assert b'id="gallery"' in page and b"<dialog" not in page
+    playback, setup = page.split(b'<aside class="inspector"')
+    assert b'id="channels"' in playback and b'id="timeline"' in playback
+    assert b'id="stage"' in setup and b'id="setup"' in setup
     assert request("GET", "/?kitchen=galley_kitchen&object=lime", 200) == page
     for field in ("preview", "run", "rounds", "hd", "stop", "render-hd", "focus"):
         assert f'id="{field}"'.encode() not in page

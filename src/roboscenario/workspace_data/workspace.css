@@ -9,7 +9,7 @@
   --soft: #e4f5f1;
   --hover: #f1f4f6;
   --top: 62px;
-  --right: clamp(360px, 36vw, 560px);
+  --right: clamp(314px, 28vw, 470px);
   --pad: clamp(17px, 1.55vw, 28px);
 }
 body, h1, h2, h3, dl, p { margin: 0 }
@@ -47,27 +47,35 @@ h3 { display: block; font-size: 13px; font-weight: 620; letter-spacing: -.01em }
 .local { gap: 8px; color: var(--muted); font-size: 12px }
 .local i { width: 7px; height: 7px; background: #16a77b; border-radius: 50%; box-shadow: 0 0 0 3px #e6f8f0 }
 .local.lost i { background: #bd5911; box-shadow: 0 0 0 3px #fff3e6 }
-main { display: grid; grid-template-columns: minmax(0, 1fr) var(--right); height: calc(100dvh - var(--top)) }
-.inspector, .center { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
-.inspector { background: white; z-index: 2 }
+#workspace-panel {
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--right);
+  height: calc(100dvh - var(--top)); background: white
+}
+#workspace-panel:has(#inspector[hidden]), #workspace-panel.expanded { grid-template-columns: minmax(0, 1fr) }
+.playback { position: relative }
+.inspector, .playback { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
+.inspector {
+  --pad: clamp(14px, 1.25vw, 21px); border-left: 1px solid var(--line);
+  overflow: auto; scrollbar-width: thin; scrollbar-color: #d9dfe4 transparent; overscroll-behavior: contain
+}
+.expanded .inspector { display: none }
 .stage-heading, .stage-bottom, #outcome header { justify-content: space-between }
-.inspector { overflow: auto; scrollbar-width: thin; scrollbar-color: #d9dfe4 transparent; overscroll-behavior: contain }
 .stage {
   background: radial-gradient(ellipse at 52% 42%, #fdfefe 4%, #f1f5f8 90%); position: relative; flex: 1;
-  overflow: hidden; isolation: isolate; min-height: 0
+  overflow: hidden; isolation: isolate; min-height: 205px; max-height: 52dvh
 }
 .stage::before {
   content: ""; position: absolute; inset: 0;
   background: radial-gradient(#b6c3ce77 .78px, transparent .87px) center / 19px 19px;
   mask-image: linear-gradient(to bottom, transparent, #000 27%, #000 80%, transparent)
 }
-.stage-heading, .stage-bottom {
-  position: absolute; z-index: 1; left: var(--pad); right: var(--pad);
-  pointer-events: none; gap: 10px
-}
-.stage-heading { top: 23px; align-items: flex-start }
-.stage-heading p { font-size: 12.5px; color: #5f6d7d; margin-top: 5px }
-.stage-bottom { display: flex; align-items: center; bottom: 17px }
+.stage-heading, .stage-bottom { flex: none; gap: 8px; flex-wrap: wrap; padding: 14px var(--pad) }
+.stage-heading { border-bottom: 1px solid var(--line) }
+.stage-heading h1 { font-size: 18px; letter-spacing: -.025em }
+.stage-heading p { font-size: 12px; color: var(--muted); margin-top: 3px }
+.stage-bottom { display: flex; align-items: center; padding-block: 8px; border-bottom: 1px solid var(--line) }
+.views .icon { width: 28px; height: 28px }
+.views svg { width: 16px }
 .views, .scale {
   background: #ffffffed; padding: 3px; border-radius: 9px; border: 1px solid #dbe2e8;
   box-shadow: 0 1px 3px #1c334708; pointer-events: auto
@@ -109,8 +117,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) var(--right); height
 #speed { width: 40px; padding: 4px; border: 1px solid #dbe2e8; font-weight: 580 }
 input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0 5px }
 #seek:disabled { opacity: .58 }
-.inspector { border-left: 1px solid var(--line) }
-#setup { padding: 20px var(--pad) 16px }
+#setup { padding: 18px var(--pad); margin-bottom: auto }
 #recipe, #outcome p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 5px }
 .action { border-top: 1px solid var(--line); padding: 14px var(--pad) }
 #outcome { padding: 11px 13px; border-radius: 8px; background: #e9f8f2; color: #016e55; margin-bottom: 12px }
@@ -126,24 +133,12 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
   .brand svg { width: 27px }
   .tools { gap: 4px }
   .local { display: none }
-  main { display: block; height: auto }
-  .stage { min-height: clamp(330px, 47dvh, 540px) }
-  .stage-heading { top: 15px; align-items: flex-start }
   h1 { font-size: 20px }
-  .stage-heading p { margin-top: 2px; font-size: 11px }
-  .views .icon { width: 28px; height: 28px }
-  .views svg { width: 16px }
-  .hint { display: none }
-  .stage-bottom { justify-content: flex-end; bottom: 10px }
-  .scale { padding: 1px }
-  .scale .icon { height: 24px }
   .timeline { height: 50px; gap: 8px }
-  .inspector { border-left: none; border-top: 1px solid var(--line) }
   #setup { padding-top: 14px }
   .action { padding-block: 12px }
   .marker { font-size: 10px; padding: 2px 6px }
   .mast .separator, .mast strong { display:none }
-  .stage-heading { flex-wrap:wrap }
 }
 @media (max-width: 540px) {
   .mast { gap: 6px }
@@ -151,56 +146,63 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important }
 }
-/* Recorded channels share the scene transport. */
-#workspace-panel { background:white }
-main:has(#inspector[hidden]) { grid-template-columns:1fr }
-#deck { border-top:1px solid var(--line); background:#f4f7f8; display:flex; flex-direction:column; flex:1; min-height:320px }
-#deck.large { position:fixed; inset:var(--top) 0 64px; z-index:3; min-height:0 }
-.bar,#exports {display:flex; align-items:center; gap:9px; flex-wrap:wrap}
-.bar { padding:7px 14px; border-bottom:1px solid var(--line); background:white; font-size:12px }
-.bar .modes {display:flex; padding:3px; background:#edf2f5; border-radius:8px; margin-right:auto}
-.bar > button,#exports a,#exports button {color:#006961;font-weight:600;border:1px solid #c5ded9;padding:5px 9px;border-radius:7px}
-.bar > button:hover,#exports a:hover { background:var(--soft) }
-#streams {flex:1; min-height:0; overflow:auto}
-#deck #channels { margin:0; padding:10px 14px; gap:10px; grid-auto-rows:max-content }
-#deck.large #streams:has(#pair:not([hidden])) { display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,44%);align-items:start }
-#deck.large #streams:has(#pair:not([hidden])) #channels { grid-template-columns:minmax(0,1fr) }
-#pair { margin:10px; padding:12px; font-size:12px; border:1px solid var(--line);background:white;border-radius:10px; overflow:auto }
+/* Recording and timeline stay together when the setup panel is hidden. */
+#deck { display:flex; flex-direction:column; flex:1; min-height:0; background:#f4f7f8 }
+.bar, #exports { display:flex; align-items:center; gap:9px; flex-wrap:wrap }
+.bar { padding:10px var(--pad); border-bottom:1px solid var(--line); background:white; font-size:13px }
+.bar .modes { display:flex; padding:3px; background:#edf2f5; border-radius:8px; margin-right:auto }
+.bar > button, #exports a, #exports button {
+  color:#006961; font-weight:600; border:1px solid #c5ded9; padding:6px 10px; border-radius:7px
+}
+.bar > button:hover, #exports a:hover { background:var(--soft) }
+#stream { max-width:180px; background:#f5f8fa; color:#294153; border:1px solid #d2dee4; padding:6px; border-radius:6px }
+#streams { flex:1; min-height:0; overflow:auto; padding:var(--pad) }
+#deck #channels { margin:0; gap:var(--pad); grid-auto-rows:max-content }
+#deck #channels:has(> .sensor[hidden]):not([data-profile=compare]) { grid-template-columns:minmax(0,1fr) }
+#deck .sensor canvas:not(:fullscreen) {
+  aspect-ratio:auto; max-height:max(220px, calc(100dvh - 350px))
+}
+#deck .sensor header, #deck .sensor footer { padding:8px 13px; gap:6px }
+#deck .sensor footer { overflow-wrap:anywhere }
+#deck .vectors dl { grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr)) }
+#pair { margin-top:var(--pad); padding:14px; font-size:12px; border:1px solid var(--line); background:white; border-radius:10px; overflow:auto }
 #pair p { margin:6px 0 14px }
 #pair table { margin-top:6px; border-collapse:collapse; font-variant-numeric:tabular-nums; text-align:right; width:100% }
-#pair td,#pair th { border-top:1px solid var(--line); padding:4px 6px; white-space:nowrap }
-#pair th {color:#006961}
-#deck #channels > .sensor { width:100% }
-#deck:not(.large) .sensor canvas { aspect-ratio:auto; max-height:280px }
-#deck:not(.large) .sensor header { flex-direction:column; align-items:flex-start }
-#deck:not(.large) .sensor footer { flex-wrap:wrap; overflow-wrap:anywhere }
-#deck:not(.large) #channels { grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px; gap:8px }
-#deck .sensor header,#deck .sensor footer {min-height:30px;padding:5px 10px;gap:4px}
-#deck .sensor header h2 {font-size:13px}
-#deck .sensor footer {font-size:11px}
-#deck .modes button {padding:4px 7px}
-#deck .vectors dl {grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
-#deck .vectors dl div {padding:7px 10px}
-#readout {padding:6px 14px;background:white;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px;color:#344956; font-variant-numeric:tabular-nums; border-top:1px solid var(--line)}
-#exports {gap:5px;font-size:12px}
-#exports a,#exports button {padding:5px 7px}
-@media(max-width:780px){
- #deck,#deck.large {position:static; flex:auto; height:auto; min-height:0; max-height:72dvh}
- #deck.large {max-height:none}
- #deck.large #streams {max-height:none}
- #streams {max-height:54dvh}
- #deck.large #streams:has(#pair:not([hidden])) {display:block}
- #pair {margin:10px}
- #deck:not(.large) .sensor canvas {max-height:210px}
- .bar {gap:5px; padding:6px}
- .bar > button {font-size:11px; padding:5px}
- #deck .modes button {font-size:11px;padding:4px}
+#pair td, #pair th { border-top:1px solid var(--line); padding:4px 6px; white-space:nowrap }
+#pair th { color:#006961 }
+#readout {
+  padding:8px var(--pad); background:white; font-size:12px; color:#344956;
+  font-variant-numeric:tabular-nums; border-top:1px solid var(--line)
 }
-#stream {max-width:155px;background:#f5f8fa;color:#294153;font-size:12px;border:1px solid #d2dee4;padding:5px 8px;border-radius:6px}
-
-#deck #channels:has(> .sensor:only-child), #deck #channels:has(> .sensor[hidden]):not([data-profile=compare]) {grid-template-columns:minmax(0,1fr)}
-@media(max-width:780px){ #stream {max-width:118px;font-size:11px} }
-
+#exports { gap:5px; font-size:12px }
+#exports a, #exports button { padding:5px 7px }
+@media (min-width: 1081px) {
+  .expanded #streams:has(#pair:not([hidden])) {
+    display:grid; grid-template-columns:minmax(0, 1fr) 40%; gap:var(--pad)
+  }
+  .expanded #pair { margin:0 }
+}
+@media (max-width: 1080px) {
+  #deck .modes button { padding:4px 7px }
+  #deck .sensor header h2 { font-size:14px }
+  #deck .sensor footer { font-size:11px }
+}
+@media (max-width: 880px) {
+  #workspace-panel { display:block; height:auto }
+  .playback { min-height:145px }
+  #deck { flex:auto }
+  #streams { flex:auto; max-height:60dvh; padding:12px }
+  #deck #channels { gap:12px }
+  #deck .sensor canvas:not(:fullscreen) { max-height:45dvh }
+  #expand { display:none }
+  .inspector, .expanded .inspector { display:flex; border-left:none; border-top:1px solid var(--line) }
+  .stage { flex:none; height:clamp(230px, 64vw, 380px) }
+  .bar { gap:6px; padding:8px 12px; font-size:12px }
+  #stream { max-width:130px }
+}
+@media (min-width: 581px) and (max-width: 780px) {
+  #deck #channels { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
 @media (max-width: 390px) {
   .mast { gap: 5px; padding: 0 7px }
 }
@@ -208,7 +210,6 @@ main:has(#inspector[hidden]) { grid-template-columns:1fr }
 #shuffle { color:var(--accent); background:var(--soft); border-radius:8px; padding:8px 14px }
 #shuffle:hover:enabled { background:#cfede7 }
 @media (max-width: 380px) {
-  #deck:not(.large) #channels { grid-template-columns:minmax(0,1fr) }
   #shuffle { padding:7px 9px }
 }
 

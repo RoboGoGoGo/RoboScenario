@@ -377,7 +377,7 @@ export class Stage {
     if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)) {
       canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
     }
-    const cam=camera(this.points,this.yaw,this.pitch,w,h,this.z,add(this.pan,[0,10]),w<540?115:154);
+    const cam=camera(this.points,this.yaw,this.pitch,w,h,this.z,this.pan,24);
     this.renderer.draw(this.groups,cam,this.points,this.dirty,this.task.item+".body");
     this.dirty=false;
     $("zoom").textContent=Math.round(this.z*100)+"%";

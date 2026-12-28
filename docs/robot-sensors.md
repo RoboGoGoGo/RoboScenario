@@ -3,8 +3,11 @@
 ## Replay a saved pickup
 
 Run `make run` and open [the workspace](http://localhost:8766/).
-Choose a recording card. The kitchen opens at the saved
-pose and stays in view while you play the front and wrist observations.
+Choose a card to open the front and wrist recordings on the left. The
+interactive kitchen on the right follows the same timeline and shows the
+robot setup and lift result. Use **Expand** to give the recording the full
+width, then **Show setup** to bring the kitchen back. On small screens
+the kitchen appears below the player.
 
 | Replay mode | What the timeline shows |
 | --- | --- |

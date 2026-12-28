@@ -113,8 +113,7 @@ function showTrial(data, requested, tick) {
   $("vla").href = "/api/trials/" + data.id + "/vla.zip";
   $("vla").hidden = !data.vla;
   $("deck").hidden = false;
-  $("deck").classList.remove("large");
-  $("expand").textContent = "Expand";
+  setExpanded(false);
   $("stream").replaceChildren();
   $("stream").hidden = true;
   const hd = !!data.sensors.trials[0].demos?.length;
@@ -240,9 +239,13 @@ $("speed").onclick = () => {
 document
   .querySelectorAll("[data-view]")
   .forEach((b) => (b.onclick = () => setMode(b.dataset.view, times[frame])));
-$("expand").onclick = () => {
-  $("expand").textContent = $("deck").classList.toggle("large") ? "Shrink" : "Expand";
-};
+function setExpanded(expanded) {
+  $("workspace-panel").classList.toggle("expanded", expanded);
+  $("expand").textContent = expanded ? "Show setup" : "Expand";
+  $("expand").title = expanded ? "Show kitchen and setup" : "Hide kitchen and setup";
+  $("expand").setAttribute("aria-expanded", !expanded);
+}
+$("expand").onclick = () => setExpanded(!$("workspace-panel").classList.contains("expanded"));
 $("copy").onclick = async () => {
   try {
     setURL();
