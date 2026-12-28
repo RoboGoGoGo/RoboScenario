@@ -13,31 +13,40 @@ from tempfile import TemporaryDirectory
 
 
 def local_requirements(root, extra, work, log):
-    """Export the exact RoboAssets Python package without checking out Studio media."""
-    assets = root.parent / "roboassets"
-    if not (assets / ".git").exists():
+    """Use only committed package files from siblings containing the requested pin."""
+    sources = {
+        "roboassets": ["src"],
+        "robophysics": ["robophysics", "LICENSE-robosuite.txt"],
+        "robographics": ["Cargo.toml", "Cargo.lock", "python", "src"],
+    }
+    if not any((root.parent / name / ".git").exists() for name in sources):
         return None
     project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
     requirements = list(project["dependencies"])
     for group in filter(None, extra.split(",")):
         requirements.extend(project["optional-dependencies"][group])
+    local = False
     for i, req in enumerate(requirements):
         match = re.fullmatch(
-            r"(roboassets(?:\[.*?\])?) @ git\+https://github\.com/RoboGoGoGo/RoboAssets\.git@([0-9a-f]{40})",
+            r"(roboassets|robophysics|robographics)(\[.*?\])? @ "
+            r"git\+https://github\.com/RoboGoGoGo/(?i:\1)\.git@([0-9a-f]{40})",
             req,
         )
         if not match:
             continue
-        package, revision = match.groups()
-        archive = work / f"roboassets-{revision}.tar.gz"
+        package, extras, revision = match.groups()
+        sibling = root.parent / package
+        if not (sibling / ".git").exists():
+            continue
+        archive = work / f"{package}-{revision}.tar.gz"
         result = subprocess.run(
             [
                 "git",
                 "-C",
-                str(assets),
+                str(sibling),
                 "archive",
                 "--format=tar.gz",
-                "--prefix=roboassets/",
+                f"--prefix={package}/",
                 f"--output={archive}",
                 revision,
                 "pyproject.toml",
@@ -45,18 +54,18 @@ def local_requirements(root, extra, work, log):
                 "LICENSE",
                 "LICENSE-CONTENT",
                 "LICENSING.md",
-                "src",
+                *sources[package],
             ],
             stderr=log,
             env={**os.environ, "TMPDIR": str(work), "GIT_NO_LAZY_FETCH": "1"},
         )
         if result.returncode:
             # A shallow sibling may not contain the pin. Let pip fetch it as usual.
-            return None
-        print(f"Using local RoboAssets package at {revision}", file=log, flush=True)
-        requirements[i] = f"{package} @ {archive.as_uri()}"
-        return requirements
-    return None
+            continue
+        print(f"Using local {package} package at {revision}", file=log, flush=True)
+        requirements[i] = f"{package}{extras or ''} @ {archive.as_uri()}"
+        local = True
+    return requirements if local else None
 
 
 def interpreter(root, command):

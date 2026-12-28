@@ -57,8 +57,8 @@ def _installed(name, expected):
     url = urlparse(origin.get("url", ""))
     commit = origin.get("vcs_info", {}).get("commit_id")
     # scripts/launch.py exports git archive at this exact commit for local installs.
-    if name == "roboassets" and url.scheme == "file" and "archive_info" in origin:
-        archive = re.fullmatch(r"roboassets-([a-f0-9]{40})\.tar\.gz", Path(url.path).name)
+    if url.scheme == "file" and "archive_info" in origin:
+        archive = re.fullmatch(rf"{name}-([a-f0-9]{{40}})\.tar\.gz", Path(url.path).name)
         commit = archive[1] if archive else None
     if commit != expected:
         raise ValueError(

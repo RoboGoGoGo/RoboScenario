@@ -38,7 +38,10 @@ only policy observations.
 
 Run `./roboscenario versions` to check the installed RoboAssets, RoboPhysics
 and RoboGraphics commits against `pyproject.toml`. Updating a sibling checkout
-leaves those pins unchanged. Pickup collection checks them before simulation
+leaves those pins unchanged. The launcher builds from a local sibling's
+committed package files when it has that exact revision. Otherwise it uses
+the declared Git dependency. Local edits and Studio media stay out of the
+install. Pickup collection checks all three imports before simulation
 and rejects mismatched or shadowed imports. Keep `PYTHON` and `PYTHONPATH`
 unset to use the managed packages.
 
