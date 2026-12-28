@@ -74,7 +74,8 @@ function setURL() {
 function describeResult(data) {
   const o = data.outcome;
   return (o.failure ? pretty(o.failure) + " · " : "") + "Peak lift " + mm(o.peak_rise_m) +
-    " · Final height gain " + mm(o.final_delta_m[2]) +
+    (Number.isFinite(o.placement_error_m) ? " · Placement error " + mm(o.placement_error_m) :
+      " · Final height gain " + mm(o.final_delta_m[2])) +
     (!data.vla ? " · Not eligible for VLA export" : "");
 }
 function download(data) {
@@ -125,9 +126,16 @@ function showTrial(data, requested, tick) {
   showVersions(data);
   trial = data;
   $("scene-title").textContent = pretty(data.scene);
+  const size = data.design.recipe?.size;
+  if (size) $("scene-title").textContent += " · " + pretty(size);
   $("summary").textContent = pretty(data.robot) + " · Seed " + data.seed;
   $("instruction").textContent = data.instruction;
   $("recipe").textContent = pretty(data.design.fronts) + " cabinets · " + pretty(data.design.counter) + " counter";
+  if (data.pickup_position_m) {
+    const [x, y] = data.pickup_position_m;
+    $("recipe").textContent += " · Pickup on " + pretty(data.station) +
+      " at (" + x.toFixed(2) + ", " + y.toFixed(2) + ") m";
+  }
   $("inspector").hidden = $("timeline").hidden = false;
   showOutcome(data);
   $("capture").href = "/api/trials/" + data.id + "/capture.zip";
@@ -296,7 +304,9 @@ $("copy").onclick = async () => {
 const params = new URLSearchParams(location.search);
 let filters;
 const fields = {
+  task: row => row.task,
   kitchen: row => row.scene,
+  destination: row => row.destination || "",
   object: row => row.object,
   fronts: row => row.design.fronts,
   counter: row => row.design.counter,
@@ -318,7 +328,7 @@ function selection() {
     }
     if (!terms) return true;
     const text = [row.instruction, row.task, row.robot, row.item, row.object, row.scene,
-      row.design.fronts, row.design.counter, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
+      row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
     const searchable = text + " " + text.replaceAll("_", " ");
     return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
   });
@@ -397,8 +407,8 @@ async function openWorkspace() {
   $("gallery").hidden = replay;
   $("workspace-panel").hidden = $("replay-tools").hidden = !replay;
   recordings = await api("/api/trials");
-  for (const key of ["kitchen", "object", "fronts", "counter", "cameras"]) {
-    const values = new Set(recordings.map(fields[key]));
+  for (const key of Object.keys(fields).filter(key => key !== "status")) {
+    const values = new Set(recordings.map(fields[key]).filter(Boolean));
     for (const value of [...values].sort()) $(key).add(new Option(pretty(value), value));
   }
   for (const key of controls) {

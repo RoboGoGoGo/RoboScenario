@@ -1,6 +1,7 @@
 # RoboScenario
 
-Browse saved Mobile Panda pickups in a full-width gallery. Each preview
+Browse saved Mobile Panda lifts and [put tasks](http://localhost:8766/?task=put).
+Filter by task, kitchen, object or destination. Each preview
 shows the pickup from the room camera. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
 Each **Demo · 1080p** tile offers an **MP4** download. The four videos
@@ -75,7 +76,13 @@ Revalidate the motion if contacts, joints or dynamics changed.
 make describe
 ./roboscenario task lift --seed 102
 ./roboscenario collect --seed 102 --rounds 6 --output runs/pairs
+./roboscenario collect --task put --seed 200 --rounds 10 --output runs/pairs
 ```
+
+The put batch uses ten objects, ten RoboAssets kitchen templates and ten
+pickup sites across all five room sizes. New collections draw from 30 templates.
+Each recording saves its own kitchen recipe and pickup position.
+Earlier lifts retain their original rooms.
 
 Omit the seed to start randomly. For a single simulation you can override
 the target, for example `./roboscenario task lift lime --seed 102`.

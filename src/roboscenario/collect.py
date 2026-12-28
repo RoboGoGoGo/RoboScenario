@@ -1,4 +1,4 @@
-"""Record consecutive pickup rounds with the same seeds and cameras as the viewer."""
+"""Collect diverse, reproducible kitchen pickups for the viewer."""
 
 import argparse
 import json
@@ -6,6 +6,35 @@ from pathlib import Path
 from secrets import randbits
 
 from . import tasks, workspace_runs
+
+
+def collection_seeds(first, rounds, action):
+    """Cover each set once per cycle, even when starting between shuffle blocks."""
+    count = next(len(t.targets) for t in tasks.TASKS if t.action == action)
+    kitchens, objects, sizes = set(), set(), set()
+    seed = first
+    for _ in range(rounds):
+        if len(kitchens) == len(tasks.KITCHENS):
+            kitchens.clear()
+        if len(objects) == count:
+            objects.clear()
+        if len(sizes) == len(tasks.SIZES):
+            sizes.clear()
+        # Use the original seed for each accepted round so it can be replayed
+        # independently of its position in the collection.
+        for _ in range(2**32):
+            row = tasks.shuffle(seed, action)
+            size = row["design"]["recipe"]["size"]
+            if row["scene"] not in kitchens and row["object"] not in objects and size not in sizes:
+                kitchens.add(row["scene"])
+                objects.add(row["object"])
+                sizes.add(size)
+                yield seed
+                seed = (seed + 1) % 2**32
+                break
+            seed = (seed + 1) % 2**32
+        else:
+            raise ValueError("No unused kitchen, object and size combination")
 
 
 def main(argv=None):
@@ -35,8 +64,7 @@ def main(argv=None):
     collection = (args.workspace or default).expanduser().resolve() / "pickups"
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
-    for offset in range(args.rounds):
-        seed = (args.seed + offset) % 2**32
+    for seed in collection_seeds(args.seed, args.rounds, args.task):
         uid = tasks.record(collection, seed, demo=args.demo, action=args.task)
         row = workspace_runs.summary(collection, uid)
         if args.output and row["vla"]:

@@ -27,6 +27,21 @@ def test_shuffle_covers_each_set_and_never_repeats_adjacent_choices():
         assert {r["scene"] for r in rows[i : i + len(KITCHENS)]} == set(KITCHENS)
 
 
+@pytest.mark.parametrize("action,count", [("put", 10), ("lift", 6)])
+def test_collection_across_shuffle_boundaries(action, count):
+    from roboscenario.collect import collection_seeds
+
+    for start in (29, 2**32 - 2):
+        seeds = list(collection_seeds(start, 30, action))
+        assert seeds[0] == start and len(set(seeds)) == 30
+        rows = [tasks.shuffle(i, action) for i in seeds]
+        assert {r["scene"] for r in rows} == set(KITCHENS)
+        for i in range(0, 30, count):
+            assert len({r["object"] for r in rows[i : i + count]}) == count
+        for i in range(0, 30, 5):
+            assert {r["design"]["recipe"]["size"] for r in rows[i : i + 5]} == set(SIZES)
+
+
 def test_round_setup():
     for seed in range(102, 108):
         recipe = tasks.shuffle(seed)
@@ -111,6 +126,7 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     page = request("GET", "/?seed=106&mode=policy&tick=0", 200)
     assert b"VLA recordings" in page and b"Whole kitchen" in page
     assert b'id="cameras"' in page and b'id="versions"' in page
+    assert b'id="task"' in page and b'id="destination"' in page
     assert b'id="gallery"' in page and b"<dialog" not in page
     playback, setup = page.split(b'<aside class="inspector"')
     assert b'id="channels"' in playback and b'id="timeline"' in playback

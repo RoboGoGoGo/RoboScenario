@@ -1,7 +1,8 @@
 # Shuffled kitchen pickups
 
 Choose a card in the [VLA recordings gallery](http://localhost:8766/).
-Filter by kitchen, object, cabinet finish, counter material, camera pair or status.
+Filter by task, kitchen, object, destination, cabinet finish, counter material,
+camera pair or status.
 Bookmark the filtered URL to return to that selection.
 The four camera views share a timeline with the full recorded kitchen
 on the right. Drag the kitchen to orbit, use
@@ -10,32 +11,38 @@ These controls change only the viewer camera.
 
 ## What changes in a round
 
-| Choice | Values |
-| --- | --- |
-| Room | Home, Galley, Corner |
-| Target | Cortado mug, porcelain cup, tomato, egg, lime, plum |
-| Cabinet fronts | Teal, ivory, sage, navy, oak, walnut |
-| Counter | Limestone, quartz, slate, butcher block |
+New rounds sample RoboAssets’ 30 kitchen templates in five sizes. The saved
+recipe includes the layout, finishes, household, stock, density and placement.
+The robot starts parked at a cabinet with room for its chassis. Depending on
+the layout this can be on an island, a side run or the main counter. The
+sampler varies the position along the counter, distance from the edge, pickup
+side and initial torso height. The arm works within a calibrated reach.
+The robot does not drive between stations.
 
-The seed selects one value in each row and varies the object offsets and
-the initial torso height. It changes the appearance of cabinet parts while
-keeping collision geometry and friction fixed. A cup starts beside the
-other cup. Produce starts with a second item and a bowl. Only the requested
-object should move.
+The setup clears the work area, removes duplicate task items and leaves
+the rest of the room furnished. The overhead view looks into the open kitchen
+with the ceiling removed. Existing Home, Galley and Corner recordings retain
+their saved geometry and original seed mapping.
+
+| Task | Objects |
+| --- | --- |
+| Lift and hold | Cortado mug, porcelain cup, tomato, egg, lime, plum |
+| Put on a saucer | Cortado mug, porcelain cup |
+| Put on a cutting board | Tomato, shallot, garlic bulb |
+| Put on a plate | Egg, kiwi |
+| Put in a bowl | Lime, plum, apricot |
+
+For lifts the cups start together. Produce starts with another item and a bowl.
+For placements the destination starts across the worktop from the object.
 
 **Shuffle** selects another matching trial when several are available,
 favoring a different kitchen and target. A link with a trial ID restores that recording. A seed-only
 link opens the most recent saved trial with that seed.
 
-During [offline collection](vla-generation.md), consecutive seeds vary the
-layout, finishes and target. Seeds 102–107 cover all six targets and three rooms.
-
-The new layout uses RoboAssets cooking equipment in all three rooms.
-The range has four independent controls and the lid on the stovetop pot
-has its own rigid body. The lift task keeps those fixtures and cookware
-at rest. Only the chosen pickup objects, the gripper and their support
-participate in the pickup contact simulation. A saved source records the
-equipment choice so an earlier layout does not silently gain extra parts.
+During [offline collection](vla-generation.md), each cycle covers all templates,
+all targets for the chosen task and all sizes on separate schedules. The ten
+put rounds beginning at seed 200 use ten distinct layouts, targets and pickup
+coordinates. Each size appears twice.
 
 ## How the lift is scored
 
@@ -50,6 +57,17 @@ and holds. The simulation runs for 6.3 seconds at 250 Hz.
 - A 25 Hz box overlap check screens the moving robot and payload against
   the fixed kitchen. This sampled check can miss contact between samples.
 
-The simulation includes the parked arm, its supporting worktop and the
-pickup objects in the contact solver. Room scenery remains fixed. A passing
-lift still needs [camera coverage](vla-generation.md) for VLA export.
+## How placement is scored
+
+The controller grasps, lifts, carries, lowers, releases and withdraws.
+The target must rise at least 80 mm under a two-finger grasp and reach
+within 25 mm horizontally of the destination center while held. During
+the final 100 ms it must be released, supported, upright and moving slower
+than 10 mm/s. Its base must be within 2 mm of the landing surface and it
+must stay within the horizontal tolerance.
+
+The contact solver includes the arm, counter, pickup objects and a fixed
+destination for placements. The plate and board use a flat contact surface.
+The bowl and saucer use the measured well height and four straight rim walls
+to approximate the curved dish. Other kitchen equipment remains fixed.
+Both tasks require [camera coverage](vla-generation.md) for VLA export.

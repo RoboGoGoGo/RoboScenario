@@ -5,13 +5,20 @@ Prepare a sequence offline from the checkout. The read-only
 
 ```sh
 make vla ARGS="--seed 102 --rounds 6 --output runs/pairs"
+make vla ARGS="--task put --seed 200 --rounds 10 --output runs/pairs"
 ```
 
-The command starts at seed 102, resets the robot and kitchen for each pickup,
-and ends at seed 107. Each completed round prints a JSON summary with the
-seed, room, target, finishes, recording ID, outcome and VLA eligibility.
-Use the **Failed** filter to review unsuccessful attempts. To resume a sequence,
-start at the next seed and specify the remaining number of rounds.
+The first command collects six lifts. The second collects ten placements.
+The first seed is exact. The collector advances through seeds, skipping
+repeats until it has used every object, template and size in each respective
+cycle. Each accepted seed recreates its own setup independently. Starting a
+new collection resets the cycles.
+
+Each round prints a JSON summary with the actual seed, recipe, object,
+supporting cabinet, world pickup coordinates in meters, recording ID, outcome
+and VLA eligibility. Put recordings also include the destination. These
+setup fields travel with the VLA manifest. Use the **Failed** filter to
+review unsuccessful attempts.
 
 Each recording lives in `runs/workspace/pickups/episodes/<id>`. With
 `--output`, each eligible pickup also writes `<id>.zip` in the chosen folder.
@@ -28,7 +35,7 @@ channels, so it also works for captures made before runtime tracking.
 
 ## Export checks
 
-A pickup needs a [passing lift](kitchen.md) and usable RGB observations.
+A pickup needs a [passing lift or placement](kitchen.md) and usable RGB observations.
 At reset, every pickup object needs at least eight visible pixels in one
 camera. The target must meet the coverage threshold in at least one camera
 at every policy sample. The two cameras may cover different parts of the motion.
