@@ -16,7 +16,11 @@ the kitchen appears below the player.
 | Compare | Each policy camera beside its presentation render at the identical simulation tick. |
 | VLA | An instruction, observation and the exact command sequence up to the next sample. The final observation has no next command. |
 
-**Room** is fixed in the kitchen. **Onboard** follows the robot’s lift plate.
+**Room** is fixed in the kitchen. **Onboard** follows the robot’s lift
+plate from 0.75 m above it, roughly 1.62 m above the floor during these pickups.
+The lens sits to the left of the arm and looks down at the worktop with a
+54° vertical field of view. The arm enters from the right. Its aim stays
+fixed relative to the torso, independent of the target and grasp pose.
 Both are rendered from saved poses for review. The VLA samples contain the
 original **Front** and **Wrist** observations and joint measurements.
 The HD frames have their own checksums and share the policy timeline.

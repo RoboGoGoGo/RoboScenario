@@ -23,6 +23,11 @@ def _lens(parent, eye, target, fovy):
     return lens
 
 
+def onboard_lens(plate):
+    """Rigid head-height mount with the working arm entering from the right."""
+    return _lens(plate, (0.26, -0.13, 0.75), (0.04, -0.565, 0.165), 54)
+
+
 def _mount(world, base):
     # Find the lift plate in the neutral, mesh-grouped WorldBatch. Its index
     # stays fixed while the plate translates with the recorded torso.
@@ -90,7 +95,7 @@ def render(folder):
             pose = pose_at(data, tick)
             cameras = dict(
                 room=room,
-                onboard=_lens(pose[plate], (-0.16, -0.11, 0.52), (0, -0.49, 0.136), 62),
+                onboard=onboard_lens(pose[plate]),
             )
             for name in ("front", "wrist"):
                 cal = frame["sensors"][name]["calibration"]

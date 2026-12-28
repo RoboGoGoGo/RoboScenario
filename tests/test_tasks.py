@@ -190,3 +190,23 @@ def test_lift_requires_continuous_bilateral_grasp_without_support(monkeypatch):
     data["support_n"][-1, 0] = 0
     data["jaw_n"][:, 0, 1] = 0
     assert outcomes.score(station, data)["failure"] == "no_grasped_lift"
+
+
+def test_onboard_camera_tracks_torso_at_head_height():
+    from roboscenario.kitchen.review import onboard_lens
+
+    plate = np.eye(4)
+    plate[2, 3] = 0.87
+    lens = np.array(onboard_lens(plate)["camera_to_world_cv"])
+    assert lens[2, 3] == pytest.approx(1.62)
+    # The work surface is below and in front. The arm enters from camera right.
+    assert lens[2, 2] < -0.6 and lens[1, 2] < -0.45
+    assert np.dot(lens[:3, 0], -lens[:3, 3]) > 0
+    local = np.linalg.inv(plate) @ lens
+    plate[:3, :3] = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
+    plate[:3, 3] = [2, -1, 0.9]
+    np.testing.assert_allclose(
+        onboard_lens(plate)["camera_to_world_cv"],
+        plate @ local,
+        atol=1e-7,
+    )
