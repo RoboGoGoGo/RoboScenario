@@ -209,3 +209,15 @@ def test_mobile_placement_stays_clear_of_overhead_cabinet():
     assert result["passed"], result
     assert 0.11 < result["base_travel_m"] < 0.15
     assert result["placement_error_m"] < 0.003
+
+
+def test_replace_lid_requires_release_on_rim():
+    st = build_station(2216, **tasks.resolve("replace_lid", "pot_lid", 2216))
+    data = trials.execute(st)
+    result = st.score(data)
+    assert result["passed"] and result["rim_error_m"] < 0.004
+    assert result["torso_locked"] and not np.any(data["effort"][:, :3])
+    assert result["events"]["carry"] < result["events"]["release"] < result["events"]["goal"]
+    missed = data["position"].copy()
+    missed[-1, 0, 0] += 0.01
+    assert not st.score(dict(data, position=missed))["passed"]

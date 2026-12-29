@@ -242,6 +242,12 @@ TASKS = (
     UNCOVER_POT,
     PLACE_LID,
     PLACE_LID_ON_COUNTER,
+    Task(
+        "replace_lid",
+        "Put the lid back on the saucepan",
+        (Target("pot_lid", "Pot lid", "replace_lid", destination="saucepan"),),
+        "Lift the loose lid from the counter, center it on the rim, release and withdraw.",
+    ),
     *(
         Task(
             action,

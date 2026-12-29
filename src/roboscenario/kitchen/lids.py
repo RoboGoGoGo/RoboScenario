@@ -162,7 +162,8 @@ class LidStation(HandleStation):
         self.action, self.item = target.asset, target.key
         self.vertical = self.action == "lift_lid"
         self.destination = target.destination
-        self.counter = self.destination == "counter"
+        self.returning = self.action == "replace_lid"
+        self.counter = self.destination == "counter" or self.returning
         self.torso_locked = self.vertical or self.counter
         rng = Random(f"{self.action}/{seed}")
         on_stove = cooking and not self.destination and seed % 3 != 2
@@ -255,6 +256,7 @@ class LidStation(HandleStation):
                     f"on the counter to the {self.placement_side}."
                 )
         self.pot, self.object = ra.split_lid(ra.Place("pot", asset, tuple(center), yaw))
+        self.rim = self.object.center
         if self.counter:
             # The collision shell starts at the pot seat. Its visible lip hangs
             # below that plane and rests on the counter once clear of the pot.
@@ -297,6 +299,8 @@ class LidStation(HandleStation):
             self._transfer(pinch, raised, goal)
             if self.destination:
                 self._set_down(high - grab + self.spec.seat - self.floor)
+        if self.returning:
+            self._return_lid()
         self.steps = sum(n for _, n, _ in self.moves)
         mount = self.drive.arm if self.drive else self.arm
         contents = [base, support, self.object, self.pot]
@@ -375,6 +379,38 @@ class LidStation(HandleStation):
             (low, 100, False),
             (low - 16, 300, False),
             (low - 16, 50, False),
+        ]
+
+    def _return_lid(self):
+        """Reuse the reachable wrist corridor, starting with a free lid on the counter."""
+        self.instruction = (
+            f"Pick up the lid from the {self.placement_side} counter "
+            "and put it back on the saucepan."
+        )
+        self.object = replace(self.object, center=tuple(self.landing + [0, 0, self.floor]))
+        self.places = tuple(self.object if p.name == self.item else p for p in self.places)
+        self.landing = self.rim
+        # Carry -> above counter -> knob -> above counter -> above pot -> rim.
+        top, over, low = (self.moves[i][0] for i in (3, 4, 6))
+        pickup = self.moves[1][0]
+        self.path = np.vstack(
+            (self.start, self.path[over : low + 1], self.path[low - 1 : pickup - 1 : -1])
+        )
+        pinch = 1 + low - over
+        raised = pinch + low - over
+        above = raised + over - top
+        seated = above + top - pickup
+        self.moves = [
+            (1, 225, False),
+            (pinch, 375, False),
+            (pinch, 75, True),
+            (raised, 350, True),
+            (above, 400, True),
+            (above, 50, True),
+            (seated, 400, True),
+            (seated, 100, False),
+            (above, 250, False),
+            (above, 75, False),
         ]
 
     def _transfer(self, pinch, raised, goal):
@@ -465,11 +501,14 @@ class LidStation(HandleStation):
             and abs(np.linalg.norm(left - right) - 2 * knob.half[0]) < 0.004
         )
 
-    def _placement(self, data, centers, held, raised, clear, steady, events):
-        offset = centers - self.landing
+    def _placement(self, data, centers, held, raised, clear, steady, events, rim):
+        offset = centers - (rim if self.returning else self.landing)
         error = np.linalg.norm(offset[:, :2], axis=1)
-        height = offset[:, 2] - self.floor
-        centered = error <= 0.012
+        height = offset[:, 2] - (0 if self.returning else self.floor)
+        centered = error <= (0.004 if self.returning else 0.012)
+        if self.returning:
+            clear = centered
+            raised = raised & (height >= LIFT_M)
         released = (data["jaw_n"][:, 0] < 0.05).all(axis=1)
         supported = data["support_n"][:, 0] > 0.1
         settled = centered & clear & steady & supported & released & (abs(height) < 0.002)
@@ -518,7 +557,7 @@ class LidStation(HandleStation):
         # The saucepan's center of mass is offset from its rim. Track the rim
         # through the measured vessel rotation, including any accidental yaw.
         frame = self.pot.root @ body_frame(self.pot.asset)[0]
-        local_rim = frame[:3, :3].T @ (self.object.center - frame[:3, 3])
+        local_rim = frame[:3, :3].T @ (self.rim - frame[:3, 3])
         rim = pot + data["rotation"][:, 1] @ local_rim
         shift = np.maximum(
             np.linalg.norm(pot - pot[0], axis=1), np.linalg.norm(rim - rim[0], axis=1)
@@ -540,7 +579,8 @@ class LidStation(HandleStation):
         failure = None
         if (
             not (data["support_n"][1 : WINDOW + 1, 0] > 0.1).all()
-            or np.linalg.norm(centers[0] - rim[0]) > 0.001
+            or (not self.returning and np.linalg.norm(centers[0] - rim[0]) > 0.001)
+            or (self.returning and not clear[0])
             or np.linalg.norm(centers[0] - self.object.center) > 0.001
         ):
             failure = "lid_not_seated"
@@ -565,11 +605,11 @@ class LidStation(HandleStation):
             failure = "pot_disturbed"
         elif self.vertical and not centered[grasp:].all():
             failure = "lid_off_center"
-        elif not self.vertical and not clear[-WINDOW:].all():
+        elif not self.vertical and not self.returning and not clear[-WINDOW:].all():
             failure = "lid_not_clear"
         elif self.destination:
             failure, placement = self._placement(
-                data, centers, held, raised, clear, level & slow, events
+                data, centers, held, raised, clear, level & slow, events, rim
             )
         elif not goal[-WINDOW:].all():
             failure = "lid_not_steady"
@@ -583,6 +623,8 @@ class LidStation(HandleStation):
                 other_shift_m=float(shift.max()),
                 shifts_m={"pot": float(shift.max())},
             )
+        elif self.returning:
+            placement.update(goal_met=failure is None, rim_error_m=float(lateral[-1]))
         else:
             placement.update(
                 goal_met=failure is None,
