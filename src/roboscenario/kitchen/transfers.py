@@ -83,8 +83,15 @@ class TransferStation(HandleStation):
             midpoint = (np.asarray(point) + self.landing) / 2
             target = base.root[:3, :3].T @ (midpoint - base.center) - plate.center
             target[2] += self.offset[2] + self.height / 2 - self.torso
+            # Sight along the counter side of the arm so the approach does
+            # not hide the bottle behind the elbow at the start of the run.
+            head = {}
+            if self.destination == "refrigerator_shelf":
+                head["eye_m"] = (-0.26 * self.side, -0.13, 0.75)
             sensors = tuple(
-                replace(m, target_m=tuple(target), fovy_deg=58) if m.name == "onboard" else m
+                replace(m, target_m=tuple(target), fovy_deg=58, **head)
+                if m.name == "onboard"
+                else m
                 for m in base.asset.sensors
             )
             base = replace(base, asset=replace(base.asset, sensors=sensors))

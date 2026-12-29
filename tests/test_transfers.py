@@ -74,6 +74,10 @@ def test_load_from_original_kitchen_counter(seed):
     np.testing.assert_array_equal(by_name[st.support].root, counter.root)
     cap = next(p for p in counter.asset.parts if p.name == "cap")
     item = by_name[st.item]
+    if seed >= 2700:
+        head = next(m for m in st.arm.base.asset.sensors if m.name == "onboard")
+        pickup = st.arm.base.root[:3, :3].T @ (np.array(item.center) - st.arm.base.center)
+        assert head.eye_m[0] * pickup[0] > 0
     local = (counter.root[:3, :3].T @ (item.center - counter.root[:3, 3])) - cap.center
     assert local[2] + item.asset.bounds[0, 2] == pytest.approx(cap.half[2])
     assert np.all(abs(local[:2]) + item.asset.bounds[1, :2] <= cap.half[:2])

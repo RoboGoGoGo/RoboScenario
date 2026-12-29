@@ -150,6 +150,7 @@ def refrigerator(st, places):
         ):
             del places[name]
     counter, cap, side = _counter(places, old)
+    st.side = side
     # Pair each shelf with a reachable pickup on the adjoining counter.
     # Inset is measured from the cabinet edge nearest the refrigerator.
     model, level, inset, depth, lateral, setback, park_x, park_y = (
