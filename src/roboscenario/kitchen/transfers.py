@@ -47,13 +47,14 @@ def _park(places, fixture, xy, yaw=0):
     return base
 
 
-class TransferStation(HandleStation):
+class TransferPlan(HandleStation):
     component = drive = None
     torso_locked = True
     sample_spacing = 1.0
     approach = 0.0
 
-    def __init__(self, seed, room, target, design, action):
+    def __init__(self, seed, room, target, design, action, *, articulated=False):
+        self.articulated = articulated
         self.seed, self.room, self.design = seed, room, design
         self.item, self.destination = target.asset, target.destination
         if self.destination == "sink":
@@ -102,17 +103,7 @@ class TransferStation(HandleStation):
         self.places = (*places.values(), item)
         self._route(point, base)
         self.steps = sum(n for _, n, _ in self.moves)
-        contacts = [base, support, item]
-        if self.pad.name != support.name:
-            contacts.append(self.pad)
-        session = self.arm.connect(
-            contacts,
-            pose=dict(zip(self.model.joint_names, self.start, strict=True)),
-            dt=DT,
-            center_column=True,
-        )
-        self.world, self.contact_parts = session.world, session.contact_parts
-        self.initial = self.world.state_dict()
+        self.contacts = base, support, item
 
     def _bowl(self, places):
         mug = places.pop("cortado_mug")
@@ -203,12 +194,7 @@ class TransferStation(HandleStation):
     def _refrigerator_shelf(self, places):
         from .loading import refrigerator
 
-        return refrigerator(self, places)
-
-    def plan_grasp(self, point, dz, rise, bend):
-        self.offset = self.offset + [0, 0, dz]
-        self.height += rise
-        self._route(point, self.arm.base, bend)
+        return refrigerator(self, places, articulated=self.articulated)
 
     def _route(self, point, base, bend=0.0):
         self.locked = [
@@ -266,6 +252,28 @@ class TransferStation(HandleStation):
         limits[self.locked] = self.start[self.locked, None]
         self.model = replace(self.model, limits=limits)
         self.arm = replace(self.arm, physics=self.model)
+
+
+class TransferStation(TransferPlan):
+    def __init__(self, seed, room, target, design, action):
+        super().__init__(seed, room, target, design, action)
+        base, support, item = self.contacts
+        contacts = [base, support, item]
+        if self.pad.name != support.name:
+            contacts.append(self.pad)
+        session = self.arm.connect(
+            contacts,
+            pose=dict(zip(self.model.joint_names, self.start, strict=True)),
+            dt=DT,
+            center_column=True,
+        )
+        self.world, self.contact_parts = session.world, session.contact_parts
+        self.initial = self.world.state_dict()
+
+    def plan_grasp(self, point, dz, rise, bend):
+        self.offset = self.offset + [0, 0, dz]
+        self.height += rise
+        self._route(point, self.arm.base, bend)
 
     def teacher(self, grip_n, stationary=False):
         for effort in super().teacher(grip_n, stationary):

@@ -240,7 +240,14 @@ def run(workspace, scene, task, control, record):
             summary.update(action_info(s.bench, s.arrays["q"]))
             if "expert" in outcome:
                 summary["expert"] = outcome["expert"]
-            summary["station"] = s.bench.support
+            summary["station"] = getattr(s.bench, "pickup_support", s.bench.support)
+            if "step_ticks" in outcome:
+                summary.update(
+                    step_ticks=outcome["step_ticks"],
+                    pickup_position_m=list(s.bench.bottle.center),
+                    payload=s.bench.bottle.name,
+                    base_excursion_m=outcome["base_excursion_m"],
+                )
             if s.component:
                 summary["handle_position_m"] = s.bench.initial_handle.tolist()
                 if s.component[1].pivot is not None:
@@ -383,6 +390,9 @@ def export(workspace, uid, kind):
                         "scene",
                         "task",
                         "task_steps",
+                        "step_ticks",
+                        "payload",
+                        "base_excursion_m",
                         "step_count",
                         "item",
                         "seed",

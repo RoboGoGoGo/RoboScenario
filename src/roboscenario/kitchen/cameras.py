@@ -9,6 +9,14 @@ POLICY_OVERSCAN_PX = 64
 def covered(trial, item, items):
     if not trial["outcome"]["passed"] or trial["frames_without_coverage"].get(item) != 0:
         return False
+    if "step_ticks" in trial["outcome"]:
+        opened, _, _, placed, _ = trial["outcome"]["step_ticks"]
+        for frame in trial["frames"]:
+            if (
+                opened <= frame["tick"] <= placed
+                and max(view["visible_pixels"][items[1]] for view in frame["sensors"].values()) < 8
+            ):
+                return False
     first = trial["frames"][0]
     return all(
         max(view["visible_pixels"][name] for view in first["sensors"].values()) >= 8
@@ -37,6 +45,8 @@ def high_door(items):
 
 def transfer_view(places, root, items, destination):
     """Aim at both ends of an arm transfer in the parked robot's frame."""
+    if destination == "refrigerator_shelf" and any(name.endswith(".door") for name in items):
+        return None, (0.11, -0.48, 1.0)
     if destination in ("bowl", "sink"):
         return None, (0, -0.51, 1.015 if destination == "bowl" else 0.94)
     if destination not in ("drawer", "dishwasher_rack", "refrigerator_shelf"):
@@ -117,6 +127,8 @@ def room_view(places, size, *, items=(), destination=None):
     if destination == "sink":
         # See over the near rim after the fingers withdraw.
         eyes = [(sign * 0.51, -0.26, 1.96) for sign in (side, -side)]
+    elif destination == "refrigerator_shelf" and not direction:
+        eyes = [(0.15, 1.12, 1.94), (-0.21, 0.92, 1.92)]
     elif destination == "refrigerator_shelf":
         # Stay inside the open door's sightline to the back of the shelf.
         eyes = [(direction * 0.18, 0.38, 1.89), (direction * 0.20, 0.10, 1.96)]
@@ -143,7 +155,7 @@ def room_view(places, size, *, items=(), destination=None):
         target = (0, -0.39, 1.055)
     fovy = 39 if center else 36 if uncovering else 50
     if destination == "refrigerator_shelf":
-        fovy = 38
+        fovy = 38 if direction else 46
     camera = Pinhole(*size, eye, center or target, up=(0, 0, 1), fovy=fovy)
     lens = camera.calibration(base.root)
     lens["far_clip_m"] = 100.0

@@ -132,6 +132,16 @@ def _clear(station, data, *, moving=None, planned_roots=None):
     if len(objects) != len(moving):
         raise ValueError("Missing moving object")
     drive = getattr(station, "drive", None)
+    # For a moving approach the arm can sweep through an open door even
+    # while its fingertips stay clear. Check in the rotating panel frame.
+    if component and drive:
+        panels = [
+            p
+            for p in component[0].asset.parts
+            if p.link == component[1].name and p.visible and not p.name.endswith("_pull")
+        ]
+        door_centers = np.array([p.center for p in panels])
+        door_extents = np.array([p.half for p in panels])
     # Plans already contain sampled configurations. Execution traces run at 250 Hz.
     stride = 1 if planned_roots is not None else 10
     for i in range(0, len(data["q"]), stride):
@@ -169,6 +179,21 @@ def _clear(station, data, *, moving=None, planned_roots=None):
                         abs(r[:, 0]) * part.half[0]
                         + np.linalg.norm(r[:, 1:], axis=1) * part.half[1]
                     )
+                if component and drive and transform is None and panels:
+                    local = slide[:3, :3].T @ (center - slide[:3, 3])
+                    axes = slide[:3, :3].T @ r
+                    delta = local - door_centers
+                    candidates = np.all(
+                        abs(delta) < door_extents + abs(axes) @ part.half - 0.002, axis=1
+                    )
+                    if candidates.any() and np.any(
+                        np.all(
+                            abs(delta[candidates] @ axes)
+                            < door_extents[candidates] @ abs(axes) + part.half - 0.002,
+                            axis=1,
+                        )
+                    ):
+                        return False
                 near = np.flatnonzero(np.all(abs(c - center) < h + extent - 0.001, axis=1))
                 for j in near:
                     if transform is not None and names[j] == station.support:

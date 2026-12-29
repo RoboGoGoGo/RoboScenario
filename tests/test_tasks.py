@@ -211,13 +211,13 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     assert request("GET", "/api/trials", 304, headers=conditional) == b""
     request("GET", "/api/tasks/shuffle/106", 404)
     plans = json.loads(request("GET", "/api/task-plans", 200))
-    assert plans["planned"][0]["step_count"] == 5
-    assert "preview" not in plans["planned"][0]
+    stock = next(row for row in plans["actions"] if row["action"] == "stock_refrigerator")
+    assert stock["step_count"] == 5 and "preview" not in stock
     video = tmp_path / "task-previews" / "stock_refrigerator.mp4"
     video.parent.mkdir()
     video.write_bytes(b"test video")
     url = "/api/task-plans/stock_refrigerator.mp4"
-    assert json.loads(request("GET", "/api/task-plans", 200))["planned"][0]["preview"] == url
+    # Earlier direct preview links still work after a plan becomes executable.
     assert request("GET", url, 200) == b"test video"
     assert request("GET", "/api/trials", 200) == b"[]"
     video.rename(tmp_path / "other.mp4")

@@ -38,6 +38,10 @@ def _adjust(rig, pose, offset, forward=0.0):
 
 
 def build_station(seed, room, target, design, *, cooking=True, closing=False, transfer=None):
+    if transfer == "stock_refrigerator":
+        from .stock import StockStation
+
+        return StockStation(seed, room, target, design)
     if transfer:
         from .transfers import TransferStation
 

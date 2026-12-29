@@ -90,6 +90,36 @@ The CLI outcome and new VLA manifests include `expert.attempts` with the
 chosen path offsets, grasp ticks and contact results. A retry adds time to
 the recording. Use the recorded action count for replay.
 
+## Store a bottle and close the refrigerator
+
+[Watch the five-step recordings](http://localhost:8766/?steps=5&task=stock_refrigerator).
+Run `./roboscenario task stock_refrigerator bottle --seed 2802` for the
+physics result or `./roboscenario collect --task stock_refrigerator --seed 2800 --rounds 3`
+to capture three runs. Collection skips kitchens without a clear worktop
+on the right of the full-width bay. The left-hinged retro refrigerator has
+one active hinge. Both wheels and the arm are controlled throughout.
+
+The scorer checks the measured trajectory at 250 Hz. Each milestone must
+hold for 25 ticks. The five completion ticks are stored in `step_ticks`,
+in the same order as `task_steps`, in the replay and VLA metadata.
+
+1. Pull the door at least 50 degrees open and release the handle.
+2. Grasp the bottle on the counter and lift it at least 80 mm clear of support.
+3. Advance at least 50 mm with the bottle held and come within 80 mm of the
+   shelf target in the horizontal plane.
+4. Make supported contact before release. Leave the bottle upright and
+   settled within 25 mm of the target, including throughout closing.
+5. Regrasp the open door, guide it to within one degree of closed, release
+   and leave it shut.
+
+The robot backs away before turning its wrist between the handle and the
+counter. The base can finish near its start, so `base_excursion_m` reports
+the range of measured travel alongside the net displacement. The camera
+check requires the door to remain visible and the bottle to be visible from
+opening until placement in at least one policy view. The simulator checks
+finger contacts and samples arm clearance against the room and moving door
+at 25 Hz. This screen can miss collisions between samples.
+
 ## Arm-only placements
 
 Each link opens three simulated recordings in different kitchens. To reproduce

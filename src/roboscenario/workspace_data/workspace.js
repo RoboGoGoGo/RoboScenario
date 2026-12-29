@@ -112,6 +112,11 @@ function describeResult(data) {
       " · Travel " + mm(Math.hypot(...o.final_delta_m)) +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
+  if (data.task === "stock_refrigerator") {
+    return (o.failure ? pretty(o.failure) : "Bottle stored · Door closed") +
+      " · Peak opening " + degrees(o.peak_angle_rad) + " · Placement error " + mm(o.placement_error_m) +
+      (!data.vla ? " · Not eligible for VLA export" : "");
+  }
   if (Number.isFinite(o.door_angle_rad)) {
     const [verb, fixture] = data.task.split("_");
     const result = pretty(fixture) + (verb === "open" ? " opened" : " closed");
@@ -166,7 +171,8 @@ function policyCameras(row) {
 
 function showVersions(data) {
   $("robot-action").textContent = "Robot action · " + actionDetail(data) +
-    (data.base_travel_m ? " · Base travel " + mm(data.base_travel_m) : "");
+    (data.base_excursion_m ? " · Base range " + mm(data.base_excursion_m) :
+      data.base_travel_m ? " · Base travel " + mm(data.base_travel_m) : "");
   $("policy-pair").textContent = "Policy cameras · " + pretty(policyCameras(data));
   const versions = $("versions");
   versions.hidden = !data.runtime;
@@ -302,8 +308,17 @@ async function seek(index) {
     $("frame").textContent = times[index].toFixed(3) + " s";
     stage.pose(trial.motion, tick);
     if (mode === "vla") renderPair(index, tick);
+    let focus = trial.item;
+    if (trial.step_ticks) {
+      const current = trial.step_ticks.findIndex(end => end == null || end > tick);
+      if (current >= 1 && current <= 3) focus = trial.payload;
+      [...$("task-steps").children].forEach((li, i) => {
+        if (i === current) li.setAttribute("aria-current", "step");
+        else li.removeAttribute("aria-current");
+      });
+    }
     const visible = mode === "demo" ? [] :
-      Object.values(trial.visibility[index]).map(camera => camera[trial.item] || 0);
+      Object.values(trial.visibility[index]).map(camera => camera[focus] || 0);
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
     const poses = trial.motion[trial.handle_position_m ? trial.item : trial.item + ".body"];
     const start = poses[0], now = poses[tick];

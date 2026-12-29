@@ -49,6 +49,11 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
             )
         )
         fixture_key = world.key(station.item, "q")
+    # A fixture can share the scene with movable contents. Only named
+    # manipulation targets get a jaw channel, all other contacts are incidental.
+    body_channels = [
+        station.items.index(name) if name in station.items else None for name in station.bodies
+    ]
     states = [state]
     jaw = np.zeros((steps + 1, len(station.items), 2))
     support = np.zeros((steps + 1, len(station.bodies)))
@@ -83,10 +88,12 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
                         continue
                 if hit.fixture is not None or hit.fixed is not None:
                     contact[tick] += force
-                if hit.body is not None and station.component:
-                    contact[tick] += force
-                elif hit.body is not None:
-                    jaw[tick, hit.body, hit.sphere // probes_per_pad] += force
+                if hit.body is not None:
+                    channel = body_channels[hit.body]
+                    if channel is None:
+                        contact[tick] += force
+                    else:
+                        jaw[tick, channel, hit.sphere // probes_per_pad] += force
             elif hit.body is not None and (hit.fixed is not None or hit.fixture is not None):
                 support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
             elif support_body is not None and hit.body is not None and hit.other is not None:

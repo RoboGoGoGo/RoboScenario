@@ -33,10 +33,11 @@ in a drawer, a plate in the dishwasher and a bottle in the refrigerator.
 The robot keeps its wheels and torso fixed throughout each recording.
 
 [Browse tasks](http://localhost:8766/?view=tasks) groups each task by its number of goals.
-Open a task to see its recordings. The [five-step refrigerator plan](http://localhost:8766/?view=tasks&steps=5)
-shows a four-view physics preview when the local workspace contains
-`task-previews/stock_refrigerator.mp4`. Planned tasks stay outside the
-recording count, teacher dispatch and VLA export.
+Open a task to see its recordings. In the [five-step refrigerator task](http://localhost:8766/?task=stock_refrigerator),
+the robot opens the door, picks up a bottle from the existing counter, approaches
+the shelf, places the bottle and closes the door. The steps share one physics
+simulation. [How each step is checked](docs/kitchen.md#store-a-bottle-and-close-the-refrigerator).
+
 Use `./roboscenario tasks --steps 2` for the same grouping in the terminal.
 
 Filter [single-step tasks](http://localhost:8766/?steps=1) or

@@ -133,7 +133,7 @@ def open_hinge(places, fixture, hinge, name, *, omit=None):
     return replace(fixture, asset=ra.Asset(fixture.asset.name, fixed))
 
 
-def refrigerator(st, places):
+def refrigerator(st, places, *, articulated=False):
     old = next((p for p in places.values() if p.asset.name == "refrigerator_french_door"), None)
     if old is None:
         raise NoWorktopError("Need a full-width refrigerator bay")
@@ -159,9 +159,30 @@ def refrigerator(st, places):
         ("refrigerator_top_freezer", 2, 0.250, 0.090, 0.200, 0.090, 0.465, -0.860),
         ("refrigerator_retro", 2, 0.125, 0.110, 0.112, 0.070, 0.425, -0.840),
     )[st.seed % 4]
+    if articulated:
+        if side < 0:
+            raise NoWorktopError("Door sweep needs a worktop on the right")
+        model, level, park_x, park_y = "refrigerator_retro", 2, 0.425, -0.840
+        inset, depth, lateral, setback = (
+            (0.125, 0.110, 0.112, 0.070),
+            (0.170, 0.082, 0.138, 0.080),
+            (0.205, 0.100, 0.124, 0.072),
+        )[st.seed % 3]
     unit = refrigerators.build(model, right_hinge=bool(side < 0))
     bay = replace(old, asset=unit, name=unit.name)
-    fridge = open_hinge(places, bay, "door", "open_door", omit=f"shelf_{level + 1}")
+    omit = f"shelf_{level + 1}"
+    if articulated:
+        # Only the refrigerator door moves. The freezer remains closed.
+        joint = next(j for j in unit.joints if j.name == "door")
+        parts = [p for p in unit.parts if p.link == joint.name]
+        parts.extend(
+            replace(p, link="fixed", mass=0.0)
+            for p in unit.parts
+            if p.link != joint.name and not p.name.startswith(omit)
+        )
+        fridge = replace(bay, asset=ra.Asset(unit.name, parts, (joint,)))
+    else:
+        fridge = open_hinge(places, bay, "door", "open_door", omit=omit)
     places[fridge.name] = fridge
     shelf = next(p for p in fridge.asset.parts if p.name == f"shelf_{level}")
     goal = (

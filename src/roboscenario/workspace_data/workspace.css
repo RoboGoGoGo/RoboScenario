@@ -118,6 +118,7 @@ h3 { display: block; font-size: 13px; font-weight: 620; letter-spacing: -.01em }
 input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0 5px }
 #seek:disabled { opacity: .58 }
 #task-steps { padding-left: 1.5em; margin: 10px 0; font-size: 14px; line-height: 1.55 }
+#task-steps [aria-current="step"] { color:var(--accent); font-weight:600 }
 #task-steps:empty { display:none }
 #task-steps li::marker { font-weight: 600 }
 #setup { padding: 18px var(--pad); margin-bottom: auto }

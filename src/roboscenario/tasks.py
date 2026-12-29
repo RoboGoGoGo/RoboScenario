@@ -304,12 +304,6 @@ TASKS = (
         )
         for action, (key, label) in TABLETOP.items()
     ),
-)
-
-
-# A plan has no controller binding until a single continuous rollout can
-# satisfy its criteria. Leave it out of collection and teacher dispatch.
-PLANNED = (
     Task(
         "stock_refrigerator",
         "Store a bottle and close the refrigerator",
@@ -325,6 +319,9 @@ PLANNED = (
         ),
     ),
 )
+
+
+PLANNED: tuple[Task, ...] = ()
 
 
 def _task(action):
@@ -351,7 +348,10 @@ def shuffled_targets(action):
 
 def kitchen_sizes(action):
     # These plans provide a 960 mm bay for a full-width side-by-side unit.
-    if _task(action).targets[0].asset == COLD_STORAGE or action == "put_bottle_in_fridge":
+    if _task(action).targets[0].asset == COLD_STORAGE or action in (
+        "put_bottle_in_fridge",
+        "stock_refrigerator",
+    ):
         return ("generous", "grand")
     return SIZES
 
@@ -393,7 +393,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
     for target in _task(action).targets:
         if target.key == object_key:
             options = dict(room=recipe["scene"], target=target, design=recipe["design"])
-            if action in TRANSFERS:
+            if action in TRANSFERS or action == "stock_refrigerator":
                 options["transfer"] = action
             if action.startswith(("close", "retract_")):
                 options["closing"] = True

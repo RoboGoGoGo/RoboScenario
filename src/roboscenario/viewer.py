@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v78"
+API_REVISION = "roboscenario-workspace-v79"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -69,13 +69,13 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         return body, f'"{sha256(body).hexdigest()}"'
 
     def plan_previews():
-        from .tasks import PLANNED
+        from .tasks import PLANNED, TASKS
 
         folder = workspace / "task-previews"
         if folder.is_symlink():
             return {}
         result = {}
-        for task in PLANNED:
+        for task in (*TASKS, *PLANNED):
             path = folder / f"{task.action}.mp4"
             if not path.is_symlink() and path.is_file():
                 result[f"/api/task-plans/{path.name}"] = path
