@@ -1,0 +1,55 @@
+"""Screen three recorded transfers before moving them into the review gallery."""
+
+from itertools import combinations
+
+import numpy as np
+
+
+def signature(replay):
+    """Measure pickup and wrist motion in the local frame of the work area."""
+    motion = replay["motion"]
+    # The closed appliance or the range is the common origin across layouts.
+    anchors = [name for name in motion if name.endswith(".door")]
+    anchor = anchors[0].split(".")[0] if anchors else "oven"
+    instance = next(p for p in replay["instances"] if p["name"] == anchor)
+    frame = np.asarray(instance["pose"]).reshape(3, 4)
+    payload = replay.get("payload", replay["item"])
+
+    def points(name):
+        poses = np.asarray(motion[name]).reshape(-1, 3, 4)
+        if not np.isfinite(poses).all():
+            raise ValueError("Nonfinite trajectory")
+        return (poses[:, :, 3] - frame[:, 3]) @ frame[:, :3]
+
+    obj = points(payload + ".body")
+    wrist = points("mobile_panda.joint7")
+    samples = np.linspace(0, len(wrist) - 1, 101).round().astype(int)
+    return dict(
+        scene=replay["scene"],
+        model=anchor,
+        pickup=obj[0],
+        landing=obj[-1],
+        direction=np.sign(obj[-1, 0] - obj[0, 0]),
+        wrist=wrist[samples] - wrist[0],
+    )
+
+
+def validate_trio(replays):
+    """Reject near duplicates even when the kitchen, finish or duration changes."""
+    if len(replays) != 3 or len({r["task"] for r in replays}) != 1:
+        raise ValueError("Expected three recordings of one task")
+    if not all(r["vla"] and r["passed"] and r["covered"] for r in replays):
+        raise ValueError("Every recording must pass physics and policy coverage")
+    rows = [signature(r) for r in replays]
+    if len({row["scene"] for row in rows}) != 3:
+        raise ValueError("Use three different layouts")
+    if replays[0]["task"] in {"retrieve_bottle", "stock_refrigerator"}:
+        if len({row["model"] for row in rows}) != 3:
+            raise ValueError("Use different refrigerator models")
+    if not {-1, 1} <= {r["direction"] for r in rows}:
+        raise ValueError("Include both left and right carries")
+    for a, b in combinations(rows, 2):
+        if max(np.linalg.norm(a[k] - b[k]) for k in ("pickup", "landing")) < 0.04:
+            raise ValueError("Pickup and landing positions repeat within 4 cm")
+        if np.linalg.norm(a["wrist"] - b["wrist"], axis=1).max() < 0.04:
+            raise ValueError("Wrist paths repeat within 4 cm")

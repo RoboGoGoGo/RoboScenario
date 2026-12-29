@@ -373,3 +373,13 @@ The appliance door stays fully lowered. The gripper pinches the oven
 tray itself or the upper rim between two dishwasher basket wires.
 Neither rack has an added handle. Extension requires at least 170 mm of
 travel. Retraction must finish within 5 mm of the rear stop.
+
+## Publish a reviewed trio
+
+Collect into a staging workspace first. For refrigerator and stove-to-trivet
+transfers, run `python scripts/publish_trio.py STAGING/pickups runs/workspace/pickups ID1 ID2 ID3`
+after reviewing the four videos. The command verifies the capture and video
+hashes, checks the three layouts and both lateral carry directions, and compares
+the pickup, landing and wrist paths relative to the appliance. It rejects
+repeated refrigerator models and paths that stay within 4 cm of each other
+at all 101 sampled points. This screen complements visual review.
