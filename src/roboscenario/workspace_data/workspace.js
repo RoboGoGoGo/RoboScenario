@@ -79,16 +79,6 @@ function describeResult(data) {
       " · Travel " + mm(Math.hypot(...o.final_delta_m)) +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
-  if (Number.isFinite(o.dial_angle_rad) || Number.isFinite(o.button_travel_m)) {
-    const result = Number.isFinite(o.dial_angle_rad)
-      ? "Rotation " + degrees(o.dial_angle_rad)
-      : "Button travel " + mm(o.button_travel_m);
-    const [channel, value] = Object.entries(o.control_output)[0];
-    const output = pretty(channel) + " " + (typeof value === "boolean" ? (value ? "on" : "off") : value);
-    return (o.failure ? pretty(o.failure) : output) + " · " + result +
-      (o.events.release != null ? " · Released" : "") +
-      (!data.vla ? " · Not eligible for VLA export" : "");
-  }
   if (Number.isFinite(o.door_angle_rad)) {
     const [verb, fixture] = data.task.split("_");
     const result = pretty(fixture) + (verb === "open" ? " opened" : " closed");
@@ -277,9 +267,6 @@ async function seek(index) {
       const cosine = start[1] * now[1] + start[5] * now[5] + start[9] * now[9];
       const travel = Math.acos(Math.max(-1, Math.min(1, cosine)));
       change = "Door angle " + degrees(Math.abs(trial.initial_angle_rad - travel));
-    } else if (Number.isFinite(trial.outcome.dial_angle_rad)) {
-      const cosine = start[0] * now[0] + start[4] * now[4] + start[8] * now[8];
-      change = "Rotation " + degrees(Math.acos(Math.max(-1, Math.min(1, cosine))));
     } else if (trial.handle_position_m) {
       change = "Travel " + mm(Math.hypot(now[3] - start[3], now[7] - start[7], now[11] - start[11]));
     } else {

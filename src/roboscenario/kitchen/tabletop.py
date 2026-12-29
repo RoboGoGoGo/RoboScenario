@@ -125,7 +125,7 @@ class TabletopStation(HandleStation):
 
         def place(asset, x, z=0, yaw=0, *, name=None):
             center = self.origin + self.axis * x + [0, 0, z]
-            if asset.name in ("ladle", "hook", "bottle"):
+            if asset.name in ("ladle", "hook"):
                 center += base.root[:3, 1] * offset
             p = ra.Place(name or asset.name, asset, tuple(center), base.yaw + yaw)
             places[p.name] = p
@@ -148,7 +148,7 @@ class TabletopStation(HandleStation):
         x = rng.uniform(-0.18, -0.14)
         goal = rng.uniform(0.12, 0.15)
         z0 = z1 = 0.0
-        yaw0 = yaw1 = 0.0
+        yaw = 0.0
         if act in ("slide_board", "center_pan"):
             board = act == "slide_board"
             width = 0.158 if board else 0.085
@@ -180,45 +180,12 @@ class TabletopStation(HandleStation):
             move(end, h, 275)
             move(end - 0.035, h, 75)
             move(end - 0.035, h + 0.09, 100)
-
-        elif act == "upright_bottle":
-            asset = prop(
-                "bottle",
-                (0.06, 0.14, 0.06),
-                0.17,
-                [
-                    ra.Part("glass", (0, 0, 0.03), (0.06, 0.14, 0.06), BLUE, bevel=0.01),
-                    ra.Part("neck", (0, -0.076, 0.03), (0.035, 0.019, 0.035), STEEL, bevel=0.005),
-                    ra.Part("cap", (0, -0.09, 0.03), (0.04, 0.016, 0.04), WHITE, bevel=0.005),
-                ],
-            )
-
-            x = goal = -0.16
-            self.grip_n = 5.0
-            offset = 0.040
-            h = 0.03
-            self.start = pose(x, 0.144)
-            move(x, h, 175)
-            move(x, h, 75, True)
-            move(x, 0.158, 250, True)
-            move(x, 0.158, 250, True)
-            move(x, 0.07 + offset + 0.003, 150, True)
-            move(x, 0.07 + offset + 0.003, 75)
-            move(x, 0.16, 125)
-            move(x, 0.16, 125)
         else:
             high = 0.13
-            if act == "turn_mug":
-                asset = replace(mug.asset, radial=replace(mug.asset.radial, sides=12))
-                goal = x
-                h = 0.038
-                yaw0 = pi / 2
-                yaw1 = pi
-                high = 0.073
-            elif act == "separate_cups":
+            if act == "separate_cups":
                 x = rng.uniform(0.04, 0.065)
                 asset = replace(mug.asset, radial=replace(mug.asset.radial, sides=12))
-                yaw0 = yaw1 = pi / 2
+                yaw = pi / 2
                 h = 0.038
                 high = 0.082
             elif act in ("cover_pot", "uncover_pot"):
@@ -339,18 +306,18 @@ class TabletopStation(HandleStation):
                 h = 0.022
                 high = 0.167
                 z1 = 0.05
-            self.start = pose(x, high, yaw0)
-            move(x, z0 + h, 150, yaw=yaw0)
-            move(x, z0 + h, 75, True, yaw0)
-            move(x, high, 200, True, yaw0)
-            move(goal, high, 325, True, yaw1)
+            self.start = pose(x, high, yaw)
+            move(x, z0 + h, 150, yaw=yaw)
+            move(x, z0 + h, 75, True, yaw)
+            move(x, high, 200, True, yaw)
+            move(goal, high, 325, True, yaw)
             if act != "uncover_pot":
-                move(goal, z1 + h + 0.004, 200, True, yaw1)
-                move(goal, z1 + h + 0.004, 75, False, yaw1)
-                move(goal, high, 125, False, yaw1)
+                move(goal, z1 + h + 0.004, 200, True, yaw)
+                move(goal, z1 + h + 0.004, 75, False, yaw)
+                move(goal, high, 125, False, yaw)
             else:
-                move(goal, high, 100, True, yaw1)
-        self.object = place(asset, x, z0, yaw0, name=self.item)
+                move(goal, high, 100, True, yaw)
+        self.object = place(asset, x, z0, yaw, name=self.item)
         if act == "separate_cups":
             place(ra.load("cortado_mug", fidelity="L0"), x - 0.064, 0, -pi / 2, name="neighbor")
         self.bodies = self.items = tuple(p.name for p in moving)
@@ -401,18 +368,12 @@ def measure(st, data):
         events["grasp"] = _first(held & ~supported & (lift > 0.02))
         if events["grasp"] is None:
             failure = "no_grasped_lift"
-    if action == "turn_mug":
-        # The catalog handle points along negative local Y.
-        goal &= -rot[:, 1, 1] > 0.97
-    elif action == "separate_cups":
+    if action == "separate_cups":
         other = data["position"][:, 1]
         if np.linalg.norm(other - other[0], axis=1).max() > 0.005:
             failure = "neighbor_moved"
         gap = np.linalg.norm(other[:, :2] - data["position"][:, 0, :2], axis=1)
         goal &= gap >= 0.115
-    elif action == "upright_bottle":
-        # Bottle axis starts along -Y. Its bottom must bear its own weight.
-        goal = (-rot[:, 2, 1] > 0.985) & (abs(local[:, 2] - 0.07) < 0.003)
     elif action == "uncover_pot":
         goal = held & (lift > 0.04) & ~supported & flat
     elif action == "rack_plate":

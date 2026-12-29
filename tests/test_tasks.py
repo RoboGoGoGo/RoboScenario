@@ -67,6 +67,30 @@ def test_round_setup():
         assert FINISHES["counter"][recipe["design"]["counter"]].rgb in finishes
 
 
+def test_retired_rotation_and_button_tasks_cannot_be_collected_or_exported():
+    from roboscenario import scene_trials, workspace_runs
+
+    actions = {task["action"] for task in tasks.catalog()}
+    for action in (
+        "turn_carousel",
+        "set_timer",
+        "zero_scale",
+        "range_light",
+        "start_fan",
+        "release_kettle",
+        "turn_mug",
+        "upright_bottle",
+    ):
+        assert action not in actions
+        with pytest.raises(ValueError, match="Unknown action"):
+            tasks.shuffle(1780, action)
+        assert scene_trials.manipulation_control("galley", action) is None
+        old = dict(
+            scene="galley", task=action, control="teacher", passed=True, channels=["onboard_rgb"]
+        )
+        assert not workspace_runs._eligible(old)
+
+
 def test_reject_unbound_object_or_action():
     for action, obj in [("place", "mug"), ("lift", "bowl"), ("unknown", "lime")]:
         with pytest.raises(ValueError):

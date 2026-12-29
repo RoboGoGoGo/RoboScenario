@@ -12,7 +12,6 @@ from roboscenario.kitchen.station import build_station
     "seed,action",
     [
         (1600, "slide_board"),
-        (1610, "turn_mug"),
         (1620, "center_pan"),
         (1630, "separate_cups"),
         (1640, "uncover_pot"),
@@ -20,7 +19,6 @@ from roboscenario.kitchen.station import build_station
         (1660, "nest_bowl"),
         (1670, "rack_plate"),
         (1680, "hang_ladle"),
-        (1690, "upright_bottle"),
     ],
 )
 def test_tabletop_outcomes(seed, action):

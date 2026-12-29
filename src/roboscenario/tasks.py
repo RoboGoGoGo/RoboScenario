@@ -180,9 +180,7 @@ def _rack_tasks(appliance, noun):
 
 
 TABLETOP = {
-    "upright_bottle": ("bottle", "Stand the fallen bottle upright"),
     "slide_board": ("cutting_board", "Slide the cutting board to the red line"),
-    "turn_mug": ("mug", "Turn the mug handle toward you"),
     "center_pan": ("pan", "Center the pan on the cold burner"),
     "separate_cups": ("cups", "Separate the two touching cups"),
     "uncover_pot": ("pot_lid", "Lift the lid off the pot"),
@@ -191,27 +189,6 @@ TABLETOP = {
     "rack_plate": ("plate", "Slot the plate into the drying rack"),
     "hang_ladle": ("ladle", "Hang the ladle on the peg"),
 }
-
-CONTROLS = {
-    "turn_carousel": ("carousel", "Rotate the carousel to the next bay"),
-    "set_timer": ("timer", "Set the timer dial to five minutes"),
-    "zero_scale": ("scale", "Zero the loaded kitchen scale"),
-    "range_light": ("light_switch", "Press the range light switch"),
-    "start_fan": ("fan_switch", "Press the extractor fan switch"),
-    "release_kettle": ("kettle", "Press the kettle lid release"),
-}
-
-
-def _control_tasks():
-    for action, (key, instruction) in CONTROLS.items():
-        target = Target(key, key.replace("_", " ").capitalize(), action)
-        criterion = (
-            "Turn the dial to within three degrees of the target and release."
-            if key in ("timer", "carousel")
-            else "Press the button through at least 95% of its stroke and withdraw."
-        )
-        yield Task(action, instruction, (target,), criterion)
-
 
 TASKS = (
     LIFT,
@@ -237,7 +214,6 @@ TASKS = (
     *_cold_door_tasks("freezer"),
     *_rack_tasks("oven", "shelf"),
     *_rack_tasks("dishwasher", "rack"),
-    *_control_tasks(),
     *(
         Task(
             action,

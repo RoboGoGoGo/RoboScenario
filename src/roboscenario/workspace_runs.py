@@ -221,9 +221,7 @@ def run(workspace, scene, task, control, record):
             summary["station"] = s.bench.support
             if s.component:
                 summary["handle_position_m"] = s.bench.initial_handle.tolist()
-                if hasattr(s.bench, "rotary"):
-                    summary["control_goal"] = s.bench.goal
-                elif s.component[1].pivot is not None:
+                if s.component[1].pivot is not None:
                     summary["initial_angle_rad"] = s.bench.opening
                 elif s.bench.closing:
                     summary["initial_opening_m"] = s.bench.opening
