@@ -1,8 +1,9 @@
 # Shuffled kitchen tasks
 
 Choose a card in the [VLA recordings gallery](http://localhost:8766/).
-Filter by task, action mode, kitchen, object, destination, cabinet finish, counter material,
-camera pair or status.
+Filter by steps, task, action mode, camera pair or status. Search for kitchens,
+objects, destinations, cabinet finishes and counter materials. Existing links
+with these filters retain their selection until you choose **Clear filters**.
 Bookmark the filtered URL to return to that selection. The visible gallery checks
 for new recordings every 5 seconds and when you return to the tab. Filters
 and the preview setting stay in place as new recordings arrive.

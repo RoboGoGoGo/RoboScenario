@@ -411,13 +411,16 @@ const fields = {
   task: row => taskFilter(row.task),
   steps: row => row.step_count ? String(row.step_count) : "",
   action_mode: actionMode,
+  cameras: policyCameras,
+  status: row => row.vla ? "ready" : row.passed ? "review" : "failed",
+};
+// Keep old exact-match links usable and show their constraints until cleared.
+const bookmarkFields = {
   kitchen: row => row.scene,
   destination: row => row.destination || "",
   object: row => row.object,
   fronts: row => row.design.fronts,
   counter: row => row.design.counter,
-  cameras: policyCameras,
-  status: row => row.vla ? "ready" : row.passed ? "review" : "failed",
 };
 const controls = ["q", ...Object.keys(fields), "sort"];
 
@@ -426,6 +429,9 @@ function selection() {
   for (const key of controls) {
     const value = $(key).value.trim();
     if (value) filters.set(key, value);
+  }
+  for (const key of Object.keys(bookmarkFields)) {
+    if (params.get(key)) filters.set(key, params.get(key));
   }
   const terms = filters.get("q")?.toLowerCase()
     .replace(/\barm\s*(?:\+|and|&)\s*base\b/g, "arm_and_base")
@@ -437,6 +443,9 @@ function selection() {
         if (!(row.step_count > 1)) return false;
         continue;
       }
+      if (filters.has(key) && filters.get(key) !== field(row)) return false;
+    }
+    for (const [key, field] of Object.entries(bookmarkFields)) {
       if (filters.has(key) && filters.get(key) !== field(row)) return false;
     }
     if (!terms) return true;
@@ -493,6 +502,9 @@ function showCards() {
   document.title = "RoboScenario · " + title;
   const matching = filters.size > Number(filters.has("sort"));
   $("clear").hidden = !matching;
+  const bookmarks = Object.keys(bookmarkFields).filter(key => filters.has(key));
+  $("bookmark-filters").hidden = !bookmarks.length;
+  $("bookmark-filters").textContent = bookmarks.map(key => pretty(filters.get(key))).join(" · ");
   $("count").textContent = (matching ? rows.length + " of " : "") + recordings.length +
     (recordings.length === 1 ? " recording" : " recordings");
   $("previews").hidden = !rows.some(row => row.has_preview !== false);
@@ -582,7 +594,10 @@ async function openTaskLibrary() {
   $("library").href = "/";
   $("q").placeholder = "Search tasks or steps";
   $("q").setAttribute("aria-label", "Search tasks or steps");
-  $("filters").hidden = $("action_mode").hidden = $("sort").hidden = true;
+  $("filters").hidden = false;
+  $("filters").classList.add("steps-only");
+  $("sort").hidden = true;
+  $("q").disabled = false;
   const catalog = await api("/api/task-plans");
   const plans = [...catalog.actions, ...catalog.planned];
   const sizes = [...new Set(plans.map(plan => plan.step_count))].sort((a, b) => a - b);
@@ -645,6 +660,7 @@ async function openWorkspace() {
       showCards();
     };
     $("clear").onclick = () => {
+      for (const key of Object.keys(bookmarkFields)) params.delete(key);
       for (const key of controls) if (key !== "sort") $(key).value = "";
       showCards();
     };

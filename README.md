@@ -45,7 +45,7 @@ open refrigerator shelf takes two. Each replay lists the goals in order.
 The catalog and VLA manifests expose `task_steps` and `step_count`.
 The existing `steps` field on a recording counts simulator ticks.
 
-Filter by task, kitchen, object or destination. The **Room** camera and
+Search by object, destination, kitchen or finish. The **Room** camera and
 gallery card share a close-up of the robot and worktop. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
 Each **Demo · 1080p** tile offers an **MP4** download. The four videos
@@ -81,7 +81,7 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
 `make run REMOTE=user@host` open locally. Use `make stop` to stop the server.
 
 1. Browse **VLA recordings**. Search by instruction or seed, or filter by
-   task, action mode, kitchen, object, destination, cabinets, counter, camera pair and VLA status. Open a card to replay
+   steps, task, action mode, camera pair and VLA status. Open a card to replay
    a task. **Recordings** returns to the filtered gallery. **Shuffle**
    switches between matching recordings.
 2. Press **Play** or scrub the timeline under the four views. **Expand**
