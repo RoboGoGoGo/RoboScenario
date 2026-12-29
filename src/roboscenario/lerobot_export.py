@@ -10,6 +10,8 @@ from zipfile import BadZipFile, ZipFile
 
 import numpy as np
 
+from .kitchen import action_columns
+
 FPS = 10
 CONTROL_HZ = 250
 TICKS = CONTROL_HZ // FPS
@@ -84,13 +86,33 @@ def _features(joints):
     return features
 
 
-def _frame(archive, meta, i, pair):
+def _active_commands(archive, meta):
+    """Check optional output mappings before copying them into LeRobot metadata."""
+    if "action_mode" not in meta:
+        return None
+    expected = action_columns(meta["action_mode"], meta["joints"])
+    if any(meta.get(key) != value for key, value in expected.items()):
+        raise ValueError("Active command columns disagree with the action mode")
+    # Keep the indices and joint names in LeRobot. The file itself belongs to
+    # the pairs ZIP and its values are already present in the full commands.
+    name = meta.pop("active_actions")
+    active = np.load(io.BytesIO(archive.read(name)), allow_pickle=False)
+    if active.shape != (len(meta["pairs"]) * TICKS, len(meta["active_indices"])):
+        raise ValueError("Unexpected active command shape")
+    return active
+
+
+def _frame(archive, meta, i, pair, active=None):
     if (pair["tick"], pair["end_tick"]) != (i * TICKS, (i + 1) * TICKS):
         raise ValueError(f"Nonconsecutive control interval at frame {i}")
     n = len(meta["joints"])
     actions = np.load(io.BytesIO(archive.read(pair["action"])), allow_pickle=False)
     if actions.shape != (TICKS, n):
         raise ValueError(f"Expected {TICKS} efforts per joint at frame {i}")
+    if active is not None and not np.array_equal(
+        actions[:, meta["active_indices"]], active[pair["tick"] : pair["end_tick"]]
+    ):
+        raise ValueError(f"Active commands differ from the replay at frame {i}")
     frame = {"action": actions.astype(np.float32).ravel(), "task": meta["instruction"]}
     with np.load(io.BytesIO(archive.read(pair["observation"])), allow_pickle=False) as obs:
         q, v = obs["q"], obs["v"]
@@ -164,6 +186,7 @@ def _write(episodes, root, repo_id):
         for archive in episodes:
             meta = json.loads(archive.read("manifest.json"))
             joints = _contract(meta)
+            active = _active_commands(archive, meta)
             if meta["trial"] in seen:
                 raise ValueError(f"Duplicate trial {meta['trial']}")
             seen.add(meta["trial"])
@@ -173,12 +196,9 @@ def _write(episodes, root, repo_id):
             elif joints != joint_order:
                 raise ValueError("Joint order differs between recordings")
             pairs = meta.pop("pairs")
-            # LeRobot uses a uniform full action tensor across modes. Retain
-            # active_indices and names, not a path local to the source archive.
-            meta.pop("active_actions", None)
             invalid = dict.fromkeys(CAMERAS, 0)
             for i, pair in enumerate(pairs):
-                frame = _frame(archive, meta, i, pair)
+                frame = _frame(archive, meta, i, pair, active)
                 for name in CAMERAS:
                     invalid[name] += int(np.count_nonzero(frame[f"observation.depth.{name}"] == 0))
                 dataset.add_frame(frame)

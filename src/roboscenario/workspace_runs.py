@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
+from .kitchen import action_columns
 from .room_rgbd_capture import sha256
 from .runtime import pickup_runtime
 from .scene_trials import FORMAT, manipulation_control, recording, replay_motion
@@ -291,31 +292,12 @@ def read(workspace, uid, sensors):
 def _active_actions(archive, meta, chunks):
     """Provide the commanded joints alongside the full native replay commands."""
     joints = meta["joints"]
-    groups = dict(
-        base=["left_wheel", "right_wheel"],
-        torso=["torso"],
-        arm=[f"joint{i}" for i in range(1, 8)],
-        gripper=["finger_joint1", "finger_joint2"],
-    )
-    if meta["action_mode"] not in ("arm_only", "arm_and_base") or sorted(joints) != sorted(
-        name for group in groups.values() for name in group
-    ):
-        raise ValueError("Unexpected Mobile Panda actuation or joint list")
-    # A parked wheel can have a holding torque. Use the control mode, never
-    # a nonzero-effort threshold, to decide whether a wheel is an active output.
-    active = [j for j in joints if meta["action_mode"] == "arm_and_base" or j not in groups["base"]]
-    indices = [joints.index(j) for j in active]
+    meta.update(action_columns(meta["action_mode"], joints), active_actions="active_actions.npy")
     values = np.concatenate(chunks)
     if values.shape != (meta["pairs"][-1]["end_tick"], len(joints)):
         raise ValueError("Invalid action sequence")
-    meta.update(
-        action_groups=groups,
-        active_joints=active,
-        active_indices=indices,
-        active_actions="active_actions.npy",
-    )
     with archive.open(meta["active_actions"], "w") as stream:
-        np.save(stream, values[:, indices], allow_pickle=False)
+        np.save(stream, values[:, meta["active_indices"]], allow_pickle=False)
 
 
 def export(workspace, uid, kind):

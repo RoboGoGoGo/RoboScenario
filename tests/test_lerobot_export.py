@@ -10,7 +10,7 @@ import pytest
 from roboscenario import lerobot_export as lr
 
 
-def _episode(path, uid, *, ticks=25, cameras=("onboard", "wrist")):
+def _episode(path, uid, *, ticks=25, cameras=("onboard", "wrist"), mode=None):
     pairs = []
     with ZipFile(path, "w") as archive:
         for i in range(3):
@@ -47,6 +47,14 @@ def _episode(path, uid, *, ticks=25, cameras=("onboard", "wrist")):
             pairs=pairs,
             seed=7,
         )
+        if mode:
+            joints = ["left_wheel", "right_wheel", "torso", *[f"joint{i}" for i in range(1, 8)]]
+            joints += ["finger_joint1", "finger_joint2"]
+            meta.update(joints=joints, action_mode=mode, active_actions="active_actions.npy")
+            meta.update(lr.action_columns(mode, joints))
+            values = np.arange(900).reshape(75, 12)
+            with archive.open(meta["active_actions"], "w") as stream:
+                np.save(stream, values[:, meta["active_indices"]], allow_pickle=False)
         archive.writestr("manifest.json", json.dumps(meta))
 
 
@@ -65,6 +73,25 @@ def test_time_major_efforts_and_depth(tmp_path):
         np.testing.assert_array_equal(frame["observation.depth.onboard"][0, 0, :4], [0, 0, 0, 2])
         with pytest.raises(ValueError, match="Nonconsecutive"):
             lr._frame(episode, meta, 1, meta["pairs"][2])
+
+
+@pytest.mark.parametrize("mode,width", [("arm_only", 10), ("arm_and_base", 12)])
+def test_active_commands_must_match_native_efforts(tmp_path, mode, width):
+    path = tmp_path / "episode.zip"
+    _episode(path, "one", mode=mode)
+    with ZipFile(path) as episode:
+        meta = json.loads(episode.read("manifest.json"))
+        with pytest.raises(ValueError, match="columns"):
+            lr._active_commands(episode, dict(meta, active_indices=meta["active_indices"][::-1]))
+        active = lr._active_commands(episode, meta)
+        assert active.shape == (75, width)
+        assert meta["active_joints"] == meta["joints"][-width:]
+        assert "active_actions" not in meta
+        pair = meta["pairs"][1]
+        lr._frame(episode, meta, 1, pair, active)
+        active[25, 1] += 1
+        with pytest.raises(ValueError, match="differ from the replay"):
+            lr._frame(episode, meta, 1, pair, active)
 
 
 def test_reject_wrong_mount_and_do_not_overwrite(tmp_path):
@@ -100,15 +127,20 @@ def test_sdk_reads_multi_episode_export(tmp_path):
     sdk = pytest.importorskip("lerobot.datasets.lerobot_dataset")
     bundle = tmp_path / "vla.zip"
     with ZipFile(bundle, "w") as archive:
-        for name in ("one", "two"):
+        for name, mode in [("one", "arm_only"), ("two", "arm_and_base")]:
             path = tmp_path / (name + ".zip")
-            _episode(path, name)
+            _episode(path, name, mode=mode)
             archive.write(path, path.name)
     out = tmp_path / "training"
     assert lr.main(["--pairs", str(bundle), "--output", str(out)]) == 0
     meta = json.loads((out / "meta/roboscenario.json").read_text())
     assert meta["action_shape"] == [25, 12]
     assert [e["source"]["trial"] for e in meta["episodes"]] == ["one", "two"]
+    for index, width in enumerate([10, 12]):
+        source = meta["episodes"][index]["source"]
+        assert "active_actions" not in source
+        assert source["active_indices"] == list(range(12 - width, 12))
+        assert source["active_joints"] == meta["joints"][-width:]
     assert meta["episodes"][0]["invalid_depth_pixels"] == {"onboard": 9, "wrist": 9}
     ds = sdk.LeRobotDataset(meta["repo_id"], root=out, video_backend="pyav", depth_output_unit="m")
     assert len(ds) == 6 and ds.num_episodes == 2
