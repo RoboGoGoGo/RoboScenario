@@ -313,6 +313,20 @@ TASKS = (
         for action, (key, label) in TABLETOP.items()
     ),
     Task(
+        "retrieve_bottle",
+        "Take a bottle out and close the refrigerator",
+        (Target("bottle", "Bottle", "bottle", destination="counter"),),
+        "Start with the bottle on a shelf behind the closed door. "
+        "Leave it upright on the adjacent counter and close the refrigerator.",
+        (
+            "Open the refrigerator door",
+            "Pick up the bottle from the shelf",
+            "Back away with the bottle and approach the counter",
+            "Place the bottle on the counter",
+            "Close the refrigerator door",
+        ),
+    ),
+    Task(
         "stock_refrigerator",
         "Store a bottle and close the refrigerator",
         (Target("bottle", "Bottle", "bottle", destination="refrigerator_shelf"),),
@@ -358,6 +372,7 @@ def kitchen_sizes(action):
     # These plans provide a 960 mm bay for a full-width side-by-side unit.
     if _task(action).targets[0].asset == COLD_STORAGE or action in (
         "put_bottle_in_fridge",
+        "retrieve_bottle",
         "stock_refrigerator",
     ):
         return ("generous", "grand")
@@ -375,7 +390,7 @@ def shuffle(seed, action="lift", *, legacy=False):
         from roboassets import kitchen_recipe
 
         template = choose(seed, "template", KITCHENS)
-        if action == "stock_refrigerator" and seed % 3 == 0:
+        if action in ("stock_refrigerator", "retrieve_bottle") and seed % 3 == 0:
             # Reserve one run in each trio for the opposite carry direction.
             template = choose(seed // 3, "counter_left", LEFT_COUNTERS)
         recipe = kitchen_recipe(
@@ -405,7 +420,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
     for target in _task(action).targets:
         if target.key == object_key:
             options = dict(room=recipe["scene"], target=target, design=recipe["design"])
-            if action in TRANSFERS or action == "stock_refrigerator":
+            if action in TRANSFERS or action in ("stock_refrigerator", "retrieve_bottle"):
                 options["transfer"] = action
             if action.startswith(("close", "retract_")):
                 options["closing"] = True

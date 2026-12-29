@@ -54,7 +54,9 @@ def front_lens(root, world, pose, labels, items, places=(), destination=None):
     )
     fovy = 52 if side else 46 if drawer else 40
     direction, center = transfer_view(places, root, items, destination)
-    if not direction and destination == "refrigerator_shelf":
+    if center and not direction and destination in ("counter", "refrigerator_shelf"):
+        if destination == "counter":
+            masks = masks[:1]
         target, fovy = center, 46
         sign = np.sign(center[0])
         eyes = ((-sign * 0.81, 0.56, 1.75), (-sign * 0.5, 0.38, 1.86), *eyes)

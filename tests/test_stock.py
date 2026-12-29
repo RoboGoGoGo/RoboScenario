@@ -80,3 +80,27 @@ def test_stock_trio_changes_the_physical_task_in_fridge_coordinates():
     assert len(fridges) == len(paths) == 3
     assert swings == {-1, 1}
     assert np.min(np.diff(sorted(pickup_x))) > 0.10
+
+
+def test_retrieve_from_closed_fridge():
+    seed = 2900
+    st = build_station(seed, **tasks.resolve("retrieve_bottle", "bottle", seed))
+    assert st.receiver.asset.name == "cabinet"
+    assert st.pickup_support == st.component[0].name
+    data = trials.execute(st)
+    result = outcomes.score(st, data)
+    assert result["passed"], result
+    opened, lift, approach, placed, closed = result["step_ticks"]
+    assert 0 < opened < lift < approach < placed < closed <= st.steps
+    assert result["source"] == "refrigerator_shelf" and result["destination"] == "counter"
+    support = data["support_n"].copy()
+    support[lift:placed] = 0
+    assert not outcomes.score(st, dict(data, support_n=support))["passed"]
+    frames = [
+        dict(tick=t, sensors={"wrist": {"visible_pixels": {st.item: 50, "bottle": count}}})
+        for t, count in [(0, 0), (lift, 25), (placed, 25), (closed, 25)]
+    ]
+    trial = dict(frames=frames, frames_without_coverage={st.item: 0}, outcome=result)
+    assert covered(trial, st.item, st.items)
+    frames[1]["sensors"]["wrist"]["visible_pixels"]["bottle"] = 0
+    assert not covered(trial, st.item, st.items)

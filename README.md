@@ -37,6 +37,7 @@ Open a task to see its recordings. In the [five-step refrigerator task](http://l
 the robot opens the door, picks up a bottle from the existing counter, approaches
 the shelf, places the bottle and closes the door. The steps share one physics
 simulation. [How each step is checked](docs/kitchen.md#store-a-bottle-and-close-the-refrigerator).
+The [retrieval task](http://localhost:8766/?task=retrieve_bottle) starts with the bottle inside and ends with it on the counter.
 
 Use `./roboscenario tasks --steps 2` for the same grouping in the terminal.
 

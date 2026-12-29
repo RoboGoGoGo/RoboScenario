@@ -90,6 +90,18 @@ The CLI outcome and new VLA manifests include `expert.attempts` with the
 chosen path offsets, grasp ticks and contact results. A retry adds time to
 the recording. Use the recorded action count for replay.
 
+## Retrieve a bottle and close the refrigerator
+
+[Review the five steps](http://localhost:8766/?steps=5&task=retrieve_bottle).
+Try `./roboscenario task retrieve_bottle bottle --seed 2900`. Seeds 2900,
+2901 and 2902 use the bottom-freezer, top-freezer and retro refrigerators
+respectively. Each starts with the bottle behind a closed door. The robot
+opens the door, lifts the bottle from a shelf, drives out and up to the
+adjacent counter, sets it down and closes the door. The physics check requires
+continuous bilateral contact through landing and a stable upright bottle
+during closure. The policy cameras must see the door throughout and the
+bottle from one second before grasp through closure.
+
 ## Store a bottle and close the refrigerator
 
 [Watch the five-step recordings](http://localhost:8766/?steps=5&task=stock_refrigerator).

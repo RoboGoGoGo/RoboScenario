@@ -10,13 +10,24 @@ def covered(trial, item, items):
     if not trial["outcome"]["passed"] or trial["frames_without_coverage"].get(item) != 0:
         return False
     if "step_ticks" in trial["outcome"]:
-        opened, _, _, placed, _ = trial["outcome"]["step_ticks"]
+        ticks = trial["outcome"]["step_ticks"]
+        opened, placed = ticks[0], ticks[-2]
+        if trial["outcome"].get("source") == "refrigerator_shelf":
+            # During repositioning the empty arm can pass in front of the
+            # shelf. Track the door throughout and the bottle from one second
+            # before contact through placement and the final closed pose.
+            opened = trial["outcome"]["events"]["grasp"] - 250
+            placed = ticks[-1]
         for frame in trial["frames"]:
             if (
                 opened <= frame["tick"] <= placed
                 and max(view["visible_pixels"][items[1]] for view in frame["sensors"].values()) < 8
             ):
                 return False
+    # Retrieval starts with the payload behind an opaque door. Require it
+    # during the shelf pickup instead of at reset.
+    if trial["outcome"].get("source") == "refrigerator_shelf":
+        items = (item,)
     first = trial["frames"][0]
     return all(
         max(view["visible_pixels"][name] for view in first["sensors"].values()) >= 8
@@ -45,11 +56,15 @@ def high_door(items):
 
 def transfer_view(places, root, items, destination):
     """Aim at both ends of an arm transfer in the parked robot's frame."""
-    if destination == "refrigerator_shelf" and any(name.endswith(".door") for name in items):
+    if destination in ("counter", "refrigerator_shelf") and any(
+        name.endswith(".door") for name in items
+    ):
         # Mirror both fixed views when the bottle starts across the aisle
         # from the usual right-hand worktop.
         bottle = next(p for p in places if p.name in items)
         side = -1 if root[:3, 0] @ (bottle.center - root[:3, 3]) > 0 else 1
+        if destination == "counter":
+            side = -side
         return None, (side * 0.11, -0.48, 1.0)
     if destination in ("bowl", "sink"):
         return None, (0, -0.51, 1.015 if destination == "bowl" else 0.94)
@@ -131,7 +146,7 @@ def room_view(places, size, *, items=(), destination=None):
     if destination == "sink":
         # See over the near rim after the fingers withdraw.
         eyes = [(sign * 0.51, -0.26, 1.96) for sign in (side, -side)]
-    elif destination == "refrigerator_shelf" and not direction:
+    elif center and destination in ("counter", "refrigerator_shelf") and not direction:
         direction_sign = np.sign(center[0])
         eyes = [(direction_sign * 0.15, 1.12, 1.94), (-direction_sign * 0.21, 0.92, 1.92)]
         if "refrigerator_bottom_freezer.door" in items:
@@ -161,7 +176,7 @@ def room_view(places, size, *, items=(), destination=None):
     if uncovering:
         target = (0, -0.39, 1.055)
     fovy = 39 if center else 36 if uncovering else 50
-    if destination == "refrigerator_shelf":
+    if center and destination in ("counter", "refrigerator_shelf"):
         fovy = 38 if direction else 46
     camera = Pinhole(*size, eye, center or target, up=(0, 0, 1), fovy=fovy)
     lens = camera.calibration(base.root)

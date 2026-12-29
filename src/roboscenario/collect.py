@@ -82,6 +82,7 @@ def main(argv=None):
         tasks.PLACE_LID_ON_COUNTER.action,
         "replace_lid",
         "stock_refrigerator",
+        "retrieve_bottle",
         *tasks.TRANSFERS,
     )
     attempts = args.rounds * len(tasks.KITCHENS) if limited else args.rounds

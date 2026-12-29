@@ -112,8 +112,9 @@ function describeResult(data) {
       " · Travel " + mm(Math.hypot(...o.final_delta_m)) +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
-  if (data.task === "stock_refrigerator") {
-    return (o.failure ? pretty(o.failure) : "Bottle stored · Door closed") +
+  if (data.task === "stock_refrigerator" || data.task === "retrieve_bottle") {
+    const verb = data.task === "retrieve_bottle" ? "retrieved" : "stored";
+    return (o.failure ? pretty(o.failure) : "Bottle " + verb + " · Door closed") +
       " · Peak opening " + degrees(o.peak_angle_rad) + " · Placement error " + mm(o.placement_error_m) +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
@@ -189,7 +190,7 @@ function showVersions(data) {
 }
 
 function refrigeratorName(row) {
-  if (row.task !== "stock_refrigerator") return "";
+  if (!["stock_refrigerator", "retrieve_bottle"].includes(row.task)) return "";
   return {
     "refrigerator_retro.door": "Retro refrigerator",
     "refrigerator_top_freezer.door": "Top-freezer refrigerator",
@@ -203,7 +204,7 @@ function counterDetails(row, showModel = true) {
   if (!fridge || !row.pickup_position_m || !row.destination_position_m) return finishes;
   const [x, y] = row.pickup_position_m;
   const [u, v] = row.destination_position_m;
-  const distance = Math.round(100 * Math.hypot(x - u, y - v)) + " cm from pickup to shelf";
+  const distance = Math.round(100 * Math.hypot(x - u, y - v)) + (row.task === "retrieve_bottle" ? " cm from shelf to counter" : " cm from pickup to shelf");
   return showModel ? fridge + " · " + distance : distance + " · " + pretty(row.design.fronts) + " cabinets";
 }
 

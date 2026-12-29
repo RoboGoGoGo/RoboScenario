@@ -21,9 +21,17 @@ class StockStation(HandleStation):
         "refrigerator, place the bottle on the shelf and close the door."
     )
 
-    def __init__(self, seed, room, target, design):
+    def __init__(self, seed, room, target, design, *, retrieve=False):
+        self.retrieve = retrieve
         self.seed, self.room, self.design = seed, room, design
-        plan = TransferPlan(seed, room, target, design, "put_bottle_in_fridge", articulated=True)
+        plan = TransferPlan(
+            seed,
+            room,
+            replace(target, destination="refrigerator_shelf"),
+            design,
+            "put_bottle_in_fridge",
+            articulated=True,
+        )
         park, counter, self.bottle = plan.contacts
         fridge = plan.receiver
         (joint,) = fridge.asset.joints
@@ -52,6 +60,18 @@ class StockStation(HandleStation):
         door[:, self.jaws] = 0
         self.start = door[0]
         self._sequence(door, plan, advance)
+        if retrieve:
+            self.instruction = (
+                "Open the refrigerator, take the bottle off the shelf, back out, "
+                "set it on the counter and close the refrigerator."
+            )
+            self.destination = "counter"
+            self.receiver = self.pad = counter
+            self.pickup_support = fridge.name
+            original = self.bottle
+            self.bottle = replace(original, center=tuple(self.landing))
+            self.landing = np.asarray(original.center)
+            self.places = tuple(self.bottle if p is original else p for p in self.places)
         session = self.drive.arm.connect(
             [base, fridge, counter, self.bottle],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
@@ -80,7 +100,7 @@ class StockStation(HandleStation):
             / self.drive.radius
         )
         moves = plan.moves.copy()
-        if plan.stock.seating_ticks:
+        if plan.stock.seating_ticks and not self.retrieve:
             # On the deeper shelves, finish the forward roll while the bottle
             # is supported. Ease the base back as the open hand rises.
             drop = moves[8][0]
@@ -93,6 +113,9 @@ class StockStation(HandleStation):
                 (index + 1, ticks, held) for index, ticks, held in moves[9:]
             ]
             self.landing = self.landing - roll * self.arm.base.root[:3, 1]
+        if self.retrieve:
+            # Allow for the forward tilt of the loaded wrist.
+            cargo[: raised + 1, :2] -= (0.025 if self.seed % 3 == 1 else 0.015) / self.drive.radius
         self.path = np.vstack(
             (
                 door,
@@ -135,6 +158,35 @@ class StockStation(HandleStation):
         i += high + 3
         closing = [(i, 625, False), *((i + k, n, held) for k, n, held in opening[:-1])]
         self.moves = opening + approach + transfer + retreat + closing
+        if self.retrieve:
+            # Approach the shelf empty, then carry on the return stroke. Reverse
+            # the reference waypoints only. The world always integrates forward.
+            a = len(opening + approach)
+            b = a + len(transfer + retreat) - 2
+            indices = [self.moves[a - 1][0], *(i for i, _, _ in self.moves[a:b])]
+            left, right = indices[0], indices[-1]
+            self.path[left : right + 1] = self.path[left : right + 1][::-1]
+            self.moves[a:b] = [
+                (left + right - i, ticks, grip)
+                for i, (_, ticks, grip) in zip(indices[-2::-1], self.moves[a:b][::-1], strict=True)
+            ]
+            # Roll the gripper gently back over the supported base before
+            # releasing, to remove the tilt acquired during extraction.
+            release = b - 3
+            index = self.moves[release][0]
+            roll = (0.019, 0.023, 0.014)[self.seed % 3]
+            self.path[index:, :2] += (
+                np.interp(
+                    np.arange(index, len(self.path)), [index, right, right + 1], [roll, 0, 0]
+                )[:, None]
+                / self.drive.radius
+            )
+            self.path = np.insert(self.path, index, self.path[index], axis=0)
+            self.path[index, :2] -= roll / self.drive.radius
+            self.moves[release:] = [(index + 1, 350, True)] + [
+                (i + 1, n, g) for i, n, g in self.moves[release:]
+            ]
+            self.carry_end = sum(n for _, n, _ in self.moves[: b + 1])
         self.steps = sum(n for _, n, _ in self.moves)
 
     def teacher(self, grip_n, stationary=False):
@@ -186,6 +238,7 @@ class StockStation(HandleStation):
                 events=events,
                 step_ticks=[events.get(k) for k in ("open", "lift", "approach", "place", "close")],
                 destination=self.destination,
+                source="refrigerator_shelf" if self.retrieve else "counter",
                 peak_rise_m=float(rise.max()),
                 placement_error_m=float(distance[-1]),
                 door_angle_rad=float(angle[-1]),
@@ -214,7 +267,7 @@ class StockStation(HandleStation):
         if not event("grasp", held & supported) or not event(
             "lift", held & ~supported & (rise >= 0.08)
         ):
-            return result("no_counter_pickup")
+            return result("no_shelf_pickup" if self.retrieve else "no_counter_pickup")
         if np.linalg.norm(root[events["grasp"]] - root[0]) > 0.01:
             return result("disturbed_before_pickup")
         advance = np.zeros_like(wheels)
@@ -222,8 +275,19 @@ class StockStation(HandleStation):
         advance[start:] = wheels[start:] - np.minimum.accumulate(wheels[start:])
         if not event("approach", held & ~supported & (advance >= 0.05) & (distance < 0.08)):
             return result("missing_loaded_approach")
-        if not event("land", seated & held) or not held[events["grasp"] : events["land"] + 1].all():
-            return result("dropped_before_shelf")
+        # On a tilted landing the foot touches at its edge first. Require
+        # sustained upward support at the target before the jaws separate,
+        # then the tighter flat-foot height test throughout door closure.
+        touch = seated
+        if self.retrieve:
+            touch = (
+                supported
+                & (distance < 0.025)
+                & (abs(offset[:, 2]) < 0.003)
+                & ((rotation @ inv[:3, 2])[:, 2] >= np.cos(np.deg2rad(5)))
+            )
+        if not event("land", touch & held) or not held[events["grasp"] : events["land"] + 1].all():
+            return result("dropped_before_counter" if self.retrieve else "dropped_before_shelf")
         if not event("place", settled) or not event("push", wide & grasp):
             return result("placement_or_regrasp_failed")
         if (

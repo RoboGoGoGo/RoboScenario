@@ -79,7 +79,8 @@ def test_five_step_refrigerator_controller_is_active(capsys):
     assert main(["tasks", "--steps", "5", "--json"]) == 0
     result = json.loads(capsys.readouterr().out)
     assert not result["planned"]
-    (plan,) = result["actions"]
+    plan = next(row for row in result["actions"] if row["action"] == "stock_refrigerator")
+    assert "retrieve_bottle" in {row["action"] for row in result["actions"]}
     assert plan["action"] == "stock_refrigerator"
     assert plan["task_steps"] == [
         "Open the refrigerator door",
