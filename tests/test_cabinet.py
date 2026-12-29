@@ -31,6 +31,10 @@ def test_cabinet_collection_balances_hinges(action):
         (1420, "close_dishwasher", 0),
         (1440, "open_oven", 0),
         (1450, "close_oven", 0),
+        (1500, "open_refrigerator", 1),
+        (1510, "close_refrigerator", 1),
+        (1520, "open_freezer", -1),
+        (1531, "close_freezer", -1),
     ],
 )
 def test_door_hinge_grasp_release_and_replay(seed, action, axis):
@@ -43,6 +47,10 @@ def test_door_hinge_grasp_release_and_replay(seed, action, axis):
         assert station.item == f"{obj}.door"
         assert station.closing == action.startswith("close_")
         assert next(p for p in station.places if p.name == bank.name) is bank
+    if obj in ("freezer", "refrigerator"):
+        leaf = "door" if obj == "freezer" else "door_right"
+        assert station.item == f"refrigerator_side_by_side.{leaf}"
+        assert not any(p.name.startswith("refrigerator_french_door") for p in station.places)
     if obj == "microwave":
         assert station.item == "microwave.door"
         assert sum(p.asset.name == "microwave" for p in station.places) == 1
@@ -62,6 +70,11 @@ def test_door_hinge_grasp_release_and_replay(seed, action, axis):
         assert e["grasp"] < e[event] < e["release"]
     if event == "open" and obj in ("dishwasher", "oven", "microwave"):
         assert result["door_angle_rad"] >= np.deg2rad(80)
+    if obj in ("freezer", "refrigerator"):
+        assert not np.any(data["other_drawers"])
+        moved = {**data, "other_drawers": data["other_drawers"] + 0.1}
+        assert outcomes.score(station, moved)["failure"] == "other_door_moved"
+        assert result["peak_angle_rad"] >= np.deg2rad(75)
     start, end = data["travel"][[0, -1]]
     assert start == station.opening
     assert abs(end - start) >= np.deg2rad(30)
@@ -79,3 +92,14 @@ def test_door_hinge_grasp_release_and_replay(seed, action, axis):
     assert outcomes.score(station, {**data, "travel": gap})["failure"] == "door_not_settled"
     still = trials.run_controller(station, "stationary")
     assert not outcomes.score(station, still)["passed"]
+
+
+@pytest.mark.parametrize(
+    "action", ["open_refrigerator", "close_refrigerator", "open_freezer", "close_freezer"]
+)
+def test_full_width_bays_cycle_across_three_trials(action):
+    rows = [tasks.shuffle(s, action) for s in collection_seeds(1500, 3, action)]
+    assert len({r["scene"] for r in rows}) == 3
+    sizes = [r["design"]["recipe"]["size"] for r in rows]
+    assert set(sizes[:2]) == {"grand", "generous"}
+    assert sizes[2] in sizes[:2]

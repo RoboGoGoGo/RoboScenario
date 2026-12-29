@@ -214,7 +214,7 @@ def _handle_score(station, data):
     elif (closing or hinged) and withdrawn < 0.05:
         failure = "no_withdrawal"
     elif others > MAX_SHIFT_M:
-        failure = "other_drawer_moved"
+        failure = "other_door_moved" if hinged else "other_drawer_moved"
     elif (data["contact_n"] > 0.1).any():
         failure = "jaw_hit_fixture"
     elif not _clear(station, data):

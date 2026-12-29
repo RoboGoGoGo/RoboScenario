@@ -7,6 +7,7 @@ from random import Random
 import numpy as np
 import roboassets as ra
 
+from ..tasks import COLD_STORAGE
 from .handle import STEP, HandleStation, pad_reach, solve_path
 from .layout import _fits
 
@@ -29,6 +30,33 @@ def _park(places, seed, side):
             if _fits(base, places):
                 return base, bank, joint, handle
     raise ValueError("No clear approach to this cabinet hinge side")
+
+
+def _park_cold_storage(places, compartment):
+    from roboassets import refrigerators
+
+    # Use the wide bay only. Stock on the old French doors and lower bin
+    # belongs to a different shelf layout and cannot move with this unit.
+    old = next((p for p in places if p.asset.name == "refrigerator_french_door"), None)
+    if old is None:
+        raise ValueError("No full-width refrigerator bay")
+    unit = refrigerators.build(COLD_STORAGE)
+    bank = replace(old, name=unit.name, asset=unit)
+    places = tuple(
+        bank if p is old else p for p in places if not p.name.startswith(old.name + "__")
+    )
+    # RoboAssets puts the freezer on the left of the center mullion.
+    leaf = "door" if compartment == "freezer" else "door_right"
+    joint = next(j for j in unit.joints if j.name == leaf)
+    side = -joint.axis[2]
+    handle = (bank.root @ [*joint.handle, 1])[:3]
+    robot = next(p for p in places if p.name == "mobile_panda")
+    base = replace(robot, yaw=(bank.yaw + pi) % (2 * pi))
+    center = handle - base.root[:3, :3] @ [0.05 * side, -0.65, handle[2]]
+    base = replace(base, center=tuple(center))
+    if not _fits(base, places):
+        raise ValueError("No clear approach to the refrigerator")
+    return places, base, bank, joint, handle
 
 
 def _park_appliance(places, name, seed, closing):
@@ -133,6 +161,14 @@ class HingedDoorStation(HandleStation):
                 head_target = (-0.51, -0.35, -0.18)
                 angle = Random(f"lower/{seed}").uniform(0.32, 0.38)
                 travel_ticks = 350
+        elif target.asset == COLD_STORAGE:
+            places, base, bank, joint, self.handle = _park_cold_storage(places, target.key)
+            side, torso = -joint.axis[2], 0.25
+            head_target = (0.14 * side, -0.48, 0.16)
+            self.goal_angle = np.deg2rad(75)
+            self.grip_n = 8.0
+            angle = np.deg2rad(Random(f"cold/{seed}").uniform(77, 81))
+            travel_ticks = 900
         elif target.asset == "microwave":
             from .microwave import park_microwave
 

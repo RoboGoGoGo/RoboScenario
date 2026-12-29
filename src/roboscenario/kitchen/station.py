@@ -9,7 +9,7 @@ from robophysics.arm import dynamics
 from ..asset_arm import mount_tree
 from ..asset_inputs import load_layout
 from ..shuffle import finishes
-from ..tasks import CUPS
+from ..tasks import COLD_STORAGE, CUPS
 from . import DT
 
 
@@ -37,7 +37,7 @@ def _adjust(rig, pose, offset):
 
 
 def build_station(seed, room, target, design, *, cooking=True, closing=False):
-    if target.asset in ("cabinet", "microwave", "oven", "dishwasher"):
+    if target.asset in ("cabinet", "microwave", "oven", "dishwasher", COLD_STORAGE):
         from .cabinet import HingedDoorStation
 
         return HingedDoorStation(seed, room, target, design, cooking=cooking, closing=closing)

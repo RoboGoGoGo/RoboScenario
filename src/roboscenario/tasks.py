@@ -143,6 +143,22 @@ def _drop_door_tasks(appliance):
     )
 
 
+COLD_STORAGE = "refrigerator_side_by_side"
+
+
+def _cold_door_tasks(compartment):
+    targets = (Target(compartment, compartment.capitalize() + " door", COLD_STORAGE),)
+    return (
+        Task(
+            "open_" + compartment,
+            "Open " + compartment,
+            targets,
+            "Swing the selected door at least 75 degrees, release and withdraw. Keep the other door shut.",
+        ),
+        Task("close_" + compartment, "Close " + compartment, targets, CLOSE_CABINET.criteria),
+    )
+
+
 TASKS = (
     LIFT,
     PUT,
@@ -154,6 +170,8 @@ TASKS = (
     CLOSE_MICROWAVE,
     *_drop_door_tasks("dishwasher"),
     *_drop_door_tasks("oven"),
+    *_cold_door_tasks("refrigerator"),
+    *_cold_door_tasks("freezer"),
 )
 
 
@@ -168,6 +186,13 @@ def catalog():
     return [task.describe() for task in TASKS]
 
 
+def kitchen_sizes(action):
+    # These plans provide a 960 mm bay for a full-width side-by-side unit.
+    if _task(action).targets[0].asset == COLD_STORAGE:
+        return ("generous", "grand")
+    return SIZES
+
+
 def shuffle(seed, action="lift", *, legacy=False):
     if type(seed) is not int or not 0 <= seed < 2**32:
         raise ValueError("Expected a uint32 seed")
@@ -177,7 +202,7 @@ def shuffle(seed, action="lift", *, legacy=False):
         recipe = kitchen_recipe(
             seed * 751 % VARIATIONS,
             template=choose(seed, "template", KITCHENS),
-            size=choose(seed, "size", SIZES),
+            size=choose(seed, "size", kitchen_sizes(action)),
             robot="mobile_panda",
         )
         return dict(

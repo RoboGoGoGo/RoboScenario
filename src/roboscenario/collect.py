@@ -11,6 +11,7 @@ from . import tasks, workspace_runs
 def collection_seeds(first, rounds, action):
     """Cover each set once per cycle, even when starting between shuffle blocks."""
     count = next(len(t.targets) for t in tasks.TASKS if t.action == action)
+    size_count = len(tasks.kitchen_sizes(action))
     kitchens, objects, sizes = set(), set(), set()
     seed = first
     for _ in range(rounds):
@@ -18,7 +19,7 @@ def collection_seeds(first, rounds, action):
             kitchens.clear()
         if len(objects) == count:
             objects.clear()
-        if len(sizes) == len(tasks.SIZES):
+        if len(sizes) == size_count:
             sizes.clear()
         # Use the original seed for each accepted round so it can be replayed
         # independently of its position in the collection.
@@ -40,7 +41,7 @@ def collection_seeds(first, rounds, action):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="roboscenario collect", description=__doc__)
     parser.add_argument("--task", choices=[t.action for t in tasks.TASKS], default="lift")
-    parser.add_argument("--rounds", type=int, default=1)
+    parser.add_argument("--rounds", type=int, default=3, help="Recordings per task (default 3)")
     parser.add_argument(
         "--seed", type=int, default=randbits(32), help="First seed (default random)"
     )

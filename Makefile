@@ -13,7 +13,7 @@ help:
 	    'make check       Check the scenario catalog without opening a browser' \
 	    './roboscenario task lift mug    Simulate and score a mug lift' \
 	    'make describe    List kitchen layouts and pickup targets' \
-	    'make generate    Record one shuffled pickup or set ARGS="--rounds 6 --seed 102"' \
+	    'make generate    Record three shuffled trials or set ARGS="--rounds 1 --seed 102"' \
 	    'make vla         Record pickups and export eligible ZIPs with ARGS="--output runs/pairs"' \
 	    'make lerobot     Export the saved kitchen collection with ARGS="--output runs/lerobot-v3"' \
 	    'make test        Run the local test suite' \

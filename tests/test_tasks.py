@@ -187,8 +187,6 @@ def test_collect_visits_consecutive_rounds_and_exports_only_eligible(tmp_path, m
         main(
             [
                 "collect",
-                "--rounds",
-                "3",
                 "--seed",
                 "102",
                 "--workspace",
