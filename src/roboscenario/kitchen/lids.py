@@ -81,6 +81,16 @@ def _trivet(point, yaw, heavy):
     return receiver, float(height)
 
 
+def _under_cabinet(support, places):
+    low, high = support.bounds[:, :2]
+    return any(
+        p.asset.name == "wall_cabinet"
+        and np.all(p.bounds[0, :2] < high)
+        and np.all(p.bounds[1, :2] > low)
+        for p in places.values()
+    )
+
+
 class LidStation(HandleStation):
     component = None
     # Use waypoint indices for the approach, lift and lateral transfer.
@@ -129,6 +139,16 @@ class LidStation(HandleStation):
         if self.approach_m:
             base = replace(base, center=tuple(base.center + self.approach_m * base.root[:3, 1]))
             places[base.name] = base
+            if _under_cabinet(support, places):
+                # The raised wrist reaches 61 mm behind the knob. Keep both
+                # ends of the transfer under the open strip of countertop.
+                # The start stays fixed, so the new path is inside the tested aisle.
+                cap = next(p for p in support.asset.parts if p.name == "cap")
+                edge = (seat - support.center) @ support.root[:3, 1] - cap.center[1] + cap.half[1]
+                shift = max(0.0, edge - (LIDS[SAUCEPAN].radius + 0.012))
+                seat = seat + shift * base.root[:3, 1]
+                self.approach_m -= shift
+                self.advance_m = 0.035
         self._mount(base)
         self.drive = None
         if self.approach_m:

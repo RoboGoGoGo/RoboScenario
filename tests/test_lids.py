@@ -136,3 +136,13 @@ def test_narrow_counter_uses_smaller_cookware():
     st = build_station(1909, **tasks.resolve("place_lid", "pot_lid", 1909))
     assert "saucepan" in st.instruction
     assert st.pot.asset.movable and st.placement_side == "right"
+
+
+def test_mobile_placement_stays_clear_of_overhead_cabinet():
+    st = build_station(1910, **tasks.resolve("place_lid", "pot_lid", 1910))
+    assert st.drive and st.placement_side == "left"
+    assert any(p.name == "wall_" + st.support for p in st.places)
+    result = st.score(trials.execute(st))
+    assert result["passed"], result
+    assert 0.11 < result["base_travel_m"] < 0.15
+    assert result["placement_error_m"] < 0.003
