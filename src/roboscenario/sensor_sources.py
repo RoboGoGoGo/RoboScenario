@@ -117,6 +117,9 @@ class Relay:
                 state[self.world.key(name + ".body", channel)] = a[channel][tick, i]
         if getattr(self, "component", None):
             state[self.world.key(self.bench.item, "q")] = self.travel[tick]
+            for joint, positions in self.secondary_joints:
+                name = f"{self.component[0].name}.{joint.name}"
+                state[self.world.key(name, "q")] = positions[tick]
         self.state = state
         self.roots = {}
         for i, name in enumerate(self.bodies):
@@ -148,8 +151,16 @@ class KitchenArm(Relay):
         self.base = station.arm.base
         self.places = station.places
         self.component = station.component
+        self.secondary_joints = []
         if self.component:
             self.travel = arrays["travel"]
+            fixture, primary = self.component
+            # trials.execute stores every other joint in asset order. Only
+            # replay explicitly targeted links, preserving legacy recordings.
+            others = [j for j in fixture.asset.joints if j != primary]
+            for index, joint in enumerate(others):
+                if f"{fixture.name}.{joint.name}" in station.items:
+                    self.secondary_joints.append((joint, arrays["other_drawers"][:, index]))
         self.stationary = [
             p
             for p in self.places

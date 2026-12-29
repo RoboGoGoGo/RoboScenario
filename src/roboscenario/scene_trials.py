@@ -452,4 +452,8 @@ def replay_motion(s, steps, *, stride=1):
             motion[p.name + "." + j.name].append(
                 workspace._matrix(p.root @ j.transform(s.travel[tick]))
             )
+            for joint, values in getattr(s, "secondary_joints", ()):
+                motion[f"{p.name}.{joint.name}"].append(
+                    workspace._matrix(p.root @ joint.transform(values[tick]))
+                )
     return dict(motion)

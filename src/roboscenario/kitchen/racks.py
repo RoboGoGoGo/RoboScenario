@@ -12,24 +12,29 @@ from .handle import HandleStation
 from .layout import _fits
 
 
-def rack_asset(asset):
+def rack_asset(asset, *, lower=False, moving_door=False):
+    """Keep the actual rim and basket together on both native and fixed racks."""
     oven = asset.name == "oven"
+    if lower and oven:
+        raise ValueError("The oven uses a shelf")
+    tier = 0 if lower else 1
+    rack = "lower_rack" if lower else "upper_rack"
     key = "shelf" if oven else "rack"
     if oven:
         # Pinch the existing plate 11 mm behind its leading face.
         tray = next(p for p in asset.parts if p.name == "tray_1")
         edge = (-0.215, tray.center[1] - tray.half[1] + 0.011, tray.center[2])
     else:
-        # The gripper straddles the upper rim between the second and third wires.
-        rim = next(p for p in asset.parts if p.name == "rim_1_0")
-        wires = sorted(p.center[0] for p in asset.parts if p.name.startswith("wire_1_0_"))
+        # The gripper straddles the front rim between the second and third wires.
+        rim = next(p for p in asset.parts if p.name == f"rim_{tier}_0")
+        wires = sorted(p.center[0] for p in asset.parts if p.name.startswith(f"wire_{tier}_0_"))
         edge = ((wires[1] + wires[2]) / 2, *rim.center[1:])
     slide = Joint(key, (0, -1, 0), 0.32, edge, damping=9, resistance=0.9)
     hinge = next(j for j in asset.joints if j.name == "door")
     mat = hinge.transform(pi / 2)
     parts = []
     for p in asset.parts:
-        if p.link == "door":
+        if p.link == "door" and not moving_door:
             # Freeze the fully open panel in the physical scene as well as the replay.
             size = tuple((abs(mat[:3, :3]) @ p.size).round(8))
             p = replace(
@@ -37,17 +42,25 @@ def rack_asset(asset):
             )
         elif (
             p.name == "tray_1"
-            or p.link == "upper_rack"
+            or p.link == rack
             or (
                 not oven
-                and p.name.startswith(("basket_1", "side_1_", "end_1_", "rim_1_", "wire_1_"))
+                and p.name.startswith(
+                    (
+                        f"basket_{tier}",
+                        f"side_{tier}_",
+                        f"end_{tier}_",
+                        f"rim_{tier}_",
+                        f"wire_{tier}_",
+                    )
+                )
             )
         ):
             # The original hidden front collision panel spans the gaps in
             # the wire grid. Give the visible wires and rim their own contacts.
-            if p.name == "end_1_0":
+            if p.name == f"end_{tier}_0":
                 continue
-            if p.name.startswith("wire_1_0_"):
+            if p.name.startswith(f"wire_{tier}_0_"):
                 radius, height = p.size
                 p = replace(
                     p,
@@ -57,16 +70,16 @@ def rack_asset(asset):
                     mass=0.009,
                     collision=True,
                 )
-            elif p.name == "rim_1_0":
+            elif p.name == f"rim_{tier}_0":
                 p = replace(p, link=key, mass=0.055, collision=True)
             else:
-                mass = 0.85 if p.name in ("tray_1", "basket_1") else 0.12
+                mass = 0.85 if p.name in ("tray_1", f"basket_{tier}") else 0.12
                 p = replace(p, link=key, mass=mass if p.collision else 0.0)
         parts.append(p)
     return ra.Asset(
         asset.name,
         parts,
-        (slide, *(j for j in asset.joints if j.name not in ("door", "upper_rack"))),
+        (slide, *(j for j in asset.joints if j.name != rack and (moving_door or j.name != "door"))),
     )
 
 
