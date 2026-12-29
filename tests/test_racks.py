@@ -23,6 +23,9 @@ def test_appliance_slide(seed, action):
     asset = st.component[0].asset
     panel = next(p for p in asset.parts if p.name == "panel")
     assert panel.link == "fixed" and panel.size[2] < 0.05
+    if "oven" in action:
+        assert [p.name for p in asset.parts if p.link == "shelf"] == ["tray_1"]
+        assert not any(p.name.startswith("grip_") for p in asset.parts)
     assert st.item.endswith((".rack", ".shelf"))
     data = trials.execute(st)
     result = outcomes.score(st, data)

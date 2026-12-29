@@ -32,7 +32,8 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
         handle = next(
             p
             for p in bank.asset.parts
-            if p.link == joint.name and p.name in ("pull", joint.name + "_pull")
+            if p.link == joint.name
+            and p.name in ("pull", joint.name + "_pull", getattr(station, "grasp_surface", None))
         )
         key = world.key(station.item, "q")
     states = [state]
@@ -47,7 +48,10 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
                 if station.component and hit.fixture == fixture_index:
                     frame = bank.root @ joint.transform(states[-1][key])
                     local = frame[:3, :3].T @ (hit.point - frame[:3, 3]) - joint.handle
-                    if (abs(local) <= handle.half + 0.002).all():
+                    extent = handle.half + 0.002
+                    if getattr(station, "grasp_surface", None) == "tray_1":
+                        extent = np.minimum(extent, (0.025, 0.023, 0.01))
+                    if (abs(local) <= extent).all():
                         jaw[tick, 0, hit.sphere // 4] += force
                         continue
                 if hit.fixture is not None or hit.fixed is not None:
