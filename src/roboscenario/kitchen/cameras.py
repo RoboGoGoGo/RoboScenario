@@ -13,9 +13,13 @@ def covered(trial, item, items):
     )
 
 
-def cabinet_side(places, items):
+def door_view_side(places, items):
     for p in places:
-        if p.asset.name in ("cabinet", "microwave") and p.name + ".door" in items:
+        if p.name + ".door" not in items:
+            continue
+        if p.asset.name in ("dishwasher", "oven"):
+            return -1
+        if p.asset.name in ("cabinet", "microwave"):
             return -p.asset.joints[0].axis[2]
     return 0
 
@@ -26,7 +30,7 @@ def room_view(places, size, *, items=()):
     from robophysics.camera import Pinhole
 
     drawer = any(".drawer_" in item for item in items)
-    side_of_pull = cabinet_side(places, items)
+    side_of_pull = door_view_side(places, items)
     base = next(p for p in places if p.name == "mobile_panda")
     # Check sightlines to the chassis, gripper and both ends of the working
     # area. A wall or tall appliance can block one side of the aisle.

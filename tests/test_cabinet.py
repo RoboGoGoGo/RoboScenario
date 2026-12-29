@@ -27,6 +27,10 @@ def test_cabinet_collection_balances_hinges(action):
         (1131, "close_cabinet", -1),
         (1300, "open_microwave", -1),
         (1310, "close_microwave", -1),
+        (1410, "open_dishwasher", 0),
+        (1420, "close_dishwasher", 0),
+        (1440, "open_oven", 0),
+        (1450, "close_oven", 0),
     ],
 )
 def test_door_hinge_grasp_release_and_replay(seed, action, axis):
@@ -34,6 +38,11 @@ def test_door_hinge_grasp_release_and_replay(seed, action, axis):
     station = build_station(seed, **tasks.resolve(action, obj, seed))
     bank, joint = station.component
     assert joint.axis[2] == axis
+    if obj in ("dishwasher", "oven"):
+        assert joint.axis[0] == 1 and joint.spring is not None
+        assert station.item == f"{obj}.door"
+        assert station.closing == action.startswith("close_")
+        assert next(p for p in station.places if p.name == bank.name) is bank
     if obj == "microwave":
         assert station.item == "microwave.door"
         assert sum(p.asset.name == "microwave" for p in station.places) == 1

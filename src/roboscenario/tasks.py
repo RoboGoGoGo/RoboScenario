@@ -128,7 +128,33 @@ CLOSE_MICROWAVE = Task(
     OPEN_MICROWAVE.targets,
     CLOSE_CABINET.criteria,
 )
-TASKS = (LIFT, PUT, OPEN, CLOSE, OPEN_CABINET, CLOSE_CABINET, OPEN_MICROWAVE, CLOSE_MICROWAVE)
+
+
+def _drop_door_tasks(appliance):
+    targets = (Target(appliance, appliance.capitalize() + " door", appliance),)
+    return (
+        Task(
+            "open_" + appliance,
+            "Open " + appliance,
+            targets,
+            "Grasp the horizontal pull, lower the door at least 30 degrees, release and withdraw.",
+        ),
+        Task("close_" + appliance, "Close " + appliance, targets, CLOSE_CABINET.criteria),
+    )
+
+
+TASKS = (
+    LIFT,
+    PUT,
+    OPEN,
+    CLOSE,
+    OPEN_CABINET,
+    CLOSE_CABINET,
+    OPEN_MICROWAVE,
+    CLOSE_MICROWAVE,
+    *_drop_door_tasks("dishwasher"),
+    *_drop_door_tasks("oven"),
+)
 
 
 def _task(action):
@@ -175,7 +201,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
     for target in _task(action).targets:
         if target.key == object_key:
             options = dict(room=recipe["scene"], target=target, design=recipe["design"])
-            if action in ("close", "close_cabinet", "close_microwave"):
+            if action.split("_", 1)[0] == "close":
                 options["closing"] = True
             return options
     raise ValueError("Unknown pickup object")

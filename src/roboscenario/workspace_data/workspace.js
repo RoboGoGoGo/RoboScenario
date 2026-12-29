@@ -255,10 +255,10 @@ async function seek(index) {
     const start = poses[0], now = poses[tick];
     let change;
     if (Number.isFinite(trial.initial_angle_rad)) {
-      // The first column of the rigid transform is the door's local X axis.
-      const yaw = Math.atan2(start[0] * now[4] - start[4] * now[0],
-        start[0] * now[0] + start[4] * now[4]);
-      change = "Door angle " + degrees(Math.abs(trial.initial_angle_rad - Math.abs(yaw)));
+      // The local Y axis rotates with both vertical and horizontal hinges.
+      const cosine = start[1] * now[1] + start[5] * now[5] + start[9] * now[9];
+      const travel = Math.acos(Math.max(-1, Math.min(1, cosine)));
+      change = "Door angle " + degrees(Math.abs(trial.initial_angle_rad - travel));
     } else if (trial.handle_position_m) {
       change = "Travel " + mm(Math.hypot(now[3] - start[3], now[7] - start[7]));
     } else {

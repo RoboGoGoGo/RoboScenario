@@ -5,13 +5,15 @@ import numpy as np
 from . import DT
 
 
-def execute(station, *, efforts=None, grip_n=4.0, stationary=False):
+def execute(station, *, efforts=None, grip_n=None, stationary=False):
     world = station.world
     state = world.restore(station.initial)
     if world.state_dict() != station.initial:
         raise ValueError("Kitchen reset did not restore the physical state")
     steps = station.steps
     if efforts is None:
+        if grip_n is None:
+            grip_n = getattr(station, "grip_n", 4.0)
         if isinstance(grip_n, bool) or not 0 <= grip_n <= min(station.model.effort[station.jaws]):
             raise ValueError("Invalid jaw limit")
         controls = station.teacher(grip_n, stationary)
@@ -81,5 +83,7 @@ def run_controller(station, controller):
     if controller not in ("teacher", "stationary", "weak"):
         raise ValueError("Unknown pickup controller")
     return execute(
-        station, grip_n=0.05 if controller == "weak" else 4.0, stationary=controller == "stationary"
+        station,
+        grip_n=0.05 if controller == "weak" else None,
+        stationary=controller == "stationary",
     )

@@ -37,7 +37,7 @@ def _adjust(rig, pose, offset):
 
 
 def build_station(seed, room, target, design, *, cooking=True, closing=False):
-    if target.asset in ("cabinet", "microwave"):
+    if target.asset in ("cabinet", "microwave", "oven", "dishwasher"):
         from .cabinet import HingedDoorStation
 
         return HingedDoorStation(seed, room, target, design, cooking=cooking, closing=closing)

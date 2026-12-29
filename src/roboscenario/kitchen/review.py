@@ -10,7 +10,7 @@ import numpy as np
 
 from ..room_rgbd_capture import local_file
 from ..sensor_demo import FORMAT, load_trajectory, pose_at
-from .cameras import cabinet_side, room_frame, room_view
+from .cameras import door_view_side, room_frame, room_view
 
 SIZE = (1920, 1080)
 SAMPLES = 1
@@ -40,7 +40,7 @@ def front_lens(root, world, pose, labels, items, places=()):
     target = (-0.20, -0.50, 0.76) if drawer else (0, -0.52, 1.02)
     if any(item.endswith(".drawer_1") for item in items):
         target = (-0.20, -0.50, 0.50)
-    side = cabinet_side(places, items)
+    side = door_view_side(places, items)
     if side:
         target = (0.25 * side, -0.48, 1.08 if "microwave.door" in items else 0.71)
     best, score = None, -1

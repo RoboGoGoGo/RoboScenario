@@ -1,4 +1,4 @@
-"""Follow the moving pull of a cabinet or microwave door using a horizontal grasp."""
+"""Follow the pull of a side-hinged or drop-down kitchen door."""
 
 from dataclasses import replace
 from math import pi
@@ -31,9 +31,47 @@ def _park(places, seed, side):
     raise ValueError("No clear approach to this cabinet hinge side")
 
 
+def _park_appliance(places, name, seed):
+    from roboassets.dynamics import Spring
+
+    bank = next((p for p in places if p.asset.name == name), None)
+    if bank is None:
+        raise ValueError(f"This kitchen has no {name}")
+    # The two appliances share a hinged panel. A torsion spring with a small
+    # closing preload balances its weight through the working arc.
+    asset = bank.asset
+    joint = next(j for j in asset.joints if j.name == "door")
+    balanced = replace(joint, spring=Spring(14.2, rest=-0.016))
+    joints = tuple(balanced if j == joint else j for j in asset.joints)
+    bank = replace(bank, asset=replace(asset, joints=joints))
+    places = tuple(bank if p.name == bank.name else p for p in places)
+    handle = (bank.root @ [*joint.handle, 1])[:3]
+    robot = next(p for p in places if p.name == "mobile_panda")
+    base = replace(robot, yaw=(bank.yaw + pi) % (2 * pi))
+    rng = Random(f"{name}/{seed}")
+    for lateral, distance in (
+        (rng.uniform(-0.32, -0.28), rng.uniform(0.65, 0.68)),
+        (-0.30, 0.66),
+        (-0.27, 0.64),
+        (-0.34, 0.68),
+    ):
+        center = handle - base.root[:3, :3] @ [lateral, -distance, handle[2]]
+        base = replace(base, center=tuple(center))
+        if _fits(base, places):
+            return places, base, bank, balanced, handle
+    raise ValueError(f"No clear approach to the {name}")
+
+
 def _path(arm, bank, joint, side, end, torso):
     pose = dict(torso=torso, finger_joint1=-0.013, finger_joint2=0.013)
-    angles = np.array([-1.3, 2.38, 0.65, 0.36, 2.16, 0.5, -2.25 + pi / 2])
+    # Turn the fingers across the short axis of each pull.
+    horizontal = joint.axis[0] == 1
+    grasp = (
+        np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]])
+        if horizontal
+        else np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
+    )
+    angles = np.array([-1.3, 2.38, 0.65, 0.36, 2.16, 0.5, -2.25 if horizontal else -2.25 + pi / 2])
     # Mirror the joint seed to reach around the opposite side of the base.
     if side > 0:
         angles[::2] *= -1
@@ -42,7 +80,7 @@ def _path(arm, bank, joint, side, end, torso):
 
     def goal(angle, offset):
         door = root @ joint.transform(angle)
-        wrist = door[:3, :3] @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
+        wrist = door[:3, :3] @ grasp
         point = (door @ [*joint.handle, 1])[:3]
         return np.column_stack((wrist, point + wrist[:, 2] * (reach + offset)))
 
@@ -59,7 +97,13 @@ class HingedDoorStation(HandleStation):
         places = ra.kitchen(**design["recipe"]).places
         if cooking:
             places = ra.cooking_setup(places)
-        if target.asset == "microwave":
+        if target.asset in ("oven", "dishwasher"):
+            places, base, bank, joint, self.handle = _park_appliance(places, target.asset, seed)
+            side, torso = -1, 0.0
+            self.grip_n = 7.0
+            head_target = (-0.22, -0.43, 0.04)
+            angle = Random(f"drop/{seed}").uniform(0.535, 0.554)
+        elif target.asset == "microwave":
             from .microwave import park_microwave
 
             places, base, bank, joint, self.handle = park_microwave(places)
