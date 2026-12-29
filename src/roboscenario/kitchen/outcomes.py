@@ -165,14 +165,19 @@ def _handle_score(station, data):
     bank, joint = station.component
     hinged = joint.pivot is not None
     if hinged:
-        goal = abs(travel) <= np.deg2rad(1) if closing else travel >= np.deg2rad(30)
+        goal = abs(travel) <= np.deg2rad(1) if closing else travel >= station.goal_angle
     else:
         goal = abs(travel) <= 0.005 if closing else travel >= 0.17
     near_start = abs(travel - station.opening) < 0.01
     grasp = _first(held & near_start)
-    reached = None if grasp is None else _first(held & goal, after=grasp)
+    gravity = hinged and station.gravity_open
+    # Gravity can finish opening only after the robot pulls the handle
+    # through a measured arc. Require free, settled motion after release.
+    pulled = travel >= np.deg2rad(15) if gravity else goal
+    reached = None if grasp is None else _first(held & pulled, after=grasp)
     free = (jaw < 0.1).all(axis=1)
-    released = None if reached is None else _first(free & goal, after=reached)
+    released = None if reached is None else _first(free & pulled, after=reached)
+    settled = _first(free & goal, after=released) if gravity and released is not None else released
     others = float(np.abs(data["other_drawers"]).max(initial=0))
     if hinged:
         extra = dict(door_angle_rad=float(travel[-1]), peak_angle_rad=float(travel.max()))
@@ -183,8 +188,12 @@ def _handle_score(station, data):
             other_shift_m=others,
         )
     if closing or hinged:
-        frame = bank.root @ joint.transform(travel[-1])
-        handle = (frame @ [*joint.handle, 1])[:3]
+        # For a gravity-assisted opening, the released pull continues
+        # downward. Measure the robot's retreat from the actual release pose.
+        index = released - WINDOW + 1 if gravity and released is not None else -1
+        frame = bank.root @ joint.transform(travel[index])
+        grip = station.grip_point if gravity else joint.handle
+        handle = (frame @ [*grip, 1])[:3]
         outward = -frame[:3, 1]
         q = np.clip(data["q"][-1], *station.model.limits.T)
         pads = station.arm.points(dict(zip(station.model.joint_names, q, strict=True)))
@@ -200,7 +209,7 @@ def _handle_score(station, data):
         failure = "lost_handle"
     elif released is None or not free[released:].all():
         failure = "no_release"
-    elif not goal[released:].all() or np.ptp(travel[-WINDOW:]) > 0.002:
+    elif settled is None or not goal[settled:].all() or np.ptp(travel[-WINDOW:]) > 0.002:
         failure = "door_not_settled" if hinged else "drawer_not_settled"
     elif (closing or hinged) and withdrawn < 0.05:
         failure = "no_withdrawal"
@@ -210,9 +219,14 @@ def _handle_score(station, data):
         failure = "jaw_hit_fixture"
     elif not _clear(station, data):
         failure = "scenery_overlap"
+    events = {"grasp": grasp, "close" if closing else "open": reached, "release": released}
+    if gravity:
+        events.update(pull=reached, open=settled)
+        if failure is None and not held[grasp : released - WINDOW + 1].all():
+            failure = "lost_handle"
     return dict(
         passed=failure is None,
         failure=failure,
-        events={"grasp": grasp, "close" if closing else "open": reached, "release": released},
+        events=events,
         **extra,
     )

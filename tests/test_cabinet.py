@@ -55,7 +55,13 @@ def test_door_hinge_grasp_release_and_replay(seed, action, axis):
     assert result["withdrawal_m"] >= 0.05
     event = action.split("_")[0]
     e = result["events"]
-    assert e["grasp"] < e[event] < e["release"]
+    if obj in ("dishwasher", "oven") and event == "open":
+        assert e["grasp"] < e["pull"] < e["release"] < e["open"]
+        assert not (data["jaw_n"][e["release"] :] > 0.1).any()
+    else:
+        assert e["grasp"] < e[event] < e["release"]
+    if event == "open" and obj in ("dishwasher", "oven", "microwave"):
+        assert result["door_angle_rad"] >= np.deg2rad(80)
     start, end = data["travel"][[0, -1]]
     assert start == station.opening
     assert abs(end - start) >= np.deg2rad(30)

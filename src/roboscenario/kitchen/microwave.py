@@ -39,7 +39,7 @@ def _clear(oven, places):
     return True
 
 
-def park_microwave(places):
+def park_microwave(places, *, wide):
     robot = next(p for p in places if p.name == "mobile_panda")
     appliance = ra.appliances.microwave()
     joint = appliance.joints[0]
@@ -70,7 +70,8 @@ def park_microwave(places):
     for oven, cleared in sorted(candidates, key=lambda c: len(c[1])):
         base = replace(robot, yaw=(oven.yaw + pi) % (2 * pi))
         handle = (oven.root @ [*joint.handle, 1])[:3]
-        center = handle - base.root[:3, :3] @ [0.22, -0.62, handle[2]]
+        x, y = (0.05, -0.68) if wide else (0.22, -0.62)
+        center = handle - base.root[:3, :3] @ [x, y, handle[2]]
         base = replace(base, center=tuple(center))
         remaining = tuple(p for p in places if p.name not in cleared)
         if _fits(base, remaining) and _clear(oven, remaining):

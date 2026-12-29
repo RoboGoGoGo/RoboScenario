@@ -120,7 +120,7 @@ OPEN_MICROWAVE = Task(
     "open_microwave",
     "Open microwave",
     (Target("microwave", "Microwave door", "microwave"),),
-    OPEN_CABINET.criteria,
+    "Open the microwave at least 80 degrees, then release the pull and withdraw.",
 )
 CLOSE_MICROWAVE = Task(
     "close_microwave",
@@ -137,7 +137,7 @@ def _drop_door_tasks(appliance):
             "open_" + appliance,
             "Open " + appliance,
             targets,
-            "Grasp the horizontal pull, lower the door at least 30 degrees, release and withdraw.",
+            "Pull the door at least 15 degrees, withdraw and let the damped hinge settle at least 80 degrees open.",
         ),
         Task("close_" + appliance, "Close " + appliance, targets, CLOSE_CABINET.criteria),
     )
