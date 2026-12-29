@@ -83,6 +83,26 @@ hold requires at least 80 mm of lift, a steady grip and an upright pot.
 | 2001 | Craftsman | Dutch oven on the front-left burner |
 | 2002 | L-shaped | Saucepan on the front-right burner |
 
+## Set a lid on an empty counter spot
+
+[Watch three arm-only placements](http://localhost:8766/?task=place_lid_on_counter).
+Seed 2105 uses the left counter in a courtyard kitchen. Seeds 2106 and 2111
+use the right counters in a ranch kitchen and a Craftsman kitchen.
+
+The teacher searches beside the two cold front burners using scene geometry.
+It samples reachable points on a 10 mm grid and chooses the largest clearance
+on the first feasible side. The whole saucepan lid needs 15 mm of extra room
+at the counter edges and around nearby objects. Countertop supplies stay in
+place. A blocked layout can raise `NoWorktopError`. This task uses known
+object positions and does not infer free space from camera images.
+
+The arm grips the knob, lifts at least 80 mm, carries the lid over the bare
+counter, lowers it, opens the fingers and withdraws. The solver accounts for
+the lip below the pot seat when the lid rests on the flat counter. Both wheels
+and the torso stay locked. The VLA ZIP records nine active controls and the
+selected point in `destination_position_m`. Run an example locally with
+`./roboscenario task place_lid_on_counter pot_lid --seed 2105`.
+
 ## Lift the lid off a pot
 
 [View the lid recordings](http://localhost:8766/?task=uncover_pot). The task

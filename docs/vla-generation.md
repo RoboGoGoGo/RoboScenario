@@ -26,7 +26,7 @@ The collector skips repeats until it has used every compatible kitchen
 template, target and size in its respective cycle. Cold storage uses
 generous and grand layouts. For a single trial, pass `--rounds 1`.
 With `--object`, the collector keeps that target and varies the layout and
-size. Use `--task lift --object pot_lid` for straight lid lifts. The default
+size. Use `--task lift --object pot_lid` for straight lid lifts and counter placements. The default
 lift shuffle keeps the original six-object sequence for reproducible replays.
 
 Review the motion before including a new task in training. Verify that the
@@ -71,13 +71,13 @@ The `action_groups` field lists the joints of the base, torso, arm and gripper.
 
 | Action mode | Columns | Output at each tick |
 | --- | --- | --- |
-| `arm_only`, `torso_locked: true` | 9 | Seven joint torques and two finger forces for straight lid lifts |
+| `arm_only`, `torso_locked: true` | 9 | Seven joint torques and two finger forces for straight lid lifts and counter placements |
 | `arm_only`, torso available | 10 | Torso force, seven joint torques, two finger forces |
 | `arm_and_base` | 12 | Left and right wheel torques followed by the same ten outputs |
 
 Forces are in newtons and torques are in newton metres. A parked wheel can
 have holding torque. Use `active_joints` to identify the commanded joints.
-Straight lid lifts require zero wheel and torso efforts throughout the recording.
+Straight lid lifts and counter placements require zero wheel and torso efforts throughout the recording.
 The full 12-channel efforts in `actions/*.npy` remain available for exact replay.
 `base_travel_m` gives the net forward travel over the episode. Lid placements
 also include `placement_side` and the trivet origin `destination_position_m` in
@@ -150,7 +150,7 @@ All modes share one 300-value action feature. Apply the 25 rows of
 `effort` in sequence at 250 Hz for full replay. To select active outputs
 for training, read `episodes[episode_index]["source"]["active_indices"]` in
 `meta/roboscenario.json` and take `effort[:, active_indices]`. This returns
-25 × 9 for straight lid lifts, 25 × 10 when the torso is active with a
+25 × 9 for straight lid lifts and counter placements, 25 × 10 when the torso is active with a
 parked base and 25 × 12 with wheel drive. Earlier exports
 can lack the active columns. Re-export the original recording to add them.
 RGB compression is lossy. Depth uses linear quantization over 0–10 m.
@@ -174,7 +174,7 @@ Read the observation count from the manifest. For example, a wide opening
 has 60 observations for a microwave and 70 for a bottom-hinged door.
 A wide-start closing has 59, and a rack trial has 36. A straight lift of
 a tomato or lid has 64 observations and 63 pairs. A sideways lid hold has
-45 observations and 44 observation–action pairs. Lid placements have
+45 observations and 44 observation–action pairs. Counter placements have 90 observations and 89 pairs. Trivet placements have
 93 observations and 92 pairs for arm only or 107 observations and 106
 pairs with base motion.
 Each nonterminal observation is paired with the

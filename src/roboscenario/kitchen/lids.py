@@ -20,11 +20,11 @@ DUTCH_OVEN = "pbr_enameled_dutch_oven"
 SAUCEPAN = "pbr_hemlagad_saucepan"
 
 
-def _burner(design, x, reach):
+def _burner(design, x, reach, *, outward=False):
     """Face a cold front burner with space to carry the lid over the other side."""
     places = {p.name: p for p in ra.cooking_setup(ra.kitchen(**design["recipe"]).places)}
     stove = places["oven"]
-    spot = "pan_front_left" if x > 0 else "pan_front_right"
+    spot = "pan_front_left" if (x > 0) != outward else "pan_front_right"
     seat = stove.interaction_points()[spot]
     # The parked platform faces along its negative Y axis.
     center = seat + stove.root[:3, 0] * x - stove.root[:3, 1] * reach
@@ -41,6 +41,64 @@ def _burner(design, x, reach):
         if p.asset.movable and abs(u) < 0.381 and abs(v) < 0.30 and 0.90 <= z < 1.10:
             del places[name]
     return places, stove, seat
+
+
+def _empty_spot(places, seat, offset, radius):
+    """Maximize the lid's edge clearance on reachable, furnished cabinet tops."""
+    base = places["mobile_panda"]
+    # Search beside the burner, measuring distance to boards, utensils and
+    # taller appliances. The whole transfer is screened separately by _clear.
+    points = np.array(
+        [
+            (base.root @ [-offset - np.sign(offset) * x, y, 0, 0])[:3] + seat
+            for x in np.arange(0.14, 0.241, 0.01)
+            for y in np.arange(-0.04, 0.051, 0.01)
+        ]
+    )
+    blocked = []
+    lower = points[:, :2].min(axis=0) - radius - 0.1
+    upper = points[:, :2].max(axis=0) + radius + 0.1
+    for p in places.values():
+        low, high = p.bounds
+        if p.name == base.name or high[2] <= seat[2] + 1e-5 or low[2] > seat[2] + 0.30:
+            continue
+        if np.any(low[:2] > upper) or np.any(high[:2] < lower):
+            continue
+        for part in p.asset.parts:
+            if not (part.visible or part.collision):
+                continue
+            center = (p.root @ [*part.center, 1])[:3]
+            half = abs(p.root[:3, :3]) @ part.half
+            if center[2] + half[2] > seat[2] + 1e-5 and center[2] - half[2] < seat[2] + 0.30:
+                gap = np.maximum(abs(points[:, :2] - center[:2]) - half[:2], 0)
+                blocked.append(np.linalg.norm(gap, axis=1))
+    best = None
+    clearance = 0.015
+    for p in places.values():
+        if p.asset.name != "cabinet":
+            continue
+        cap = next(b for b in p.asset.parts if b.name == "cap")
+        local = (points - p.center) @ p.root[:3, :3] - cap.center
+        if abs(local[0, 2] - cap.half[2]) > 0.001:
+            continue
+        edges = np.min(cap.half[:2] - abs(local[:, :2]), axis=1)
+        margin = np.minimum.reduce([edges, *blocked]) - radius
+        i = int(np.argmax(margin))
+        if margin[i] >= clearance:
+            clearance = float(margin[i])
+            best = p, points[i] + [0, 0, cap.half[2] - local[0, 2]], clearance
+    return best
+
+
+def _counter_transfer(design, x, reach, radius):
+    for offset in (x, -x):
+        kitchen = _burner(design, offset, reach, outward=True)
+        if kitchen:
+            places, _, seat = kitchen
+            spot = _empty_spot(places, seat, offset, radius)
+            if spot:
+                return kitchen, offset, spot
+    raise NoWorktopError("No reachable empty counter spot beside a front burner")
 
 
 def _counter(design, seed, x, cooking, **options):
@@ -104,6 +162,8 @@ class LidStation(HandleStation):
         self.action, self.item = target.asset, target.key
         self.vertical = self.action == "lift_lid"
         self.destination = target.destination
+        self.counter = self.destination == "counter"
+        self.torso_locked = self.vertical or self.counter
         rng = Random(f"{self.action}/{seed}")
         on_stove = cooking and not self.destination and seed % 3 != 2
         side = 1 if seed % 2 else -1
@@ -114,7 +174,13 @@ class LidStation(HandleStation):
         heavy = kitchen is not None and seed % 3 == 0
         self.approach_m = self.advance_m = 0.0
         options = {}
-        if self.destination:
+        if self.counter:
+            x = side * rng.uniform(0.155, 0.175)
+            kitchen, x, spot = _counter_transfer(design, x, reach, LIDS[SAUCEPAN].radius)
+            self.receiver, self.landing, self.margin = spot
+            self.pad = self.receiver
+            side = 1 if x > 0 else -1
+        elif self.destination:
             heavy = seed % 3 == 1
             if heavy:
                 x = side * rng.uniform(0.151, 0.161)
@@ -183,7 +249,18 @@ class LidStation(HandleStation):
                 f"Lift the lid off the {vessel} and set it on the cork trivet "
                 f"to the {self.placement_side}."
             )
+            if self.counter:
+                self.instruction = (
+                    f"Lift the lid off the {vessel} and put it on an empty spot "
+                    f"on the counter to the {self.placement_side}."
+                )
         self.pot, self.object = ra.split_lid(ra.Place("pot", asset, tuple(center), yaw))
+        if self.counter:
+            # The collision shell starts at the pot seat. Its visible lip hangs
+            # below that plane and rests on the counter once clear of the pot.
+            self.floor = max(
+                part.half[2] - part.center[2] for part in self.object.asset.parts if part.visible
+            )
         self.bodies = self.items = (self.object.name, self.pot.name)
         self.places = (*places.values(), self.object, self.pot)
         self.grip_n = 15.0 if heavy else 4.5
@@ -200,27 +277,39 @@ class LidStation(HandleStation):
         grab = knob.center[2] + 0.009
         high = grab + rng.uniform(0.098, 0.116)
         goal = -side * rng.uniform(0.155, 0.18)
-        if self.destination:
+        if self.destination and not self.counter:
             if heavy:
                 goal = -side * rng.uniform(0.176, 0.188)
             point = seat + base.root[:3, :3] @ [goal - x, -self.advance_m, 0]
             self.receiver, self.floor = _trivet(tuple(point), base.yaw, heavy)
+            self.landing = point
             self.pad = self.receiver
             self.items = (*self.bodies, self.receiver.name)
             self.places = (*self.places, self.receiver)
         self.start = pose(grab + 0.072)
         pinch = pose(grab)
         raised = pose(high)
-        if self.vertical:
+        if self.torso_locked:
             self._arm_lift(pinch, raised)
+            if self.counter:
+                self._arm_place(seat, high - grab + self.spec.seat - self.floor)
         else:
             self._transfer(pinch, raised, goal)
             if self.destination:
                 self._set_down(high - grab + self.spec.seat - self.floor)
         self.steps = sum(n for _, n, _ in self.moves)
         mount = self.drive.arm if self.drive else self.arm
+        contents = [base, support, self.object, self.pot]
+        if self.counter:
+            # Offset only the solver contact plane by the lip depth. The
+            # rendered counter and the overlap screen retain the actual cap.
+            cap = next(b for b in self.pad.asset.parts if b.name == "cap")
+            contact = replace(cap, center=tuple(np.array(cap.center) + [0, 0, self.floor]))
+            contents.append(replace(self.pad, asset=ra.Asset("counter", (contact,))))
+        elif self.destination:
+            contents.append(self.pad)
         session = mount.connect(
-            [base, support, self.object, self.pot, *([self.pad] if self.destination else [])],
+            contents,
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
             dt=DT,
             center_column=True,
@@ -231,7 +320,6 @@ class LidStation(HandleStation):
 
     def _arm_lift(self, pinch, raised):
         """Follow the tomato pickup phases with a stationary torso and base."""
-        self.torso_locked = True
         names = self.model.joint_names
         self.locked = [names.index(name) for name in ("left_wheel", "right_wheel", "torso")]
         high = dict(zip(names, raised, strict=True))
@@ -257,6 +345,36 @@ class LidStation(HandleStation):
             (len(path), 75, True),
             (1, 200, True),
             (1, 925, True),
+        ]
+
+    def _arm_place(self, seat, descent):
+        """Carry across the range edge and lower the lid with the arm alone."""
+        high = dict(zip(self.model.joint_names, self.path[1], strict=True))
+        wrist = self.arm.rig.site_frames(high)["wrist"][:3]
+        above = wrist.copy()
+        above[:, 3] += self.arm.base.root[:3, :3].T @ (self.landing - seat)
+        down = above.copy()
+        down[2, 3] -= descent - 0.001
+        route = np.vstack((np.linspace(wrist, above, 33), np.linspace(above, down, 33)[1:]))
+        path = solve_path(
+            self.arm,
+            {"torso": high["torso"]},
+            np.array([high[f"joint{i}"] for i in range(1, 8)]),
+            route,
+        )
+        pickup = len(self.path) - 1
+        self.path = np.vstack((self.path, self.path[-2:0:-1], path[1:]))
+        top = 2 * pickup - 1
+        over, low = top + 32, top + 64
+        self.moves = [
+            *self.moves[:3],
+            (top, 200, True),
+            (over, 400, True),
+            (over, 50, True),
+            (low, 675, True),
+            (low, 100, False),
+            (low - 16, 300, False),
+            (low - 16, 50, False),
         ]
 
     def _transfer(self, pinch, raised, goal):
@@ -327,7 +445,7 @@ class LidStation(HandleStation):
             correction = np.clip(850 * offset + 15 * speed, -grip_n, grip_n)
             limit = self.model.effort[self.jaws]
             effort[self.jaws] = np.clip(effort[self.jaws] - correction, -limit, limit)
-            if self.vertical:
+            if self.torso_locked:
                 effort[self.locked] = 0
             yield effort
 
@@ -348,7 +466,7 @@ class LidStation(HandleStation):
         )
 
     def _placement(self, data, centers, held, raised, clear, steady, events):
-        offset = centers - self.receiver.center
+        offset = centers - self.landing
         error = np.linalg.norm(offset[:, :2], axis=1)
         height = offset[:, 2] - self.floor
         centered = error <= 0.012
@@ -365,13 +483,15 @@ class LidStation(HandleStation):
             destination=self.destination,
             placement_side=self.placement_side,
         )
+        if self.counter:
+            result.update(counter_clearance_m=self.margin, counter=self.receiver.name)
         grasp = events["grasp"]
         if carry is None or grasp is None or not held[grasp:carry].all():
             return "lost_before_destination", result
         if release is None or not released[-WINDOW:].all():
             return "not_released", result
         # A dropped lid can bounce and happen to settle on the correct target.
-        # Require a controlled descent all the way to the cork before letting go.
+        # Require a controlled descent all the way to the surface before letting go.
         loss = carry + np.flatnonzero(~held[carry:])[0]
         if not centered[loss] or abs(height[loss]) > 0.004:
             return "dropped_lid", result
@@ -426,7 +546,7 @@ class LidStation(HandleStation):
             failure = "lid_not_seated"
         elif grasp is None or lift is None or grasp >= lift:
             failure = "no_grasped_lift"
-        elif self.vertical and (
+        elif self.torso_locked and (
             np.any(data["effort"][:, self.locked] != 0)
             or not np.allclose(
                 data["q"][:, self.locked], self.start[self.locked], atol=1e-7, rtol=0

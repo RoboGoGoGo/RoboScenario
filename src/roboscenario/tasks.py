@@ -196,6 +196,15 @@ PLACE_LID = Task(
 )
 
 
+PLACE_LID_ON_COUNTER = Task(
+    "place_lid_on_counter",
+    "Lift the lid and set it on an empty counter spot",
+    (Target("pot_lid", "Pot lid", "place_lid_on_counter", destination="counter"),),
+    "With the base and torso fixed, lift the lid by its knob at least 80 mm. "
+    "Set it flat on a clear part of the adjacent counter, release and withdraw.",
+)
+
+
 TABLETOP = {
     "slide_board": ("cutting_board", "Slide the cutting board to the red line"),
     "center_pan": ("pan", "Center the pan on the cold burner"),
@@ -232,6 +241,7 @@ TASKS = (
     *_rack_tasks("dishwasher", "rack"),
     UNCOVER_POT,
     PLACE_LID,
+    PLACE_LID_ON_COUNTER,
     *(
         Task(
             action,

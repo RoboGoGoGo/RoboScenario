@@ -56,6 +56,7 @@ function taskLabel(row) {
     put: "Pick up and place an object",
     uncover_pot: "Lift the lid off the pot",
     place_lid: "Lift the lid and set it on a trivet",
+    place_lid_on_counter: "Lift the lid and set it on an empty counter spot",
     close_oven_wide: "Close a wide-open oven door",
     close_dishwasher_wide: "Close a wide-open dishwasher door",
   })[row.task] || pretty(row.task);
@@ -90,6 +91,11 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (data.task === "place_lid_on_counter") {
+    if (o.failure) return pretty(o.failure) + " · Not eligible for VLA export";
+    return "Lid placed on the " + data.placement_side + " counter · Lift " + mm(o.peak_rise_m) +
+      " · Planned clearance " + mm(o.counter_clearance_m);
+  }
   if (data.task === "place_lid") {
     if (o.failure) return pretty(o.failure) + " · Not eligible for VLA export";
     return "Lid placed on the " + data.placement_side + " · Lift " + mm(o.peak_rise_m) +

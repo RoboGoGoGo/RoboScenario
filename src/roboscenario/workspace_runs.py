@@ -242,7 +242,9 @@ def run(workspace, scene, task, control, record):
                 summary["pickup_position_m"] = list(pickup.center)
             if s.bench.destination:
                 summary["destination"] = s.bench.destination
-                summary["destination_position_m"] = list(s.bench.receiver.center)
+                summary["destination_position_m"] = list(
+                    getattr(s.bench, "landing", s.bench.receiver.center)
+                )
             if hasattr(s.bench, "placement_side"):
                 summary["placement_side"] = s.bench.placement_side
 

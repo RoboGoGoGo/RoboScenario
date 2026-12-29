@@ -18,6 +18,9 @@ Compare [straight lid lifts](http://localhost:8766/?task=lift_and_hold&object=po
 with [tomato lifts](http://localhost:8766/?task=lift_and_hold&object=tomato).
 The robot can also [hold the lid to the side](http://localhost:8766/?task=uncover_pot)
 or [place it on a cork trivet](http://localhost:8766/?task=place_lid).
+In [counter placements](http://localhost:8766/?task=place_lid_on_counter),
+the arm moves the lid from a front burner to a clear spot beside the stove
+with the base and torso fixed.
 Compare the [arm-only placements](http://localhost:8766/?task=place_lid&action_mode=arm_only)
 on the left and right with the [arm and base approach](http://localhost:8766/?task=place_lid&action_mode=arm_and_base)
 at a prep island. Left and right follow the robot's view of the counter.
@@ -69,7 +72,7 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
 3. Use **Copy link** to reopen the recording at the same tick. **Dataset ZIP**
    includes the replay source. **VLA ZIP** is available for eligible recordings.
    The **VLA** view shows the next 25 commands. The [action output](docs/vla-generation.md#robot-action-output)
-   includes seven arm joints and two fingers for straight lid lifts. Other tasks
+   includes seven arm joints and two fingers for straight lid lifts and counter placements. Other tasks
    can also use the torso and, for **Arm + base**, both wheels.
 
 The viewer is read-only. It reads local episodes from

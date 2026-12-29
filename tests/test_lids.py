@@ -166,6 +166,35 @@ def test_lift_transport_lower_and_release(seed, side, mode):
         )
 
 
+@pytest.mark.parametrize("seed,side", [(2105, "left"), (2106, "right"), (2111, "right")])
+def test_lid_on_empty_counter(seed, side):
+    st = build_station(seed, **tasks.resolve("place_lid_on_counter", "pot_lid", seed))
+    assert st.receiver.asset.name == "cabinet" and st.support == "oven"
+    assert st.placement_side == side and st.margin >= 0.015
+    assert st.torso_locked and not st.drive
+    assert not any(p.name == "destination" for p in st.places)
+    cap = next(p for p in st.receiver.asset.parts if p.name == "cap")
+    local = (st.landing - st.receiver.center) @ st.receiver.root[:3, :3] - cap.center
+    assert local[2] == pytest.approx(cap.half[2])
+    assert np.min(cap.half[:2] - abs(local[:2])) >= st.spec.radius + 0.015
+    data = trials.execute(st)
+    result = st.score(data)
+    assert result["passed"], result
+    assert result["placement_error_m"] < 0.002
+    assert result["events"]["carry"] < result["events"]["release"] < result["events"]["goal"]
+    assert (data["support_n"][-tasks.HOLD_TICKS :, 0] > 0.1).all()
+    assert (data["jaw_n"][-tasks.HOLD_TICKS :, 0] < 0.05).all()
+    np.testing.assert_array_equal(data["effort"][:, :3], 0)
+    np.testing.assert_allclose(np.ptp(data["q"][:, :3], axis=0), 0, atol=1e-8)
+
+
+def test_blocked_counter_is_not_cleared_for_lid():
+    from roboscenario.kitchen.layout import NoWorktopError
+
+    with pytest.raises(NoWorktopError, match="empty counter"):
+        build_station(2100, **tasks.resolve("place_lid_on_counter", "pot_lid", 2100))
+
+
 def test_narrow_counter_uses_smaller_cookware():
     st = build_station(1909, **tasks.resolve("place_lid", "pot_lid", 1909))
     assert "saucepan" in st.instruction
