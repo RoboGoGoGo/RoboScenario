@@ -9,7 +9,7 @@ from robophysics.arm import dynamics
 from ..asset_arm import mount_tree
 from ..asset_inputs import load_layout
 from ..shuffle import finishes
-from ..tasks import COLD_STORAGE, CONTROLS, CUPS
+from ..tasks import COLD_STORAGE, CONTROLS, CUPS, TABLETOP
 from . import DT
 
 
@@ -45,6 +45,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False):
         from .wide_close import WideCloseStation
 
         return WideCloseStation(seed, room, target, design, cooking=cooking)
+    if target.asset in TABLETOP:
+        from .tabletop import TabletopStation
+
+        return TabletopStation(seed, room, target, design, cooking=cooking)
     if target.asset in CONTROLS:
         from .controls import ControlStation
 

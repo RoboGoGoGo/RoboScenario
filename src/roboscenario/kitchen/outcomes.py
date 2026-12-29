@@ -20,6 +20,8 @@ def _first(mask, after=0, window=WINDOW):
 
 def score(station, data):
     """Measure object motion, bilateral forces and support without teacher targets."""
+    if hasattr(station, "score"):
+        return station.score(data)
     if getattr(station, "grasp_surface", None) == "panel":
         return _push_score(station, data)
     if hasattr(station, "rotary"):

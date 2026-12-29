@@ -74,6 +74,11 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (typeof o.goal_met === "boolean") {
+    return (o.failure ? pretty(o.failure) : pretty(data.task) + " · Goal reached") +
+      " · Travel " + mm(Math.hypot(...o.final_delta_m)) +
+      (!data.vla ? " · Not eligible for VLA export" : "");
+  }
   if (Number.isFinite(o.dial_angle_rad) || Number.isFinite(o.button_travel_m)) {
     const result = Number.isFinite(o.dial_angle_rad)
       ? "Rotation " + degrees(o.dial_angle_rad)
