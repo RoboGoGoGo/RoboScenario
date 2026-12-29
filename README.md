@@ -27,6 +27,11 @@ at a prep island. Left and right follow the robot's view of the counter.
 Older gallery links using `lift`, `put`, `open` or `close` still work. The CLI
 and recorded task IDs keep those names.
 
+[Six arm-only placements](docs/kitchen.md#arm-only-placements) cover putting
+a lid back on its saucepan, a tomato in a bowl, a mug in the sink, a peeler
+in a drawer, a plate in the dishwasher and a bottle in the refrigerator.
+The robot keeps its wheels and torso fixed throughout each recording.
+
 Filter by task, kitchen, object or destination. The **Room** camera and
 gallery card share a close-up of the robot and worktop. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.

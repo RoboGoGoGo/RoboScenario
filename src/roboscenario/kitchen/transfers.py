@@ -7,7 +7,7 @@ from random import Random
 import numpy as np
 import roboassets as ra
 
-from ..tasks import TRANSFERS
+from ..tasks import TRANSFERS, sink_mug
 from . import DT
 from .handle import HandleStation, solve_path
 from .layout import NoWorktopError, _fits, worktop
@@ -56,6 +56,8 @@ class TransferStation(HandleStation):
     def __init__(self, seed, room, target, design, action):
         self.seed, self.room, self.design = seed, room, design
         self.item, self.destination = target.asset, target.destination
+        if self.destination == "sink":
+            self.item = sink_mug(seed)
         self.items = self.bodies = (self.item,)
         self.instruction = TRANSFERS[action][3] + "."
         self.rng = Random(f"{action}/{seed}")
@@ -64,12 +66,14 @@ class TransferStation(HandleStation):
         self.height = 0.13
         self.torso = 0.17
         self.offset = np.zeros(3)
-        self.asset = ra.load(target.asset, fidelity="L1")
+        self.asset = ra.load(self.item, fidelity="L1")
         if self.destination == "bowl":
             layout = worktop(design, seed, self.items)
         else:
             layout = ra.kitchen(**design["recipe"]).places
-        places = {p.name: p for p in ra.cooking_setup(layout) if p.name != self.item}
+        places = {
+            p.name: p for p in ra.cooking_setup(layout) if p.name not in {self.item, target.asset}
+        }
         support, point = getattr(self, "_" + self.destination)(places)
         base = places["mobile_panda"]
         # A fixed head orientation must cover the pickup and the lower landing
@@ -124,15 +128,35 @@ class TransferStation(HandleStation):
         sink = places["sink"]
         places.pop("wash_sink_0", None)
         places.pop("wash_sink_1", None)
-        y = self.rng.uniform(-0.145, -0.068)
-        _park(places, sink, (self.side * 0.215, y - 0.51))
         self.receiver = self.pad = sink
         self.floor = 0.0
-        self.landing = _point(sink, (self.side * self.rng.uniform(0.115, 0.165), y + 0.046, 0.6944))
-        self.offset[2] = 0.053
         self.torso = 0.115
         self.height = 0.119
-        return sink, _point(sink, (self.side * 0.34, y, 0.90))
+        side = self.side
+        if self.item == "porcelain_demitasse":
+            # Reach forward across the basin from the narrow front ledge.
+            start = (side * 0.095, -0.255)
+            goal = (-side * 0.185, -0.052)
+            park = (0, -0.655)
+            self.offset[2] = 0.036
+        elif self.item == "stoneware_diner_mug":
+            # Carry a compact stoneware mug across the entire basin.
+            from .loading import scaled
+
+            self.asset = scaled(self.asset, 0.74)
+            start = (side * 0.34, -0.176)
+            goal = (-side * 0.181, -0.047)
+            park = (side * 0.13, -0.625)
+            self.offset[2] = 0.055
+        else:
+            y = self.rng.uniform(-0.145, -0.068)
+            start = (side * 0.34, y)
+            goal = (side * self.rng.uniform(0.115, 0.165), y + 0.046)
+            park = (side * 0.215, y - 0.51)
+            self.offset[2] = 0.053
+        _park(places, sink, park)
+        self.landing = _point(sink, (*goal, 0.6944))
+        return sink, _point(sink, (*start, 0.90))
 
     def _drawer(self, places):
         banks = [p for p in places.values() if p.asset.name == "drawers"]

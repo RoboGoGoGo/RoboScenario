@@ -42,12 +42,12 @@ def transfer_view(places, root, items, destination):
     if destination not in ("drawer", "dishwasher_rack", "refrigerator_shelf"):
         return None, None
     if destination == "refrigerator_shelf":
-        return -1, (-0.15, -0.59, 0.96)
+        return -1, (-0.15, -0.57, 0.94)
     item = next(p for p in places if p.name in items)
     side = 1 if root[:3, 0] @ (item.center - root[:3, 3]) > 0 else -1
     if destination == "dishwasher_rack":
         return side, (side * 0.27, -0.48, 0.80)
-    return side, (side * 0.44, -0.39, 0.89)
+    return side, (side * 0.44, -0.39, 0.81)
 
 
 def room_view(places, size, *, items=(), destination=None):
@@ -117,6 +117,9 @@ def room_view(places, size, *, items=(), destination=None):
     if destination == "sink":
         # See over the near rim after the fingers withdraw.
         eyes = [(sign * 0.51, -0.26, 1.96) for sign in (side, -side)]
+    elif destination == "refrigerator_shelf":
+        # Stay inside the open door's sightline to the back of the shelf.
+        eyes = [(-0.32, 0.12, 1.31)]
     elif center:
         eyes = [
             (sign * x, y, z)
@@ -139,6 +142,8 @@ def room_view(places, size, *, items=(), destination=None):
     if uncovering:
         target = (0, -0.39, 1.055)
     fovy = 39 if center else 36 if uncovering else 50
+    if destination == "refrigerator_shelf":
+        fovy = 54
     camera = Pinhole(*size, eye, center or target, up=(0, 0, 1), fovy=fovy)
     lens = camera.calibration(base.root)
     lens["far_clip_m"] = 100.0

@@ -138,17 +138,30 @@ def refrigerator(st, places):
     st.floor = 0.0
     st.landing = _point(fridge, goal)
     # A smaller bottle with the same proportions fits between the open fingers.
-    parts = [
-        replace(
-            p,
-            center=tuple(np.array(p.center) * 0.78),
-            size=tuple(np.array(p.size) * 0.78),
-            mass=p.mass * 0.78**3,
-        )
-        for p in st.asset.parts
-    ]
-    st.asset = ra.Asset(st.item, parts)
+    st.asset = scaled(st.asset, 0.78)
     st.offset[2] = 0.142
     st.height = 0.105
     st.torso = 0.101
     return stand, point
+
+
+def scaled(asset, scale):
+    parts = [
+        replace(
+            p,
+            center=tuple(np.array(p.center) * scale),
+            size=tuple(np.array(p.size) * scale),
+            mass=p.mass * scale**3,
+            bevel=p.bevel * scale,
+            profile=tuple((x * scale, z * scale) for x, z in p.profile) if p.profile else p.profile,
+        )
+        for p in asset.parts
+    ]
+    if asset.radial and len(asset.radial.sections) > 1:
+        radial = replace(
+            asset.radial,
+            foot=asset.radial.foot * scale,
+            sections=tuple(tuple(v * scale for v in section) for section in asset.radial.sections),
+        )
+        return replace(asset, parts=tuple(parts), radial=radial)
+    return ra.Asset(asset.name, parts)

@@ -56,8 +56,11 @@ def front_lens(root, world, pose, labels, items, places=(), destination=None):
     direction, center = transfer_view(places, root, items, destination)
     if direction:
         target = center
-        eyes = ((direction * 0.64, 0.14, 1.38), (direction * 0.8, -0.05, 1.46), *eyes)
-        fovy = 49
+        if destination == "refrigerator_shelf":
+            eyes = ((-0.35, -0.18, 0.95), (-0.31, -0.09, 1.18), *eyes)
+        else:
+            eyes = ((direction * 0.82, -0.24, 1.52), (direction * 0.64, 0.14, 1.38), *eyes)
+        fovy = 54
     if "pot_lid" in items and "pot" in items:
         target = (0, -0.53, 1.06)
         eyes = ((-0.32, 0.05, 1.30), (0.32, 0.05, 1.30), *eyes)

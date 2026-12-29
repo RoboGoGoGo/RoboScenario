@@ -10,6 +10,12 @@ make vla ARGS="--task put --seed 200 --output runs/pairs"
 make vla ARGS="--task uncover_pot --seed 1640 --output runs/pairs"
 make vla ARGS="--task place_lid --seed 1905 --output runs/pairs"
 make vla ARGS="--task place_lid_on_counter --seed 2105 --output runs/pairs"
+make vla ARGS="--task replace_lid --seed 2200 --rounds 1 --output runs/pairs"
+make vla ARGS="--task put_tomato_in_bowl --seed 2300 --rounds 1 --output runs/pairs"
+make vla ARGS="--task put_mug_in_sink --seed 2400 --rounds 1 --output runs/pairs"
+make vla ARGS="--task put_utensil_in_drawer --seed 2503 --rounds 1 --output runs/pairs"
+make vla ARGS="--task put_plate_in_dishwasher --seed 2600 --rounds 1 --output runs/pairs"
+make vla ARGS="--task put_bottle_in_fridge --seed 2700 --rounds 1 --output runs/pairs"
 make vla ARGS="--task open --seed 690 --output runs/pairs"
 make vla ARGS="--task close --seed 813 --output runs/pairs"
 make vla ARGS="--task open_cabinet --seed 1100 --output runs/pairs"
@@ -22,9 +28,10 @@ make vla ARGS="--task open_oven --seed 1440 --output runs/pairs"
 make vla ARGS="--task close_oven --seed 1450 --output runs/pairs"
 ```
 
-Each command collects three recordings by default. The first seed is exact
-unless a counter placement has no reachable empty spot. For that task the
-collector skips blocked layouts, trying up to one kitchen cycle per recording.
+The default batch has three recordings. The [arm-only placements](kitchen.md#arm-only-placements)
+above use one reviewed seed each. For these tasks and bare counter placements,
+the collector can skip layouts without a suitable work area, allowing up to
+one kitchen cycle per requested recording.
 The collector skips repeats until it has used every compatible kitchen
 template, target and size in its respective cycle. Cold storage uses
 generous and grand layouts. For a single trial, pass `--rounds 1`.
@@ -75,13 +82,13 @@ The `action_groups` field lists the joints of the base, torso, arm and gripper.
 
 | Action mode | Columns | Output at each tick |
 | --- | --- | --- |
-| `arm_only`, `torso_locked: true` | 9 | Seven joint torques and two finger forces for straight lid lifts and counter placements |
+| `arm_only`, `torso_locked: true` | 9 | Seven joint torques and two finger forces for straight lid lifts and fixed-torso placements |
 | `arm_only`, torso available | 10 | Torso force, seven joint torques, two finger forces |
 | `arm_and_base` | 12 | Left and right wheel torques followed by the same ten outputs |
 
 Forces are in newtons and torques are in newton metres. A parked wheel can
 have holding torque. Use `active_joints` to identify the commanded joints.
-Straight lid lifts and counter placements require zero wheel and torso efforts throughout the recording.
+Straight lid lifts and fixed-torso placements require zero wheel and torso efforts throughout the recording.
 The full 12-channel efforts in `actions/*.npy` remain available for exact replay.
 `base_travel_m` gives the net forward travel over the episode. Lid placements
 also include `placement_side` and the trivet origin `destination_position_m` in
@@ -154,7 +161,7 @@ All modes share one 300-value action feature. Apply the 25 rows of
 `effort` in sequence at 250 Hz for full replay. To select active outputs
 for training, read `episodes[episode_index]["source"]["active_indices"]` in
 `meta/roboscenario.json` and take `effort[:, active_indices]`. This returns
-25 × 9 for straight lid lifts and counter placements, 25 × 10 when the torso is active with a
+25 × 9 for straight lid lifts and fixed-torso placements, 25 × 10 when the torso is active with a
 parked base and 25 × 12 with wheel drive. Earlier exports
 can lack the active columns. Re-export the original recording to add them.
 RGB compression is lossy. Depth uses linear quantization over 0–10 m.

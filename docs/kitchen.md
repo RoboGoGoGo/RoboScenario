@@ -68,6 +68,30 @@ During [offline collection](vla-generation.md), each cycle covers all templates,
 all targets for the chosen task and all compatible sizes on separate schedules.
 New batches default to three recordings per task.
 
+## Arm-only placements
+
+Each link opens three simulated recordings in different kitchens. To reproduce
+one, use its task ID and seed, for example
+`./roboscenario task put_plate_in_dishwasher --seed 2600`.
+
+| Task | Seeds | Starting setup |
+| --- | --- | --- |
+| [Replace the saucepan lid](http://localhost:8766/?task=replace_lid) | 2200, 2214, 2216 | The lid rests on the left or right counter beside an uncovered saucepan. |
+| [Put the tomato in the bowl](http://localhost:8766/?task=put_tomato_in_bowl) | 2300, 2301, 2302 | The tomato and bowl start on opposite sides of the work area. |
+| [Put the mug in the sink](http://localhost:8766/?task=put_mug_in_sink) | 2400, 2401, 2402 | The teal cortado mug moves from the side rim, the porcelain cup crosses diagonally from the front ledge and the red stoneware mug travels across the basin. A higher Room angle shows the bottom of the basin. |
+| [Put the peeler in the drawer](http://localhost:8766/?task=put_utensil_in_drawer) | 2503, 2504, 2507 | The upper drawer is open. The robot reaches from either side. |
+| [Load the dishwasher](http://localhost:8766/?task=put_plate_in_dishwasher) | 2600, 2601, 2602 | A small side plate stands on edge in a slotted stand beside the extended upper rack. |
+| [Stock the refrigerator](http://localhost:8766/?task=put_bottle_in_fridge) | 2700, 2702, 2703 | A small bottle stands on a prep stand. The right door is open and the adjustable shelf above the target is removed for wrist clearance. |
+
+The doors, rack and drawer stay fixed in their starting positions. Opening and
+closing are separate tasks. The arm must lift, transport, release and withdraw
+while the wheels and torso stay fixed. The lid must settle within 4 mm of the
+saucepan center. The other objects must settle upright within 25 mm of the
+target, supported by the destination. A release more than 6 mm above the
+landing surface fails the transfer check. The simulator approximates contacts
+with simple shapes, including a thin box for the standing plate and a flat
+floor with rim walls for the bowl.
+
 ## Lift a lid straight up
 
 [Straight lid lifts](http://localhost:8766/?task=lift_and_hold&object=pot_lid)

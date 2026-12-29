@@ -12,6 +12,8 @@ from .kitchen.layout import NoWorktopError
 def collection_seeds(first, rounds, action, *, fixed_object=False):
     """Cover each set once per cycle, even when starting between shuffle blocks."""
     count = 1 if fixed_object else len(tasks.shuffled_targets(action))
+    if action == "put_mug_in_sink":
+        count = len(tasks.SINK_MUGS)
     size_count = len(tasks.kitchen_sizes(action))
     kitchens, objects, sizes = set(), set(), set()
     seed = first
@@ -27,9 +29,10 @@ def collection_seeds(first, rounds, action, *, fixed_object=False):
         for _ in range(2**32):
             row = tasks.shuffle(seed, action)
             size = row["design"]["recipe"]["size"]
-            if row["scene"] not in kitchens and row["object"] not in objects and size not in sizes:
+            item = tasks.sink_mug(seed) if action == "put_mug_in_sink" else row["object"]
+            if row["scene"] not in kitchens and item not in objects and size not in sizes:
                 kitchens.add(row["scene"])
-                objects.add(row["object"])
+                objects.add(item)
                 sizes.add(size)
                 yield seed
                 seed = (seed + 1) % 2**32

@@ -157,9 +157,9 @@ def _writer(root, repo_id, joints):
             },
         ),
         encoder_threads=2,
-        # Buffer a full kitchen episode (45 or 63 pairs). Under CPU contention
+        # Buffer a full kitchen episode (up to 100 pairs). Under CPU contention
         # the SDK can drop frames when a smaller queue fills.
-        encoder_queue_maxsize=64,
+        encoder_queue_maxsize=128,
         streaming_encoding=True,
     )
 

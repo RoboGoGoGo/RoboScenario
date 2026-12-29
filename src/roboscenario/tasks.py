@@ -22,6 +22,7 @@ class Target:
 
 
 CUPS = ("cortado_mug", "porcelain_demitasse")
+SINK_MUGS = (*CUPS, "stoneware_diner_mug")
 PRODUCE = (("salad_tomato", "egg"), ("lime", "plum"))
 TARGETS = (
     Target("mug", "Cortado mug", CUPS[0], CUPS),
@@ -315,6 +316,10 @@ def kitchen_sizes(action):
     if _task(action).targets[0].asset == COLD_STORAGE or action == "put_bottle_in_fridge":
         return ("generous", "grand")
     return SIZES
+
+
+def sink_mug(seed):
+    return SINK_MUGS[seed % len(SINK_MUGS)]
 
 
 def shuffle(seed, action="lift", *, legacy=False):

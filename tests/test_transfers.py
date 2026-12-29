@@ -15,6 +15,8 @@ from roboscenario.kitchen.station import build_station
     [
         ("put_tomato_in_bowl", 2300),
         ("put_mug_in_sink", 2400),
+        ("put_mug_in_sink", 2401),
+        ("put_mug_in_sink", 2402),
         ("put_utensil_in_drawer", 2504),
         ("put_plate_in_dishwasher", 2600),
         ("put_bottle_in_fridge", 2700),
@@ -39,3 +41,18 @@ def test_arm_transfer(action, seed):
     shifted = data["position"].copy()
     shifted[-1, 0, 0] += 0.08
     assert not outcomes.score(st, dict(data, position=shifted))["passed"]
+
+
+def test_mug_collection_varies_the_grasp_and_transfer():
+    from roboscenario.collect import collection_seeds
+
+    action = "put_mug_in_sink"
+    seeds = list(collection_seeds(2400, 3, action))
+    assert {tasks.sink_mug(n) for n in seeds} == set(tasks.SINK_MUGS)
+    paths = []
+    for n in seeds:
+        st = build_station(n, **tasks.resolve(action, "mug", n))
+        item = next(p for p in st.places if p.name == st.item)
+        assert item.asset.name == tasks.sink_mug(n)
+        paths.append((st.arm.base.root[:3, :3].T @ (st.landing - item.center))[:2])
+    assert min(np.linalg.norm(a - b) for i, a in enumerate(paths) for b in paths[:i]) > 0.15
