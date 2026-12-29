@@ -13,7 +13,7 @@ from ..tasks import COLD_STORAGE, CUPS, TABLETOP
 from . import DT
 
 
-def _adjust(rig, pose, offset):
+def _adjust(rig, pose, offset, forward=0.0):
     """Solve a small lateral change in the wrist position at fixed orientation."""
     q = dict(pose)
     axes = [j.name for j in rig.joints if j.kind == "revolute" and j.parent != "base"]
@@ -23,6 +23,7 @@ def _adjust(rig, pose, offset):
 
     target = wrist(q).copy()
     target[3] += offset
+    target[7] += forward
     for _ in range(6):
         current = wrist(q)
         if np.linalg.norm(target - current) < 1e-8:
@@ -194,6 +195,23 @@ class Station:
         else:
             move(raised, 925, True)
         self.steps = sum(n for _, n, _ in self.moves)
+
+    def plan_grasp(self, point, dz, rise, bend):
+        """Refit the grasp to the measured pickup and preserve the release height."""
+        item = next(p for p in self.places if p.name == self.item)
+        shift = self.arm.base.root[:3, :3].T @ (point - item.center)
+        torso = self.model.joint_names.index("torso")
+        self.moves = [(q.copy(), n, closed) for q, n, closed in self.moves]
+        for i, (q, _, _) in enumerate(self.moves):
+            if i in (1, 2):
+                if np.linalg.norm(shift[:2]) > 1e-6:
+                    pose = dict(zip(self.model.joint_names, q, strict=True))
+                    q[:] = self.arm.coordinates(_adjust(self.arm.rig, pose, shift[0], shift[1]))
+                q[torso] += dz + shift[2]
+            elif self.destination and i in (5, 6):
+                q[torso] += dz
+            else:
+                q[torso] += rise
 
     def _poses(self, item, x):
         """Fit catalog wrist templates to the selected object's opposing sites."""

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from . import DT
+from . import DT, expert
 
 
 def execute(station, *, efforts=None, grip_n=None, stationary=False):
@@ -10,17 +10,25 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
     state = world.restore(station.initial)
     if world.state_dict() != station.initial:
         raise ValueError("Kitchen reset did not restore the physical state")
-    steps = station.steps
+    lengths = expert.lengths(station)
+    steps = max(lengths)
+    report = {}
+    adaptive = (
+        efforts is None and grip_n is None and not stationary and hasattr(station, "plan_grasp")
+    )
     if efforts is None:
         if grip_n is None:
             grip_n = getattr(station, "grip_n", 4.0)
         if isinstance(grip_n, bool) or not 0 <= grip_n <= min(station.model.effort[station.jaws]):
             raise ValueError("Invalid jaw limit")
-        controls = station.teacher(grip_n, stationary)
+        if not adaptive:
+            controls = station.teacher(grip_n, stationary)
     else:
         controls = np.asarray(efforts)
         if (
-            controls.shape != (steps, len(station.model.joint_names))
+            controls.ndim != 2
+            or len(controls) not in lengths
+            or controls.shape[1] != len(station.model.joint_names)
             or controls.dtype.kind not in "fiu"
             or not np.isfinite(controls).all()
             or (np.abs(controls.astype(float)) > station.model.effort).any()
@@ -49,6 +57,14 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
     contact = np.zeros(steps + 1)
     support_body = getattr(station, "support_body", None)
     drive = getattr(station, "drive", None)
+    if adaptive:
+        index = station.bodies.index(station.item)
+
+        def feedback():
+            n = len(states)
+            return n - 1, jaw[n - 10 : n, index], states[-1]
+
+        controls = expert.teacher(station, grip_n, feedback, report)
     for tick, effort in enumerate(controls, 1):
         if drive:
             effort = np.append(effort, 0.0)
@@ -78,14 +94,17 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
                     support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
                 elif hit.other == support_body:
                     support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+    steps = len(states) - 1
+    if steps not in lengths:
+        raise ValueError("Unexpected kitchen controller duration")
     data = dict(
         time_s=np.arange(steps + 1) * DT,
         effort=np.array([s["arm.effort"] for s in states[1:]]),
         q=np.array([s["arm.q"] for s in states]),
         v=np.array([s["arm.v"] for s in states]),
-        contact_n=contact,
-        jaw_n=jaw,
-        support_n=support,
+        contact_n=contact[: steps + 1],
+        jaw_n=jaw[: steps + 1],
+        support_n=support[: steps + 1],
     )
     if drive:
         for key in ("q", "v", "effort"):
@@ -104,6 +123,8 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
         data["other_drawers"] = np.array([[s[k] for k in others] for s in states])
     if not all(np.isfinite(x).all() for x in data.values()):
         raise ValueError("Nonfinite kitchen state")
+    if report:
+        data["expert"] = report
     return data
 
 

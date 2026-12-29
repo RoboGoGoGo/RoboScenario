@@ -68,6 +68,27 @@ During [offline collection](vla-generation.md), each cycle covers all templates,
 all targets for the chosen task and all compatible sizes on separate schedules.
 New batches default to three recordings per task.
 
+## How the pickup expert works
+
+For loose objects in `lift`, `put` and the five `put_…` transfers, the teacher
+uses simulator poses and contact forces. It evaluates top-down grasps near
+the object's authored grip height, checking jaw span, inverse kinematics,
+joint limits and sampled overlap with the room. It can change lift height
+and bend the carry path. Constrained transfers try their calibrated path
+first. The final scorer still checks the actual physics trace. The sampled
+box checks can miss contacts between samples or reject a close pass.
+
+Before lifting, both pads must maintain contact for 40 ms. A miss makes the
+arm open and reverse its approach. It checks the measured object pose and
+can try a different grasp once without resetting the scene. A displaced or
+tipped object, a blocked retry or a second miss ends the attempt. Slips
+after lift still fail the task. Lids and articulated fixtures use their own
+controllers. The stationary and weak control baselines bypass replanning.
+
+The CLI outcome and new VLA manifests include `expert.attempts` with the
+chosen path offsets, grasp ticks and contact results. A retry adds time to
+the recording. Use the recorded action count for replay.
+
 ## Arm-only placements
 
 Each link opens three simulated recordings in different kitchens. To reproduce

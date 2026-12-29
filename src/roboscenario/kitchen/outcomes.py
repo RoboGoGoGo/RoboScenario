@@ -83,6 +83,7 @@ def score(station, data):
     if error is None and not _clear(station, data):
         error = "scenery_overlap"
     return dict(
+        **({"expert": data["expert"]} if "expert" in data else {}),
         **extra,
         **placement,
         passed=error is None,
@@ -93,7 +94,7 @@ def score(station, data):
     )
 
 
-def _clear(station, data, *, moving=None):
+def _clear(station, data, *, moving=None, planned_roots=None):
     """Conservative 25 Hz box screen for overlaps with frozen room geometry.
 
     Rooms use axis-aligned quarter-turn placements. Test projections on the
@@ -131,7 +132,9 @@ def _clear(station, data, *, moving=None):
     if len(objects) != len(moving):
         raise ValueError("Missing moving object")
     drive = getattr(station, "drive", None)
-    for i in range(0, len(data["q"]), 10):
+    # Plans already contain sampled configurations. Execution traces run at 250 Hz.
+    stride = 1 if planned_roots is not None else 10
+    for i in range(0, len(data["q"]), stride):
         q = np.clip(data["q"][i], *station.model.limits.T)
         poses = rig.transforms(dict(zip(station.model.joint_names, q, strict=True)))
         mount = drive.root(q) if drive else base.root
@@ -144,6 +147,9 @@ def _clear(station, data, *, moving=None):
                 ([b for b in bank.asset.parts if b.link == joint.name], slide, station.item)
             )
         for index, body_parts, inverse in objects:
+            if planned_roots is not None:
+                moving_parts.append((body_parts, planned_roots[i], station.item))
+                continue
             root = np.eye(4)
             root[:3, 3] = data["position"][i, index]
             root[:3, :3] = data["rotation"][i, index]

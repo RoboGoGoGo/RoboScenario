@@ -76,7 +76,13 @@ def main(argv=None):
         args.output.mkdir(parents=True, exist_ok=True)
     # A furnished counter can be full on both sides of the range. Allow one
     # kitchen cycle per requested recording without clearing those supplies.
-    limited = args.task in (tasks.PLACE_LID_ON_COUNTER.action, "replace_lid", *tasks.TRANSFERS)
+    limited = args.task in (
+        "lift",
+        "put",
+        tasks.PLACE_LID_ON_COUNTER.action,
+        "replace_lid",
+        *tasks.TRANSFERS,
+    )
     attempts = args.rounds * len(tasks.KITCHENS) if limited else args.rounds
     collected = 0
     for seed in collection_seeds(

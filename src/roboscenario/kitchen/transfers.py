@@ -198,7 +198,12 @@ class TransferStation(HandleStation):
 
         return refrigerator(self, places)
 
-    def _route(self, point, base):
+    def plan_grasp(self, point, dz, rise, bend):
+        self.offset = self.offset + [0, 0, dz]
+        self.height += rise
+        self._route(point, self.arm.base, bend)
+
+    def _route(self, point, base, bend=0.0):
         self.locked = [
             self.model.joint_names.index(n) for n in ("left_wheel", "right_wheel", "torso")
         ]
@@ -231,7 +236,13 @@ class TransferStation(HandleStation):
             end = wrist.copy()
             end[:, 3] = pos
             if not np.array_equal(end, goals[-1]):
-                goals.extend(np.linspace(goals[-1], end, 25)[1:])
+                segment = np.linspace(goals[-1], end, 25)[1:]
+                if pos is second and grasp and bend:
+                    # Bow the carry across the counter with zero lateral speed
+                    # where it meets the two vertical strokes.
+                    u = np.arange(1, 25) / 24
+                    segment[:, 1, 3] += bend * (4 * u * (1 - u)) ** 2
+                goals.extend(segment)
             self.moves.append((len(goals) - 1, time, grasp))
         self.path = solve_path(
             self.arm,

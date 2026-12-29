@@ -230,6 +230,8 @@ def run(workspace, scene, task, control, record):
 
             save_thumbnail(root, trial)
             summary.update(action_info(s.bench, s.arrays["q"]))
+            if "expert" in outcome:
+                summary["expert"] = outcome["expert"]
             summary["station"] = s.bench.support
             if s.component:
                 summary["handle_position_m"] = s.bench.initial_handle.tolist()
@@ -380,6 +382,7 @@ def export(workspace, uid, kind):
                         "destination_position_m",
                         "placement_side",
                         "action_mode",
+                        "expert",
                         "torso_locked",
                         "base_travel_m",
                         "station",

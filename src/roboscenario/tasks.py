@@ -439,7 +439,7 @@ def run(action, object_key, *, seed=100, control="teacher", preview=False):
         # Score all 250 Hz samples. Send a lighter 25 Hz preview including the last pose.
         stride = 10
         playback = dict(
-            motion=replay_motion(KitchenArm(station, data), station.steps, stride=stride),
+            motion=replay_motion(KitchenArm(station, data), len(data["effort"]), stride=stride),
             times=[*data["time_s"][:-1:stride].tolist(), float(data["time_s"][-1])],
         )
     return dict(
