@@ -206,6 +206,15 @@ TASKS = (
     CLOSE_MICROWAVE,
     *_drop_door_tasks("dishwasher"),
     *_drop_door_tasks("oven"),
+    *(
+        Task(
+            "close_" + name + "_wide",
+            "Close wide-open " + name,
+            (Target(name, name.capitalize() + " door", "wide_" + name),),
+            "Push the edge from at least 80 degrees open, withdraw and leave the door within one degree of closed.",
+        )
+        for name in ("oven", "dishwasher")
+    ),
     *_cold_door_tasks("refrigerator"),
     *_cold_door_tasks("freezer"),
     *_rack_tasks("oven", "shelf"),

@@ -75,6 +75,7 @@ class RackStation(HandleStation):
         self.component = bank, joint
         if name == "oven":
             self.grasp_surface = "tray_1"
+            self.contact_half = (0.025, 0.023, 0.01)
         self.support = bank.name
         self.item = f"{bank.name}.{joint.name}"
         self.items = (self.item,)

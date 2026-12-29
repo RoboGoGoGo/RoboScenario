@@ -89,7 +89,7 @@ function describeResult(data) {
     const result = pretty(fixture) + (verb === "open" ? " opened" : " closed");
     return (o.failure ? pretty(o.failure) : result) +
       " · Final angle " + degrees(o.door_angle_rad) +
-      (o.events.release != null ? " · Handle released" : "") +
+      (o.events.release != null ? (o.events.push != null ? " · Edge released" : " · Handle released") : "") +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
   if (Number.isFinite(o.drawer_travel_m)) {
@@ -99,7 +99,7 @@ function describeResult(data) {
       (data.task === "close" || data.task.startsWith("retract_")
         ? (o.passed ? fixture + " closed · " : "") + "Final gap " + mm(o.drawer_travel_m)
         : fixture + " opened " + mm(o.drawer_travel_m)) +
-      (o.events.release != null ? " · Handle released" : "") +
+      (o.events.release != null ? (o.events.push != null ? " · Edge released" : " · Handle released") : "") +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
   return (o.failure ? pretty(o.failure) + " · " : "") + "Peak lift " + mm(o.peak_rise_m) +

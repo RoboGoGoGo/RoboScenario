@@ -41,6 +41,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False):
         from .cabinet import HingedDoorStation
 
         return HingedDoorStation(seed, room, target, design, cooking=cooking, closing=closing)
+    if target.asset in ("wide_oven", "wide_dishwasher"):
+        from .wide_close import WideCloseStation
+
+        return WideCloseStation(seed, room, target, design, cooking=cooking)
     if target.asset in CONTROLS:
         from .controls import ControlStation
 

@@ -103,3 +103,18 @@ def test_full_width_bays_cycle_across_three_trials(action):
     sizes = [r["design"]["recipe"]["size"] for r in rows]
     assert set(sizes[:2]) == {"grand", "generous"}
     assert sizes[2] in sizes[:2]
+
+
+@pytest.mark.parametrize("seed,appliance", [(1830, "oven"), (1840, "dishwasher")])
+def test_push_closes_wide_open_appliance(seed, appliance):
+    action = f"close_{appliance}_wide"
+    station = build_station(seed, **tasks.resolve(action, appliance, seed))
+    trace = trials.execute(station)
+    result = outcomes.score(station, trace)
+    assert result["passed"], result
+    assert trace["travel"][0] >= np.deg2rad(80)
+    assert result["door_angle_rad"] <= np.deg2rad(1)
+    events = result["events"]
+    assert events["push"] < events["release"] < events["close"]
+    assert not outcomes.score(station, {**trace, "jaw_n": np.zeros_like(trace["jaw_n"])})["passed"]
+    assert not outcomes.score(station, trials.run_controller(station, "stationary"))["passed"]

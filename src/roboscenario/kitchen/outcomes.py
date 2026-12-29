@@ -20,6 +20,8 @@ def _first(mask, after=0, window=WINDOW):
 
 def score(station, data):
     """Measure object motion, bilateral forces and support without teacher targets."""
+    if getattr(station, "grasp_surface", None) == "panel":
+        return _push_score(station, data)
     if hasattr(station, "rotary"):
         return _control_score(station, data)
     if getattr(station, "component", None):
@@ -269,4 +271,42 @@ def _control_score(station, data):
         events=dict(contact=start, target=reached, release=released),
         control_output=station.output(end),
         **metric,
+    )
+
+
+def _push_score(station, data):
+    """Require a robot-initiated push followed by unassisted settling."""
+    travel = data["travel"]
+    jaw = data["jaw_n"][:, 0]
+    pushing = (jaw > 0.1).any(axis=1)
+    contact = _first(pushing, window=5)
+    pushed = _first(pushing & (travel <= station.opening - np.deg2rad(20)), window=5)
+    released = None if pushed is None else _first(~pushing, after=pushed)
+    shut = abs(travel) < np.deg2rad(1)
+    closed = None if released is None else _first(shut, after=released)
+    failure = None
+    if (
+        travel[0] < np.deg2rad(80)
+        or contact is None
+        or np.max(abs(travel[:contact] - station.opening)) > 0.01
+    ):
+        failure = "no_edge_push"
+    elif pushed is None or pushed <= contact or not pushing[contact:pushed].all():
+        failure = "short_push"
+    elif released is None or pushing[released:].any():
+        failure = "no_release"
+    elif closed is None or not shut[closed:].all() or np.ptp(travel[-WINDOW:]) > 0.002:
+        failure = "door_not_settled"
+    elif data["contact_n"].max() > 0.1:
+        failure = "jaw_hit_fixture"
+    elif np.abs(data["other_drawers"]).max(initial=0) > MAX_SHIFT_M:
+        failure = "other_fixture_moved"
+    elif not _clear(station, data):
+        failure = "scenery_overlap"
+    return dict(
+        passed=failure is None,
+        failure=failure,
+        door_angle_rad=float(travel[-1]),
+        peak_angle_rad=float(travel.max()),
+        events=dict(push=contact, release=released, close=closed),
     )
