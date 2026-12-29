@@ -190,6 +190,7 @@ function showTrial(data, requested, tick) {
   if (size) $("scene-title").textContent += " · " + pretty(size);
   $("summary").textContent = pretty(data.robot) + " · Seed " + data.seed;
   $("instruction").textContent = data.instruction;
+  $("task-steps").replaceChildren(...(data.task_steps || []).map(step => node("li", step)));
   $("recipe").textContent = pretty(data.design.fronts) + " cabinets · " + pretty(data.design.counter) + " counter";
   if (data.handle_position_m) {
     const [x, y, z] = data.handle_position_m;
@@ -404,9 +405,11 @@ const taskAliases = new Map([
 ]);
 const taskFilter = action => taskAliases.get(action) ?? action;
 if (params.has("task")) params.set("task", taskFilter(params.get("task")));
+const stepLabel = count => count === 1 ? "1 step" : count + " steps";
 let filters;
 const fields = {
   task: row => taskFilter(row.task),
+  steps: row => row.step_count ? String(row.step_count) : "",
   action_mode: actionMode,
   kitchen: row => row.scene,
   destination: row => row.destination || "",
@@ -430,16 +433,21 @@ function selection() {
     .split(/\s+/);
   const rows = recordings.filter(row => {
     for (const [key, field] of Object.entries(fields)) {
+      if (key === "steps" && filters.get(key) === "multi") {
+        if (!(row.step_count > 1)) return false;
+        continue;
+      }
       if (filters.has(key) && filters.get(key) !== field(row)) return false;
     }
     if (!terms) return true;
-    const text = [row.instruction, row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
+    const text = [row.instruction, ...(row.task_steps || []), row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
       actionMode(row), actionDetail(row), row.placement_side,
       row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
     const searchable = text + " " + text.replaceAll("_", " ");
     return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
   });
   if ($("sort").value === "oldest") rows.reverse();
+  if ($("sort").value === "steps") rows.sort((a, b) => (a.step_count ?? Infinity) - (b.step_count ?? Infinity));
   if ($("sort").value === "seed") rows.sort((a, b) => a.seed - b.seed);
   return rows;
 }
@@ -467,7 +475,8 @@ function card(row) {
   const badge = node("span", {ready: "VLA ready", review: "Review only", failed: "Failed"}[status], "badge " + status);
   const heading = node("div", null, "card-title");
   heading.append(node("h2", row.instruction), badge);
-  info.append(heading, node("p", pretty(row.scene) + " · " + actionDetail(row) + " · Seed " + row.seed),
+  const count = row.step_count ? stepLabel(row.step_count) + " · " : "";
+  info.append(heading, node("p", count + pretty(row.scene) + " · " + actionDetail(row) + " · Seed " + row.seed),
     node("p", pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter"),
     ...(demo ? [node("p", "Demo · Room, Onboard, Front, Wrist")] : []),
     node("p", "Policy · " + pretty(policyCameras(row))));
@@ -531,13 +540,17 @@ async function loadRecordings() {
     for (const row of recordings) {
       const value = field(row);
       if (value) values.set(value, key === "task" ? taskLabel(row) :
+        key === "steps" ? stepLabel(row.step_count) :
         key === "action_mode" ? actionLabel(row) : pretty(value));
     }
     select.options.length = 1;
-    for (const [value, label] of [...values].sort((a, b) => a[1].localeCompare(b[1]))) {
+    if (key === "steps" && recordings.some(row => row.step_count > 1)) {
+      select.add(new Option("Multiple steps", "multi"));
+    }
+    for (const [value, label] of [...values].sort((a, b) => a[1].localeCompare(b[1], undefined, {numeric: true}))) {
       select.add(new Option(label, value));
     }
-    if (values.has(current)) select.value = current;
+    if ([...select.options].some(option => option.value === current)) select.value = current;
   }
   $("filters").hidden = $("sort").hidden = $("action_mode").hidden = !recordings.length;
   $("q").disabled = !recordings.length;

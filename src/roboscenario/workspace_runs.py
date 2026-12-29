@@ -16,6 +16,7 @@ from .room_rgbd_capture import sha256
 from .runtime import pickup_runtime
 from .scene_trials import FORMAT, manipulation_control, recording, replay_motion
 from .sensor_capture import capture
+from .tasks import task_steps
 from .workspace import _instance
 
 
@@ -62,6 +63,11 @@ def _summary(root):
         # base. Keep their original files and capture hashes unchanged.
         summary.setdefault("action_mode", "arm_only")
         summary.setdefault("base_travel_m", 0.0)
+
+    if "task_steps" not in summary and (steps := task_steps(summary["task"])):
+        summary["task_steps"] = list(steps)
+    if summary.get("task_steps"):
+        summary["step_count"] = len(summary["task_steps"])
     summary["vla"] = _eligible(summary)
     return summary
 
@@ -229,6 +235,8 @@ def run(workspace, scene, task, control, record):
             from .kitchen.cameras import covered, save_thumbnail
 
             save_thumbnail(root, trial)
+
+            summary["task_steps"] = list(task_steps(task))
             summary.update(action_info(s.bench, s.arrays["q"]))
             if "expert" in outcome:
                 summary["expert"] = outcome["expert"]
@@ -374,6 +382,8 @@ def export(workspace, uid, kind):
                     for k in (
                         "scene",
                         "task",
+                        "task_steps",
+                        "step_count",
                         "item",
                         "seed",
                         "design",

@@ -40,11 +40,19 @@ class Task:
     label: str
     targets: tuple[Target, ...]
     criteria: str
+    sequence: tuple[str, ...] = ()
+
+    @property
+    def task_steps(self):
+        """Ordered goals. A simulation tick or a finger command is not a goal."""
+        return self.sequence or (self.label,)
 
     def describe(self):
         return dict(
             action=self.action,
             label=self.label,
+            task_steps=list(self.task_steps),
+            step_count=len(self.task_steps),
             criteria=self.criteria
             + (
                 ""
@@ -86,6 +94,7 @@ PUT = Task(
         Target("garlic", "Garlic bulb", "garlic", destination="cutting_board"),
     ),
     "Lift, carry, release and leave the object settled at its destination.",
+    ("Pick up the object", "Place it at the destination"),
 )
 OPEN = Task(
     "open",
@@ -194,6 +203,7 @@ PLACE_LID = Task(
     (Target("pot_lid", "Pot lid", "place_lid", destination="heat_trivet"),),
     "Grasp the lid by the knob, lift at least 80 mm, carry it clear of the pot, "
     "lower it onto the indicated trivet, release and withdraw. Leave the pot upright.",
+    ("Lift the lid off the pot", "Set the lid on the trivet"),
 )
 
 
@@ -203,6 +213,7 @@ PLACE_LID_ON_COUNTER = Task(
     (Target("pot_lid", "Pot lid", "place_lid_on_counter", destination="counter"),),
     "With the base and torso fixed, lift the lid by its knob at least 80 mm. "
     "Set it flat on a clear part of the adjacent counter, release and withdraw.",
+    ("Lift the lid off the pot", "Set the lid on an empty counter spot"),
 )
 
 
@@ -273,6 +284,7 @@ TASKS = (
             label,
             (Target(key, key.capitalize(), asset, destination=dest),),
             label + ", release it on its support and withdraw the gripper.",
+            (f"Pick up the {key}" + (" from the counter" if key == "bottle" else ""), label),
         )
         for action, (key, asset, dest, label) in TRANSFERS.items()
     ),
@@ -281,6 +293,7 @@ TASKS = (
         "Put the lid back on the saucepan",
         (Target("pot_lid", "Pot lid", "replace_lid", destination="saucepan"),),
         "Lift the loose lid from the counter, center it on the rim, release and withdraw.",
+        ("Pick up the lid from the counter", "Place the lid on the saucepan"),
     ),
     *(
         Task(
@@ -299,6 +312,11 @@ def _task(action):
         if task.action == action:
             return task
     raise ValueError(f"Unknown action {action!r}")
+
+
+def task_steps(action):
+    """Return the ordered goals of a known kitchen task, including for legacy runs."""
+    return next((task.task_steps for task in TASKS if task.action == action), ())
 
 
 def catalog():

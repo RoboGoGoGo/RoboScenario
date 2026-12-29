@@ -119,7 +119,7 @@ def room_view(places, size, *, items=(), destination=None):
         eyes = [(sign * 0.51, -0.26, 1.96) for sign in (side, -side)]
     elif destination == "refrigerator_shelf":
         # Stay inside the open door's sightline to the back of the shelf.
-        eyes = [(direction * 0.77, 0.39, 1.65), (direction * 0.64, 0.34, 1.58)]
+        eyes = [(direction * 0.18, 0.38, 1.89), (direction * 0.20, 0.10, 1.96)]
     elif center:
         eyes = [
             (sign * x, y, z)

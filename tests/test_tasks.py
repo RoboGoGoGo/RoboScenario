@@ -415,3 +415,28 @@ def test_put_requires_transport_release_and_stable_support():
         bad = data[key].copy()
         bad[-1] = change
         assert not outcomes.score(station, {**data, key: bad})["passed"]
+
+
+def test_ordered_task_steps_and_legacy_recordings(tmp_path):
+    from roboscenario.workspace_runs import summary
+
+    catalog = {row["action"]: row for row in tasks.catalog()}
+    assert all(row["step_count"] == len(row["task_steps"]) > 0 for row in catalog.values())
+    assert catalog["open_refrigerator"]["step_count"] == 1
+    action = "put_bottle_in_fridge"
+    assert catalog[action]["task_steps"] == [
+        "Pick up the bottle from the counter",
+        "Put the bottle on the refrigerator shelf",
+    ]
+    uid = "a" * 32
+    folder = tmp_path / "episodes" / uid
+    folder.mkdir(parents=True)
+    path = folder / "summary.json"
+    row = dict(id=uid, task=action, steps=3375, scene="u_shape", control="stationary")
+    path.write_text(json.dumps(row))
+    legacy = summary(tmp_path, uid)
+    assert legacy["step_count"] == 2 and legacy["steps"] == 3375
+    assert json.loads(path.read_text()) == row
+    recorded = ["Pick up", "Approach", "Place"]
+    path.write_text(json.dumps(dict(row, task_steps=recorded)))
+    assert summary(tmp_path, uid)["step_count"] == 3

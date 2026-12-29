@@ -32,6 +32,14 @@ a lid back on its saucepan, a tomato in a bowl, a mug in the sink, a peeler
 in a drawer, a plate in the dishwasher and a bottle in the refrigerator.
 The robot keeps its wheels and torso fixed throughout each recording.
 
+Filter [single-step tasks](http://localhost:8766/?steps=1) or
+[multiple steps](http://localhost:8766/?steps=multi), select an exact count,
+or sort by **Fewest steps first**. A step is an observable goal. Opening a
+drawer takes one step. Picking up a bottle and placing it on an already
+open refrigerator shelf takes two. Each replay lists the goals in order.
+The catalog and VLA manifests expose `task_steps` and `step_count`.
+The existing `steps` field on a recording counts simulator ticks.
+
 Filter by task, kitchen, object or destination. The **Room** camera and
 gallery card share a close-up of the robot and worktop. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
