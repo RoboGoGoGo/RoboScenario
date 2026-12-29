@@ -9,7 +9,7 @@ POLICY_OVERSCAN_PX = 64
 def covered(trial, item, items):
     if not trial["outcome"]["passed"] or trial["frames_without_coverage"].get(item) != 0:
         return False
-    if "step_ticks" in trial["outcome"]:
+    if "step_ticks" in trial["outcome"] and item.endswith(".door"):
         ticks = trial["outcome"]["step_ticks"]
         opened, placed = ticks[0], ticks[-2]
         if trial["outcome"].get("source") == "refrigerator_shelf":

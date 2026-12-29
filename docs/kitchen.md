@@ -383,3 +383,12 @@ hashes, checks the three layouts and both lateral carry directions, and compares
 the pickup, landing and wrist paths relative to the appliance. It rejects
 repeated refrigerator models and paths that stay within 4 cm of each other
 at all 101 sampled points. This screen complements visual review.
+
+## Uncover a saucepan and transfer the lid
+
+[Watch the three steps](http://localhost:8766/?task=uncover_to_trivet).
+The robot grasps the knob, lifts the lid clear of the pan, carries it over
+a trivet on the adjoining cabinet, then sets it down. The lift, alignment
+and release on the support have independent measured completion times.
+Both the base and torso stay fixed. The layout search rejects counters
+without 15 mm of clearance around the lid.

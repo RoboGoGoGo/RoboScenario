@@ -59,6 +59,7 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
         "uncover_pot",
         "place_lid",
         "place_lid_on_counter",
+        "uncover_to_trivet",
         "replace_lid",
     ):
         from .lids import LidStation

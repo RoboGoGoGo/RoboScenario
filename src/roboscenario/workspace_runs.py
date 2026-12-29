@@ -242,8 +242,9 @@ def run(workspace, scene, task, control, record):
                 summary["expert"] = outcome["expert"]
             summary["station"] = getattr(s.bench, "pickup_support", s.bench.support)
             if "step_ticks" in outcome:
+                summary["step_ticks"] = outcome["step_ticks"]
+            if "step_ticks" in outcome and s.component:
                 summary.update(
-                    step_ticks=outcome["step_ticks"],
                     pickup_position_m=list(s.bench.bottle.center),
                     payload=s.bench.bottle.name,
                     base_excursion_m=outcome["base_excursion_m"],

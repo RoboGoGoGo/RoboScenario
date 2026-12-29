@@ -42,7 +42,7 @@ The [retrieval task](http://localhost:8766/?task=retrieve_bottle) starts with th
 Use `./roboscenario tasks --steps 2` for the same grouping in the terminal.
 
 Filter by the exact number of steps. The gallery currently includes
-[1 step](http://localhost:8766/?steps=1), [2 steps](http://localhost:8766/?steps=2)
+[1 step](http://localhost:8766/?steps=1), [2 steps](http://localhost:8766/?steps=2), [3 steps](http://localhost:8766/?steps=3)
 and [5 steps](http://localhost:8766/?steps=5). You can also sort by
 **Fewest steps first**. A step is an observable goal. Opening a
 drawer takes one step. Picking up a bottle and placing it on an already

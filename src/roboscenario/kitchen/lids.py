@@ -43,7 +43,7 @@ def _burner(design, x, reach, *, outward=False):
     return places, stove, seat
 
 
-def _empty_spot(places, seat, offset, radius):
+def _empty_spot(places, seat, offset, radius, *, deep=False):
     """Maximize the lid's edge clearance on reachable, furnished cabinet tops."""
     base = places["mobile_panda"]
     # Search beside the burner, measuring distance to boards, utensils and
@@ -52,7 +52,7 @@ def _empty_spot(places, seat, offset, radius):
         [
             (base.root @ [-offset - np.sign(offset) * x, y, 0, 0])[:3] + seat
             for x in np.arange(0.14, 0.241, 0.01)
-            for y in np.arange(-0.04, 0.051, 0.01)
+            for y in (np.arange(-0.115, -0.069, 0.01) if deep else np.arange(-0.04, 0.051, 0.01))
         ]
     )
     blocked = []
@@ -90,12 +90,12 @@ def _empty_spot(places, seat, offset, radius):
     return best
 
 
-def _counter_transfer(design, x, reach, radius):
+def _counter_transfer(design, x, reach, radius, *, deep=False):
     for offset in (x, -x):
         kitchen = _burner(design, offset, reach, outward=True)
         if kitchen:
             places, _, seat = kitchen
-            spot = _empty_spot(places, seat, offset, radius)
+            spot = _empty_spot(places, seat, offset, radius, deep=deep)
             if spot:
                 return kitchen, offset, spot
     raise NoWorktopError("No reachable empty counter spot beside a front burner")
@@ -163,7 +163,8 @@ class LidStation(HandleStation):
         self.vertical = self.action == "lift_lid"
         self.destination = target.destination
         self.returning = self.action == "replace_lid"
-        self.counter = self.destination == "counter" or self.returning
+        self.to_trivet = self.action == "uncover_to_trivet"
+        self.counter = self.destination == "counter" or self.returning or self.to_trivet
         self.torso_locked = self.vertical or self.counter
         rng = Random(f"{self.action}/{seed}")
         on_stove = cooking and not self.destination and seed % 3 != 2
@@ -177,7 +178,9 @@ class LidStation(HandleStation):
         options = {}
         if self.counter:
             x = side * rng.uniform(0.155, 0.175)
-            kitchen, x, spot = _counter_transfer(design, x, reach, LIDS[SAUCEPAN].radius)
+            kitchen, x, spot = _counter_transfer(
+                design, x, reach, LIDS[SAUCEPAN].radius, deep=self.to_trivet and seed % 3 == 2
+            )
             self.receiver, self.landing, self.margin = spot
             self.pad = self.receiver
             side = 1 if x > 0 else -1
@@ -250,7 +253,7 @@ class LidStation(HandleStation):
                 f"Lift the lid off the {vessel} and set it on the cork trivet "
                 f"to the {self.placement_side}."
             )
-            if self.counter:
+            if self.counter and not self.to_trivet:
                 self.instruction = (
                     f"Lift the lid off the {vessel} and put it on an empty spot "
                     f"on the counter to the {self.placement_side}."
@@ -279,7 +282,13 @@ class LidStation(HandleStation):
         grab = knob.center[2] + 0.009
         high = grab + rng.uniform(0.098, 0.116)
         goal = -side * rng.uniform(0.155, 0.18)
-        if self.destination and not self.counter:
+        if self.to_trivet:
+            self.counter_name = self.receiver.name
+            self.receiver, self.floor = _trivet(tuple(self.landing), base.yaw, False)
+            self.pad = self.receiver
+            self.items = (*self.bodies, self.receiver.name)
+            self.places = (*self.places, self.receiver)
+        elif self.destination and not self.counter:
             if heavy:
                 goal = -side * rng.uniform(0.176, 0.188)
             point = seat + base.root[:3, :3] @ [goal - x, -self.advance_m, 0]
@@ -304,7 +313,7 @@ class LidStation(HandleStation):
         self.steps = sum(n for _, n, _ in self.moves)
         mount = self.drive.arm if self.drive else self.arm
         contents = [base, support, self.object, self.pot]
-        if self.counter:
+        if self.counter and not self.to_trivet:
             # Offset only the solver contact plane by the lip depth. The
             # rendered counter and the overlap screen retain the actual cap.
             cap = next(b for b in self.pad.asset.parts if b.name == "cap")
@@ -523,7 +532,10 @@ class LidStation(HandleStation):
             placement_side=self.placement_side,
         )
         if self.counter:
-            result.update(counter_clearance_m=self.margin, counter=self.receiver.name)
+            result.update(
+                counter_clearance_m=self.margin,
+                counter=self.counter_name if self.to_trivet else self.receiver.name,
+            )
         grasp = events["grasp"]
         if carry is None or grasp is None or not held[grasp:carry].all():
             return "lost_before_destination", result
@@ -630,6 +642,11 @@ class LidStation(HandleStation):
                 goal_met=failure is None,
                 lid_clearance_m=float(lateral[-1] - 2 * self.spec.radius),
             )
+        if self.to_trivet:
+            ticks = [events.get(key) for key in ("lift", "carry", "goal")]
+            if failure is None and not ticks[0] < ticks[1] < ticks[2]:
+                failure = "invalid_transfer_order"
+            placement.update(step_ticks=ticks, goal_met=failure is None)
         return dict(
             **placement,
             **(action_info(self, data["q"]) if self.destination else {}),

@@ -221,3 +221,21 @@ def test_replace_lid_requires_release_on_rim():
     missed = data["position"].copy()
     missed[-1, 0, 0] += 0.01
     assert not st.score(dict(data, position=missed))["passed"]
+
+
+def test_uncover_to_trivet_uses_arm_and_three_measured_goals():
+    seed = 3005
+    station = build_station(seed, **tasks.resolve("uncover_to_trivet", "pot_lid", seed))
+    assert station.receiver.asset.name == "heat_trivet"
+    assert station.counter_name.startswith("cabinet")
+    data = trials.execute(station)
+    outcome = station.score(data)
+    assert outcome["passed"], outcome
+    assert outcome["action_mode"] == "arm_only"
+    lift, carry, placed = outcome["step_ticks"]
+    assert 0 < lift < carry < placed < station.steps
+    assert outcome["events"]["release"] < placed
+    assert outcome["counter_clearance_m"] >= 0.015
+    held = data["jaw_n"].copy()
+    held[lift:carry] = 0
+    assert not station.score(dict(data, jaw_n=held))["passed"]

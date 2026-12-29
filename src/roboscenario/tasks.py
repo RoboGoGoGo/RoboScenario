@@ -286,6 +286,18 @@ TASKS = (
     UNCOVER_POT,
     PLACE_LID,
     PLACE_LID_ON_COUNTER,
+    Task(
+        "uncover_to_trivet",
+        "Move a saucepan lid from the stove to a counter trivet",
+        (Target("pot_lid", "Pot lid", "uncover_to_trivet", destination="heat_trivet"),),
+        "Lift the lid at least 80 mm, carry it clear of the stove and center it over "
+        "the trivet on the adjacent counter. Release it on the cork and withdraw.",
+        (
+            "Lift the lid off the saucepan",
+            "Carry the lid over the counter trivet",
+            "Set the lid down and release it",
+        ),
+    ),
     *(
         Task(
             action,

@@ -81,6 +81,7 @@ def main(argv=None):
         "put",
         tasks.PLACE_LID_ON_COUNTER.action,
         "replace_lid",
+        "uncover_to_trivet",
         "stock_refrigerator",
         "retrieve_bottle",
         *tasks.TRANSFERS,

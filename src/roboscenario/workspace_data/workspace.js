@@ -333,7 +333,7 @@ async function seek(index) {
     let focus = trial.item;
     if (trial.step_ticks) {
       const current = trial.step_ticks.findIndex(end => end == null || end > tick);
-      if (current >= 1 && current <= 3) focus = trial.payload;
+      if (trial.payload && current >= 1 && current <= 3) focus = trial.payload;
       [...$("task-steps").children].forEach((li, i) => {
         if (i === current) li.setAttribute("aria-current", "step");
         else li.removeAttribute("aria-current");
