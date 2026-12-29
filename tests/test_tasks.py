@@ -176,8 +176,10 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     folder.mkdir(parents=True)
     from roboscenario import workspace_runs
 
-    monkeypatch.setattr(workspace_runs, "history", lambda root: [{"id": uid}])
-    assert json.loads(request("GET", "/api/trials", 200, headers=conditional)) == [{"id": uid}]
+    monkeypatch.setattr(workspace_runs, "history", lambda root: [{"id": uid, "task": "open"}])
+    assert json.loads(request("GET", "/api/trials", 200, headers=conditional)) == [
+        {"id": uid, "task": "open", "task_label": "Open a drawer"}
+    ]
     image = folder / "kitchen.jpg"
     image.write_bytes(b"saved thumbnail")
     assert request("GET", route, 200) == b"saved thumbnail"

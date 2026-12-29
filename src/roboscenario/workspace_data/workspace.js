@@ -47,6 +47,18 @@ function button(label, fn, image) {
   return el;
 }
 const pretty = key => key.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
+// Older viewer processes serve the same JS with the original trial summaries.
+function taskLabel(row) {
+  return row.task_label || ({
+    open: "Open a drawer",
+    close: "Close a drawer",
+    lift: "Lift and hold an object",
+    put: "Pick up and place an object",
+    uncover_pot: "Lift the lid off the pot",
+    close_oven_wide: "Close a wide-open oven door",
+    close_dishwasher_wide: "Close a wide-open dishwasher door",
+  })[row.task] || pretty(row.task);
+}
 const degrees = n => (n * 180 / Math.PI).toFixed(1) + "°";
 const mm = n => (n * 1000).toFixed(1) + " mm";
 let stage, trial, recordings = [];
@@ -75,7 +87,7 @@ function setURL() {
 function describeResult(data) {
   const o = data.outcome;
   if (typeof o.goal_met === "boolean") {
-    return (o.failure ? pretty(o.failure) : pretty(data.task) + " · Goal reached") +
+    return (o.failure ? pretty(o.failure) : taskLabel(data) + " · Goal reached") +
       " · Travel " + mm(Math.hypot(...o.final_delta_m)) +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
@@ -370,7 +382,7 @@ function selection() {
       if (filters.has(key) && filters.get(key) !== field(row)) return false;
     }
     if (!terms) return true;
-    const text = [row.instruction, row.task, row.robot, row.item, row.object, row.scene,
+    const text = [row.instruction, row.task, taskLabel(row), row.robot, row.item, row.object, row.scene,
       row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
     const searchable = text + " " + text.replaceAll("_", " ");
     return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
@@ -402,7 +414,7 @@ function card(row) {
   const status = fields.status(row);
   const badge = node("span", {ready: "VLA ready", review: "Review only", failed: "Failed"}[status], "badge " + status);
   const heading = node("div", null, "card-title");
-  heading.append(node("h2", row.instruction.replace(/ and keep it raised\.$/, "")), badge);
+  heading.append(node("h2", row.instruction), badge);
   info.append(heading, node("p", pretty(row.scene) + " · Seed " + row.seed),
     node("p", pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter"),
     ...(demo ? [node("p", "Demo · Room, Onboard, Front, Wrist")] : []),
@@ -461,9 +473,15 @@ async function loadRecordings() {
     if (key === "status") continue;
     const select = $(key);
     const current = select.value;
-    const values = new Set(recordings.map(field).filter(Boolean));
+    const values = new Map();
+    for (const row of recordings) {
+      const value = field(row);
+      if (value) values.set(value, key === "task" ? taskLabel(row) : pretty(value));
+    }
     select.options.length = 1;
-    for (const value of [...values].sort()) select.add(new Option(pretty(value), value));
+    for (const [value, label] of [...values].sort((a, b) => a[1].localeCompare(b[1]))) {
+      select.add(new Option(label, value));
+    }
     if (values.has(current)) select.value = current;
   }
   $("filters").hidden = $("sort").hidden = !recordings.length;

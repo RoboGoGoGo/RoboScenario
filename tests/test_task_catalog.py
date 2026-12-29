@@ -50,6 +50,10 @@ def test_manipulation_inventory(capsys):
     actions = {row["action"]: row for row in inventory["actions"]}
     assert len(actions) == len(inventory["actions"])
     assert set(actions) == set(scene_trials.manipulation_catalog()[0]["goals"])
+    assert actions["open"]["label"] == "Open a drawer"
+    assert actions["close"]["label"] == "Close a drawer"
+    assert actions["lift"]["label"] == "Lift and hold an object"
+    assert actions["put"]["label"] == "Pick up and place an object"
     action, put = actions["lift"], actions["put"]
     assert put["action"] == "put"
     assert len({t["asset"] for t in put["targets"]}) == 10

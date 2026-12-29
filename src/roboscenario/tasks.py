@@ -64,14 +64,14 @@ class Task:
 
 LIFT = Task(
     "lift",
-    "Lift",
+    "Lift and hold an object",
     TARGETS,
     f"Keep the object at least {LIFT_M * 1000:g} mm above its start, held by both fingers "
     f"without counter support for the final {HOLD_TICKS * DT * 1000:g} ms.",
 )
 PUT = Task(
     "put",
-    "Put",
+    "Pick up and place an object",
     (
         Target("mug", "Cortado mug", CUPS[0], destination="saucer"),
         Target("cup", "Porcelain cup", CUPS[1], destination="saucer"),
@@ -88,7 +88,7 @@ PUT = Task(
 )
 OPEN = Task(
     "open",
-    "Open drawer",
+    "Open a drawer",
     (
         Target("top_drawer", "Top drawer", "drawers"),
         Target("middle_drawer", "Middle drawer", "drawers"),
@@ -97,7 +97,7 @@ OPEN = Task(
 )
 CLOSE = Task(
     "close",
-    "Close drawer",
+    "Close a drawer",
     OPEN.targets,
     "Grasp the open drawer, guide it shut to within 5 mm, release and withdraw.",
 )
@@ -204,7 +204,7 @@ TASKS = (
     *(
         Task(
             "close_" + name + "_wide",
-            "Close wide-open " + name,
+            "Close a wide-open " + name + " door",
             (Target(name, name.capitalize() + " door", "wide_" + name),),
             "Push the edge from at least 80 degrees open, withdraw and leave the door within one degree of closed.",
         )

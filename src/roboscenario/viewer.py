@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v67"
+API_REVISION = "roboscenario-workspace-v68"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -57,9 +57,15 @@ def make_server(port, workspace, server_instance=None, checkout=None):
     def trial_list(revision):
         # Episodes are immutable and published by atomic rename. New and
         # removed trials both change the parent directory timestamp.
+        from .tasks import TASKS
         from .workspace_runs import history
 
-        body = _encode(history(collection)) if revision else b"[]"
+        labels = {t.action: t.label for t in TASKS}
+        rows = history(collection) if revision else []
+        for row in rows:
+            if row.get("task") in labels:
+                row["task_label"] = labels[row["task"]]
+        body = _encode(rows)
         return body, f'"{sha256(body).hexdigest()}"'
 
     class Handler(BaseHTTPRequestHandler):
