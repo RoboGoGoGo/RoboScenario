@@ -98,13 +98,14 @@ function describeResult(data) {
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
   if (Number.isFinite(o.drawer_travel_m)) {
-    const fixture = data.task.startsWith("extend_") || data.task.startsWith("retract_")
+    const rack = data.task.startsWith("extend_") || data.task.startsWith("retract_");
+    const fixture = rack
       ? pretty(data.task.slice(data.task.indexOf("_") + 1)) : "Drawer";
     return (o.failure ? pretty(o.failure) + " · " : "") +
       (data.task === "close" || data.task.startsWith("retract_")
-        ? (o.passed ? fixture + " closed · " : "") + "Final gap " + mm(o.drawer_travel_m)
-        : fixture + " opened " + mm(o.drawer_travel_m)) +
-      (o.events.release != null ? (o.events.push != null ? " · Edge released" : " · Handle released") : "") +
+        ? (o.passed ? fixture + (rack ? " retracted · " : " closed · ") : "") + "Final gap " + mm(o.drawer_travel_m)
+        : fixture + (rack ? " extended " : " opened ") + mm(o.drawer_travel_m)) +
+      (o.events.release != null ? (rack ? " · Edge released" : " · Handle released") : "") +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
   return (o.failure ? pretty(o.failure) + " · " : "") + "Peak lift " + mm(o.peak_rise_m) +
@@ -276,8 +277,11 @@ async function seek(index) {
       const cosine = start[1] * now[1] + start[5] * now[5] + start[9] * now[9];
       const travel = Math.acos(Math.max(-1, Math.min(1, cosine)));
       change = "Door angle " + degrees(Math.abs(trial.initial_angle_rad - travel));
+    } else if (Number.isFinite(trial.outcome.dial_angle_rad)) {
+      const cosine = start[0] * now[0] + start[4] * now[4] + start[8] * now[8];
+      change = "Rotation " + degrees(Math.acos(Math.max(-1, Math.min(1, cosine))));
     } else if (trial.handle_position_m) {
-      change = "Travel " + mm(Math.hypot(now[3] - start[3], now[7] - start[7]));
+      change = "Travel " + mm(Math.hypot(now[3] - start[3], now[7] - start[7], now[11] - start[11]));
     } else {
       change = "Height change " + mm(now[11] - start[11]);
     }
@@ -495,7 +499,7 @@ function watchGallery() {
   }
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
-  window.setInterval(refresh, 20000);
+  window.setInterval(refresh, 5000);
 }
 
 async function openWorkspace() {

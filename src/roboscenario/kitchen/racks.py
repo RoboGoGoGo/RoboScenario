@@ -5,7 +5,7 @@ from math import pi
 from random import Random
 
 import roboassets as ra
-from roboassets.model import Finish, Joint
+from roboassets.model import Joint
 
 from .drawer import _path
 from .handle import HandleStation
@@ -16,14 +16,15 @@ def rack_asset(asset):
     oven = asset.name == "oven"
     key = "shelf" if oven else "rack"
     if oven:
-        # The upper tray has no handle. Pinch its actual 14 mm front edge
-        # between the upper and lower pads, just behind the leading face.
+        # Pinch the existing plate 11 mm behind its leading face.
         tray = next(p for p in asset.parts if p.name == "tray_1")
-        pull = (-0.215, tray.center[1] - tray.half[1] + 0.011, tray.center[2])
+        edge = (-0.215, tray.center[1] - tray.half[1] + 0.011, tray.center[2])
     else:
-        height = 0.55
-        pull = (-0.215, -0.288, height)
-    slide = Joint(key, (0, -1, 0), 0.32, pull, damping=9, resistance=0.9)
+        # The gripper straddles the upper rim between the second and third wires.
+        rim = next(p for p in asset.parts if p.name == "rim_1_0")
+        wires = sorted(p.center[0] for p in asset.parts if p.name.startswith("wire_1_0_"))
+        edge = ((wires[1] + wires[2]) / 2, *rim.center[1:])
+    slide = Joint(key, (0, -1, 0), 0.32, edge, damping=9, resistance=0.9)
     hinge = next(j for j in asset.joints if j.name == "door")
     mat = hinge.transform(pi / 2)
     parts = []
@@ -37,28 +38,26 @@ def rack_asset(asset):
         elif p.name == "tray_1" or (
             not oven and p.name.startswith(("basket_1", "side_1_", "end_1_", "rim_1_", "wire_1_"))
         ):
-            p = replace(
-                p,
-                link=key,
-                mass=(0.85 if p.name in ("tray_1", "basket_1") else 0.12) if p.collision else 0.0,
-            )
-        parts.append(p)
-    if not oven:
-        steel = Finish((170, 183, 194), 0.28, 0.6)
-        parts.append(
-            ra.Part(key + "_pull", pull, (0.125, 0.021, 0.022), steel, key, mass=0.095, bevel=0.004)
-        )
-        for i in (-1, 1):
-            parts.append(
-                ra.Part(
-                    f"grip_{i + 1}",
-                    (pull[0] + i * 0.041, -0.254, height),
-                    (0.012, 0.071, 0.012),
-                    steel,
-                    key,
-                    mass=0.027,
+            # The original hidden front collision panel spans the gaps in
+            # the wire grid. Give the visible wires and rim their own contacts.
+            if p.name == "end_1_0":
+                continue
+            if p.name.startswith("wire_1_0_"):
+                radius, height = p.size
+                p = replace(
+                    p,
+                    size=(2 * radius, 2 * radius, height),
+                    round_axis="z",
+                    link=key,
+                    mass=0.009,
+                    collision=True,
                 )
-            )
+            elif p.name == "rim_1_0":
+                p = replace(p, link=key, mass=0.055, collision=True)
+            else:
+                mass = 0.85 if p.name in ("tray_1", "basket_1") else 0.12
+                p = replace(p, link=key, mass=mass if p.collision else 0.0)
+        parts.append(p)
     return ra.Asset(asset.name, parts, (slide, *(j for j in asset.joints if j.name != "door")))
 
 
@@ -73,9 +72,8 @@ class RackStation(HandleStation):
         bank = replace(old, asset=rack_asset(old.asset))
         joint = bank.asset.joints[0]
         self.component = bank, joint
-        if name == "oven":
-            self.grasp_surface = "tray_1"
-            self.contact_half = (0.025, 0.023, 0.01)
+        self.grasp_surface = "tray_1" if name == "oven" else "rim_1_0"
+        self.contact_half = (0.025, 0.023, 0.010) if name == "oven" else (0.017, 0.008, 0.008)
         self.support = bank.name
         self.item = f"{bank.name}.{joint.name}"
         self.items = (self.item,)
@@ -84,7 +82,7 @@ class RackStation(HandleStation):
         robot = next(p for p in places if p.name == "mobile_panda")
         base = replace(robot, yaw=(bank.yaw + pi) % (2 * pi))
         center = self.handle - base.root[:3, :3] @ [
-            -0.42 if name == "oven" else -0.36,
+            -0.42 if name == "oven" else -0.37,
             -0.61,
             self.handle[2],
         ]
@@ -97,7 +95,7 @@ class RackStation(HandleStation):
         if not _fits(base, self.places):
             raise ValueError("Rack approach blocked")
         self._mount(base)
-        self.path = _path(self.arm, self.handle)
+        self.path = _path(self.arm, self.handle, raised_rim=name == "dishwasher")
         span = Random(seed).uniform(0.185, 0.208)
         self.opening = span if closing else 0.0
         self.initial_handle = self.handle + bank.root[:3, :3] @ joint.axis * self.opening

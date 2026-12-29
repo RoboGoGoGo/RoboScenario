@@ -164,7 +164,12 @@ def _rack_tasks(appliance, noun):
     label = appliance + " " + noun
     targets = (Target(name, label, appliance + "_rack"),)
     return (
-        Task("extend_" + name, "Pull out " + label, targets, OPEN.criteria),
+        Task(
+            "extend_" + name,
+            "Pull out " + label,
+            targets,
+            "Pinch the front edge, extend at least 170 mm and release.",
+        ),
         Task(
             "retract_" + name,
             "Push in " + label,

@@ -4,7 +4,7 @@ Choose a card in the [VLA recordings gallery](http://localhost:8766/).
 Filter by task, kitchen, object, destination, cabinet finish, counter material,
 camera pair or status.
 Bookmark the filtered URL to return to that selection. The visible gallery checks
-for new recordings every 20 seconds and when you return to the tab. Filters
+for new recordings every 5 seconds and when you return to the tab. Filters
 and the preview setting stay in place as new recordings arrive.
 The **Room** replay and MP4 use the same fixed close-up as the gallery
 card. The camera checks both sides of the aisle for obstructions. The

@@ -33,14 +33,16 @@ def _park(places, seed, target):
     raise ValueError("No clear approach to a drawer bank")
 
 
-def _path(arm, handle):
+def _path(arm, handle, *, raised_rim=False):
     """Solve along the slide axis with vertical jaws and a horizontal wrist."""
     x, y, z = (np.linalg.inv(arm.base.root) @ [*handle, 1])[:3]
     torso = 0.015 if z < 0.6 else 0.16
+    if raised_rim:
+        torso = z - 0.55
     pose = dict(torso=torso, finger_joint1=-0.011, finger_joint2=0.011)
     angles = np.array([-1.3, 2.38, 0.65, 0.36, 2.16, 0.5, -2.25])
 
-    if z < 0.6:
+    if raised_rim or z < 0.6:
         angles = np.array([-1.06, 2.35, 0.29, 0.65, 2.13, 0.18, -1.83])
 
     reach = pad_reach(arm)

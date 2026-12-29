@@ -26,6 +26,15 @@ def test_appliance_slide(seed, action):
     if "oven" in action:
         assert [p.name for p in asset.parts if p.link == "shelf"] == ["tray_1"]
         assert not any(p.name.startswith("grip_") for p in asset.parts)
+    else:
+        assert st.grasp_surface == "rim_1_0"
+        assert not any(p.name == "end_1_0" for p in asset.parts)
+        assert all(p.collision for p in asset.parts if p.name.startswith("wire_1_0_"))
+    assert not any(
+        p.name.startswith("grip_") or p.name.endswith("_pull")
+        for p in asset.parts
+        if p.link in ("shelf", "rack")
+    )
     assert st.item.endswith((".rack", ".shelf"))
     data = trials.execute(st)
     result = outcomes.score(st, data)
