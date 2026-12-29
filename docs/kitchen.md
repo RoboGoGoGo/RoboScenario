@@ -46,6 +46,8 @@ their saved geometry and original seed mapping.
 | Close cabinet | Left- or right-hinged base cabinet starting at least 30° open |
 | Open microwave | Countertop microwave with a vertical pull and a left hinge |
 | Close microwave | Countertop microwave starting about 37–43° open |
+| Open dishwasher or oven | Lower the bottom-hinged door to about 31° |
+| Close dishwasher or oven | Lift the door from about 31° to within 1° of closed |
 
 For lifts the cups start together. Produce starts with another item and a bowl.
 For placements the destination starts across the worktop from the object.
@@ -117,7 +119,7 @@ comes from the simulated slide. The policy cameras track the moving drawer
 link for visibility. The measured slide position is available in the
 evaluation replay and does not enter the policy observations.
 
-## How cabinet and microwave tasks are scored
+## How hinged door tasks are scored
 
 The microwave needs a counter with enough space for its body and a clear
 door swing. The planner prefers the accessible spot that requires clearing
@@ -125,8 +127,15 @@ the fewest loose items. The robot raises the torso to 330 mm and aims the
 head camera at the handle. Each seed sets the target angle for opening or
 the starting angle for closing. These tasks manipulate only the door.
 
-The gripper approaches the door with one finger on each side of the
-vertical pull. Both pads must sustain more than 0.2 N on the moving pull for
+Dishwasher and oven tasks use the appliance already installed in the room.
+The arm starts with the torso lowered, grips the horizontal pull with a
+7 N command per finger and follows the handle as it rotates about the bottom
+hinge. The simulator adds a torsion spring of 14.2 N·m/rad with a rest angle
+of −0.016 rad to counterbalance the door. The opening maneuver stops at
+about 31° to keep the wrist within reach. These recordings cover partial
+opening and closing only. The racks stay in place and the oven remains off.
+
+The gripper approaches the door with one finger on each side of the pull. Both pads must sustain more than 0.2 N on the moving pull for
 100 ms within 0.01 radians of the starting angle. The robot must maintain
 contact through 100 ms at the goal. Opening requires at least 30° of travel
 from closed. Closing requires a final angle within 1° of closed.
