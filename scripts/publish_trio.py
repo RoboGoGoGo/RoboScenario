@@ -1,6 +1,7 @@
 """Check a staged trio before adding its completed recordings to a local gallery."""
 
 import argparse
+import os
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,7 +11,7 @@ from roboscenario.kitchen.diversity import validate_trio
 from roboscenario.sensor_review import SensorReview
 
 
-def publish(staging, gallery, ids):
+def publish(staging, gallery, ids, *, hardlink=False):
     sensors = SensorReview(staging)
     replays = [workspace_runs.read(staging, uid, sensors) for uid in ids]
     validate_trio(replays)
@@ -25,7 +26,11 @@ def publish(staging, gallery, ids):
             workspace_runs.preview(staging, uid)
             for name in replay["videos"]:
                 workspace_runs.video(staging, uid, name)
-            shutil.copytree(staging / "episodes" / uid, Path(folder) / uid)
+            shutil.copytree(
+                staging / "episodes" / uid,
+                Path(folder) / uid,
+                copy_function=os.link if hardlink else shutil.copy2,
+            )
         for uid in ids:
             (Path(folder) / uid).rename(episodes / uid)
 
@@ -35,5 +40,10 @@ if __name__ == "__main__":
     parser.add_argument("staging", type=Path)
     parser.add_argument("gallery", type=Path)
     parser.add_argument("ids", nargs=3)
+    parser.add_argument(
+        "--hardlink",
+        action="store_true",
+        help="Share immutable recording files on the same filesystem",
+    )
     args = parser.parse_args()
-    publish(args.staging, args.gallery, args.ids)
+    publish(args.staging, args.gallery, args.ids, hardlink=args.hardlink)

@@ -96,7 +96,7 @@ function describeResult(data) {
     return "Lid placed on the " + data.placement_side + " counter · Lift " + mm(o.peak_rise_m) +
       " · Planned clearance " + mm(o.counter_clearance_m);
   }
-  if (data.task === "place_lid") {
+  if (["place_lid", "uncover_to_trivet"].includes(data.task)) {
     if (o.failure) return pretty(o.failure) + " · Not eligible for VLA export";
     return "Lid placed on the " + data.placement_side + " · Lift " + mm(o.peak_rise_m) +
       " · " + mm(o.placement_error_m) + " from trivet center";
@@ -287,7 +287,7 @@ function renderPair(index, tick) {
   panel.replaceChildren(node("h3", "Instruction"), node("p", trial.instruction));
   for (const [camera, targets] of Object.entries(trial.visibility[index])) {
     const counts = Object.entries(targets).map(([target, count]) => {
-      const name = target === "destination" && trial.task === "place_lid" ? "Cork trivet" : pretty(target);
+      const name = target === "destination" && ["place_lid", "uncover_to_trivet"].includes(trial.task) ? "Cork trivet" : pretty(target);
       return name + " · " + count + " px";
     });
     panel.append(node("small", pretty(camera) + " · " + counts.join(" / ")));
