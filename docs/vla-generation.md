@@ -150,7 +150,8 @@ All modes share one 300-value action feature. Apply the 25 rows of
 `effort` in sequence at 250 Hz for full replay. To select active outputs
 for training, read `episodes[episode_index]["source"]["active_indices"]` in
 `meta/roboscenario.json` and take `effort[:, active_indices]`. This returns
-25 × 10 for a parked base and 25 × 12 with wheel drive. Earlier exports
+25 × 9 for straight lid lifts, 25 × 10 when the torso is active with a
+parked base and 25 × 12 with wheel drive. Earlier exports
 can lack the active columns. Re-export the original recording to add them.
 RGB compression is lossy. Depth uses linear quantization over 0–10 m.
 Nonfinite values and distances outside 0.01–10 m become zero. Mask those

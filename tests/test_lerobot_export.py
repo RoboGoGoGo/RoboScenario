@@ -23,7 +23,10 @@ def _episode(path, uid, *, ticks=25, cameras=("onboard", "wrist"), mode=None, to
             obs = io.BytesIO()
             np.savez(obs, q=np.arange(12) + i, v=-np.arange(12), **frames)
             act = io.BytesIO()
-            np.save(act, np.arange(300).reshape(25, 12) + 300 * i)
+            commands = np.arange(300).reshape(25, 12) + 300 * i
+            if torso_locked:
+                commands[:, :3] = 0
+            np.save(act, commands)
             pairs.append(
                 dict(
                     observation=f"{i}.npz",
@@ -132,27 +135,29 @@ def test_sdk_reads_multi_episode_export(tmp_path):
     sdk = pytest.importorskip("lerobot.datasets.lerobot_dataset")
     bundle = tmp_path / "vla.zip"
     with ZipFile(bundle, "w") as archive:
-        for name, mode in [("one", "arm_only"), ("two", "arm_and_base")]:
+        for name, mode in [("one", "arm_only"), ("two", "arm_and_base"), ("three", "arm_only")]:
             path = tmp_path / (name + ".zip")
-            _episode(path, name, mode=mode)
+            _episode(path, name, mode=mode, torso_locked=name == "three")
             archive.write(path, path.name)
     out = tmp_path / "training"
     assert lr.main(["--pairs", str(bundle), "--output", str(out)]) == 0
     meta = json.loads((out / "meta/roboscenario.json").read_text())
     assert meta["action_shape"] == [25, 12]
-    assert [e["source"]["trial"] for e in meta["episodes"]] == ["one", "two"]
-    for index, width in enumerate([10, 12]):
+    assert [e["source"]["trial"] for e in meta["episodes"]] == ["one", "two", "three"]
+    assert meta["episodes"][2]["source"]["torso_locked"] is True
+    for index, width in enumerate([10, 12, 9]):
         source = meta["episodes"][index]["source"]
         assert "active_actions" not in source
         assert source["active_indices"] == list(range(12 - width, 12))
         assert source["active_joints"] == meta["joints"][-width:]
     assert meta["episodes"][0]["invalid_depth_pixels"] == {"onboard": 9, "wrist": 9}
     ds = sdk.LeRobotDataset(meta["repo_id"], root=out, video_backend="pyav", depth_output_unit="m")
-    assert len(ds) == 6 and ds.num_episodes == 2
+    assert len(ds) == 9 and ds.num_episodes == 3
+    np.testing.assert_array_equal(ds[6]["action"].numpy().reshape(25, 12)[:, :3], 0)
     assert ds[2]["task"] == "Close one" and ds[3]["task"] == "Close two"
     assert ds[3]["timestamp"].item() == 0
     np.testing.assert_array_equal(ds[2]["action"].numpy(), np.arange(600, 900))
     assert ds[3]["observation.images.wrist"].mean().item() == pytest.approx(180 / 255, abs=0.02)
     assert ds[2]["observation.depth.onboard"][0, 100, 100].item() == pytest.approx(3, abs=0.0013)
-    with pytest.raises(ValueError, match="6 video frames for 7 training rows"):
-        lr._check_video_lengths(out, 7)
+    with pytest.raises(ValueError, match="9 video frames for 10 training rows"):
+        lr._check_video_lengths(out, 10)

@@ -28,6 +28,9 @@ def test_lid_lift_stays_above_the_pot(seed, location):
     moved = data["q"].copy()
     moved[900, 2] += 0.02
     assert st.score(dict(data, q=moved))["failure"] == "base_or_torso_moved"
+    commanded = data["effort"].copy()
+    commanded[450, 0] = 0.01
+    assert st.score(dict(data, effort=commanded))["failure"] == "base_or_torso_moved"
     assert result["final_delta_m"][2] >= tasks.LIFT_M
     assert result["lateral_drift_m"] < 0.002
     assert result["shifts_m"]["pot"] <= tasks.MAX_SHIFT_M
