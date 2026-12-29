@@ -84,6 +84,7 @@ def main(argv=None):
         "uncover_to_trivet",
         "stock_refrigerator",
         "retrieve_bottle",
+        "clear_two_mugs",
         *tasks.TRANSFERS,
     )
     attempts = args.rounds * len(tasks.KITCHENS) if limited else args.rounds

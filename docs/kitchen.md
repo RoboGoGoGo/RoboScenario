@@ -392,3 +392,12 @@ a trivet on the adjoining cabinet, then sets it down. The lift, alignment
 and release on the support have independent measured completion times.
 Both the base and torso stay fixed. The layout search rejects counters
 without 15 mm of clearance around the lid.
+
+## Clear two mugs into the sink
+
+[Review four steps](http://localhost:8766/?task=clear_two_mugs). With the
+swivel spout already turned aside, the parked arm picks up the demitasse,
+sets it in the basin and repeats with the cortado mug. Both mugs start in
+the same simulation and stay in it through withdrawal. The second mug has
+to stay on its ledge until the first settles. The first mug has to remain
+upright on the basin floor throughout the second transfer.

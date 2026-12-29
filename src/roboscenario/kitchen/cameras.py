@@ -9,6 +9,14 @@ POLICY_OVERSCAN_PX = 64
 def covered(trial, item, items):
     if not trial["outcome"]["passed"] or trial["frames_without_coverage"].get(item) != 0:
         return False
+    if "placement_errors_m" in trial["outcome"]:
+        switch = trial["outcome"]["step_ticks"][1]
+        for frame in trial["frames"]:
+            if (
+                frame["tick"] >= switch
+                and max(view["visible_pixels"][items[1]] for view in frame["sensors"].values()) < 8
+            ):
+                return False
     if "step_ticks" in trial["outcome"] and item.endswith(".door"):
         ticks = trial["outcome"]["step_ticks"]
         opened, placed = ticks[0], ticks[-2]

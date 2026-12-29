@@ -91,6 +91,10 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (data.task === "clear_two_mugs") {
+    return o.failure ? pretty(o.failure) : "Both mugs in sink · Placement errors " +
+      o.placement_errors_m.map(value => mm(value)).join(" and ");
+  }
   if (data.task === "place_lid_on_counter") {
     if (o.failure) return pretty(o.failure) + " · Not eligible for VLA export";
     return "Lid placed on the " + data.placement_side + " counter · Lift " + mm(o.peak_rise_m) +
@@ -333,6 +337,7 @@ async function seek(index) {
     let focus = trial.item;
     if (trial.step_ticks) {
       const current = trial.step_ticks.findIndex(end => end == null || end > tick);
+      if (trial.task === "clear_two_mugs" && tick >= trial.step_ticks[1]) focus = "cortado_mug";
       if (trial.payload && current >= 1 && current <= 3) focus = trial.payload;
       [...$("task-steps").children].forEach((li, i) => {
         if (i === current) li.setAttribute("aria-current", "step");

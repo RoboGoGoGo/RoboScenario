@@ -10,7 +10,9 @@ def signature(replay):
     motion = replay["motion"]
     # The closed appliance or the range is the common origin across layouts.
     anchors = [name for name in motion if name.endswith(".door")]
-    anchor = anchors[0].split(".")[0] if anchors else "oven"
+    anchor = "sink" if replay["task"] == "clear_two_mugs" else "oven"
+    if anchors:
+        anchor = anchors[0].split(".")[0]
     instance = next(p for p in replay["instances"] if p["name"] == anchor)
     frame = np.asarray(instance["pose"]).reshape(3, 4)
     payload = replay.get("payload", replay["item"])

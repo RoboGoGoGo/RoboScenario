@@ -287,6 +287,18 @@ TASKS = (
     PLACE_LID,
     PLACE_LID_ON_COUNTER,
     Task(
+        "clear_two_mugs",
+        "Clear two mugs into the sink",
+        (Target("mugs", "Two mugs", "porcelain_demitasse", destination="sink"),),
+        "Clear both mugs from the sink ledges. Set them upright in separate parts of the basin.",
+        (
+            "Lift the demitasse",
+            "Set it in the sink",
+            "Lift the cortado mug",
+            "Set it beside the demitasse",
+        ),
+    ),
+    Task(
         "uncover_to_trivet",
         "Move a saucepan lid from the stove to a counter trivet",
         (Target("pot_lid", "Pot lid", "uncover_to_trivet", destination="heat_trivet"),),
@@ -432,7 +444,11 @@ def resolve(action, object_key, seed=100, *, legacy=False):
     for target in _task(action).targets:
         if target.key == object_key:
             options = dict(room=recipe["scene"], target=target, design=recipe["design"])
-            if action in TRANSFERS or action in ("stock_refrigerator", "retrieve_bottle"):
+            if action in TRANSFERS or action in (
+                "stock_refrigerator",
+                "retrieve_bottle",
+                "clear_two_mugs",
+            ):
                 options["transfer"] = action
             if action.startswith(("close", "retract_")):
                 options["closing"] = True

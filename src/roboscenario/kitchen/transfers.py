@@ -258,6 +258,17 @@ class TransferPlan(HandleStation):
         self.model = replace(self.model, limits=limits)
         self.arm = replace(self.arm, physics=self.model)
 
+    def teacher(self, grip_n, stationary=False):
+        for effort in super().teacher(grip_n, stationary):
+            state = self.world.observe()
+            offset = state["arm.q"][self.jaws].mean()
+            speed = state["arm.v"][self.jaws].mean()
+            correction = np.clip(850 * offset + 15 * speed, -grip_n, grip_n)
+            limit = self.model.effort[self.jaws]
+            effort[self.jaws] = np.clip(effort[self.jaws] - correction, -limit, limit)
+            effort[self.locked] = 0
+            yield effort
+
 
 class TransferStation(TransferPlan):
     def __init__(self, seed, room, target, design, action):
@@ -279,17 +290,6 @@ class TransferStation(TransferPlan):
         self.offset = self.offset + [0, 0, dz]
         self.height += rise
         self._route(point, self.arm.base, bend)
-
-    def teacher(self, grip_n, stationary=False):
-        for effort in super().teacher(grip_n, stationary):
-            state = self.world.observe()
-            offset = state["arm.q"][self.jaws].mean()
-            speed = state["arm.v"][self.jaws].mean()
-            correction = np.clip(850 * offset + 15 * speed, -grip_n, grip_n)
-            limit = self.model.effort[self.jaws]
-            effort[self.jaws] = np.clip(effort[self.jaws] - correction, -limit, limit)
-            effort[self.locked] = 0
-            yield effort
 
     def check_transfer(self, data, held, roots, lifted, carried):
         if np.any(data["effort"][:, self.locked]) or not np.allclose(
