@@ -44,7 +44,10 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
     states = [state]
     jaw = np.zeros((steps + 1, len(station.items), 2))
     support = np.zeros((steps + 1, len(station.bodies)))
+    # Parallel jaws are sampled left pad first, with equal probe counts.
+    probes_per_pad = len(station.contact_parts) // 2
     contact = np.zeros(steps + 1)
+    support_body = getattr(station, "support_body", None)
     for tick, effort in enumerate(controls, 1):
         states.append(world.step({"arm.effort": effort}))
         for hit in world.contacts:
@@ -57,16 +60,21 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
                     if hasattr(station, "contact_half"):
                         extent = np.minimum(extent, station.contact_half)
                     if (abs(local) <= extent).all():
-                        jaw[tick, 0, hit.sphere // 4] += force
+                        jaw[tick, 0, hit.sphere // probes_per_pad] += force
                         continue
                 if hit.fixture is not None or hit.fixed is not None:
                     contact[tick] += force
                 if hit.body is not None and station.component:
                     contact[tick] += force
                 elif hit.body is not None:
-                    jaw[tick, hit.body, hit.sphere // 4] += force
+                    jaw[tick, hit.body, hit.sphere // probes_per_pad] += force
             elif hit.body is not None and (hit.fixed is not None or hit.fixture is not None):
                 support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+            elif support_body is not None and hit.body is not None and hit.other is not None:
+                if hit.body == support_body:
+                    support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
+                elif hit.other == support_body:
+                    support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
     data = dict(
         time_s=np.arange(steps + 1) * DT,
         effort=np.array([s["arm.effort"] for s in states[1:]]),

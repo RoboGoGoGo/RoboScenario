@@ -39,7 +39,7 @@ class MountedArm:
             raise ValueError("Expected two compatible parallel jaw contacts")
         return tuple(probe for _, probe in pads)
 
-    def _pads(self):
+    def _pads(self, center_column=False):
         parts = {p.name: p for p in self.rig.asset.parts}
         probes = []
         for side in ("left", "right"):
@@ -58,15 +58,17 @@ class MountedArm:
                 or min(pad.half[1:]) < 3 * radius
             ):
                 return ()
-            for y, z in product((-2 / 3, 2 / 3), repeat=2):
+            # A round knob can touch the middle of the pad before its edges.
+            columns = (-2 / 3, 0, 2 / 3) if center_column else (-2 / 3, 2 / 3)
+            for y, z in product(columns, (-2 / 3, 2 / 3)):
                 local = np.subtract(pad.center, joint.origin) + pad.half * (0, y, z)
                 probes.append(
                     (pad.name, Sphere(index, tuple(local), radius, friction=pad.friction))
                 )
         return tuple(probes)
 
-    def _contacts(self, link_contacts):
-        pads = self._pads()
+    def _contacts(self, link_contacts, center_column):
+        pads = self._pads(center_column)
         if not link_contacts:
             if not pads:
                 raise ValueError("Expected parallel jaw contacts or link_contacts=True")
@@ -88,14 +90,22 @@ class MountedArm:
         return tuple(contacts)
 
     def connect(
-        self, places, *, pose=None, dt=0.002, iterations=12, link_contacts=False, self_contacts=()
+        self,
+        places,
+        *,
+        pose=None,
+        dt=0.002,
+        iterations=12,
+        link_contacts=False,
+        self_contacts=(),
+        center_column=False,
     ):
         """Replace the rest assembly with a dynamic arm and selected collision shapes."""
         places = tuple(places)
         if [p for p in places if p.name == self.base.name] != [self.base]:
             raise ValueError("Expected exactly one matching arm placement")
         model = self.physics
-        contacts = self._contacts(link_contacts)
+        contacts = self._contacts(link_contacts, center_column)
         names, spheres = zip(*contacts, strict=True)
         if hasattr(model, "world_options"):
             options = model.world_options()

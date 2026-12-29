@@ -91,7 +91,7 @@ def score(station, data):
     )
 
 
-def _clear(station, data):
+def _clear(station, data, *, moving=None):
     """Conservative 25 Hz box screen for overlaps with frozen room geometry.
 
     Rooms use axis-aligned quarter-turn placements. Test projections on the
@@ -99,7 +99,8 @@ def _clear(station, data):
     and does not establish continuous collision freedom.
     """
     component = getattr(station, "component", None)
-    moving = station.bodies if component else (station.item,)
+    if moving is None:
+        moving = station.bodies if component else (station.item,)
     objects = []
     base = station.arm.base
     rig = station.arm.rig

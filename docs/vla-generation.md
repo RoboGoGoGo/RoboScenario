@@ -6,6 +6,7 @@ Prepare a sequence offline from the checkout. The read-only
 ```sh
 make vla ARGS="--seed 102 --output runs/pairs"
 make vla ARGS="--task put --seed 200 --output runs/pairs"
+make vla ARGS="--task uncover_pot --seed 1640 --output runs/pairs"
 make vla ARGS="--task open --seed 690 --output runs/pairs"
 make vla ARGS="--task close --seed 813 --output runs/pairs"
 make vla ARGS="--task open_cabinet --seed 1100 --output runs/pairs"
@@ -115,7 +116,8 @@ at every policy sample. The two cameras may cover different parts of the motion.
 
 Read the observation count from the manifest. For example, a wide opening
 has 60 observations for a microwave and 70 for a bottom-hinged door.
-A wide-start closing has 59, and a rack trial has 36.
+A wide-start closing has 59, and a rack trial has 36. Each lid lift has
+45 observations and 44 observation–action pairs.
 Each nonterminal observation is paired with the
 next 25 joint effort commands. The terminal observation
 has no following action. See [sensor timing and verification](robot-sensors.md)

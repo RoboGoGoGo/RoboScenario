@@ -40,6 +40,7 @@ def room_view(places, size, *, items=()):
     from robophysics.camera import Pinhole
 
     drawer = any(".drawer_" in item or item.endswith((".rack", ".shelf")) for item in items)
+    uncovering = "pot_lid" in items and "pot" in items
     side_of_pull = door_view_side(places, items)
     base = next(p for p in places if p.name == "mobile_panda")
     # Check sightlines to the chassis, gripper and both ends of the working
@@ -51,10 +52,12 @@ def room_view(places, size, *, items=()):
         focus[2:] = [[0.22 * side_of_pull, -0.62, 1.08], [0.33 * side_of_pull, -0.38, 1.08]]
     elif side_of_pull:
         focus[2:] = [[0.2 * side_of_pull, -0.61, 0.71], [0.36 * side_of_pull, -0.26, 0.71]]
+    if uncovering:
+        focus = np.array([[x, -0.53, z] for x in (-0.20, 0.20) for z in (0.98, 1.24)])
     focus = focus @ base.root[:3, :3].T + base.center
     obstacles = []
     for place in places:
-        if place.name == base.name:
+        if place.name == base.name or (uncovering and place.name in items):
             continue
         if place.name in {"kitchen_shell", "kitchen_enclosure", "ceiling"}:
             for part in place.asset.parts:
@@ -92,13 +95,22 @@ def room_view(places, size, *, items=()):
             (x * side_of_pull, y, z)
             for x, y, z in ((1.25, 0.86, 1.90), (0.95, 1.04, 2.05), (0.6, 1.0, 2.25))
         ] + eyes
+    if uncovering:
+        # Leave the lid and vessel separated in projection at the end of the lift.
+        eyes = [
+            (sign * x, y, z)
+            for x, y, z in ((0.91, 0.48, 1.68), (1.05, 0.30, 1.87))
+            for sign in (side, -side)
+        ]
     eye = min(eyes, key=blocked)
     target = (-np.copysign(0.12, eye[0]), -0.24, 0.77)
     if drawer:
         target = (-0.10, -0.30, 0.68)
     if side_of_pull:
         target = (side_of_pull * 0.16, -0.32, 0.93 if high_door(items) else 0.70)
-    camera = Pinhole(*size, eye, target, up=(0, 0, 1), fovy=50)
+    if uncovering:
+        target = (0, -0.39, 1.055)
+    camera = Pinhole(*size, eye, target, up=(0, 0, 1), fovy=36 if uncovering else 50)
     lens = camera.calibration(base.root)
     lens["far_clip_m"] = 100.0
     return lens

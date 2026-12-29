@@ -14,7 +14,6 @@ from roboscenario.kitchen.station import build_station
         (1600, "slide_board"),
         (1620, "center_pan"),
         (1630, "separate_cups"),
-        (1640, "uncover_pot"),
         (1650, "cover_pot"),
         (1660, "nest_bowl"),
         (1670, "rack_plate"),

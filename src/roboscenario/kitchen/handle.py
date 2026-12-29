@@ -49,6 +49,7 @@ class HandleStation:
     """Track a sampled wrist path and let the simulator drive the selected joint."""
 
     destination = None
+    sample_spacing = STEP
 
     def _mount(self, base):
         self.arm = mount_tree(
@@ -74,10 +75,10 @@ class HandleStation:
             self.world.restore(self.initial)
 
     def _reference(self, distance, speed):
-        s = distance / STEP
+        s = distance / self.sample_spacing
         k = max(0, min(int(s), len(self.path) - 2))
         delta = self.path[k + 1] - self.path[k]
-        return self.path[k] + (s - k) * delta, (speed / STEP) * delta
+        return self.path[k] + (s - k) * delta, (speed / self.sample_spacing) * delta
 
     def teacher(self, grip_n, stationary=False):
         start = self.approach

@@ -44,17 +44,23 @@ def front_lens(root, world, pose, labels, items, places=()):
     if side:
         target = (0.25 * side, -0.48, 1.08 if high_door(items) else 0.71)
     best, score = None, -1
-    for eye in (
+    eyes = (
         (-0.78, -0.03, 1.42),
         (-0.55, -0.17, 1.53),
         (0.78, -0.03, 1.42),
         (0.55, -0.17, 1.53),
         (-0.42, -0.45, 1.68),
         (0.42, -0.45, 1.68),
-    ):
+    )
+    fovy = 52 if side else 46 if drawer else 40
+    if "pot_lid" in items and "pot" in items:
+        target = (0, -0.53, 1.06)
+        eyes = ((-0.32, 0.05, 1.30), (0.32, 0.05, 1.30), *eyes)
+        fovy = 41
+    for eye in eyes:
         if side:
             eye = (-side * eye[0], eye[1], eye[2])
-        lens = _lens(root, eye, target, 52 if side else 46 if drawer else 40)
+        lens = _lens(root, eye, target, fovy)
         camera = calibrated_camera(resized(lens, size))
         frame = renderer.render_worlds(world, camera, transforms=pose)
         if np.mean(frame.depth < 0.05) > 0.1:

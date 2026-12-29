@@ -147,7 +147,7 @@ class TabletopStation(HandleStation):
 
         x = rng.uniform(-0.18, -0.14)
         goal = rng.uniform(0.12, 0.15)
-        z0 = z1 = 0.0
+        z1 = 0.0
         yaw = 0.0
         if act in ("slide_board", "center_pan"):
             board = act == "slide_board"
@@ -188,16 +188,12 @@ class TabletopStation(HandleStation):
                 yaw = pi / 2
                 h = 0.038
                 high = 0.082
-            elif act in ("cover_pot", "uncover_pot"):
+            elif act == "cover_pot":
                 asset = lid()
                 h = 0.041
-                if act == "uncover_pot":
-                    z0 = 0.08
-                    goal = x
-                else:
-                    z1 = 0.08
+                z1 = 0.08
                 self.grip_n = 3.5
-                place(pot(), x if z0 else goal)
+                place(pot(), goal)
                 high = 0.167
             elif act == "nest_bowl":
                 asset = prop(
@@ -307,17 +303,14 @@ class TabletopStation(HandleStation):
                 high = 0.167
                 z1 = 0.05
             self.start = pose(x, high, yaw)
-            move(x, z0 + h, 150, yaw=yaw)
-            move(x, z0 + h, 75, True, yaw)
+            move(x, h, 150, yaw=yaw)
+            move(x, h, 75, True, yaw)
             move(x, high, 200, True, yaw)
             move(goal, high, 325, True, yaw)
-            if act != "uncover_pot":
-                move(goal, z1 + h + 0.004, 200, True, yaw)
-                move(goal, z1 + h + 0.004, 75, False, yaw)
-                move(goal, high, 125, False, yaw)
-            else:
-                move(goal, high, 100, True, yaw)
-        self.object = place(asset, x, z0, yaw, name=self.item)
+            move(goal, z1 + h + 0.004, 200, True, yaw)
+            move(goal, z1 + h + 0.004, 75, False, yaw)
+            move(goal, high, 125, False, yaw)
+        self.object = place(asset, x, yaw=yaw, name=self.item)
         if act == "separate_cups":
             place(ra.load("cortado_mug", fidelity="L0"), x - 0.064, 0, -pi / 2, name="neighbor")
         self.bodies = self.items = tuple(p.name for p in moving)
@@ -374,8 +367,6 @@ def measure(st, data):
             failure = "neighbor_moved"
         gap = np.linalg.norm(other[:, :2] - data["position"][:, 0, :2], axis=1)
         goal &= gap >= 0.115
-    elif action == "uncover_pot":
-        goal = held & (lift > 0.04) & ~supported & flat
     elif action == "rack_plate":
         goal = (
             flat
@@ -399,8 +390,7 @@ def measure(st, data):
             & (height > 0.05)
             & (height < 0.112)
         )
-    if action != "uncover_pot":
-        goal &= free & supported
+    goal &= free & supported
     events["goal"] = _first(goal & slow)
     if failure is None:
         if not (goal & slow)[final].all():

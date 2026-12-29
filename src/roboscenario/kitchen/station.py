@@ -45,6 +45,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False):
         from .wide_close import WideCloseStation
 
         return WideCloseStation(seed, room, target, design, cooking=cooking)
+    if target.asset == "uncover_pot":
+        from .lids import LidStation
+
+        return LidStation(seed, room, target, design, cooking=cooking)
     if target.asset in TABLETOP:
         from .tabletop import TabletopStation
 

@@ -86,6 +86,12 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (Number.isFinite(o.lid_clearance_m)) {
+    return (o.failure ? pretty(o.failure) : "Lid held clear") +
+      " · Lift " + mm(o.final_delta_m[2]) +
+      " · Rim clearance " + mm(o.lid_clearance_m) +
+      (!data.vla ? " · Not eligible for VLA export" : "");
+  }
   if (typeof o.goal_met === "boolean") {
     return (o.failure ? pretty(o.failure) : taskLabel(data) + " · Goal reached") +
       " · Travel " + mm(Math.hypot(...o.final_delta_m)) +

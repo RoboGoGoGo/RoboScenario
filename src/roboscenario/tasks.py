@@ -179,11 +179,19 @@ def _rack_tasks(appliance, noun):
     )
 
 
+UNCOVER_POT = Task(
+    "uncover_pot",
+    "Lift the lid off the pot",
+    (Target("pot_lid", "Pot lid", "uncover_pot"),),
+    "Lift by the knob at least 80 mm, move clear of the rim and hold steady. "
+    "Keep the pot upright and within 5 mm of its start.",
+)
+
+
 TABLETOP = {
     "slide_board": ("cutting_board", "Slide the cutting board to the red line"),
     "center_pan": ("pan", "Center the pan on the cold burner"),
     "separate_cups": ("cups", "Separate the two touching cups"),
-    "uncover_pot": ("pot_lid", "Lift the lid off the pot"),
     "cover_pot": ("pot_lid", "Cover the pot with the lid"),
     "nest_bowl": ("small_bowl", "Nest the small bowl in the larger bowl"),
     "rack_plate": ("plate", "Slot the plate into the drying rack"),
@@ -214,6 +222,7 @@ TASKS = (
     *_cold_door_tasks("freezer"),
     *_rack_tasks("oven", "shelf"),
     *_rack_tasks("dishwasher", "rack"),
+    UNCOVER_POT,
     *(
         Task(
             action,

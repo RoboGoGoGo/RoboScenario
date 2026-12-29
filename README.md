@@ -11,6 +11,8 @@ Browse saved Mobile Panda lifts, [put tasks](http://localhost:8766/?task=put),
 [freezer doors](http://localhost:8766/?object=freezer).
 Browse [oven trays](http://localhost:8766/?object=oven_shelf) and
 [dishwasher racks](http://localhost:8766/?object=dishwasher_rack).
+Watch the robot [lift a pot lid](http://localhost:8766/?task=uncover_pot)
+by the knob and hold it clear of the opening.
 Filter by task, kitchen, object or destination. The **Room** camera and
 gallery card share a close-up of the robot and worktop. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
@@ -97,12 +99,13 @@ Revalidate the motion if contacts, joints or dynamics changed.
 
 Collection defaults to **three recordings per task**. Use `--rounds 1` to
 review one example before a batch. Check the target, contact and visible
-result in the camera views. Automated VLA eligibility checks task success
-and sensor coverage. It cannot establish visual realism.
+result in the camera views. Automatic checks cover task success
+and sensor visibility. Review visual realism separately.
 
 ```sh
 make describe
 ./roboscenario task lift --seed 102
+./roboscenario task uncover_pot pot_lid --seed 1641
 ./roboscenario collect --seed 102 --output runs/pairs
 ./roboscenario collect --task put --seed 200 --output runs/pairs
 ./roboscenario task open middle_drawer --seed 843

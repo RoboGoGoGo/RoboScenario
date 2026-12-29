@@ -35,6 +35,7 @@ their saved geometry and original seed mapping.
 
 | Task | Objects |
 | --- | --- |
+| Lift the lid off a pot | Saucepan on a counter or burner, or an enameled Dutch oven on a burner |
 | Lift and hold | Cortado mug, porcelain cup, tomato, egg, lime, plum |
 | Put on a saucer | Cortado mug, porcelain cup |
 | Put on a cutting board | Tomato, shallot, garlic bulb |
@@ -64,6 +65,33 @@ link opens the most recent saved trial with that seed.
 During [offline collection](vla-generation.md), each cycle covers all templates,
 all targets for the chosen task and all compatible sizes on separate schedules.
 New batches default to three recordings per task.
+
+## Lift the lid off a pot
+
+[View the lid recordings](http://localhost:8766/?task=uncover_pot). The task
+ends with the robot holding the lid beside the pot. The burners are off.
+There is no simulated heat, steam or liquid.
+
+| Seed | Kitchen | Target |
+| --- | --- | --- |
+| 1640 | Loft dining | Saucepan on the counter |
+| 1641 | Peninsula | Dutch oven on the front-left burner |
+| 1642 | Farmhouse table | Saucepan on the front-right burner |
+
+RoboAssets supplies the cookware meshes, seat height and nominal masses.
+The pot and lid are separate free bodies. The solver uses a simplified
+support volume for the pot and a stepped radial contact shape for the lid.
+The teacher uses the known knob position to plan a vertical approach and
+lift, followed by a straight sideways motion. The fingers use force control.
+
+The scorer first checks that the vessel supports the lid. Both pads must
+grasp the knob and keep contact. During the last 100 ms, the lid must stay
+at least 80 mm above its starting height and clear the opening by at least
+5 mm in plan view. The scorer uses the outer lid radius for both edges.
+It also requires less than 10° of tilt and a speed under 15 mm/s. The
+vessel must remain upright, with at most 5 mm of movement at both the
+center of mass and the center of the rim. Touching the pot with a finger
+fails the task.
 
 ## How the lift is scored
 
