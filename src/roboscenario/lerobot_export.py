@@ -133,8 +133,26 @@ def _writer(root, repo_id, joints):
             },
         ),
         encoder_threads=2,
+        # Buffer a full kitchen episode (45 or 63 pairs). Under CPU contention
+        # the SDK can drop frames when a smaller queue fills.
+        encoder_queue_maxsize=64,
         streaming_encoding=True,
     )
+
+
+def _check_video_lengths(root, frames):
+    """Check the encoded MP4 samples independently of the SDK's row counts."""
+    import av
+
+    for camera in CAMERAS:
+        for group in ("images", "depth"):
+            key = f"observation.{group}.{camera}"
+            count = 0
+            for path in (root / "videos" / key).glob("chunk-*/file-*.mp4"):
+                with av.open(str(path)) as video:
+                    count += video.streams.video[0].frames
+            if count != frames:
+                raise ValueError(f"{key} has {count} video frames for {frames} training rows")
 
 
 def _write(episodes, root, repo_id):
@@ -184,6 +202,7 @@ def _write(episodes, root, repo_id):
         frames,
     ):
         raise ValueError("Unexpected LeRobot version or incomplete dataset")
+    _check_video_lengths(root, frames)
     provenance = dict(
         repo_id=repo_id,
         control_hz=CONTROL_HZ,

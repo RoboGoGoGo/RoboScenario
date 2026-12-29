@@ -117,3 +117,5 @@ def test_sdk_reads_multi_episode_export(tmp_path):
     np.testing.assert_array_equal(ds[2]["action"].numpy(), np.arange(600, 900))
     assert ds[3]["observation.images.wrist"].mean().item() == pytest.approx(180 / 255, abs=0.02)
     assert ds[2]["observation.depth.onboard"][0, 100, 100].item() == pytest.approx(3, abs=0.0013)
+    with pytest.raises(ValueError, match="6 video frames for 7 training rows"):
+        lr._check_video_lengths(out, 7)
