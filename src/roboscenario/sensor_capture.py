@@ -34,12 +34,20 @@ def inventory(asset):
     return {m.name: mount_record(m) for m in sensor_mounts(asset)}
 
 
+def _missing_depth(frame):
+    """Rendered surfaces with no usable depth, excluding background rays."""
+    return np.count_nonzero(
+        (frame.instance != 0) & (~np.isfinite(frame.depth) | (frame.depth <= 0))
+    )
+
+
 def render_views(renderer, scene, calibrations, overscan_px=0):
     """Move raster clipping outside the sensor window without changing its rays."""
     if not overscan_px:
         return renderer.render(scene, calibrations)
 
     from robographics import Frame
+    from robographics.profiles import resized
 
     # Thin triangles clipped against a small viewport can leave streaks from
     # distant geometry over a near object. Move the principal point by the
@@ -56,10 +64,23 @@ def render_views(renderer, scene, calibrations, overscan_px=0):
             K=k.tolist(),
         )
     window = slice(border, -border)
-    return {
+    frames = {
         name: Frame(*(channel[window, window] for channel in frame))
         for name, frame in renderer.render(scene, lenses).items()
     }
+    # Very thin projected triangles can still span the enlarged viewport.
+    # Retry affected views at odd magnification so the center subpixel has
+    # exactly the original ray. Keep all channels from the same render.
+    for name, frame in frames.items():
+        missing = _missing_depth(frame)
+        cal = calibrations[name]
+        size = (3 * cal["width"], 3 * cal["height"])
+        if missing and max(size) <= 4096:
+            high = renderer.render(scene, {name: resized(cal, size)})[name]
+            retry = Frame(*(channel[1::3, 1::3] for channel in high))
+            if _missing_depth(retry) < missing:
+                frames[name] = retry
+    return frames
 
 
 def _store(root, folder, name, arrays, verify):

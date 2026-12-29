@@ -20,7 +20,7 @@ def test_overscan_preserves_off_axis_rays_and_pixel_alignment():
                 k = np.asarray(cal["K"])
                 u, v = x - k[0, 2], y - k[1, 2]
                 rays = np.stack([u / k[0, 0], v / k[1, 1], np.ones_like(u)], axis=-1)
-                frames[name] = rg.Frame(rays, u + v, u - v, -rays)
+                frames[name] = rg.Frame(rays, np.hypot(u, v) + 1, u - v, -rays)
             return frames
 
     lenses = {
@@ -36,6 +36,40 @@ def test_overscan_preserves_off_axis_rays_and_pixel_alignment():
     for name in actual:
         for channel, reference in zip(actual[name], expected[name], strict=True):
             np.testing.assert_array_equal(channel, reference)
+
+
+def test_missing_depth_retries_only_the_affected_lens_at_the_original_rays():
+    rg = pytest.importorskip("robographics")
+    calls = []
+
+    class Raster:
+        def render(self, scene, lenses):
+            calls.append(list(lenses))
+            frames = {}
+            for name, cal in lenses.items():
+                y, x = np.indices((cal["height"], cal["width"]))
+                k = np.array(cal["K"])
+                rays = np.stack(
+                    ((x - k[0, 2]) / k[0, 0], (y - k[1, 2]) / k[1, 1], np.ones_like(x)), -1
+                )
+                depth = np.ones(x.shape)
+                labels = np.full(x.shape, len(calls))
+                if len(calls) == 1:
+                    depth[4, 5] = np.nan
+                    if name == "onboard":
+                        labels[4, 5] = 0
+                frames[name] = rg.Frame(rays, depth, labels, -rays)
+            return frames
+
+    cal = dict(width=9, height=7, K=[[5, 0, 4.25], [0, 6, 2.75], [0, 0, 1]])
+    lenses = {"wrist": cal, "onboard": cal}
+    frames = sensor_capture.render_views(Raster(), None, lenses, overscan_px=2)
+    assert calls == [["wrist", "onboard"], ["wrist"]]
+    assert np.isnan(frames["onboard"].depth[2, 3])
+    assert np.all(frames["wrist"].depth == 1)
+    assert np.all(frames["wrist"].instance == 2)
+    np.testing.assert_allclose(frames["wrist"].rgb, frames["onboard"].rgb)
+    np.testing.assert_allclose(frames["wrist"].normal, frames["onboard"].normal)
 
 
 @pytest.mark.parametrize("overscan", [0, 8])

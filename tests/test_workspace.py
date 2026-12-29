@@ -34,12 +34,23 @@ def _check_motion(scene, report, samples):
 def test_all_catalog_scenes_resolve_to_real_placements_and_tasks():
     from roboassets.kitchen_design import TEMPLATES
 
-    assert {row["id"] for row in catalog()} == set(TEMPLATES)
-    assert all(
-        row["tasks"] == 6
-        and set(row["goals"]) == {"lift", "put", "open", "close", "open_cabinet", "close_cabinet"}
-        for row in catalog()
-    )
+    from roboscenario.tasks import catalog as task_catalog
+
+    kitchens = catalog()
+    actions = {task["action"] for task in task_catalog()}
+    assert {
+        "lift",
+        "put",
+        "open",
+        "close",
+        "open_cabinet",
+        "close_cabinet",
+        "uncover_pot",
+    } <= actions
+    assert {row["id"] for row in kitchens} == set(TEMPLATES)
+    for row in kitchens:
+        assert row["tasks"] == len(row["goals"]) == len(actions)
+        assert set(row["goals"]) == actions
     rows = diagnostic_catalog()
     assert {r["id"] for r in rows} == {*environment_names(), BENCH}
     for row in rows:

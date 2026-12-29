@@ -49,6 +49,10 @@ def renderer(monkeypatch):
     class Fake:
         def __init__(self, w, h, **options):
             self.shape = h, w
+            # Give each instance eight visible pixels even after the policy
+            # camera crops its overscan. Repeat the IDs across the viewport.
+            y, x = np.indices(self.shape, dtype=np.uint32)
+            self.labels = ((y % 128) * min(w, 128) + x % 128) // 8
 
         def render_worlds(self, worlds, camera, *, transforms):
             return self.render_batch(worlds, (camera,))
@@ -58,12 +62,7 @@ def renderer(monkeypatch):
             return rg.Frame(
                 np.zeros((*shape, 3), np.uint8),
                 np.ones(shape, np.float32),
-                # Larger kitchens have more instance IDs than image columns.
-                # Give each ID eight pixels, the policy coverage threshold.
-                np.broadcast_to(
-                    np.arange(np.prod(self.shape), dtype=np.uint32).reshape(self.shape) // 8,
-                    shape,
-                ),
+                np.broadcast_to(self.labels, shape),
                 np.zeros((*shape, 3), np.float32),
             )
 
@@ -190,6 +189,8 @@ def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
     monkeypatch.setattr(workspace_runs, "pickup_runtime", lambda: stack)
     pairs = 63
     uid = tasks.record(tmp_path, 102, demo=True)
+    manifest = json.loads((tmp_path / "episodes" / uid / "manifest.json").read_bytes())
+    assert manifest["config"]["overscan_px"] == 64
     with Image.open(io.BytesIO(workspace_runs.thumbnail(tmp_path, uid))) as thumbnail:
         assert thumbnail.format == "JPEG" and thumbnail.size == (768, 432)
     with Image.open(io.BytesIO(workspace_runs.preview(tmp_path, uid))) as clip:

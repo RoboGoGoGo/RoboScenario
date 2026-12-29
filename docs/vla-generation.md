@@ -52,8 +52,10 @@ channels, so it also works for captures made before runtime tracking.
 New kitchen captures render a 64-pixel border around each policy camera to
 keep clipping artifacts out of the image. RGB, depth and instance labels use
 the same center crop. The saved calibration and 224 × 160 sensor window stay
-unchanged. Replay reads `overscan_px` from the capture configuration and uses
-zero for older recordings.
+unchanged. If a labeled surface has missing depth, the renderer retries that
+view at triple resolution and samples the center ray of each 3 × 3 block. It
+keeps the complete render with fewer missing depths. Replay reads
+`overscan_px` from the capture configuration and uses zero for older recordings.
 
 ## Export a LeRobot v3 dataset
 
