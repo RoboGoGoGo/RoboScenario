@@ -41,6 +41,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False):
         from .cabinet import HingedDoorStation
 
         return HingedDoorStation(seed, room, target, design, cooking=cooking, closing=closing)
+    if target.asset in ("oven_rack", "dishwasher_rack"):
+        from .racks import RackStation
+
+        return RackStation(seed, room, target, design, cooking=cooking, closing=closing)
     if target.asset == "drawers":
         from .drawer import DrawerStation
 

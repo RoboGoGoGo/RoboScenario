@@ -36,7 +36,7 @@ def front_lens(root, world, pose, labels, items, places=()):
     masks = [
         [v for k, v in labels.items() if k == item or k.startswith(item + ".")] for item in items
     ]
-    drawer = any(".drawer_" in item for item in items)
+    drawer = any(".drawer_" in item or item.endswith((".rack", ".shelf")) for item in items)
     target = (-0.20, -0.50, 0.76) if drawer else (0, -0.52, 1.02)
     if any(item.endswith(".drawer_1") for item in items):
         target = (-0.20, -0.50, 0.50)

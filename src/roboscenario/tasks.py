@@ -159,6 +159,21 @@ def _cold_door_tasks(compartment):
     )
 
 
+def _rack_tasks(appliance, noun):
+    name = appliance + "_" + noun
+    label = appliance + " " + noun
+    targets = (Target(name, label, appliance + "_rack"),)
+    return (
+        Task("extend_" + name, "Pull out " + label, targets, OPEN.criteria),
+        Task(
+            "retract_" + name,
+            "Push in " + label,
+            targets,
+            "Guide the " + noun + " to within 5 mm of the rear stop and withdraw.",
+        ),
+    )
+
+
 TASKS = (
     LIFT,
     PUT,
@@ -172,6 +187,8 @@ TASKS = (
     *_drop_door_tasks("oven"),
     *_cold_door_tasks("refrigerator"),
     *_cold_door_tasks("freezer"),
+    *_rack_tasks("oven", "shelf"),
+    *_rack_tasks("dishwasher", "rack"),
 )
 
 
@@ -226,7 +243,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
     for target in _task(action).targets:
         if target.key == object_key:
             options = dict(room=recipe["scene"], target=target, design=recipe["design"])
-            if action.split("_", 1)[0] == "close":
+            if action.startswith(("close", "retract_")):
                 options["closing"] = True
             return options
     raise ValueError("Unknown pickup object")

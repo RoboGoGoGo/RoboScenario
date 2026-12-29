@@ -82,11 +82,13 @@ function describeResult(data) {
       (o.events.release != null ? " · Handle released" : "") +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
-  if (data.task === "open" || data.task === "close") {
+  if (Number.isFinite(o.drawer_travel_m)) {
+    const fixture = data.task.startsWith("extend_") || data.task.startsWith("retract_")
+      ? pretty(data.task.slice(data.task.indexOf("_") + 1)) : "Drawer";
     return (o.failure ? pretty(o.failure) + " · " : "") +
-      (data.task === "close"
-        ? (o.passed ? "Drawer closed · " : "") + "Final gap " + mm(o.drawer_travel_m)
-        : "Drawer opened " + mm(o.drawer_travel_m)) +
+      (data.task === "close" || data.task.startsWith("retract_")
+        ? (o.passed ? fixture + " closed · " : "") + "Final gap " + mm(o.drawer_travel_m)
+        : fixture + " opened " + mm(o.drawer_travel_m)) +
       (o.events.release != null ? " · Handle released" : "") +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }

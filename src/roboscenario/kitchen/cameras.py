@@ -39,7 +39,7 @@ def room_view(places, size, *, items=()):
     import numpy as np
     from robophysics.camera import Pinhole
 
-    drawer = any(".drawer_" in item for item in items)
+    drawer = any(".drawer_" in item or item.endswith((".rack", ".shelf")) for item in items)
     side_of_pull = door_view_side(places, items)
     base = next(p for p in places if p.name == "mobile_panda")
     # Check sightlines to the chassis, gripper and both ends of the working
