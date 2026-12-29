@@ -118,3 +118,26 @@ def test_push_closes_wide_open_appliance(seed, appliance):
     assert events["push"] < events["release"] < events["close"]
     assert not outcomes.score(station, {**trace, "jaw_n": np.zeros_like(trace["jaw_n"])})["passed"]
     assert not outcomes.score(station, trials.run_controller(station, "stationary"))["passed"]
+
+
+def test_door_travel_survives_wheel_state_extraction():
+    from roboscenario.kitchen import DT
+    from roboscenario.kitchen.drive import StraightDrive
+
+    station = build_station(1500, **tasks.resolve("open_refrigerator", "refrigerator", 1500))
+    station.drive = StraightDrive(station.arm)
+    bank, _ = station.component
+    session = station.drive.arm.connect(
+        [station.arm.base, bank],
+        pose=dict(zip(station.model.joint_names, station.start, strict=True)),
+        dt=DT,
+    )
+    station.world, station.contact_parts = session.world, session.contact_parts
+    station.initial = session.world.state_dict()
+    trace = trials.execute(station)
+    assert trace["travel"].shape == (station.steps + 1,)
+    assert trace["travel"][0] == 0
+    assert trace["travel"][-1] >= station.goal_angle
+    np.testing.assert_array_equal(
+        trials.execute(station, efforts=trace["effort"])["travel"], trace["travel"]
+    )

@@ -48,7 +48,7 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
                 else ("pull", joint.name + "_pull")
             )
         )
-        key = world.key(station.item, "q")
+        fixture_key = world.key(station.item, "q")
     states = [state]
     jaw = np.zeros((steps + 1, len(station.items), 2))
     support = np.zeros((steps + 1, len(station.bodies)))
@@ -73,7 +73,7 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
                 if station.component and hit.fixture == fixture_index:
-                    frame = bank.root @ joint.transform(states[-1][key])
+                    frame = bank.root @ joint.transform(states[-1][fixture_key])
                     local = frame[:3, :3].T @ (hit.point - frame[:3, 3]) - joint.handle
                     extent = handle.half + 0.002
                     if hasattr(station, "contact_half"):
@@ -118,7 +118,7 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
         keys = [world.key(name + ".body", field) for name in station.bodies]
         data[field] = np.array([[s[k] for k in keys] for s in states])
     if station.component:
-        data["travel"] = np.array([s[key] for s in states])
+        data["travel"] = np.array([s[fixture_key] for s in states])
         others = [world.key(f"{bank.name}.{j.name}", "q") for j in bank.asset.joints if j != joint]
         data["other_drawers"] = np.array([[s[k] for k in others] for s in states])
     if not all(np.isfinite(x).all() for x in data.values()):
