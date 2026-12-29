@@ -73,8 +73,8 @@ def main(argv=None):
         args.output.mkdir(parents=True, exist_ok=True)
     # A furnished counter can be full on both sides of the range. Allow one
     # kitchen cycle per requested recording without clearing those supplies.
-    counter = args.task in (tasks.PLACE_LID_ON_COUNTER.action, "replace_lid")
-    attempts = args.rounds * len(tasks.KITCHENS) if counter else args.rounds
+    limited = args.task in (tasks.PLACE_LID_ON_COUNTER.action, "replace_lid", *tasks.TRANSFERS)
+    attempts = args.rounds * len(tasks.KITCHENS) if limited else args.rounds
     collected = 0
     for seed in collection_seeds(
         args.seed, attempts, args.task, fixed_object=args.object is not None
@@ -84,7 +84,7 @@ def main(argv=None):
                 collection, seed, demo=args.demo, action=args.task, object_key=args.object
             )
         except NoWorktopError:
-            if not counter:
+            if not limited:
                 raise
             continue
         row = workspace_runs.summary(collection, uid)
@@ -95,4 +95,4 @@ def main(argv=None):
         collected += 1
         if collected == args.rounds:
             return 0
-    raise NoWorktopError(f"Found only {collected} usable counter layouts in {attempts} kitchens")
+    raise NoWorktopError(f"Found only {collected} usable layouts in {attempts} kitchens")

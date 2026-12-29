@@ -205,6 +205,18 @@ PLACE_LID_ON_COUNTER = Task(
 )
 
 
+TRANSFERS = {
+    "put_tomato_in_bowl": ("tomato", "salad_tomato", "bowl", "Put the tomato in the bowl"),
+    "put_mug_in_sink": ("mug", "cortado_mug", "sink", "Put the mug in the sink"),
+    "put_utensil_in_drawer": (
+        "peeler",
+        "pbr_swivel_peeler",
+        "drawer",
+        "Put the peeler in the open drawer",
+    ),
+}
+
+
 TABLETOP = {
     "slide_board": ("cutting_board", "Slide the cutting board to the red line"),
     "center_pan": ("pan", "Center the pan on the cold burner"),
@@ -242,6 +254,15 @@ TASKS = (
     UNCOVER_POT,
     PLACE_LID,
     PLACE_LID_ON_COUNTER,
+    *(
+        Task(
+            action,
+            label,
+            (Target(key, key.capitalize(), asset, destination=dest),),
+            label + ", release it on its support and withdraw the gripper.",
+        )
+        for action, (key, asset, dest, label) in TRANSFERS.items()
+    ),
     Task(
         "replace_lid",
         "Put the lid back on the saucepan",
@@ -317,6 +338,8 @@ def resolve(action, object_key, seed=100, *, legacy=False):
     for target in _task(action).targets:
         if target.key == object_key:
             options = dict(room=recipe["scene"], target=target, design=recipe["design"])
+            if action in TRANSFERS:
+                options["transfer"] = action
             if action.startswith(("close", "retract_")):
                 options["closing"] = True
             return options

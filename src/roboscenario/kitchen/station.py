@@ -36,7 +36,11 @@ def _adjust(rig, pose, offset):
     raise ValueError("Object outside wrist adjustment range")
 
 
-def build_station(seed, room, target, design, *, cooking=True, closing=False):
+def build_station(seed, room, target, design, *, cooking=True, closing=False, transfer=None):
+    if transfer:
+        from .transfers import TransferStation
+
+        return TransferStation(seed, room, target, design, transfer)
     if target.asset in ("cabinet", "microwave", "oven", "dishwasher", COLD_STORAGE):
         from .cabinet import HingedDoorStation
 

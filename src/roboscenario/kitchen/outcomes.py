@@ -46,7 +46,7 @@ def score(station, data):
         inverse = np.linalg.inv(body_frame(item.asset)[0])
         rotation = data["rotation"][:, index]
         roots = position + rotation @ inverse[:3, 3]
-        delta = roots - station.receiver.root[:3, 3]
+        delta = roots - getattr(station, "landing", station.receiver.root[:3, 3])
         distance = np.linalg.norm(delta[:, :2], axis=1)
         above = distance <= 0.025
         carried = _first(above & held, after=lifted)
@@ -65,6 +65,8 @@ def score(station, data):
             error = "not_released"
         elif not settled[-WINDOW:].all():
             error = "not_settled_on_destination"
+        elif getattr(station, "torso_locked", False):
+            error = station.check_transfer(data, held, roots, lifted, carried)
     elif not raised[-WINDOW:].all():
         error = "lost_grasp"
     shifts = {}
