@@ -99,3 +99,27 @@ def test_simultaneous_door_and_basket_replay():
     assert motion["dishwasher.rack"][1] != motion["dishwasher.rack"][2]
     for poses in motion.values():
         assert poses[0] == poses[-1]
+
+
+def test_lower_rim_contact_does_not_count_as_door_grasp():
+    from types import SimpleNamespace
+
+    import roboassets as ra
+
+    from roboscenario.kitchen.racks import rack_asset
+
+    asset = rack_asset(ra.load("dishwasher"), lower=True, moving_door=True)
+    door = next(j for j in asset.joints if j.name == "door")
+    bank = ra.Place("dishwasher", asset, (0, 0, 0), 0)
+    station = SimpleNamespace(
+        component=(bank, door),
+        items=("dishwasher.door", "side_plate", "dishwasher.rack"),
+        world=SimpleNamespace(key=lambda name, field: (name, field)),
+        secondary_surfaces={"rack": ("rim_0_0", (0.017, 0.008, 0.008))},
+    )
+    targets = trials._fixture_surfaces(station)
+    assert len(targets) == 2
+    assert targets[asset.joints.index(door)][3] == 0
+    rack = targets[0]
+    assert rack[1] == ("dishwasher.rack", "q") and rack[3] == 2
+    assert rack[2][0] == 0.017

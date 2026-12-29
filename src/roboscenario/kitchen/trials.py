@@ -5,6 +5,29 @@ import numpy as np
 from . import DT, expert
 
 
+def _fixture_surfaces(station):
+    """Map contact indices to independent jaw channels for each targeted link."""
+    if not station.component:
+        return {}
+    bank, primary = station.component
+    surfaces = {}
+    for index, joint in enumerate(bank.asset.joints):
+        name = f"{bank.name}.{joint.name}"
+        if name not in station.items:
+            continue
+        if joint == primary:
+            part = getattr(station, "grasp_surface", None)
+            names = (part,) if part else ("pull", joint.name + "_pull")
+            limit = getattr(station, "contact_half", np.inf)
+        else:
+            part, limit = station.secondary_surfaces[joint.name]
+            names = (part,)
+        handle = next(p for p in bank.asset.parts if p.link == joint.name and p.name in names)
+        extent = np.minimum(handle.half + 0.002, limit)
+        surfaces[index] = joint, station.world.key(name, "q"), extent, station.items.index(name)
+    return surfaces
+
+
 def execute(station, *, efforts=None, grip_n=None, stationary=False):
     world = station.world
     state = world.restore(station.initial)
@@ -34,20 +57,9 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
             or (np.abs(controls.astype(float)) > station.model.effort).any()
         ):
             raise ValueError("Expected finite bounded kitchen efforts")
+    surfaces = _fixture_surfaces(station)
     if station.component:
         bank, joint = station.component
-        fixture_index = bank.asset.joints.index(joint)
-        handle = next(
-            p
-            for p in bank.asset.parts
-            if p.link == joint.name
-            and p.name
-            in (
-                (station.grasp_surface,)
-                if hasattr(station, "grasp_surface")
-                else ("pull", joint.name + "_pull")
-            )
-        )
         fixture_key = world.key(station.item, "q")
     # A fixture can share the scene with movable contents. Only named
     # manipulation targets get a jaw channel, all other contacts are incidental.
@@ -77,14 +89,12 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
         for hit in world.contacts:
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
-                if station.component and hit.fixture == fixture_index:
-                    frame = bank.root @ joint.transform(states[-1][fixture_key])
-                    local = frame[:3, :3].T @ (hit.point - frame[:3, 3]) - joint.handle
-                    extent = handle.half + 0.002
-                    if hasattr(station, "contact_half"):
-                        extent = np.minimum(extent, station.contact_half)
+                if hit.fixture in surfaces:
+                    link, key, extent, channel = surfaces[hit.fixture]
+                    frame = bank.root @ link.transform(states[-1][key])
+                    local = frame[:3, :3].T @ (hit.point - frame[:3, 3]) - link.handle
                     if (abs(local) <= extent).all():
-                        jaw[tick, 0, hit.sphere // probes_per_pad] += force
+                        jaw[tick, channel, hit.sphere // probes_per_pad] += force
                         continue
                 if hit.fixture is not None or hit.fixed is not None:
                     contact[tick] += force
