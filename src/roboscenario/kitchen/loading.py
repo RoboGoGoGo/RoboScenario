@@ -17,7 +17,7 @@ def _tines(center):
     x, y, z = center
     return [
         ra.Part(
-            f"guide_{i + 1}_{j + 1}",
+            f"plate_guide_{i + 1}_{j + 1}",
             (x + i * 0.025, y + j * 0.036, z + 0.031),
             (0.005, 0.005, 0.062),
             STEEL,

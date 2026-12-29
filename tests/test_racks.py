@@ -28,6 +28,13 @@ def test_appliance_slide(seed, action):
         assert not any(p.name.startswith("grip_") for p in asset.parts)
     else:
         assert st.grasp_surface == "rim_1_0"
+        native = [
+            p
+            for p in asset.parts
+            if p.name.startswith(("wheel_1_", "runner_1_", "rack_handle_1", "cup_guides"))
+        ]
+        assert all(p.link == "rack" for p in native)
+        assert not any(j.name == "upper_rack" for j in asset.joints)
         assert not any(p.name == "end_1_0" for p in asset.parts)
         assert all(p.collision for p in asset.parts if p.name.startswith("wire_1_0_"))
     assert not any(

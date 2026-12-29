@@ -35,8 +35,13 @@ def rack_asset(asset):
             p = replace(
                 p, link="fixed", mass=0.0, size=size, center=tuple((mat @ [*p.center, 1])[:3])
             )
-        elif p.name == "tray_1" or (
-            not oven and p.name.startswith(("basket_1", "side_1_", "end_1_", "rim_1_", "wire_1_"))
+        elif (
+            p.name == "tray_1"
+            or p.link == "upper_rack"
+            or (
+                not oven
+                and p.name.startswith(("basket_1", "side_1_", "end_1_", "rim_1_", "wire_1_"))
+            )
         ):
             # The original hidden front collision panel spans the gaps in
             # the wire grid. Give the visible wires and rim their own contacts.
@@ -58,7 +63,11 @@ def rack_asset(asset):
                 mass = 0.85 if p.name in ("tray_1", "basket_1") else 0.12
                 p = replace(p, link=key, mass=mass if p.collision else 0.0)
         parts.append(p)
-    return ra.Asset(asset.name, parts, (slide, *(j for j in asset.joints if j.name != "door")))
+    return ra.Asset(
+        asset.name,
+        parts,
+        (slide, *(j for j in asset.joints if j.name not in ("door", "upper_rack"))),
+    )
 
 
 class RackStation(HandleStation):
