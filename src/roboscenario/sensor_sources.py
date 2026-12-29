@@ -65,6 +65,7 @@ class Mobile:
 
 class Relay:
     action = "joint_effort"
+    drive = None
 
     def __init__(self, report, archive=None):
         from .scara import RelayBench
@@ -122,10 +123,16 @@ class Relay:
             body = np.eye(4)
             body[:3, 3], body[:3, :3] = a["position"][tick, i], a["rotation"][tick, i]
             self.roots[name] = body @ self.inverse[name]
+        root, rig = self.base.root, self.rig
+        if self.drive:
+            from .kitchen.drive import DrivenRig
+
+            root = self.drive.root(q)
+            rig = DrivenRig(self.rig, self.drive.relative_pose(q))
         if view is not None:
             view.update(self.world, state)
-            view.set_robot(self.base.name, self.rig, positions)
-        return self.base.root, positions, {"q": q, "v": a["v"][tick]}
+            view.set_robot(self.base.name, rig, positions)
+        return root, positions, {"q": q, "v": a["v"][tick]}
 
 
 class KitchenArm(Relay):
@@ -135,6 +142,7 @@ class KitchenArm(Relay):
         from .kitchen import DT
 
         self.bench = station
+        self.drive = getattr(station, "drive", None)
         self.world = ra.make_world(station.places, dt=DT)
         self.rig = station.arm.rig
         self.base = station.arm.base

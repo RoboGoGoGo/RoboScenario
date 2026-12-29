@@ -238,8 +238,42 @@ def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
                 assert obs["wrist_rgb"].shape == (160, 224, 3)
             actions.extend(np.load(io.BytesIO(dataset.read(pair["action"]))))
         np.testing.assert_array_equal(actions, data["commands"])
+        assert meta["action_mode"] == data["action_mode"] == "arm_only"
+        assert meta["base_travel_m"] == data["base_travel_m"] == 0
+        assert meta["action_groups"]["base"] == ["left_wheel", "right_wheel"]
+        assert meta["active_joints"] == meta["joints"][2:]
+        assert meta["active_indices"] == list(range(2, 12))
+        active = np.load(io.BytesIO(dataset.read(meta["active_actions"])), allow_pickle=False)
+        np.testing.assert_array_equal(active, np.array(actions)[:, 2:])
     root = tmp_path / "episodes" / uid
     assert audit(root / "source", root)["verified"]
+    # The same export contract is available on archived parked recordings.
+    old = json.loads((root / "summary.json").read_bytes())
+    del old["action_mode"], old["base_travel_m"]
+    (root / "summary.json").write_text(json.dumps(old))
+    assert workspace_runs.summary(tmp_path, uid)["action_mode"] == "arm_only"
+
+
+def test_lid_placement_exports_synchronized_wheel_and_arm_commands(tmp_path, renderer, monkeypatch):
+    monkeypatch.setattr(workspace_runs, "pickup_runtime", lambda: {})
+    uid = tasks.record(tmp_path, 1907, action="place_lid")
+    row = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
+    assert row["vla"] and row["covered"]
+    assert row["action_mode"] == "arm_and_base"
+    assert row["placement_side"] == "right" and row["destination"] == "heat_trivet"
+    assert row["base_travel_m"] == pytest.approx(0.182, abs=0.001)
+    assert len(row["motion"]["mobile_panda.base"]) == row["steps"] + 1
+    with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as archive:
+        meta = json.loads(archive.read("manifest.json"))
+        for field in ("action_mode", "placement_side", "base_travel_m", "destination_position_m"):
+            assert meta[field] == row[field]
+        assert meta["active_joints"] == meta["joints"]
+        assert meta["active_indices"] == list(range(12))
+        active = np.load(io.BytesIO(archive.read(meta["active_actions"])), allow_pickle=False)
+        np.testing.assert_array_equal(active, row["commands"])
+        for pair in meta["pairs"]:
+            interval = np.load(io.BytesIO(archive.read(pair["action"])), allow_pickle=False)
+            np.testing.assert_array_equal(interval, active[pair["tick"] : pair["end_tick"]])
 
 
 def test_kitchen_rejects_invalid_capture(tmp_path):

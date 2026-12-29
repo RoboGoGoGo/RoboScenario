@@ -173,6 +173,9 @@ def _write(episodes, root, repo_id):
             elif joints != joint_order:
                 raise ValueError("Joint order differs between recordings")
             pairs = meta.pop("pairs")
+            # LeRobot uses a uniform full action tensor across modes. Retain
+            # active_indices and names, not a path local to the source archive.
+            meta.pop("active_actions", None)
             invalid = dict.fromkeys(CAMERAS, 0)
             for i, pair in enumerate(pairs):
                 frame = _frame(archive, meta, i, pair)

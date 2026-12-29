@@ -128,33 +128,50 @@ def _clear(station, data, *, moving=None):
     parts = [b for b in rig.asset.parts if b.name in links and b.visible]
     if len(objects) != len(moving):
         raise ValueError("Missing moving object")
+    drive = getattr(station, "drive", None)
     for i in range(0, len(data["q"]), 10):
         q = np.clip(data["q"][i], *station.model.limits.T)
         poses = rig.transforms(dict(zip(station.model.joint_names, q, strict=True)))
-        mount = base.root
+        mount = drive.root(q) if drive else base.root
         transforms = {key: mount @ value for key, value in poses.items()}
-        moving_parts = [(parts, None)]
+        moving_parts = [(parts, None, base.name)]
         if component:
             bank, joint = component
             slide = bank.root @ joint.transform(data["travel"][i])
-            moving_parts.append(([b for b in bank.asset.parts if b.link == joint.name], slide))
+            moving_parts.append(
+                ([b for b in bank.asset.parts if b.link == joint.name], slide, station.item)
+            )
         for index, body_parts, inverse in objects:
             root = np.eye(4)
             root[:3, 3] = data["position"][i, index]
             root[:3, :3] = data["rotation"][i, index]
-            moving_parts.append((body_parts, root @ inverse))
-        for obj, transform in moving_parts:
+            moving_parts.append((body_parts, root @ inverse, station.bodies[index]))
+        for obj, transform, name in moving_parts:
             for part in obj:
                 if not part.visible:
                     continue
                 mat = transforms[links.get(part.name, "base")] if transform is None else transform
                 r = mat[:3, :3]
                 center = r @ part.center + mat[:3, 3]
-                near = np.flatnonzero(
-                    np.all(abs(c - center) < h + abs(r) @ part.half - 0.001, axis=1)
-                )
+                extent = abs(r) @ part.half
+                if drive and transform is None and part.round_axis == "x":
+                    # A rotating tire has a circular cross section. Its rotating
+                    # bounding square would appear to penetrate the floor.
+                    extent = (
+                        abs(r[:, 0]) * part.half[0]
+                        + np.linalg.norm(r[:, 1:], axis=1) * part.half[1]
+                    )
+                near = np.flatnonzero(np.all(abs(c - center) < h + extent - 0.001, axis=1))
                 for j in near:
                     if transform is not None and names[j] == station.support:
+                        continue
+                    if (
+                        name == station.item
+                        and getattr(station, "destination", None) == "heat_trivet"
+                        and names[j] == station.receiver.name
+                        and transform[2, 3] >= station.receiver.center[2] + station.floor - 0.002
+                    ):
+                        # The concave lid's lip fits around the cork disc.
                         continue
                     if np.all(abs((center - c[j]) @ r) < h[j] @ abs(r) + part.half - 0.001):
                         return False

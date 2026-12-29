@@ -8,14 +8,21 @@ import numpy as np
 import roboassets as ra
 
 
-def _fits(base, places):
-    # The chassis and vertical lift are parked for the entire task. Check
-    # individual parts so open floor space inside a room shell stays available.
+class NoWorktopError(ValueError):
+    """The aisle or the available countertop is too small for this setup."""
+
+
+def _fits(base, places, travel=(0, 0)):
+    # Sweep the footprint over the entire straight path. Check individual room
+    # parts so open floor space inside a room shell stays available.
     r = base.root[:3, :3]
     chassis = [p for p in base.asset.parts if p.visible and p.center[2] < 0.675]
     centers = np.array([r @ p.center + base.center for p in chassis])
     extents = np.array([abs(r) @ p.half for p in chassis])
     low, high = (centers - extents).min(axis=0), (centers + extents).max(axis=0)
+    offsets = -np.outer((0, *travel), r[:, 1])
+    low += offsets.min(axis=0)
+    high += offsets.max(axis=0)
     low[2] = 0.01
     for p in places:
         if p.name == base.name:
@@ -33,7 +40,7 @@ def _fits(base, places):
     return True
 
 
-def worktop(design, seed, items):
+def worktop(design, seed, items, *, margin=0.286, edge_range=(0.109, 0.151), travel=(0, 0)):
     """Choose a cabinet and align a pair of pick and drop sites with the arm."""
     room = ra.kitchen(**design["recipe"])
     places = room.places
@@ -47,14 +54,17 @@ def worktop(design, seed, items):
         width, depth, _ = cap.half
         # Keep even the cutting board fully supported. Move the robot and
         # both sites together to preserve the wrist's calibrated working range.
-        lateral = rng.uniform(-width + 0.286, width - 0.286)
-        edge = rng.uniform(0.109, 0.151)
+        if width < margin:
+            continue
+        lateral = rng.uniform(-width + margin, width - margin)
+        edge = rng.uniform(*edge_range)
         top = cap.center[2] + cap.half[2]
         mid = counter.root @ [lateral, -depth + edge, top, 1]
         yaw = (counter.yaw + pi) % (2 * pi)
         center = mid[:3] - counter.root[:3, 1] * 0.53
         base = replace(robot, center=(*center[:2], 0), yaw=yaw)
-        if not _fits(base, places):
+        # A straight approach needs an unobstructed aisle through the transfer.
+        if not _fits(base, places, travel):
             continue
         # Clear loose supplies from this counter only. Keep the rest of the
         # furnished room, including the other food preparation stations.
@@ -71,4 +81,4 @@ def worktop(design, seed, items):
         anchor = replace(mug, center=mid[:3] - base.root[:3, 0] * 0.16, yaw=yaw)
         layout[anchor.name] = anchor
         return tuple(layout.values())
-    raise ValueError("No clear Mobile Panda worktop in this layout")
+    raise NoWorktopError("No clear Mobile Panda worktop in this layout")

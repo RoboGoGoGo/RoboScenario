@@ -54,3 +54,85 @@ def test_lift_clear_of_real_cookware(seed, location):
     offset = data["q"].copy()
     offset[result["events"]["grasp"]] = st.start
     assert st.score(dict(data, q=offset))["failure"] == "missed_knob"
+
+
+@pytest.mark.parametrize(
+    "seed,side,mode",
+    [(1905, "right", "arm_only"), (1906, "left", "arm_only"), (1907, "right", "arm_and_base")],
+)
+def test_lift_transport_lower_and_release(seed, side, mode):
+    st = build_station(seed, **tasks.resolve("place_lid", "pot_lid", seed))
+    assert "to the " + side in st.instruction
+    assert st.receiver.asset.name == "heat_trivet"
+    assert st.receiver.name in st.items
+    data = trials.execute(st)
+    result = st.score(data)
+    assert result["passed"], result
+    assert result["placement_side"] == side and result["action_mode"] == mode
+    assert result["placement_error_m"] < 0.003
+    assert result["peak_rise_m"] >= tasks.LIFT_M
+    assert result["final_delta_m"][2] < 0
+    # Right is negative local X for an operator facing forward along -Y.
+    x = st.arm.base.root[:3, 0] @ result["final_delta_m"]
+    assert (x < -0.28) if side == "right" else (x > 0.28)
+    events = result["events"]
+    assert events["grasp"] < events["lift"] < events["carry"] < events["release"] <= events["goal"]
+    assert (data["support_n"][-tasks.HOLD_TICKS :, 0] > 0.1).all()
+    assert (data["jaw_n"][-tasks.HOLD_TICKS :, 0] < 0.05).all()
+    assert data["effort"].shape == (st.steps, 12)
+
+    # Counterfactuals that share the same final pose must fail.
+    jaw = data["jaw_n"].copy()
+    jaw[events["lift"] + 1, 0] = 0
+    assert st.score(dict(data, jaw_n=jaw))["failure"] == "lost_before_destination"
+    jaw = data["jaw_n"].copy()
+    jaw[events["carry"] + 1 :, 0] = 0
+    assert st.score(dict(data, jaw_n=jaw))["failure"] == "dropped_lid"
+    jaw[events["carry"] + 1 :, 0] = 1
+    assert st.score(dict(data, jaw_n=jaw))["failure"] == "not_released"
+    slipped = data["position"].copy()
+    slipped[-1, 0] -= st.arm.base.root[:3, 1] * 0.04
+    assert st.score(dict(data, position=slipped))["failure"] == "lid_not_settled"
+    q = data["q"].copy()
+    q[-1] = q[events["release"]]
+    assert st.score(dict(data, q=q))["failure"] == "not_withdrawn"
+
+    if not st.drive:
+        assert result["base_travel_m"] == 0
+        np.testing.assert_array_equal(data["q"][:, :2], 0)
+        return
+
+    from roboassets.robots import drive
+
+    from roboscenario.scene_trials import replay_motion
+    from roboscenario.sensor_rig import SceneRig
+    from roboscenario.sensor_sources import KitchenArm
+
+    replayed = trials.execute(st, efforts=data["effort"])
+    for key in data:
+        np.testing.assert_array_equal(replayed[key], data[key])
+    assert 0.16 < result["base_travel_m"] < 0.21
+    assert st.drive.travel(data["q"][events["grasp"]]) == pytest.approx(st.approach_m, abs=0.003)
+    q = data["q"].copy()
+    q[events["grasp"] :, :2] = q[events["grasp"], :2]
+    assert st.score(dict(data, q=q))["failure"] == "incomplete_drive"
+    source = KitchenArm(st, data)
+    scene = SceneRig(source, dict(select=["onboard", "wrist"], room_camera=False))
+    camera, _ = scene.pose(st.steps, None)
+    motion = replay_motion(source, st.steps, stride=st.steps)
+    expected = drive(st.arm.base, *data["q"][-1, :2]).root
+    np.testing.assert_allclose(np.reshape(motion["mobile_panda.base"][-1], (3, 4)), expected[:3])
+    source.drive = None
+    parked, _ = scene.pose(st.steps, None)
+    for view in ("onboard", "wrist"):
+        np.testing.assert_allclose(
+            camera[view][:3, 3] - parked[view][:3, 3],
+            expected[:3, 3] - st.arm.base.root[:3, 3],
+            atol=1e-8,
+        )
+
+
+def test_narrow_counter_uses_smaller_cookware():
+    st = build_station(1909, **tasks.resolve("place_lid", "pot_lid", 1909))
+    assert "saucepan" in st.instruction
+    assert st.pot.asset.movable and st.placement_side == "right"

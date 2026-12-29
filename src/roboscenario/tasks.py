@@ -187,6 +187,14 @@ UNCOVER_POT = Task(
     "Keep the pot upright and within 5 mm of its start.",
 )
 
+PLACE_LID = Task(
+    "place_lid",
+    "Lift the lid and set it on a trivet",
+    (Target("pot_lid", "Pot lid", "place_lid", destination="heat_trivet"),),
+    "Grasp the lid by the knob, lift at least 80 mm, carry it clear of the pot, "
+    "lower it onto the indicated trivet, release and withdraw. Leave the pot upright.",
+)
+
 
 TABLETOP = {
     "slide_board": ("cutting_board", "Slide the cutting board to the red line"),
@@ -223,6 +231,7 @@ TASKS = (
     *_rack_tasks("oven", "shelf"),
     *_rack_tasks("dishwasher", "rack"),
     UNCOVER_POT,
+    PLACE_LID,
     *(
         Task(
             action,
@@ -345,6 +354,7 @@ def record(workspace, seed, demo=False, *, action="lift"):
 
 def run(action, object_key, *, seed=100, control="teacher", preview=False):
     """Simulate and score one pickup without cameras."""
+    from .kitchen import action_info
     from .kitchen.outcomes import score
     from .kitchen.station import build_station
     from .kitchen.trials import run_controller
@@ -376,6 +386,7 @@ def run(action, object_key, *, seed=100, control="teacher", preview=False):
         outcome=outcome,
         scene=spec["room"],
         design=spec["design"],
+        **action_info(station, data["q"]),
         **playback,
     )
 

@@ -56,6 +56,11 @@ def _summary(root):
     summary = _read(root, "summary.json")
     if summary["id"] != root.name:
         raise ValueError("Trial ID mismatch")
+    if summary.get("robot") == "mobile_panda" and summary.get("method") == "joint_effort":
+        # Before wheel drive was introduced, all kitchen runs used a parked
+        # base. Keep their original files and capture hashes unchanged.
+        summary.setdefault("action_mode", "arm_only")
+        summary.setdefault("base_travel_m", 0.0)
     summary["vla"] = _eligible(summary)
     return summary
 
@@ -216,9 +221,11 @@ def run(workspace, scene, task, control, record):
             capture_sha256=sha256(root / "manifest.json"),
         )
         if kitchen:
+            from .kitchen import action_info
             from .kitchen.cameras import covered, save_thumbnail
 
             save_thumbnail(root, trial)
+            summary.update(action_info(s.bench, s.arrays["q"]))
             summary["station"] = s.bench.support
             if s.component:
                 summary["handle_position_m"] = s.bench.initial_handle.tolist()
@@ -231,6 +238,9 @@ def run(workspace, scene, task, control, record):
                 summary["pickup_position_m"] = list(pickup.center)
             if s.bench.destination:
                 summary["destination"] = s.bench.destination
+                summary["destination_position_m"] = list(s.bench.receiver.center)
+            if hasattr(s.bench, "placement_side"):
+                summary["placement_side"] = s.bench.placement_side
 
             summary.update(
                 item=s.bench.item,
@@ -278,6 +288,36 @@ def read(workspace, uid, sensors):
     return {**summary, **data, "sensors": item, "videos": videos}
 
 
+def _active_actions(archive, meta, chunks):
+    """Provide the commanded joints alongside the full native replay commands."""
+    joints = meta["joints"]
+    groups = dict(
+        base=["left_wheel", "right_wheel"],
+        torso=["torso"],
+        arm=[f"joint{i}" for i in range(1, 8)],
+        gripper=["finger_joint1", "finger_joint2"],
+    )
+    if meta["action_mode"] not in ("arm_only", "arm_and_base") or sorted(joints) != sorted(
+        name for group in groups.values() for name in group
+    ):
+        raise ValueError("Unexpected Mobile Panda actuation or joint list")
+    # A parked wheel can have a holding torque. Use the control mode, never
+    # a nonzero-effort threshold, to decide whether a wheel is an active output.
+    active = [j for j in joints if meta["action_mode"] == "arm_and_base" or j not in groups["base"]]
+    indices = [joints.index(j) for j in active]
+    values = np.concatenate(chunks)
+    if values.shape != (meta["pairs"][-1]["end_tick"], len(joints)):
+        raise ValueError("Invalid action sequence")
+    meta.update(
+        action_groups=groups,
+        active_joints=active,
+        active_indices=indices,
+        active_actions="active_actions.npy",
+    )
+    with archive.open(meta["active_actions"], "w") as stream:
+        np.save(stream, values[:, indices], allow_pickle=False)
+
+
 def export(workspace, uid, kind):
     """Export verification files or consecutive observation and next-command pairs."""
     root = _path(workspace, uid)
@@ -297,7 +337,7 @@ def export(workspace, uid, kind):
                 ("replay.json", summary["replay_sha256"]),
             ]:
                 archive.write(_file(root, name, digest), name)
-        pairs = []
+        pairs, chunks = [], []
         for i, f in enumerate(frames):
             name = f"000/{f['tick']:06}.npz"
             if f["file"] != name:
@@ -317,6 +357,8 @@ def export(workspace, uid, kind):
                         raise ValueError("Action length differs from tick interval")
                     with archive.open(f"actions/{i - 1:06}.npy", "w") as stream:
                         np.save(stream, actions, allow_pickle=False)
+                    if "action_mode" in summary:
+                        chunks.append(actions)
                     pairs.append(
                         dict(
                             observation=f"observations/{i - 1:06}.npz",
@@ -345,6 +387,10 @@ def export(workspace, uid, kind):
                         "design",
                         "object",
                         "destination",
+                        "destination_position_m",
+                        "placement_side",
+                        "action_mode",
+                        "base_travel_m",
                         "station",
                         "pickup_position_m",
                         "handle_position_m",
@@ -367,5 +413,7 @@ def export(workspace, uid, kind):
             source = _read(root, "source/manifest.json", doc["source_sha256"])
             if "runtime" in source:
                 meta["runtime"] = source["runtime"]
+            if "action_mode" in meta:
+                _active_actions(archive, meta, chunks)
             archive.writestr("manifest.json", json.dumps(meta, allow_nan=False))
     return output.getvalue()

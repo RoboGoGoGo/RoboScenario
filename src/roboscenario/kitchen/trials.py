@@ -48,7 +48,10 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
     probes_per_pad = len(station.contact_parts) // 2
     contact = np.zeros(steps + 1)
     support_body = getattr(station, "support_body", None)
+    drive = getattr(station, "drive", None)
     for tick, effort in enumerate(controls, 1):
+        if drive:
+            effort = np.append(effort, 0.0)
         states.append(world.step({"arm.effort": effort}))
         for hit in world.contacts:
             force = abs(hit.impulse @ hit.normal) / DT
@@ -84,6 +87,14 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
         jaw_n=jaw,
         support_n=support,
     )
+    if drive:
+        for key in ("q", "v", "effort"):
+            values = data[key]
+            data[key] = values[:, :-1]
+            if key != "effort" and not np.allclose(
+                values[:, -1, None], data[key][:, drive.wheels] * drive.radius, atol=2e-6, rtol=0
+            ):
+                raise ValueError("Wheel motion and chassis translation disagree")
     for field in ("position", "rotation", "velocity", "angular_momentum"):
         keys = [world.key(name + ".body", field) for name in station.bodies]
         data[field] = np.array([[s[k] for k in keys] for s in states])

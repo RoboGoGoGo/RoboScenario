@@ -45,7 +45,7 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False):
         from .wide_close import WideCloseStation
 
         return WideCloseStation(seed, room, target, design, cooking=cooking)
-    if target.asset == "uncover_pot":
+    if target.asset in ("uncover_pot", "place_lid"):
         from .lids import LidStation
 
         return LidStation(seed, room, target, design, cooking=cooking)
@@ -212,8 +212,15 @@ def track(station, ref, rate, grip_n):
     """Computed-torque tracking with independent force control while gripping."""
     state = station.world.observe()
     q, v = state["arm.q"], state["arm.v"]
-    mass, bias, *_ = dynamics(station.model.arm, q, v)
+    drive = getattr(station, "drive", None)
+    model = station.model
+    if drive:
+        model = drive.arm.physics
+        ref, rate = drive.reference(ref), drive.reference(rate)
+    mass, bias, *_ = dynamics(model.arm, q, v)
     effort = bias + mass @ (85**2 * (ref - q) + 170 * (rate - v))
+    if drive:
+        effort = drive.torques(effort)
     if grip_n is not None:
         effort[station.jaws] = [-grip_n, grip_n]
     return np.clip(effort, -station.model.effort, station.model.effort)

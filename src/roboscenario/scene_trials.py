@@ -436,7 +436,7 @@ def replay_motion(s, steps, *, stride=1):
         root, positions, _ = s.pose(tick, None)
         if s.rig:
             for link, t in s.rig.transforms(positions).items():
-                if link != "base":
+                if link != "base" or getattr(s, "drive", None):
                     motion[s.base.name + "." + link].append(workspace._matrix(root @ t))
         elif isinstance(s, Mobile):
             motion[s.base.name + ".body"].append(workspace._matrix(root))
