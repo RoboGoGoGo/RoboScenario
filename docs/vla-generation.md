@@ -10,14 +10,17 @@ make vla ARGS="--task open --seed 690 --rounds 10 --output runs/pairs"
 make vla ARGS="--task close --seed 813 --rounds 10 --output runs/pairs"
 make vla ARGS="--task open_cabinet --seed 1100 --rounds 10 --output runs/pairs"
 make vla ARGS="--task close_cabinet --seed 1130 --rounds 10 --output runs/pairs"
+make vla ARGS="--task open_microwave --seed 1300 --rounds 10 --output runs/pairs"
+make vla ARGS="--task close_microwave --seed 1310 --rounds 10 --output runs/pairs"
 ```
 
 The first command collects six lifts. The second collects ten placements.
 The drawer commands each collect ten trials across different kitchens,
 five at each reachable level. Use the recorded object key when recreating older
 top-drawer trials because the same seed can now select the middle drawer.
-Each cabinet command balances left and right hinges. The manifest stores
-`initial_angle_rad` for cabinets and the reset handle position in meters.
+Each cabinet command balances left and right hinges. The microwave commands
+cover 20 kitchen layouts across five sizes. The manifest stores
+`initial_angle_rad` for cabinets and microwaves and the reset handle position in meters.
 The first seed is exact. The collector advances through seeds, skipping
 repeats until it has used every object, template and size in each respective
 cycle. Each accepted seed recreates its own setup independently. Starting a
@@ -108,7 +111,7 @@ At reset, each target needs at least eight visible pixels in one
 camera. The target must meet the coverage threshold in at least one camera
 at every policy sample. The two cameras may cover different parts of the motion.
 
-A lift or placement has 64 observations at 10 Hz. Opening or closing a drawer or cabinet takes 4.5 seconds and has 46
+A lift or placement has 64 observations at 10 Hz. Opening or closing a drawer, cabinet or microwave takes 4.5 seconds and has 46
 observations at 10 Hz (45 action pairs). Each nonterminal observation is paired with the
 next 25 joint effort commands. The terminal observation
 has no following action. See [sensor timing and verification](robot-sensors.md)

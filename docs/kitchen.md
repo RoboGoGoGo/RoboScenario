@@ -3,7 +3,9 @@
 Choose a card in the [VLA recordings gallery](http://localhost:8766/).
 Filter by task, kitchen, object, destination, cabinet finish, counter material,
 camera pair or status.
-Bookmark the filtered URL to return to that selection.
+Bookmark the filtered URL to return to that selection. The visible gallery checks
+for new recordings every 20 seconds and when you return to the tab. Filters
+and the preview setting stay in place as new recordings arrive.
 The **Room** replay and MP4 use the same fixed close-up as the gallery
 card. The camera checks both sides of the aisle for obstructions. The
 animated preview uses the Room frames and the still poster uses the same
@@ -42,6 +44,8 @@ their saved geometry and original seed mapping.
 | Close and withdraw | Top or middle drawer initially open by 130–215 mm |
 | Open cabinet | Left- or right-hinged base cabinet with a vertical pull |
 | Close cabinet | Left- or right-hinged base cabinet starting at least 30° open |
+| Open microwave | Countertop microwave with a vertical pull and a left hinge |
+| Close microwave | Countertop microwave starting about 37–43° open |
 
 For lifts the cups start together. Produce starts with another item and a bowl.
 For placements the destination starts across the worktop from the object.
@@ -113,9 +117,15 @@ comes from the simulated slide. The policy cameras track the moving drawer
 link for visibility. The measured slide position is available in the
 evaluation replay and does not enter the policy observations.
 
-## How cabinet tasks are scored
+## How cabinet and microwave tasks are scored
 
-The gripper approaches a base cabinet with one finger on each side of the
+The microwave needs a counter with enough space for its body and a clear
+door swing. The planner prefers the accessible spot that requires clearing
+the fewest loose items. The robot raises the torso to 330 mm and aims the
+head camera at the handle. Each seed sets the target angle for opening or
+the starting angle for closing. These tasks manipulate only the door.
+
+The gripper approaches the door with one finger on each side of the
 vertical pull. Both pads must sustain more than 0.2 N on the moving pull for
 100 ms within 0.01 radians of the starting angle. The robot must maintain
 contact through 100 ms at the goal. Opening requires at least 30° of travel

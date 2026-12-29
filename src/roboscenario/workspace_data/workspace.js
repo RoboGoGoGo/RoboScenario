@@ -437,22 +437,61 @@ async function reopen(id, view, tick) {
   }
 }
 
+let galleryTag;
+async function loadRecordings() {
+  const headers = galleryTag ? {"If-None-Match": galleryTag} : {};
+  const response = await fetch("/api/trials", {headers});
+  if (response.status === 304) return false;
+  if (!response.ok) throw Error("Could not load recordings.");
+  const rows = await response.json();
+  // Older viewers serve the same page without conditional requests.
+  const tag = response.headers.get("ETag");
+  if (!tag && galleryTag === null && JSON.stringify(rows) === JSON.stringify(recordings)) return false;
+  galleryTag = tag;
+  recordings = rows;
+  for (const [key, field] of Object.entries(fields)) {
+    if (key === "status") continue;
+    const select = $(key);
+    const current = select.value;
+    const values = new Set(recordings.map(field).filter(Boolean));
+    select.options.length = 1;
+    for (const value of [...values].sort()) select.add(new Option(pretty(value), value));
+    if (values.has(current)) select.value = current;
+  }
+  $("filters").hidden = $("sort").hidden = !recordings.length;
+  $("q").disabled = !recordings.length;
+  return true;
+}
+
+function watchGallery() {
+  let updating = false;
+  async function refresh() {
+    if (updating || document.hidden) return;
+    updating = true;
+    try {
+      if (await loadRecordings()) showCards();
+    } catch {
+      // Keep the last working gallery through a viewer restart.
+    } finally {
+      updating = false;
+    }
+  }
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+  window.setInterval(refresh, 20000);
+}
+
 async function openWorkspace() {
   const replay = params.has("trial") || params.has("seed");
   $("gallery").hidden = replay;
   $("workspace-panel").hidden = $("replay-tools").hidden = !replay;
-  recordings = await api("/api/trials");
-  for (const key of Object.keys(fields).filter(key => key !== "status")) {
-    const values = new Set(recordings.map(fields[key]).filter(Boolean));
-    for (const value of [...values].sort()) $(key).add(new Option(pretty(value), value));
-  }
+  await loadRecordings();
   for (const key of controls) {
     $(key).value = params.get(key) || "";
     if ($(key).selectedIndex === -1) $(key).selectedIndex = 0;
   }
   if (!replay) {
-    $("filters").hidden = $("sort").hidden = !recordings.length;
-    $("q").disabled = !recordings.length;
+    watchGallery();
     for (const key of controls) $(key).oninput = showCards;
     $("previews").onclick = () => {
       previews = !previews;

@@ -6,11 +6,12 @@ import os
 import re
 import webbrowser
 from functools import lru_cache
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v59"
+API_REVISION = "roboscenario-workspace-v60"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -58,7 +59,8 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         # removed trials both change the parent directory timestamp.
         from .workspace_runs import history
 
-        return _encode(history(collection))
+        body = _encode(history(collection)) if revision else b"[]"
+        return body, f'"{sha256(body).hexdigest()}"'
 
     class Handler(BaseHTTPRequestHandler):
         def _local_request(self):
@@ -68,7 +70,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             self.path = self.path.partition("?")[0]
             return True
 
-        def _send(self, body, mime="application/json", status=200, download=None):
+        def _send(self, body, mime="application/json", status=200, download=None, etag=None):
             self.send_response(status)
             self.send_header(
                 "Content-Type",
@@ -76,6 +78,8 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 if mime in ("image/png", "image/jpeg", "image/webp", "video/mp4", "application/zip")
                 else mime + "; charset=utf-8",
             )
+            if etag:
+                self.send_header("ETag", etag)
             if download:
                 self.send_header("Content-Disposition", f'attachment; filename="{download}"')
             self.send_header("Content-Length", str(len(body)))
@@ -125,10 +129,17 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     from . import workspace_runs
 
                     if self.path == "/api/trials":
-                        if sensors.episodes.is_symlink() or not sensors.episodes.is_dir():
-                            return self._send(b"[]")
-                        stat = sensors.episodes.stat()
-                        return self._send(trial_list((stat.st_ino, stat.st_mtime_ns)))
+                        revision = None
+                        if not sensors.episodes.is_symlink() and sensors.episodes.is_dir():
+                            stat = sensors.episodes.stat()
+                            revision = (stat.st_ino, stat.st_mtime_ns)
+                        body, etag = trial_list(revision)
+                        if self.headers.get("If-None-Match") == etag:
+                            self.send_response(304)
+                            self.send_header("ETag", etag)
+                            self.end_headers()
+                            return
+                        return self._send(body, etag=etag)
                     clip = re.fullmatch(r"/api/trials/([0-9a-f]{32})/preview\.webp", self.path)
                     if clip:
                         return self._send(workspace_runs.preview(collection, clip[1]), "image/webp")

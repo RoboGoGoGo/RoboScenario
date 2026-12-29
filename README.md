@@ -2,7 +2,9 @@
 
 Browse saved Mobile Panda lifts, [put tasks](http://localhost:8766/?task=put),
 [drawer openings](http://localhost:8766/?task=open), [drawer closings](http://localhost:8766/?task=close),
-[cabinet openings](http://localhost:8766/?task=open_cabinet) and [cabinet closings](http://localhost:8766/?task=close_cabinet).
+[cabinet openings](http://localhost:8766/?task=open_cabinet), [cabinet closings](http://localhost:8766/?task=close_cabinet),
+[microwave openings](http://localhost:8766/?task=open_microwave) and
+[microwave closings](http://localhost:8766/?task=close_microwave).
 Filter by task, kitchen, object or destination. The **Room** camera and
 gallery card share a close-up of the robot and worktop. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
@@ -96,6 +98,8 @@ make describe
 ./roboscenario task close top_drawer --seed 816
 ./roboscenario task open_cabinet right_hinged_cabinet --seed 1100
 ./roboscenario task close_cabinet left_hinged_cabinet --seed 1131
+./roboscenario task open_microwave microwave --seed 1300
+./roboscenario task close_microwave microwave --seed 1310
 ./roboscenario collect --task open --seed 690 --rounds 10 --output runs/pairs
 ./roboscenario collect --task close --seed 813 --rounds 10 --output runs/pairs
 ```

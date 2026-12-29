@@ -115,13 +115,14 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     )
     server = viewer.make_server(8766, tmp_path)
 
-    def request(method, path, expected):
-        payload = (f"{method} {path} HTTP/1.0\r\nHost: localhost:8766\r\n\r\n").encode()
+    def request(method, path, expected, *, headers="", include_headers=False):
+        payload = f"{method} {path} HTTP/1.0\r\nHost: localhost:8766\r\n{headers}\r\n".encode()
         output = bytearray()
         stream = SimpleNamespace(makefile=lambda *args: BytesIO(payload), sendall=output.extend)
         server.handler(stream, ("127.0.0.1", 1), server)
         assert int(output.split()[1]) == expected
-        return output.split(b"\r\n\r\n", 1)[1]
+        head, body = output.split(b"\r\n\r\n", 1)
+        return (head, body) if include_headers else body
 
     page = request("GET", "/?seed=106&mode=policy&tick=0", 200)
     assert b"VLA recordings" in page and b"Whole kitchen" in page
@@ -134,7 +135,11 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     assert request("GET", "/?kitchen=galley_kitchen&object=lime", 200) == page
     for field in ("preview", "run", "rounds", "hd", "stop", "render-hd", "focus"):
         assert f'id="{field}"'.encode() not in page
-    assert json.loads(request("GET", "/api/trials", 200)) == []
+    head, body = request("GET", "/api/trials", 200, include_headers=True)
+    assert json.loads(body) == []
+    etag = head.split(b"ETag: ")[1].split(b"\r\n")[0].decode()
+    conditional = f"If-None-Match: {etag}\r\n"
+    assert request("GET", "/api/trials", 304, headers=conditional) == b""
     request("GET", "/api/tasks/shuffle/106", 404)
     for route in ("/api/tasks/run", "/api/tasks/record", "/api/trials/render"):
         request("POST", route, 405)
@@ -145,6 +150,10 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
 
     folder = tmp_path / "pickups" / "episodes" / uid
     folder.mkdir(parents=True)
+    from roboscenario import workspace_runs
+
+    monkeypatch.setattr(workspace_runs, "history", lambda root: [{"id": uid}])
+    assert json.loads(request("GET", "/api/trials", 200, headers=conditional)) == [{"id": uid}]
     image = folder / "kitchen.jpg"
     image.write_bytes(b"saved thumbnail")
     assert request("GET", route, 200) == b"saved thumbnail"
