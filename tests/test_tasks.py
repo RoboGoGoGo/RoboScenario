@@ -208,6 +208,9 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     conditional = f"If-None-Match: {etag}\r\n"
     assert request("GET", "/api/trials", 304, headers=conditional) == b""
     request("GET", "/api/tasks/shuffle/106", 404)
+    plans = json.loads(request("GET", "/api/task-plans", 200))
+    assert plans["planned"][0]["step_count"] == 5
+    assert all(task["step_count"] == len(task["task_steps"]) for task in plans["actions"])
     for route in ("/api/tasks/run", "/api/tasks/record", "/api/trials/render"):
         request("POST", route, 405)
     uid = "a" * 32

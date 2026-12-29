@@ -32,6 +32,11 @@ a lid back on its saucepan, a tomato in a bowl, a mug in the sink, a peeler
 in a drawer, a plate in the dishwasher and a bottle in the refrigerator.
 The robot keeps its wheels and torso fixed throughout each recording.
 
+[Browse tasks](http://localhost:8766/?view=tasks) groups each task by its number of goals.
+Open a task to see its recordings. The [five-step refrigerator plan](http://localhost:8766/?view=tasks&steps=5)
+is marked **Planned** until it can run continuously from a closed door to a closed door.
+Use `./roboscenario tasks --steps 2` for the same grouping in the terminal.
+
 Filter [single-step tasks](http://localhost:8766/?steps=1) or
 [multiple steps](http://localhost:8766/?steps=multi), select an exact count,
 or sort by **Fewest steps first**. A step is an observable goal. Opening a

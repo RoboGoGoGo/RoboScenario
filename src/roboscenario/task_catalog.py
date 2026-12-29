@@ -66,9 +66,14 @@ def catalog(*, scene=None, payload_kg=0.5, diagnostics=False):
         for group, row in _scene_tasks(HOME, payload_kg):
             result[group].append(row)
     else:
+        from .tasks import PLANNED
         from .tasks import catalog as actions
 
-        return dict(kitchens=[scene] if scene else list(KITCHENS), actions=actions())
+        return dict(
+            kitchens=[scene] if scene else list(KITCHENS),
+            actions=actions(),
+            planned=[task.describe() for task in PLANNED],
+        )
     return result
 
 
@@ -82,20 +87,35 @@ def main(argv=None):
         "--diagnostics", action="store_true", help="Show Home Kitchen diagnostics and candidates"
     )
     parser.add_argument("--json", action="store_true", help="Print every task as JSON")
+    parser.add_argument("--steps", type=int, help="Only tasks with this many ordered goals")
     args = parser.parse_args(argv)
+    if args.steps is not None and (args.diagnostics or args.steps < 1):
+        parser.error("--steps requires a positive task step count and excludes diagnostics")
     try:
         data = catalog(scene=args.scene, payload_kg=args.payload_kg, diagnostics=args.diagnostics)
     except ValueError as error:
         parser.error(str(error))
+    if args.steps is not None:
+        for key in ("actions", "planned"):
+            data[key] = [row for row in data[key] if row["step_count"] == args.steps]
     if args.json:
         print(json.dumps(data, indent=2, allow_nan=False))
         return 0
     if not args.diagnostics:
         print("Kitchens", ", ".join(data["kitchens"]))
         print("./roboscenario task ACTION [OBJECT] [--seed N]")
-        for action in data["actions"]:
-            objects = ", ".join(t["key"] for t in action["targets"])
-            print(f"  {action['action']}  {action['label']} ({objects})")
+        for group in ("actions", "planned"):
+            if group == "planned" and data[group]:
+                print("Planned tasks without controllers")
+            for action in sorted(data[group], key=lambda row: row["step_count"]):
+                n = action["step_count"]
+                objects = ", ".join(t["key"] for t in action["targets"])
+                print(
+                    f"  {n} step{'s' if n != 1 else ''}  {action['action']}  {action['label']} ({objects})"
+                )
+                if n > 1:
+                    for i, step in enumerate(action["task_steps"], 1):
+                        print(f"    {i}. {step}")
         return 0
     for group, label in (
         ("workspace", "Workspace controllers"),

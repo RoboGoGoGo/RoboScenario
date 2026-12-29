@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v75"
+API_REVISION = "roboscenario-workspace-v76"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -105,6 +105,10 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         def do_GET(self):
             if not self._local_request():
                 return self.send_error(404)
+            if self.path == "/api/task-plans":
+                from .task_catalog import catalog
+
+                return self._send(_encode(catalog()))
             if self.path == "/api/app":
                 return self._send(identity)
             if self.path in _STATIC:

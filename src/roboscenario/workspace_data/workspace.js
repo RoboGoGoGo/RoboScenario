@@ -575,11 +575,64 @@ function watchGallery() {
   window.setInterval(refresh, 5000);
 }
 
+async function openTaskLibrary() {
+  document.title = "RoboScenario · Tasks";
+  $("page-title").textContent = "Tasks";
+  $("library").textContent = "View recordings";
+  $("library").href = "/";
+  $("q").placeholder = "Search tasks or steps";
+  $("q").setAttribute("aria-label", "Search tasks or steps");
+  $("filters").hidden = $("action_mode").hidden = $("sort").hidden = true;
+  const catalog = await api("/api/task-plans");
+  const plans = [...catalog.actions, ...catalog.planned];
+  const sizes = [...new Set(plans.map(plan => plan.step_count))].sort((a, b) => a - b);
+  $("steps").options.length = 1;
+  $("steps").add(new Option("Multiple steps", "multi"));
+  for (const size of sizes) $("steps").add(new Option(stepLabel(size), String(size)));
+  $("steps").value = params.get("steps") || "";
+  $("q").value = params.get("q") || "";
+  function renderPlans() {
+    const query = new URLSearchParams({view: "tasks"});
+    const search = $("q").value.trim().toLowerCase();
+    const count = $("steps").value;
+    if (search) query.set("q", search);
+    if (count) query.set("steps", count);
+    history.replaceState(null, "", "/?" + query);
+    const list = $("cards");
+    list.replaceChildren();
+    let shown = 0;
+    for (const size of sizes) {
+      if (count && (count === "multi" ? size < 2 : size !== Number(count))) continue;
+      const group = plans.filter(plan => plan.step_count === size &&
+        [plan.label, ...plan.task_steps, plan.action].join(" ").toLowerCase().includes(search));
+      if (!group.length) continue;
+      shown += group.length;
+      list.append(node("h2", stepLabel(size) + " · " + group.length + (group.length === 1 ? " task" : " tasks"), "plan-group"));
+      for (const plan of group) {
+        const n = recordings.filter(row => row.task === plan.action && row.step_count === size).length;
+        const tile = node(n ? "a" : "article", null, "record-card details plan");
+        if (n) tile.href = "/?task=" + taskFilter(plan.action) + "&steps=" + size;
+        const sequence = node("ol");
+        sequence.append(...plan.task_steps.map(text => node("li", text)));
+        const status = catalog.planned.includes(plan) ? "Planned" : n + (n === 1 ? " recording" : " recordings");
+        tile.append(node("h3", plan.label), size > 1 ? sequence : node("p", plan.criteria),
+          node("strong", status));
+        list.append(tile);
+      }
+    }
+    $("count").textContent = shown + " of " + plans.length + " tasks";
+    if (!shown) list.append(node("p", "No tasks match these filters.", "empty"));
+  }
+  $("steps").oninput = $("q").oninput = renderPlans;
+  renderPlans();
+}
+
 async function openWorkspace() {
   const replay = params.has("trial") || params.has("seed");
   $("gallery").hidden = replay;
   $("workspace-panel").hidden = $("replay-tools").hidden = !replay;
   await loadRecordings();
+  if (!replay && params.get("view") === "tasks") return openTaskLibrary();
   for (const key of controls) {
     $(key).value = params.get(key) || "";
     if ($(key).selectedIndex === -1) $(key).selectedIndex = 0;

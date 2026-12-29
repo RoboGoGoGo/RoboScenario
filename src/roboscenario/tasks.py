@@ -307,6 +307,26 @@ TASKS = (
 )
 
 
+# A plan has no controller binding until a single continuous rollout can
+# satisfy its criteria. Leave it out of collection and teacher dispatch.
+PLANNED = (
+    Task(
+        "stock_refrigerator",
+        "Store a bottle and close the refrigerator",
+        (Target("bottle", "Bottle", "bottle", destination="refrigerator_shelf"),),
+        "Start with a closed refrigerator and a bottle on the kitchen counter. "
+        "Finish with the same bottle upright on the shelf and the door closed.",
+        (
+            "Open the refrigerator door",
+            "Pick up the bottle from the counter",
+            "Approach the refrigerator with the bottle",
+            "Place the bottle on the refrigerator shelf",
+            "Close the refrigerator door",
+        ),
+    ),
+)
+
+
 def _task(action):
     for task in TASKS:
         if task.action == action:

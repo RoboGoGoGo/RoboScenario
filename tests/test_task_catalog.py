@@ -73,3 +73,25 @@ def test_manipulation_inventory(capsys):
         "egg",
         "pot_lid",
     }
+
+
+def test_catalog_groups_plans_without_exposing_them_as_controllers(capsys):
+    assert main(["tasks", "--steps", "5", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert not result["actions"]
+    (plan,) = result["planned"]
+    assert plan["action"] == "stock_refrigerator"
+    assert plan["task_steps"] == [
+        "Open the refrigerator door",
+        "Pick up the bottle from the counter",
+        "Approach the refrigerator with the bottle",
+        "Place the bottle on the refrigerator shelf",
+        "Close the refrigerator door",
+    ]
+    assert plan["step_count"] == len(plan["task_steps"])
+    assert scene_trials.manipulation_control(result["kitchens"][0], plan["action"]) is None
+    assert main(["tasks", "--steps", "2", "--json"]) == 0
+    placements = json.loads(capsys.readouterr().out)
+    assert not placements["planned"]
+    assert all(action["step_count"] == 2 for action in placements["actions"])
+    assert "put_bottle_in_fridge" in {action["action"] for action in placements["actions"]}
