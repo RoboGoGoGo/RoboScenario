@@ -101,8 +101,14 @@ one, use its task ID and seed, for example
 | [Put the tomato in the bowl](http://localhost:8766/?task=put_tomato_in_bowl) | 2300, 2301, 2302 | The tomato and bowl start on opposite sides of the work area. |
 | [Put the mug in the sink](http://localhost:8766/?task=put_mug_in_sink) | 2400, 2401, 2402 | The teal cortado mug moves from the side rim, the porcelain cup crosses diagonally from the front ledge and the red stoneware mug travels across the basin with the spout turned aside. A higher Room angle shows the bottom of the basin. |
 | [Put the peeler in the drawer](http://localhost:8766/?task=put_utensil_in_drawer) | 2503, 2504, 2507 | The upper drawer is open. The robot reaches from either side. |
-| [Load the dishwasher](http://localhost:8766/?task=put_plate_in_dishwasher) | 2600, 2601, 2602 | A small side plate stands on edge in a slotted stand beside the extended upper rack. |
-| [Stock the refrigerator](http://localhost:8766/?task=put_bottle_in_fridge) | 2700, 2702, 2703 | A small bottle stands on a prep stand. The right door is open and the adjustable shelf above the target is removed for wrist clearance. |
+| [Load the dishwasher](http://localhost:8766/?task=put_plate_in_dishwasher) | 2600, 2601, 2602 | A side plate rests on edge in a dish rack on the existing counter beside the dishwasher. |
+| [Stock the refrigerator](http://localhost:8766/?task=put_bottle_in_fridge) | 2700, 2702, 2703 | The arm lifts a bottle from the adjacent counter, clears the appliance corner and sets it on a shelf. The door swings away from the worktop. |
+
+Both loading tasks require a reachable cabinet countertop in the original
+kitchen. The collector skips unsuitable layouts. The refrigerator bay uses
+a single hinged door with the adjustable shelf above the target removed for
+wrist clearance. The three reviewed layouts use bottom-freezer, top-freezer
+and retro refrigerators.
 
 The doors, rack and drawer stay fixed in their starting positions. Opening and
 closing are separate tasks. The arm must lift, transport, release and withdraw

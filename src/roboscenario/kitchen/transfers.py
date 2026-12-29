@@ -221,12 +221,17 @@ class TransferStation(HandleStation):
         first[2] = second[2] = max(pick[2], drop[2]) + self.height
         goals = [wrist]
         self.moves = []
+        carry = [(second, 400, True)]
+        if self.destination == "refrigerator_shelf":
+            out, across = first.copy(), second.copy()
+            out[1] = across[1] = -0.32
+            carry = [(out, 350, True), (across, 525, True), (second, 400, True)]
         for pos, time, grasp in [
             (first, 225, False),
             (pick, 300, False),
             (pick, 75, True),
             (first, 300, True),
-            (second, 400, True),
+            *carry,
             (second, 50, True),
             (drop, 625, True),
             (drop, 100, False),

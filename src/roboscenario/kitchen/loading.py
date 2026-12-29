@@ -1,4 +1,4 @@
-"""Open kitchen appliances with a small freestanding preparation stand beside them."""
+"""Load appliances from the existing run of kitchen cabinets."""
 
 from dataclasses import replace
 
@@ -6,7 +6,6 @@ import numpy as np
 import roboassets as ra
 from roboassets import refrigerators
 
-from ..tasks import COLD_STORAGE
 from .finishes import BLUE, DARK, STEEL, WHITE
 from .layout import NoWorktopError
 from .racks import rack_asset
@@ -29,38 +28,34 @@ def _tines(center):
     ]
 
 
-def _stand(places, fixture, xy, z, *, slot=False):
-    center = _point(fixture, (*xy, -fixture.center[2]))
-    parts = [
-        ra.Part("top", (0, 0, z - 0.013), (0.26, 0.24, 0.026), WHITE, bevel=0.005),
-        ra.Part("shelf", (0, 0, 0.16), (0.245, 0.225, 0.018), DARK, bevel=0.004),
-    ]
-    for x in (-1, 1):
-        for y in (-1, 1):
-            parts.append(
-                ra.Part(
-                    f"leg_{x + 1}_{y + 1}",
-                    (x * 0.105, y * 0.095, (z - 0.026) / 2),
-                    (0.023, 0.023, z - 0.026),
-                    STEEL,
-                    round_axis="z",
-                )
-            )
-    if slot:
-        parts.extend(_tines((0, 0, z)))
-    stand = ra.Place(
-        "dish_stand" if slot else "prep_stand",
-        ra.Asset("kitchen_stand", parts),
-        tuple(center),
-        fixture.yaw,
-    )
-    places[stand.name] = stand
-    return stand, center + [0, 0, z]
+def _counter(places, unit):
+    """Use the adjacent real worktop. Never create a support in the aisle."""
+    for p in places.values():
+        if p.asset.name != "cabinet" or not np.allclose(p.root[:3, :3], unit.root[:3, :3]):
+            continue
+        cap = next(part for part in p.asset.parts if part.name == "cap")
+        if p.bounds[1, 2] > 1.0:
+            continue
+        center = unit.root[:3, :3].T @ (_point(p, cap.center) - unit.center)
+        side = np.sign(center[0])
+        if abs(center[0]) - cap.half[0] < unit.asset.bounds[1, 0] + 0.2 and abs(center[1]) < 0.10:
+            return p, cap, side
+    raise NoWorktopError("No adjacent kitchen counter")
+
+
+def _clear_pickup(places, support, point, half):
+    for name, p in list(places.items()):
+        if name == support.name or not p.asset.movable:
+            continue
+        pos = support.root[:3, :3].T @ (np.array(p.center) - point)
+        if -0.01 < pos[2] < 0.25 and np.all(abs(pos[:2]) < np.array(half) + p.asset.bounds[1, :2]):
+            del places[name]
 
 
 def dishwasher(st, places):
     unit = places["dishwasher"]
     rack = _frozen(rack_asset(unit.asset), {"rack": 0.32})
+    counter, cap, st.side = _counter(places, unit)
     x = st.side * st.rng.uniform(0.13, 0.16)
     basket = next(p for p in rack.parts if p.name == "basket_1")
     goal = (x, -0.432, basket.center[2] + basket.half[2])
@@ -70,8 +65,35 @@ def dishwasher(st, places):
     for key in list(places):
         if key.startswith(unit.name + "__"):
             del places[key]
-    stand, point = _stand(places, unit, (st.side * 0.505, -0.486), 0.755, slot=True)
-    _park(places, unit, (st.side * 0.565, -0.94))
+    inset = (0.142, 0.215, 0.103)[st.seed % 3]
+    xy = (-st.side * (cap.half[0] - inset), -cap.half[1] + 0.124)
+    local = np.array(cap.center) + (*xy, cap.half[2])
+    point = _point(counter, local)
+    _clear_pickup(places, counter, point, (0.09, 0.12))
+    # A dish rack rests on the existing counter.
+    parts = _tines(local)
+    for side in (-1, 1):
+        parts.append(
+            ra.Part(
+                "rail_" + str(side + 1),
+                tuple(local + [side * 0.025, 0, 0.003]),
+                (0.006, 0.181, 0.006),
+                DARK,
+                round_axis="y",
+            )
+        )
+        parts.append(
+            ra.Part(
+                "crossbar_" + str(side + 1),
+                tuple(local + [0, side * 0.087, 0.003]),
+                (0.072, 0.006, 0.006),
+                STEEL,
+                round_axis="x",
+            )
+        )
+    counter = replace(counter, asset=replace(counter.asset, parts=(*counter.asset.parts, *parts)))
+    places[counter.name] = counter
+    _park(places, unit, (st.side * 0.575, -0.85))
     st.receiver = st.pad = unit
     st.landing = _point(unit, goal)
     st.floor = 0.0
@@ -86,10 +108,10 @@ def dishwasher(st, places):
             ra.Part("foot", (-0.008, 0, 0.081), (0.002, 0.104, 0.104), WHITE, round_axis="x"),
         ],
     )
-    st.height = 0.143
-    st.torso = 0.087
+    st.height = 0.104
+    st.torso = 0.156
     st.offset[2] = 0.136
-    return stand, point
+    return counter, point
 
 
 def open_hinge(places, fixture, hinge, name, *, omit=None):
@@ -127,16 +149,31 @@ def refrigerator(st, places):
             )
         ):
             del places[name]
-    unit = refrigerators.build(COLD_STORAGE)
+    counter, cap, side = _counter(places, old)
+    # Pair each shelf with a reachable pickup on the adjoining counter.
+    # Inset is measured from the cabinet edge nearest the refrigerator.
+    model, level, inset, depth, lateral, setback, park_x, park_y = (
+        ("refrigerator_bottom_freezer", 0, 0.115, 0.088, 0.168, 0.070, 0.435, -0.853),
+        ("refrigerator_bottom_freezer", 0, 0.240, 0.075, 0.132, 0.085, 0.435, -0.845),
+        ("refrigerator_top_freezer", 2, 0.250, 0.090, 0.200, 0.090, 0.465, -0.860),
+        ("refrigerator_retro", 2, 0.125, 0.110, 0.112, 0.070, 0.425, -0.840),
+    )[st.seed % 4]
+    unit = refrigerators.build(model, right_hinge=bool(side < 0))
     bay = replace(old, asset=unit, name=unit.name)
-    # Remove the adjustable shelf above the bottle bay to give the wrist room.
-    fridge = open_hinge(places, bay, "door_right", "open_door_right", omit="shelf_2")
+    fridge = open_hinge(places, bay, "door", "open_door", omit=f"shelf_{level + 1}")
     places[fridge.name] = fridge
-    shelf = next(p for p in fridge.asset.parts if p.name == "shelf_1")
-    x = st.rng.uniform(0.17, 0.219)
-    goal = (x, -0.179, shelf.center[2] + shelf.half[2])
-    stand, point = _stand(places, fridge, (0.155, -0.522), 0.764)
-    _park(places, fridge, (0.015, -0.94))
+    shelf = next(p for p in fridge.asset.parts if p.name == f"shelf_{level}")
+    goal = (
+        side * lateral,
+        shelf.center[1] - shelf.half[1] + setback,
+        shelf.center[2] + shelf.half[2],
+    )
+    point = _point(
+        counter,
+        np.array(cap.center) + (-side * (cap.half[0] - inset), -cap.half[1] + depth, cap.half[2]),
+    )
+    _clear_pickup(places, counter, point, (0.075, 0.085))
+    _park(places, fridge, (side * park_x, park_y))
     st.receiver = st.pad = fridge
     st.floor = 0.0
     st.landing = _point(fridge, goal)
@@ -144,8 +181,8 @@ def refrigerator(st, places):
     st.asset = scaled(st.asset, 0.78)
     st.offset[2] = 0.142
     st.height = 0.105
-    st.torso = 0.101
-    return stand, point
+    st.torso = 0.195
+    return counter, point
 
 
 def scaled(asset, scale):

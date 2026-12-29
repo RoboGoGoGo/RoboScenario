@@ -57,7 +57,7 @@ def front_lens(root, world, pose, labels, items, places=(), destination=None):
     if direction:
         target = center
         if destination == "refrigerator_shelf":
-            eyes = ((-0.35, -0.18, 0.95), (-0.31, -0.09, 1.18), *eyes)
+            eyes = ((direction * 0.42, 0.08, 1.25), (direction * 0.54, 0.08, 1.43), *eyes)
         else:
             eyes = ((direction * 0.82, -0.24, 1.52), (direction * 0.64, 0.14, 1.38), *eyes)
         fovy = 54

@@ -56,3 +56,32 @@ def test_mug_collection_varies_the_grasp_and_transfer():
         assert item.asset.name == tasks.sink_mug(n)
         paths.append((st.arm.base.root[:3, :3].T @ (st.landing - item.center))[:2])
     assert min(np.linalg.norm(a - b) for i, a in enumerate(paths) for b in paths[:i]) > 0.15
+
+
+@pytest.mark.parametrize("seed", [2600, 2601, 2602, 2700, 2702, 2703])
+def test_load_from_original_kitchen_counter(seed):
+    import roboassets as ra
+
+    action = "put_plate_in_dishwasher" if seed < 2700 else "put_bottle_in_fridge"
+    target = tasks.shuffle(seed, action)["object"]
+    spec = tasks.resolve(action, target, seed)
+    original = {p.name: p for p in ra.kitchen(**spec["design"]["recipe"]).places}
+    st = build_station(seed, **spec)
+    by_name = {p.name: p for p in st.places}
+    assert not {"prep_stand", "dish_stand"} & by_name.keys()
+    counter = original[st.support]
+    assert counter.asset.name == "cabinet"
+    np.testing.assert_array_equal(by_name[st.support].root, counter.root)
+    cap = next(p for p in counter.asset.parts if p.name == "cap")
+    item = by_name[st.item]
+    local = (counter.root[:3, :3].T @ (item.center - counter.root[:3, 3])) - cap.center
+    assert local[2] + item.asset.bounds[0, 2] == pytest.approx(cap.half[2])
+    assert np.all(abs(local[:2]) + item.asset.bounds[1, :2] <= cap.half[:2])
+
+
+def test_no_counter_skips_appliance_layout():
+    from roboscenario.kitchen.layout import NoWorktopError
+    from roboscenario.kitchen.loading import _counter
+
+    with pytest.raises(NoWorktopError, match="adjacent"):
+        _counter({}, None)
