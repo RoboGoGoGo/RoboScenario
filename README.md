@@ -5,8 +5,12 @@ Browse saved Mobile Panda lifts, [put tasks](http://localhost:8766/?task=put),
 [cabinet openings](http://localhost:8766/?task=open_cabinet), [cabinet closings](http://localhost:8766/?task=close_cabinet),
 [microwave openings](http://localhost:8766/?task=open_microwave),
 [microwave closings](http://localhost:8766/?task=close_microwave),
-[dishwasher doors](http://localhost:8766/?object=dishwasher) and
-[oven doors](http://localhost:8766/?object=oven).
+[dishwasher doors](http://localhost:8766/?object=dishwasher),
+[oven doors](http://localhost:8766/?object=oven),
+[refrigerator doors](http://localhost:8766/?object=refrigerator) and
+[freezer doors](http://localhost:8766/?object=freezer).
+Browse [oven trays](http://localhost:8766/?object=oven_shelf) and
+[dishwasher racks](http://localhost:8766/?object=dishwasher_rack).
 Filter by task, kitchen, object or destination. The **Room** camera and
 gallery card share a close-up of the robot and worktop. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
@@ -91,11 +95,16 @@ Revalidate the motion if contacts, joints or dynamics changed.
 
 ## Prepare recordings offline
 
+Collection defaults to **three recordings per task**. Use `--rounds 1` to
+review one example before a batch. Check the target, contact and visible
+result in the camera views. Automated VLA eligibility checks task success
+and sensor coverage. It cannot establish visual realism.
+
 ```sh
 make describe
 ./roboscenario task lift --seed 102
-./roboscenario collect --seed 102 --rounds 6 --output runs/pairs
-./roboscenario collect --task put --seed 200 --rounds 10 --output runs/pairs
+./roboscenario collect --seed 102 --output runs/pairs
+./roboscenario collect --task put --seed 200 --output runs/pairs
 ./roboscenario task open middle_drawer --seed 843
 ./roboscenario task close top_drawer --seed 816
 ./roboscenario task open_cabinet right_hinged_cabinet --seed 1100
@@ -106,12 +115,15 @@ make describe
 ./roboscenario task close_dishwasher dishwasher --seed 1420
 ./roboscenario task open_oven oven --seed 1440
 ./roboscenario task close_oven oven --seed 1450
-./roboscenario collect --task open --seed 690 --rounds 10 --output runs/pairs
-./roboscenario collect --task close --seed 813 --rounds 10 --output runs/pairs
+./roboscenario task open_refrigerator refrigerator --seed 1500
+./roboscenario task close_refrigerator refrigerator --seed 1510
+./roboscenario task open_freezer freezer --seed 1520
+./roboscenario task close_freezer freezer --seed 1531
+./roboscenario collect --task open --seed 690 --output runs/pairs
+./roboscenario collect --task close --seed 813 --output runs/pairs
 ```
 
-The put batch uses ten objects, ten RoboAssets kitchen templates and ten
-pickup sites across all five room sizes. New collections draw from 30 templates.
+The put batch varies the object, kitchen template and pickup site. New collections draw from 30 templates.
 Each recording saves its kitchen recipe and pickup or handle position.
 Earlier lifts retain their original rooms.
 

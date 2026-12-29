@@ -46,8 +46,13 @@ their saved geometry and original seed mapping.
 | Close cabinet | Left- or right-hinged base cabinet starting at least 30° open |
 | Open microwave | Countertop microwave with a vertical pull and a left hinge |
 | Close microwave | Countertop microwave starting about 37–43° open |
-| Open dishwasher or oven | Lower the bottom-hinged door to about 31° |
+| Open dishwasher or oven | Pull and release the bottom-hinged door so it settles at least 80° open |
 | Close dishwasher or oven | Lift the door from about 31° to within 1° of closed |
+| Close wide-open dishwasher or oven | Push the exposed edge from 81° open |
+| Extend or retract dishwasher rack | Pinch the front rim of the wire basket |
+| Extend or retract oven shelf | Grasp the tray at its leading edge |
+| Open or close refrigerator | Right door on a side-by-side unit, left door shut |
+| Open or close freezer | Left door on the same model, right door shut |
 
 For lifts the cups start together. Produce starts with another item and a bowl.
 For placements the destination starts across the worktop from the object.
@@ -57,9 +62,8 @@ favoring a different kitchen and target. A link with a trial ID restores that re
 link opens the most recent saved trial with that seed.
 
 During [offline collection](vla-generation.md), each cycle covers all templates,
-all targets for the chosen task and all sizes on separate schedules. The ten
-put rounds beginning at seed 200 use ten distinct layouts, targets and pickup
-coordinates. Each size appears twice.
+all targets for the chosen task and all compatible sizes on separate schedules.
+New batches default to three recordings per task.
 
 ## How the lift is scored
 
@@ -123,30 +127,51 @@ evaluation replay and does not enter the policy observations.
 
 The microwave needs a counter with enough space for its body and a clear
 door swing. The planner prefers the accessible spot that requires clearing
-the fewest loose items. The robot raises the torso to 330 mm and aims the
-head camera at the handle. Each seed sets the target angle for opening or
-the starting angle for closing. These tasks manipulate only the door.
+the fewest loose items. The opening trajectory raises the torso 250 mm
+and follows an 82° arc. Closing starts about 37–43° open with the torso
+raised 330 mm.
 
-Dishwasher and oven tasks use the appliance already installed in the room.
-The arm starts with the torso lowered, grips the horizontal pull with a
-7 N command per finger and follows the handle as it rotates about the bottom
-hinge. The simulator adds a torsion spring of 14.2 N·m/rad with a rest angle
-of −0.016 rad to counterbalance the door. The opening maneuver stops at
-about 31° to keep the wrist within reach. These recordings cover partial
-opening and closing only. The racks stay in place and the oven remains off.
+Refrigerator and freezer tasks use the 960 mm appliance bays in generous
+and grand kitchens. The side-by-side unit replaces the French-door unit.
+Its compartments start empty because the original stock was positioned
+for different racks and a bottom drawer. Each seed sets a 77–81° opening
+target or closing start. The robot grasps one vertical pull and the other
+door must stay shut.
 
-The gripper approaches the door with one finger on each side of the pull. Both pads must sustain more than 0.2 N on the moving pull for
-100 ms within 0.01 radians of the starting angle. The robot must maintain
-contact through 100 ms at the goal. Opening requires at least 30° of travel
-from closed. Closing requires a final angle within 1° of closed.
+The oven and dishwasher use the installed bottom-hinged door. For opening,
+the robot parks to one side, grips the horizontal pull near its end and
+pulls through at least 15°. It releases the handle and moves clear as the
+door lowers under gravity. The simulated hinge uses a spring of 9.4 N·m/rad,
+a rest angle of −0.03 rad and damping of 4 N·m·s/rad. Closing starts around
+31° with a stronger counterbalance of 14.2 N·m/rad at −0.016 rad to hold
+the reset pose. These are independent trials. The racks stay in place and
+the oven remains off.
 
-After release the door must remain at the goal, varying by at most 0.002
-radians over the last 100 ms. The fingertips must back away at least 50 mm
-along the final door normal. Scoring uses the hinge state from the contact
-solver. The teacher limits the arc length on wide doors to keep the wrist
-clear of the platform. The rest of the kitchen, including shelf contents,
-remains fixed and is screened for overlaps at 25 Hz.
+For `close_oven_wide` and `close_dishwasher_wide`, a 216 mm riser places
+the appliance within reach. The door starts 81° open. The robot pushes
+the exposed panel edge through at least 20° before releasing it. The
+counterbalanced hinge closes the remaining distance.
+
+For handle grasps, both pads must sustain more than 0.2 N on the pull for 100 ms within
+0.01 radians of the starting angle. The grip must last through 100 ms at
+the target, or through the pull before a gravity-assisted release. Minimum
+open angles are 30° for base cabinets, 75° for cold storage and 80° for
+microwaves, ovens and dishwashers. Closing requires a final angle within 1°.
+
+After release the door must settle at the goal, varying by at most 0.002
+radians over the last 100 ms. The fingertips must withdraw at least 50 mm
+along the final door normal. Gravity-assisted openings use the normal at
+release because the panel continues rotating. Scoring uses the hinge state
+from the contact solver. The rest of the kitchen is screened for overlaps
+at 25 Hz.
 
 The onboard camera stays at head height with a fixed downward tilt for
 both hinge sides. Its calibrated view and the wrist view are saved for VLA.
 The viewer reports the angle in degrees from the recorded door transform.
+
+## How rack tasks are scored
+
+The appliance door stays fully lowered. The gripper pinches the oven
+tray itself or the upper rim between two dishwasher basket wires.
+Neither rack has an added handle. Extension requires at least 170 mm of
+travel. Retraction must finish within 5 mm of the rear stop.

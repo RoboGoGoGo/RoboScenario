@@ -4,38 +4,29 @@ Prepare a sequence offline from the checkout. The read-only
 [workspace](../README.md#open-the-task-workspace) lists completed recordings.
 
 ```sh
-make vla ARGS="--seed 102 --rounds 6 --output runs/pairs"
-make vla ARGS="--task put --seed 200 --rounds 10 --output runs/pairs"
-make vla ARGS="--task open --seed 690 --rounds 10 --output runs/pairs"
-make vla ARGS="--task close --seed 813 --rounds 10 --output runs/pairs"
-make vla ARGS="--task open_cabinet --seed 1100 --rounds 10 --output runs/pairs"
-make vla ARGS="--task close_cabinet --seed 1130 --rounds 10 --output runs/pairs"
-make vla ARGS="--task open_microwave --seed 1300 --rounds 10 --output runs/pairs"
-make vla ARGS="--task close_microwave --seed 1310 --rounds 10 --output runs/pairs"
-make vla ARGS="--task open_dishwasher --seed 1410 --rounds 10 --output runs/pairs"
-make vla ARGS="--task close_dishwasher --seed 1420 --rounds 10 --output runs/pairs"
-make vla ARGS="--task open_oven --seed 1440 --rounds 10 --output runs/pairs"
-make vla ARGS="--task close_oven --seed 1450 --rounds 10 --output runs/pairs"
+make vla ARGS="--seed 102 --output runs/pairs"
+make vla ARGS="--task put --seed 200 --output runs/pairs"
+make vla ARGS="--task open --seed 690 --output runs/pairs"
+make vla ARGS="--task close --seed 813 --output runs/pairs"
+make vla ARGS="--task open_cabinet --seed 1100 --output runs/pairs"
+make vla ARGS="--task close_cabinet --seed 1130 --output runs/pairs"
+make vla ARGS="--task open_microwave --seed 1300 --output runs/pairs"
+make vla ARGS="--task close_microwave --seed 1310 --output runs/pairs"
+make vla ARGS="--task open_dishwasher --seed 1410 --output runs/pairs"
+make vla ARGS="--task close_dishwasher --seed 1420 --output runs/pairs"
+make vla ARGS="--task open_oven --seed 1440 --output runs/pairs"
+make vla ARGS="--task close_oven --seed 1450 --output runs/pairs"
 ```
 
-The first command collects six lifts. The second collects ten placements.
-The drawer commands each collect ten trials across different kitchens,
-five at each reachable level. Use the recorded object key when recreating older
-top-drawer trials because the same seed can now select the middle drawer.
-Each cabinet command balances left and right hinges. The microwave commands
-cover 20 kitchen layouts across five sizes. The manifest stores
-`initial_angle_rad` for all hinged doors and the reset handle position in meters.
-The first seed is exact. The collector advances through seeds, skipping
-repeats until it has used every object, template and size in each respective
-cycle. Each accepted seed recreates its own setup independently. Starting a
-new collection resets the cycles.
+Each command collects three recordings by default. The first seed is exact.
+The collector skips repeats until it has used every compatible kitchen
+template, target and size in its respective cycle. Cold storage uses
+generous and grand layouts. For a single trial, pass `--rounds 1`.
 
-To reproduce the 40 appliance door examples across all 30 templates,
-use the same closing seeds as above. For dishwasher opening, use seeds
-1410–1419 with 1434 in place of 1413 and 1430 in place of 1418.
-For oven opening, use seeds 1440–1449 with 1462 in place of 1447.
-Each of the four groups uses ten distinct layouts and two examples per size.
-Use `--rounds 1` for individual seeds.
+Review the motion before including a new task in training. Verify that the
+fixture belongs in the scene, the gripper touches the intended surface and
+the result is visible from a policy camera. A successful simulator score
+alone cannot establish those properties.
 
 Each round prints a JSON summary with the actual seed, recipe, object,
 supporting cabinet, pickup or handle coordinates in meters, recording ID, outcome
@@ -122,8 +113,10 @@ At reset, each target needs at least eight visible pixels in one
 camera. The target must meet the coverage threshold in at least one camera
 at every policy sample. The two cameras may cover different parts of the motion.
 
-A lift or placement has 64 observations at 10 Hz. Opening or closing a drawer or hinged door takes 4.5 seconds and has 46
-observations at 10 Hz (45 action pairs). Each nonterminal observation is paired with the
+Read the observation count from the manifest. For example, a wide opening
+has 60 observations for a microwave and 70 for a bottom-hinged door.
+A wide-start closing has 59, and a rack trial has 36.
+Each nonterminal observation is paired with the
 next 25 joint effort commands. The terminal observation
 has no following action. See [sensor timing and verification](robot-sensors.md)
 for the archive contents and replay command.
