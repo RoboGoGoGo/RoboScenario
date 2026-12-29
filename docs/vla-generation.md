@@ -9,6 +9,7 @@ make vla ARGS="--task lift --object pot_lid --seed 2000 --output runs/pairs"
 make vla ARGS="--task put --seed 200 --output runs/pairs"
 make vla ARGS="--task uncover_pot --seed 1640 --output runs/pairs"
 make vla ARGS="--task place_lid --seed 1905 --output runs/pairs"
+make vla ARGS="--task place_lid_on_counter --seed 2105 --output runs/pairs"
 make vla ARGS="--task open --seed 690 --output runs/pairs"
 make vla ARGS="--task close --seed 813 --output runs/pairs"
 make vla ARGS="--task open_cabinet --seed 1100 --output runs/pairs"
@@ -21,12 +22,15 @@ make vla ARGS="--task open_oven --seed 1440 --output runs/pairs"
 make vla ARGS="--task close_oven --seed 1450 --output runs/pairs"
 ```
 
-Each command collects three recordings by default. The first seed is exact.
+Each command collects three recordings by default. The first seed is exact
+unless a counter placement has no reachable empty spot. For that task the
+collector skips blocked layouts, trying up to one kitchen cycle per recording.
 The collector skips repeats until it has used every compatible kitchen
 template, target and size in its respective cycle. Cold storage uses
 generous and grand layouts. For a single trial, pass `--rounds 1`.
 With `--object`, the collector keeps that target and varies the layout and
-size. Use `--task lift --object pot_lid` for straight lid lifts and counter placements. The default
+size. Use `--task lift --object pot_lid` for straight lid lifts and
+`--task place_lid_on_counter` to set a lid down on the bare worktop. The default
 lift shuffle keeps the original six-object sequence for reproducible replays.
 
 Review the motion before including a new task in training. Verify that the

@@ -64,6 +64,27 @@ def test_collect_fixed_lid_shuffles_kitchens_and_preserves_default_targets(tmp_p
         collect.main([*opts, "top_drawer"])
 
 
+def test_counter_collection_skips_blocked_layouts(tmp_path, monkeypatch):
+    from roboscenario import collect, workspace_runs
+    from roboscenario.kitchen.layout import NoWorktopError
+
+    captured = []
+
+    def capture(root, seed, **kwargs):
+        if seed not in (2105, 2106, 2111):
+            raise NoWorktopError("blocked")
+        captured.append(seed)
+        return str(seed)
+
+    monkeypatch.setattr(tasks, "record", capture)
+    monkeypatch.setattr(workspace_runs, "summary", lambda root, uid: dict(vla=True))
+    args = ["--task", "place_lid_on_counter", "--workspace", str(tmp_path), "--seed"]
+    assert collect.main([*args, "2105"]) == 0
+    assert captured == [2105, 2106, 2111]
+    with pytest.raises(NoWorktopError, match="Found only 0"):
+        collect.main([*args, "3000", "--rounds", "1"])
+
+
 def test_round_setup():
     for seed in range(102, 108):
         recipe = tasks.shuffle(seed)

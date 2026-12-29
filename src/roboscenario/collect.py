@@ -6,6 +6,7 @@ from pathlib import Path
 from secrets import randbits
 
 from . import tasks, workspace_runs
+from .kitchen.layout import NoWorktopError
 
 
 def collection_seeds(first, rounds, action, *, fixed_object=False):
@@ -70,15 +71,28 @@ def main(argv=None):
     collection = (args.workspace or default).expanduser().resolve() / "pickups"
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
+    # A furnished counter can be full on both sides of the range. Allow one
+    # kitchen cycle per requested recording without clearing those supplies.
+    counter = args.task == tasks.PLACE_LID_ON_COUNTER.action
+    attempts = args.rounds * len(tasks.KITCHENS) if counter else args.rounds
+    collected = 0
     for seed in collection_seeds(
-        args.seed, args.rounds, args.task, fixed_object=args.object is not None
+        args.seed, attempts, args.task, fixed_object=args.object is not None
     ):
-        uid = tasks.record(
-            collection, seed, demo=args.demo, action=args.task, object_key=args.object
-        )
+        try:
+            uid = tasks.record(
+                collection, seed, demo=args.demo, action=args.task, object_key=args.object
+            )
+        except NoWorktopError:
+            if not counter:
+                raise
+            continue
         row = workspace_runs.summary(collection, uid)
         if args.output and row["vla"]:
             with (args.output / f"{uid}.zip").open("xb") as stream:
                 stream.write(workspace_runs.export(collection, uid, "vla"))
         print(json.dumps(row), flush=True)
-    return 0
+        collected += 1
+        if collected == args.rounds:
+            return 0
+    raise NoWorktopError(f"Found only {collected} usable counter layouts in {attempts} kitchens")
