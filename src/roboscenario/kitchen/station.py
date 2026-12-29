@@ -9,7 +9,7 @@ from robophysics.arm import dynamics
 from ..asset_arm import mount_tree
 from ..asset_inputs import load_layout
 from ..shuffle import finishes
-from ..tasks import COLD_STORAGE, CUPS
+from ..tasks import COLD_STORAGE, CONTROLS, CUPS
 from . import DT
 
 
@@ -41,6 +41,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False):
         from .cabinet import HingedDoorStation
 
         return HingedDoorStation(seed, room, target, design, cooking=cooking, closing=closing)
+    if target.asset in CONTROLS:
+        from .controls import ControlStation
+
+        return ControlStation(seed, room, target, design, cooking=cooking)
     if target.asset in ("oven_rack", "dishwasher_rack"):
         from .racks import RackStation
 

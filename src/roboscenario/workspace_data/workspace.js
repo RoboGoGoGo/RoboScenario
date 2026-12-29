@@ -74,6 +74,16 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (Number.isFinite(o.dial_angle_rad) || Number.isFinite(o.button_travel_m)) {
+    const result = Number.isFinite(o.dial_angle_rad)
+      ? "Rotation " + degrees(o.dial_angle_rad)
+      : "Button travel " + mm(o.button_travel_m);
+    const [channel, value] = Object.entries(o.control_output)[0];
+    const output = pretty(channel) + " " + (typeof value === "boolean" ? (value ? "on" : "off") : value);
+    return (o.failure ? pretty(o.failure) : output) + " · " + result +
+      (o.events.release != null ? " · Released" : "") +
+      (!data.vla ? " · Not eligible for VLA export" : "");
+  }
   if (Number.isFinite(o.door_angle_rad)) {
     const [verb, fixture] = data.task.split("_");
     const result = pretty(fixture) + (verb === "open" ? " opened" : " closed");

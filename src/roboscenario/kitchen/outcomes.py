@@ -20,6 +20,8 @@ def _first(mask, after=0, window=WINDOW):
 
 def score(station, data):
     """Measure object motion, bilateral forces and support without teacher targets."""
+    if hasattr(station, "rotary"):
+        return _control_score(station, data)
     if getattr(station, "component", None):
         return _handle_score(station, data)
     index = station.items.index(station.item)
@@ -229,4 +231,42 @@ def _handle_score(station, data):
         failure=failure,
         events=events,
         **extra,
+    )
+
+
+def _control_score(station, data):
+    """Evaluate the selected control independently of the teacher timing."""
+    travel = data["travel"]
+    jaw = data["jaw_n"][:, 0]
+    held = (jaw > 0.2).all(axis=1) if station.rotary else (jaw > 0.2).any(axis=1)
+    start = _first(held, window=5)
+    goal = (
+        abs(travel - station.goal) < np.deg2rad(3)
+        if station.rotary
+        else travel >= station.goal * 0.95
+    )
+    reached = None if start is None else _first(goal, after=start)
+    free = (jaw < 0.1).all(axis=1)
+    released = None if reached is None else _first(free, after=reached)
+    failure = None
+    if start is None or abs(travel[0]) > 0.001 or abs(travel[start - 4]) > 0.001:
+        failure = "no_control_contact"
+    elif reached is None or not goal[reached:].all():
+        failure = "control_off_target"
+    elif station.rotary and not held[start : reached + 1].all():
+        failure = "lost_dial"
+    elif released is None or not free[released:].all():
+        failure = "no_release"
+    elif np.max(data["contact_n"]) > 0.1:
+        failure = "jaw_hit_fixture"
+    elif not _clear(station, data):
+        failure = "scenery_overlap"
+    end = float(travel[-1])
+    metric = {"dial_angle_rad": end} if station.rotary else {"button_travel_m": end}
+    return dict(
+        passed=failure is None,
+        failure=failure,
+        events=dict(contact=start, target=reached, release=released),
+        control_output=station.output(end),
+        **metric,
     )
