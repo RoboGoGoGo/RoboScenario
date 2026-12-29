@@ -376,7 +376,7 @@ travel. Retraction must finish within 5 mm of the rear stop.
 
 ## Publish a reviewed trio
 
-Collect into a staging workspace first. For refrigerator and stove-to-trivet
+Collect into a staging workspace first. For refrigerator, two-mug and stove-to-trivet
 transfers, run `python scripts/publish_trio.py STAGING/pickups runs/workspace/pickups ID1 ID2 ID3`
 after reviewing the four videos. The command verifies the capture and video
 hashes, checks the three layouts and both lateral carry directions, and compares
@@ -401,3 +401,39 @@ sets it in the basin and repeats with the cortado mug. Both mugs start in
 the same simulation and stay in it through withdrawal. The second mug has
 to stay on its ledge until the first settles. The first mug has to remain
 upright on the basin floor throughout the second transfer.
+
+## Composite recording sets
+
+| Task | Seeds | Steps | Motion |
+| --- | --- | ---: | --- |
+| `retrieve_bottle` | 2900, 2901, 2902 | 5 | Arm and base |
+| `uncover_to_trivet` | 3001, 3005, 3021 | 3 | Arm only |
+| `clear_two_mugs` | 3102, 3103, 3104 | 4 | Arm only |
+
+Use each listed seed independently to reproduce a specific layout.
+The two-mug trials start with a demitasse on the front ledge and a cortado
+mug on the side ledge. Seeds 3102 and 3104 vary the first pickup by 105 mm.
+Seed 3103 swaps sides. Both placements are checked against their own targets.
+
+### Remaining manipulation work
+
+The following checks describe the current Mobile Panda controller. They do
+not establish that a task is impossible with another grasp or base pose.
+
+* **Dishwasher and oven.** In kitchen 3102 the fully lowered door pull is
+  60 mm above the floor. Following the pull to 80° with the opening pose
+  exceeded joint 2's limit. The existing close task uses a raised appliance
+  and a different counterbalance. Loading a plate or removing a pan needs
+  a single installation with an accessible closing contact after loading.
+  The simulator can now track the dishwasher door and lower basket separately.
+  The basket uses its front wire rim for contact.
+* **Drawer.** For seeds 3200–3202, the top drawer opening pose did not
+  yield a valid transfer path at 220, 280 or 360 mm of travel. The peeler
+  transfer needs a second approach pose with the drawer still open.
+* **Upper cabinet.** The base cabinet controller exceeded joint 4's limit
+  when applied to a wall cabinet at a 65° opening in those same layouts.
+  The tested offsets were 750, 900 and 1,020 mm from the cabinet origin.
+* **Microwave.** The opening in kitchen 3102 is 227 mm high. The vertical
+  carry pose puts the upper edge of the sixth joint about 253 mm above
+  the finger contact. Check a rim grasp and a sideways wrist approach
+  against the housing before attempting a loaded insertion.
