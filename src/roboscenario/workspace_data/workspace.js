@@ -200,14 +200,16 @@ function showTrial(data, requested, tick) {
   $("recipe").textContent = pretty(data.design.fronts) + " cabinets · " + pretty(data.design.counter) + " counter";
   if (data.handle_position_m) {
     const [x, y, z] = data.handle_position_m;
-    $("recipe").textContent += " · " + pretty(data.object) + " at (" + x.toFixed(2) + ", " + y.toFixed(2) +
+    const target = data.payload ? "Door handle" : pretty(data.object);
+    $("recipe").textContent += " · " + target + " at (" + x.toFixed(2) + ", " + y.toFixed(2) +
       ", " + z.toFixed(2) + ") m";
     if (Number.isFinite(data.initial_angle_rad)) $("recipe").textContent += " · Initial angle " + degrees(data.initial_angle_rad);
     if (data.initial_opening_m) $("recipe").textContent += " · Initial gap " + mm(data.initial_opening_m);
   }
   if (data.pickup_position_m) {
     const [x, y] = data.pickup_position_m;
-    $("recipe").textContent += " · Pickup on " + pretty(data.station) +
+    const surface = data.station === "cabinet" ? "counter" : pretty(data.station);
+    $("recipe").textContent += " · " + (data.payload ? pretty(data.payload) : "Pickup") + " on " + surface +
       " at (" + x.toFixed(2) + ", " + y.toFixed(2) + ") m";
   }
   $("inspector").hidden = $("timeline").hidden = false;
