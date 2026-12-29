@@ -363,9 +363,18 @@ $("copy").onclick = async () => {
 };
 
 const params = new URLSearchParams(location.search);
+// Preserve recorded action IDs and accept old bookmarks. Shared links name the task.
+const taskAliases = new Map([
+  ["open", "open_drawer"],
+  ["close", "close_drawer"],
+  ["lift", "lift_and_hold"],
+  ["put", "pick_and_place"],
+]);
+const taskFilter = action => taskAliases.get(action) ?? action;
+if (params.has("task")) params.set("task", taskFilter(params.get("task")));
 let filters;
 const fields = {
-  task: row => row.task,
+  task: row => taskFilter(row.task),
   kitchen: row => row.scene,
   destination: row => row.destination || "",
   object: row => row.object,
@@ -388,7 +397,7 @@ function selection() {
       if (filters.has(key) && filters.get(key) !== field(row)) return false;
     }
     if (!terms) return true;
-    const text = [row.instruction, row.task, taskLabel(row), row.robot, row.item, row.object, row.scene,
+    const text = [row.instruction, row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
       row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
     const searchable = text + " " + text.replaceAll("_", " ");
     return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
@@ -434,6 +443,8 @@ function galleryURL() {
 }
 function showCards() {
   const rows = selection();
+  const title = filters.has("task") ? $("task").selectedOptions[0].text : "VLA recordings";
+  document.title = "RoboScenario · " + title;
   const matching = filters.size > Number(filters.has("sort"));
   $("clear").hidden = !matching;
   $("count").textContent = (matching ? rows.length + " of " : "") + recordings.length +

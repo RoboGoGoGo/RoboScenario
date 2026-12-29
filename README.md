@@ -1,7 +1,10 @@
 # RoboScenario
 
-Browse saved Mobile Panda lifts, [put tasks](http://localhost:8766/?task=put),
-[drawer openings](http://localhost:8766/?task=open), [drawer closings](http://localhost:8766/?task=close),
+Browse saved Mobile Panda recordings of
+[lifting and holding an object](http://localhost:8766/?task=lift_and_hold),
+[picking up and placing an object](http://localhost:8766/?task=pick_and_place),
+[opening a drawer](http://localhost:8766/?task=open_drawer),
+[closing a drawer](http://localhost:8766/?task=close_drawer),
 [cabinet openings](http://localhost:8766/?task=open_cabinet), [cabinet closings](http://localhost:8766/?task=close_cabinet),
 [microwave openings](http://localhost:8766/?task=open_microwave),
 [microwave closings](http://localhost:8766/?task=close_microwave),
@@ -13,6 +16,9 @@ Browse [oven trays](http://localhost:8766/?object=oven_shelf) and
 [dishwasher racks](http://localhost:8766/?object=dishwasher_rack).
 Watch the robot [lift a pot lid](http://localhost:8766/?task=uncover_pot)
 by the knob and hold it clear of the opening.
+Older gallery links using `lift`, `put`, `open` or `close` still work. The CLI
+and recorded task IDs keep those names.
+
 Filter by task, kitchen, object or destination. The **Room** camera and
 gallery card share a close-up of the robot and worktop. Open a recording to watch **Room**,
 **Onboard**, **Front** and **Wrist** together beside the interactive kitchen.
