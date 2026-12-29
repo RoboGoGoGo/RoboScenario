@@ -214,6 +214,18 @@ TRANSFERS = {
         "drawer",
         "Put the peeler in the open drawer",
     ),
+    "put_plate_in_dishwasher": (
+        "plate",
+        "side_plate",
+        "dishwasher_rack",
+        "Put the side plate in the open dishwasher rack",
+    ),
+    "put_bottle_in_fridge": (
+        "bottle",
+        "bottle",
+        "refrigerator_shelf",
+        "Put the bottle on the refrigerator shelf",
+    ),
 }
 
 
@@ -300,7 +312,7 @@ def shuffled_targets(action):
 
 def kitchen_sizes(action):
     # These plans provide a 960 mm bay for a full-width side-by-side unit.
-    if _task(action).targets[0].asset == COLD_STORAGE:
+    if _task(action).targets[0].asset == COLD_STORAGE or action == "put_bottle_in_fridge":
         return ("generous", "grand")
     return SIZES
 

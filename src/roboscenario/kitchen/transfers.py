@@ -72,6 +72,19 @@ class TransferStation(HandleStation):
         places = {p.name: p for p in ra.cooking_setup(layout) if p.name != self.item}
         support, point = getattr(self, "_" + self.destination)(places)
         base = places["mobile_panda"]
+        # A fixed head orientation must cover the pickup and the lower landing
+        # surface, including transfers made out to either side of the chassis.
+        if self.destination in {"drawer", "dishwasher_rack", "refrigerator_shelf"}:
+            plate = next(p for p in base.asset.parts if p.name == "mount_plate")
+            midpoint = (np.asarray(point) + self.landing) / 2
+            target = base.root[:3, :3].T @ (midpoint - base.center) - plate.center
+            target[2] += self.offset[2] + self.height / 2 - self.torso
+            sensors = tuple(
+                replace(m, target_m=tuple(target), fovy_deg=58) if m.name == "onboard" else m
+                for m in base.asset.sensors
+            )
+            base = replace(base, asset=replace(base.asset, sensors=sensors))
+            places[base.name] = base
         self.support = support.name
         self._mount(base)
         item = ra.Place(self.item, self.asset, tuple(point), base.yaw)
@@ -147,6 +160,16 @@ class TransferStation(HandleStation):
         self.torso = 0.107
         self.height = 0.145
         return bank, _point(bank, (self.side * 0.221, -0.19, 0.9144))
+
+    def _dishwasher_rack(self, places):
+        from .loading import dishwasher
+
+        return dishwasher(self, places)
+
+    def _refrigerator_shelf(self, places):
+        from .loading import refrigerator
+
+        return refrigerator(self, places)
 
     def _route(self, point, base):
         self.locked = [

@@ -16,6 +16,8 @@ from roboscenario.kitchen.station import build_station
         ("put_tomato_in_bowl", 2300),
         ("put_mug_in_sink", 2400),
         ("put_utensil_in_drawer", 2504),
+        ("put_plate_in_dishwasher", 2600),
+        ("put_bottle_in_fridge", 2700),
     ],
 )
 def test_arm_transfer(action, seed):

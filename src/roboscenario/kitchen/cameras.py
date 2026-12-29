@@ -35,7 +35,22 @@ def high_door(items):
     return "microwave.door" in items or any(item.startswith(COLD_STORAGE + ".") for item in items)
 
 
-def room_view(places, size, *, items=()):
+def transfer_view(places, root, items, destination):
+    """Aim at both ends of an arm transfer in the parked robot's frame."""
+    if destination in ("bowl", "sink"):
+        return None, (0, -0.51, 1.015 if destination == "bowl" else 0.94)
+    if destination not in ("drawer", "dishwasher_rack", "refrigerator_shelf"):
+        return None, None
+    if destination == "refrigerator_shelf":
+        return -1, (-0.15, -0.59, 0.96)
+    item = next(p for p in places if p.name in items)
+    side = 1 if root[:3, 0] @ (item.center - root[:3, 3]) > 0 else -1
+    if destination == "dishwasher_rack":
+        return side, (side * 0.27, -0.48, 0.80)
+    return side, (side * 0.44, -0.39, 0.89)
+
+
+def room_view(places, size, *, items=(), destination=None):
     """Frame the robot and the worktop together, independent of the room size."""
     import numpy as np
     from robophysics.camera import Pinhole
@@ -53,7 +68,10 @@ def room_view(places, size, *, items=()):
         focus[2:] = [[0.22 * side_of_pull, -0.62, 1.08], [0.33 * side_of_pull, -0.38, 1.08]]
     elif side_of_pull:
         focus[2:] = [[0.2 * side_of_pull, -0.61, 0.71], [0.36 * side_of_pull, -0.26, 0.71]]
-    if uncovering:
+    direction, center = transfer_view(places, base.root, items, destination)
+    if center:
+        focus = np.array([center]) + [[x, 0, z] for x in (-0.17, 0.17) for z in (-0.12, 0.12)]
+    elif uncovering:
         focus = np.array([[x, -0.53, z] for x in (-0.20, 0.20) for z in (0.98, 1.24)])
     focus = focus @ base.root[:3, :3].T + base.center
     obstacles = []
@@ -96,7 +114,16 @@ def room_view(places, size, *, items=()):
             (x * side_of_pull, y, z)
             for x, y, z in ((1.25, 0.86, 1.90), (0.95, 1.04, 2.05), (0.6, 1.0, 2.25))
         ] + eyes
-    if uncovering:
+    if destination == "sink":
+        # See over the near rim after the fingers withdraw.
+        eyes = [(sign * 0.51, -0.26, 1.96) for sign in (side, -side)]
+    elif center:
+        eyes = [
+            (sign * x, y, z)
+            for x, y, z in ((0.94, 0.33, 1.64), (0.68, 0.48, 1.85))
+            for sign in ((direction,) if direction else (side, -side))
+        ]
+    elif uncovering:
         # Leave the lid and vessel separated in projection at the end of the lift.
         eyes = [
             (sign * x, y, z)
@@ -111,7 +138,8 @@ def room_view(places, size, *, items=()):
         target = (side_of_pull * 0.16, -0.32, 0.93 if high_door(items) else 0.70)
     if uncovering:
         target = (0, -0.39, 1.055)
-    camera = Pinhole(*size, eye, target, up=(0, 0, 1), fovy=36 if uncovering else 50)
+    fovy = 39 if center else 36 if uncovering else 50
+    camera = Pinhole(*size, eye, center or target, up=(0, 0, 1), fovy=fovy)
     lens = camera.calibration(base.root)
     lens["far_clip_m"] = 100.0
     return lens
@@ -134,6 +162,11 @@ def save_thumbnail(root, trial):
 
     world, places, _, motion = load_trajectory(root, trial, 0)
     size = (1536, 864)
-    lens = room_view(places, size, items=trial["frames_without_coverage"])
+    lens = room_view(
+        places,
+        size,
+        items=trial["frames_without_coverage"],
+        destination=trial["outcome"].get("destination"),
+    )
     image = room_frame(DemoRenderer(size, samples=1), world, motion["initial"], lens)
     image.resize((768, 432), Image.Resampling.LANCZOS).save(root / "kitchen.jpg", quality=89)
