@@ -212,6 +212,18 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     request("GET", "/api/tasks/shuffle/106", 404)
     plans = json.loads(request("GET", "/api/task-plans", 200))
     assert plans["planned"][0]["step_count"] == 5
+    assert "preview" not in plans["planned"][0]
+    video = tmp_path / "task-previews" / "stock_refrigerator.mp4"
+    video.parent.mkdir()
+    video.write_bytes(b"test video")
+    url = "/api/task-plans/stock_refrigerator.mp4"
+    assert json.loads(request("GET", "/api/task-plans", 200))["planned"][0]["preview"] == url
+    assert request("GET", url, 200) == b"test video"
+    assert request("GET", "/api/trials", 200) == b"[]"
+    video.rename(tmp_path / "other.mp4")
+    video.symlink_to(tmp_path / "other.mp4")
+    request("GET", url, 404)
+    request("GET", "/api/task-plans/../other.mp4", 404)
     assert all(task["step_count"] == len(task["task_steps"]) for task in plans["actions"])
     for route in ("/api/tasks/run", "/api/tasks/record", "/api/trials/render"):
         request("POST", route, 405)

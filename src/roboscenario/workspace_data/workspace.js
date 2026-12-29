@@ -500,6 +500,7 @@ function showCards() {
   const rows = selection();
   const title = filters.has("task") ? $("task").selectedOptions[0].text : "VLA recordings";
   document.title = "RoboScenario · " + title;
+  $("library").href = filters.has("steps") ? "/?view=tasks&steps=" + filters.get("steps") : "/?view=tasks";
   const matching = filters.size > Number(filters.has("sort"));
   $("clear").hidden = !matching;
   const bookmarks = Object.keys(bookmarkFields).filter(key => filters.has(key));
@@ -562,6 +563,13 @@ async function loadRecordings() {
     for (const [value, label] of [...values].sort((a, b) => a[1].localeCompare(b[1], undefined, {numeric: true}))) {
       select.add(new Option(label, value));
     }
+    // An exact step count with no recordings should produce an empty result.
+    if (key === "steps") {
+      const count = current || params.get("steps");
+      if (/^[1-9]\d{0,3}$/.test(count) && !values.has(count)) {
+        select.add(new Option(stepLabel(Number(count)), count));
+      }
+    }
     if ([...select.options].some(option => option.value === current)) select.value = current;
   }
   $("filters").hidden = $("sort").hidden = $("action_mode").hidden = !recordings.length;
@@ -610,6 +618,8 @@ async function openTaskLibrary() {
     const query = new URLSearchParams({view: "tasks"});
     const search = $("q").value.trim().toLowerCase();
     const count = $("steps").value;
+    $("library").href = count && recordings.some(row => count === "multi" ? row.step_count > 1 : row.step_count === Number(count))
+      ? "/?steps=" + count : "/";
     if (search) query.set("q", search);
     if (count) query.set("steps", count);
     history.replaceState(null, "", "/?" + query);
@@ -632,6 +642,12 @@ async function openTaskLibrary() {
         const status = catalog.planned.includes(plan) ? "Planned" : n + (n === 1 ? " recording" : " recordings");
         tile.append(node("h3", plan.label), size > 1 ? sequence : node("p", plan.criteria),
           node("strong", status));
+        if (plan.preview) {
+          const link = node("a", "Watch physics preview · 4 views", "plan-preview");
+          link.href = plan.preview;
+          link.prepend(icon("play"));
+          tile.append(link);
+        }
         list.append(tile);
       }
     }

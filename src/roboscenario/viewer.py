@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v77"
+API_REVISION = "roboscenario-workspace-v78"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -68,6 +68,19 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         body = _encode(rows)
         return body, f'"{sha256(body).hexdigest()}"'
 
+    def plan_previews():
+        from .tasks import PLANNED
+
+        folder = workspace / "task-previews"
+        if folder.is_symlink():
+            return {}
+        result = {}
+        for task in PLANNED:
+            path = folder / f"{task.action}.mp4"
+            if not path.is_symlink() and path.is_file():
+                result[f"/api/task-plans/{path.name}"] = path
+        return result
+
     class Handler(BaseHTTPRequestHandler):
         def _local_request(self):
             hosts = self.headers.get_all("Host", [])
@@ -108,7 +121,18 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             if self.path == "/api/task-plans":
                 from .task_catalog import catalog
 
-                return self._send(_encode(catalog()))
+                plans = catalog()
+                previews = plan_previews()
+                for plan in plans["planned"]:
+                    url = f"/api/task-plans/{plan['action']}.mp4"
+                    if url in previews:
+                        plan["preview"] = url
+                return self._send(_encode(plans))
+            if self.path.startswith("/api/task-plans/"):
+                try:
+                    return self._send(plan_previews()[self.path].read_bytes(), "video/mp4")
+                except (KeyError, OSError):
+                    return self._error(404, "No preview available")
             if self.path == "/api/app":
                 return self._send(identity)
             if self.path in _STATIC:

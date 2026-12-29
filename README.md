@@ -34,7 +34,9 @@ The robot keeps its wheels and torso fixed throughout each recording.
 
 [Browse tasks](http://localhost:8766/?view=tasks) groups each task by its number of goals.
 Open a task to see its recordings. The [five-step refrigerator plan](http://localhost:8766/?view=tasks&steps=5)
-is marked **Planned** until it can run continuously from a closed door to a closed door.
+shows a four-view physics preview when the local workspace contains
+`task-previews/stock_refrigerator.mp4`. Planned tasks stay outside the
+recording count, teacher dispatch and VLA export.
 Use `./roboscenario tasks --steps 2` for the same grouping in the terminal.
 
 Filter [single-step tasks](http://localhost:8766/?steps=1) or

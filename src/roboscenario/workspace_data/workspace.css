@@ -262,7 +262,9 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 }
 .gallery-title, .card-title { justify-content:space-between }
 #library, .plan strong { color:var(--accent); font-weight:600 }
-#library:hover { text-decoration:underline }
+.plan-preview { display:flex; align-items:center; gap:6px; color:var(--accent); font-weight:600 }
+.plan-preview svg { width:16px; height:16px }
+.plan-preview:hover, #library:hover { text-decoration:underline }
 .plan-group { grid-column:1/-1; margin-top:10px; font-size:18px }
 .plan { display:flex; flex-direction:column; gap:10px }
 .plan p, .plan ol { color:var(--muted); margin:0 0 5px }
