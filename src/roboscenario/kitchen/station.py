@@ -45,7 +45,7 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False):
         from .wide_close import WideCloseStation
 
         return WideCloseStation(seed, room, target, design, cooking=cooking)
-    if target.asset in ("uncover_pot", "place_lid"):
+    if target.asset in ("lift_lid", "uncover_pot", "place_lid"):
         from .lids import LidStation
 
         return LidStation(seed, room, target, design, cooking=cooking)

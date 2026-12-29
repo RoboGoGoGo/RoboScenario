@@ -119,6 +119,7 @@ def run(workspace, scene, task, control, record):
     if not isinstance(record, dict) or record.keys() - {
         "seed",
         "object",
+        "fixed_object",
         "design",
         "mount",
         "target",
@@ -148,14 +149,16 @@ def run(workspace, scene, task, control, record):
     kitchen = manipulation_control(scene, task) == "teacher"
     if kitchen:
         if (
-            record.keys() - {"seed", "demo", "design", "object"}
+            record.keys() - {"seed", "demo", "design", "object", "fixed_object"}
             or not {"seed", "object", "design"} <= record.keys()
         ):
             raise ValueError("Expected a shuffled pickup and onboard and wrist cameras")
         spec.update(
             seed=record["seed"], design=record["design"], object=record["object"], cooking=True
         )
-    elif record.keys() & {"seed", "design", "object"}:
+        if "fixed_object" in record:
+            spec["fixed_object"] = record["fixed_object"]
+    elif record.keys() & {"seed", "design", "object", "fixed_object"}:
         raise ValueError("Only pickup trials accept a seed")
     elif task == "inspection":
         spec.update(mount=record.get("mount", "left"), target=record.get("target"))

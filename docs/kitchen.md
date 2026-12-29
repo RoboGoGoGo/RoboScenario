@@ -38,7 +38,7 @@ their saved geometry and original seed mapping.
 | --- | --- |
 | Lift the lid off a pot | Saucepan on a counter or burner, or an enameled Dutch oven on a burner |
 | Lift the lid and set it on a trivet | Saucepan or Dutch oven and a cork trivet to the left or right |
-| Lift and hold | Cortado mug, porcelain cup, tomato, egg, lime, plum |
+| Lift and hold | Cortado mug, porcelain cup, tomato, egg, lime, plum or pot lid |
 | Put on a saucer | Cortado mug, porcelain cup |
 | Put on a cutting board | Tomato, shallot, garlic bulb |
 | Put on a plate | Egg, kiwi |
@@ -67,6 +67,20 @@ link opens the most recent saved trial with that seed.
 During [offline collection](vla-generation.md), each cycle covers all templates,
 all targets for the chosen task and all compatible sizes on separate schedules.
 New batches default to three recordings per task.
+
+## Lift a lid straight up
+
+[Straight lid lifts](http://localhost:8766/?task=lift_and_hold&object=pot_lid)
+use the same `lift` action and 6.3-second timeline as the tomato. The fingers
+grasp the knob and keep the lid raised above its original pot. The lid must
+stay within 10 mm of the rim center horizontally from grasp onward. The final
+hold requires at least 80 mm of lift, a steady grip and an upright pot.
+
+| Seed | Kitchen | Target |
+| --- | --- | --- |
+| 2000 | Condo gallery | Saucepan on the counter |
+| 2001 | Craftsman | Dutch oven on the front-left burner |
+| 2002 | L-shaped | Saucepan on the front-right burner |
 
 ## Lift the lid off a pot
 

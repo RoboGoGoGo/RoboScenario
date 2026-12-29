@@ -64,4 +64,12 @@ def test_manipulation_inventory(capsys):
         "cutting_board",
     }
     assert action["action"] == "lift"
-    assert {t["key"] for t in action["targets"]} == {"mug", "cup", "lime", "plum", "tomato", "egg"}
+    assert {t["key"] for t in action["targets"]} == {
+        "mug",
+        "cup",
+        "lime",
+        "plum",
+        "tomato",
+        "egg",
+        "pot_lid",
+    }

@@ -347,10 +347,13 @@ def execute(
     design=None,
     object=None,
     cooking=False,
+    fixed_object=False,
 ):
     # Old capture manifests predate the gas range and separate lids.
     if type(cooking) is not bool or (cooking and seed is None):
         raise ValueError("Invalid kitchen equipment selection")
+    if type(fixed_object) is not bool or (fixed_object and not cooking):
+        raise ValueError("Fixed targets require a kitchen recording")
     if manipulation_control(scene, task) == "teacher":
         from .kitchen.outcomes import score
         from .kitchen.trials import execute as simulate
@@ -362,7 +365,9 @@ def execute(
         expected = shuffle(seed, task, legacy=legacy)
         # The original opening manifests predate level selection. Their
         # explicit top target remains valid even if the shuffle now picks middle.
-        if task == "open" and object == "top_drawer":
+        # Explicit targets are checked by resolve below. The seed must still
+        # reproduce the complete kitchen recipe.
+        if fixed_object or (task == "open" and object == "top_drawer"):
             expected["object"] = object
         if expected != dict(seed=seed, scene=scene, object=object, design=design):
             raise ValueError("Pickup settings disagree with the seed")

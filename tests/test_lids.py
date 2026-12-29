@@ -11,6 +11,30 @@ from roboscenario.kitchen.station import build_station
 
 
 @pytest.mark.parametrize(
+    "seed,location", [(2000, "counter"), (2001, "front-left"), (2002, "front-right")]
+)
+def test_lid_lift_stays_above_the_pot(seed, location):
+    st = build_station(seed, **tasks.resolve("lift", "pot_lid", seed))
+    assert st.vertical and not st.destination and not st.drive
+    assert location in st.instruction and "straight up" in st.instruction
+    data = trials.execute(st)
+    result = outcomes.score(st, data)
+    assert result["passed"], result
+    assert st.steps == 1575
+    assert result["final_delta_m"][2] >= tasks.LIFT_M
+    assert result["lateral_drift_m"] < 0.002
+    assert result["shifts_m"]["pot"] <= tasks.MAX_SHIFT_M
+    assert (data["jaw_n"][-tasks.HOLD_TICKS :, 0] > 0.2).all()
+    assert (data["support_n"][-tasks.HOLD_TICKS :, 0] < 0.1).all()
+    sideways = data["position"].copy()
+    sideways[900:1100, 0, 0] += 0.030
+    assert st.score(dict(data, position=sideways))["failure"] == "lid_off_center"
+    jaw = data["jaw_n"].copy()
+    jaw[-1, 0] = 0
+    assert st.score(dict(data, jaw_n=jaw))["failure"] == "lost_lid"
+
+
+@pytest.mark.parametrize(
     "seed,location",
     [(1640, "counter"), (1641, "front-left burner"), (1642, "front-right burner")],
 )

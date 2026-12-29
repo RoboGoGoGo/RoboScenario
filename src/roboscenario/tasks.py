@@ -65,7 +65,7 @@ class Task:
 LIFT = Task(
     "lift",
     "Lift and hold an object",
-    TARGETS,
+    (*TARGETS, Target("pot_lid", "Pot lid", "lift_lid")),
     f"Keep the object at least {LIFT_M * 1000:g} mm above its start, held by both fingers "
     f"without counter support for the final {HOLD_TICKS * DT * 1000:g} ms.",
 )
@@ -255,6 +255,12 @@ def catalog():
     return [task.describe() for task in TASKS]
 
 
+def shuffled_targets(action):
+    # Keep the original six-object seed mapping. Lids need a dedicated pot
+    # setup and are selected explicitly for lift collections.
+    return TARGETS if action == "lift" else _task(action).targets
+
+
 def kitchen_sizes(action):
     # These plans provide a 960 mm bay for a full-width side-by-side unit.
     if _task(action).targets[0].asset == COLD_STORAGE:
@@ -277,13 +283,13 @@ def shuffle(seed, action="lift", *, legacy=False):
         return dict(
             seed=seed,
             scene=recipe["template"],
-            object=choose(seed, "object", _task(action).targets).key,
+            object=choose(seed, "object", shuffled_targets(action)).key,
             design=dict(**recipe["finishes"], recipe=recipe),
         )
     return dict(
         seed=seed,
         scene=choose(seed, "kitchen", LEGACY_KITCHENS),
-        object=choose(seed, "object", _task(action).targets).key,
+        object=choose(seed, "object", shuffled_targets(action)).key,
         design=dict(
             fronts=choose(seed, "fronts", FRONTS), counter=choose(seed, "counter", COUNTERS)
         ),
@@ -339,16 +345,19 @@ def round_setup(seed):
     return setup(LIFT.action, shuffle(seed)["object"], seed)
 
 
-def record(workspace, seed, demo=False, *, action="lift"):
+def record(workspace, seed, demo=False, *, action="lift", object_key=None):
     from . import workspace_runs
 
     recipe = shuffle(seed, action)
+    settings = dict(seed=seed, demo=demo, design=recipe["design"], object=recipe["object"])
+    if object_key is not None:
+        settings.update(object=object_key, fixed_object=True)
     return workspace_runs.run(
         workspace,
         recipe["scene"],
         action,
         "teacher",
-        dict(seed=seed, demo=demo, design=recipe["design"], object=recipe["object"]),
+        settings,
     )
 
 

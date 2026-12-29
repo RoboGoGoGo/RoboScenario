@@ -8,9 +8,9 @@ from secrets import randbits
 from . import tasks, workspace_runs
 
 
-def collection_seeds(first, rounds, action):
+def collection_seeds(first, rounds, action, *, fixed_object=False):
     """Cover each set once per cycle, even when starting between shuffle blocks."""
-    count = next(len(t.targets) for t in tasks.TASKS if t.action == action)
+    count = 1 if fixed_object else len(tasks.shuffled_targets(action))
     size_count = len(tasks.kitchen_sizes(action))
     kitchens, objects, sizes = set(), set(), set()
     seed = first
@@ -41,6 +41,7 @@ def collection_seeds(first, rounds, action):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="roboscenario collect", description=__doc__)
     parser.add_argument("--task", choices=[t.action for t in tasks.TASKS], default="lift")
+    parser.add_argument("--object", help="Keep one task target while varying the kitchen and size")
     parser.add_argument("--rounds", type=int, default=3, help="Recordings per task (default 3)")
     parser.add_argument(
         "--seed", type=int, default=randbits(32), help="First seed (default random)"
@@ -55,6 +56,10 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, help="Write one VLA ZIP per eligible recording")
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.object is not None:
+        task = next(t for t in tasks.TASKS if t.action == args.task)
+        if args.object not in {t.key for t in task.targets}:
+            parser.error(f"Unknown object for {args.task}: {args.object}")
     if args.rounds < 1 or not 0 <= args.seed < 2**32:
         parser.error("Expected a positive round count and a uint32 seed")
     default = (
@@ -65,8 +70,12 @@ def main(argv=None):
     collection = (args.workspace or default).expanduser().resolve() / "pickups"
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
-    for seed in collection_seeds(args.seed, args.rounds, args.task):
-        uid = tasks.record(collection, seed, demo=args.demo, action=args.task)
+    for seed in collection_seeds(
+        args.seed, args.rounds, args.task, fixed_object=args.object is not None
+    ):
+        uid = tasks.record(
+            collection, seed, demo=args.demo, action=args.task, object_key=args.object
+        )
         row = workspace_runs.summary(collection, uid)
         if args.output and row["vla"]:
             with (args.output / f"{uid}.zip").open("xb") as stream:

@@ -5,6 +5,7 @@ Prepare a sequence offline from the checkout. The read-only
 
 ```sh
 make vla ARGS="--seed 102 --output runs/pairs"
+make vla ARGS="--task lift --object pot_lid --seed 2000 --output runs/pairs"
 make vla ARGS="--task put --seed 200 --output runs/pairs"
 make vla ARGS="--task uncover_pot --seed 1640 --output runs/pairs"
 make vla ARGS="--task place_lid --seed 1905 --output runs/pairs"
@@ -24,6 +25,9 @@ Each command collects three recordings by default. The first seed is exact.
 The collector skips repeats until it has used every compatible kitchen
 template, target and size in its respective cycle. Cold storage uses
 generous and grand layouts. For a single trial, pass `--rounds 1`.
+With `--object`, the collector keeps that target and varies the layout and
+size. Use `--task lift --object pot_lid` for straight lid lifts. The default
+lift shuffle keeps the original six-object sequence for reproducible replays.
 
 Review the motion before including a new task in training. Verify that the
 fixture belongs in the scene, the gripper touches the intended surface and
@@ -165,7 +169,8 @@ at every policy sample. The two cameras may cover different parts of the motion.
 
 Read the observation count from the manifest. For example, a wide opening
 has 60 observations for a microwave and 70 for a bottom-hinged door.
-A wide-start closing has 59, and a rack trial has 36. A lid hold has
+A wide-start closing has 59, and a rack trial has 36. A straight lift of
+a tomato or lid has 64 observations and 63 pairs. A sideways lid hold has
 45 observations and 44 observation–action pairs. Lid placements have
 93 observations and 92 pairs for arm only or 107 observations and 106
 pairs with base motion.

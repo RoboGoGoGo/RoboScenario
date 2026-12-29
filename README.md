@@ -14,7 +14,9 @@ Browse saved Mobile Panda recordings of
 [freezer doors](http://localhost:8766/?object=freezer).
 Browse [oven trays](http://localhost:8766/?object=oven_shelf) and
 [dishwasher racks](http://localhost:8766/?object=dishwasher_rack).
-Watch the robot [lift and hold a lid](http://localhost:8766/?task=uncover_pot)
+Compare [straight lid lifts](http://localhost:8766/?task=lift_and_hold&object=pot_lid)
+with [tomato lifts](http://localhost:8766/?task=lift_and_hold&object=tomato).
+The robot can also [hold the lid to the side](http://localhost:8766/?task=uncover_pot)
 or [place it on a cork trivet](http://localhost:8766/?task=place_lid).
 Compare the [arm-only placements](http://localhost:8766/?task=place_lid&action_mode=arm_only)
 on the left and right with the [arm and base approach](http://localhost:8766/?task=place_lid&action_mode=arm_and_base)
@@ -116,6 +118,7 @@ and sensor visibility. Review visual realism separately.
 ```sh
 make describe
 ./roboscenario task lift --seed 102
+./roboscenario collect --task lift --object pot_lid --seed 2000 --output runs/pairs
 ./roboscenario task uncover_pot pot_lid --seed 1641
 ./roboscenario task place_lid pot_lid --seed 1907
 ./roboscenario collect --seed 102 --output runs/pairs
@@ -144,7 +147,8 @@ Earlier lifts retain their original rooms.
 
 Omit the seed to start randomly. For a single simulation you can override
 the target, for example `./roboscenario task lift lime --seed 102`.
-Recording always uses the shuffled target for that seed. Collection needs
+Collection shuffles the target by default. Use `--object` to keep the same
+target across different kitchens. Collection needs
 a working RoboGraphics renderer. It prepares four 1080p views and an animated
 preview by default. Use `--no-demo` to collect just the policy data and poster.
 The terminal and browser share `runs/workspace/pickups/episodes/` in a checkout.

@@ -102,6 +102,7 @@ class LidStation(HandleStation):
     def __init__(self, seed, room, target, design, *, cooking=True):
         self.seed, self.room, self.design = seed, room, design
         self.action, self.item = target.asset, target.key
+        self.vertical = self.action == "lift_lid"
         self.destination = target.destination
         rng = Random(f"{self.action}/{seed}")
         on_stove = cooking and not self.destination and seed % 3 != 2
@@ -162,6 +163,10 @@ class LidStation(HandleStation):
         if kitchen:
             location = "on the front-left burner" if x > 0 else "on the front-right burner"
         self.instruction = f"Lift the lid off the {vessel} {location} and hold it to the side."
+        if self.vertical:
+            self.instruction = (
+                f"Lift the lid straight up and hold it above the {vessel} {location}."
+            )
         self.spec = LIDS[kind]
         asset = ra.load(kind, fidelity="L1")
         knob = next(p for p in asset.parts if p.name == self.spec.knob)
@@ -206,6 +211,27 @@ class LidStation(HandleStation):
         self.start = pose(grab + 0.072)
         pinch = pose(grab)
         raised = pose(high)
+        if self.vertical:
+            # Match the 6.3 second pickup timeline, including the long hold.
+            self.path = np.vstack((self.start, pinch, raised))
+            self.moves = [(1, 225, False), (1, 75, True), (2, 350, True), (2, 925, True)]
+        else:
+            self._transfer(pinch, raised, goal)
+            if self.destination:
+                self._set_down(high - grab + self.spec.seat - self.floor)
+        self.steps = sum(n for _, n, _ in self.moves)
+        mount = self.drive.arm if self.drive else self.arm
+        session = mount.connect(
+            [base, support, self.object, self.pot, *([self.pad] if self.destination else [])],
+            pose=dict(zip(self.model.joint_names, self.start, strict=True)),
+            dt=DT,
+            center_column=True,
+        )
+        self.world = session.world
+        self.contact_parts = session.contact_parts
+        self.initial = self.world.state_dict()
+
+    def _transfer(self, pinch, raised, goal):
         # Interpolating the two end poses in joint space sweeps an arc
         # that sets a heavy lid swinging. Move the wrist straight sideways.
         q = dict(zip(self.model.joint_names, raised, strict=True))
@@ -227,19 +253,6 @@ class LidStation(HandleStation):
             (last, 350, True),
             (last, 100, True),
         ]
-        if self.destination:
-            self._set_down(high - grab + self.spec.seat - self.floor)
-        self.steps = sum(n for _, n, _ in self.moves)
-        mount = self.drive.arm if self.drive else self.arm
-        session = mount.connect(
-            [base, support, self.object, self.pot, *([self.pad] if self.destination else [])],
-            pose=dict(zip(self.model.joint_names, self.start, strict=True)),
-            dt=DT,
-            center_column=True,
-        )
-        self.world = session.world
-        self.contact_parts = session.contact_parts
-        self.initial = self.world.state_dict()
 
     def _set_down(self, descent):
         """Land the lid flat before opening the fingers and withdrawing."""
@@ -370,7 +383,8 @@ class LidStation(HandleStation):
         slow = np.linalg.norm(data["velocity"][:, 0], axis=1) < 0.015
         grasp = _first(held)
         lift = _first(held & raised)
-        goal = held & raised & clear & level & slow
+        centered = lateral <= 0.010
+        goal = held & raised & (centered if self.vertical else clear) & level & slow
         events = dict(grasp=grasp, lift=lift, goal=_first(goal))
         placement = {}
         failure = None
@@ -392,7 +406,9 @@ class LidStation(HandleStation):
             or (data["rotation"][:, 1, 2, 2] < 0.999).any()
         ):
             failure = "pot_disturbed"
-        elif not clear[-WINDOW:].all():
+        elif self.vertical and not centered[grasp:].all():
+            failure = "lid_off_center"
+        elif not self.vertical and not clear[-WINDOW:].all():
             failure = "lid_not_clear"
         elif self.destination:
             failure, placement = self._placement(
@@ -404,15 +420,24 @@ class LidStation(HandleStation):
             failure = "jaw_hit_fixture"
         elif failure is None and not _clear(self, data, moving=self.bodies):
             failure = "scenery_overlap"
+        if self.vertical:
+            placement = dict(
+                lateral_drift_m=float(lateral.max()),
+                other_shift_m=float(shift.max()),
+                shifts_m={"pot": float(shift.max())},
+            )
+        else:
+            placement.update(
+                goal_met=failure is None,
+                lid_clearance_m=float(lateral[-1] - 2 * self.spec.radius),
+            )
         return dict(
             **placement,
             **(action_info(self, data["q"]) if self.destination else {}),
             passed=failure is None,
             failure=failure,
             events=events,
-            goal_met=failure is None,
             peak_rise_m=float(rise.max()),
             final_delta_m=delta[-1].tolist(),
             pot_shift_m=float(shift.max()),
-            lid_clearance_m=float(lateral[-1] - 2 * self.spec.radius),
         )

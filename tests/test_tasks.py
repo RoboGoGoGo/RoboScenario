@@ -42,6 +42,28 @@ def test_collection_across_shuffle_boundaries(action, count):
             assert {r["design"]["recipe"]["size"] for r in rows[i : i + 5]} == set(SIZES)
 
 
+def test_collect_fixed_lid_shuffles_kitchens_and_preserves_default_targets(tmp_path, monkeypatch):
+    from roboscenario import collect, workspace_runs
+
+    captured = []
+
+    def capture(root, scene, task, control, settings):
+        assert task == "lift" and control == "teacher"
+        assert settings["object"] == "pot_lid" and settings["fixed_object"]
+        captured.append((scene, settings["design"]["recipe"]["size"], settings["seed"]))
+        return str(settings["seed"])
+
+    monkeypatch.setattr(workspace_runs, "run", capture)
+    monkeypatch.setattr(workspace_runs, "summary", lambda root, uid: dict(vla=True))
+    opts = ["--workspace", str(tmp_path), "--seed", "2000", "--task", "lift", "--object"]
+    assert collect.main([*opts, "pot_lid"]) == 0
+    assert [s for _, _, s in captured] == [2000, 2001, 2002]
+    assert len({room for room, _, _ in captured}) == len({size for _, size, _ in captured}) == 3
+    assert tasks.shuffle(302)["object"] == "tomato"
+    with pytest.raises(SystemExit):
+        collect.main([*opts, "top_drawer"])
+
+
 def test_round_setup():
     for seed in range(102, 108):
         recipe = tasks.shuffle(seed)
@@ -198,7 +220,8 @@ def test_collect_visits_consecutive_rounds_and_exports_only_eligible(tmp_path, m
 
     seen = []
 
-    def record(root, seed, demo, action):
+    def record(root, seed, demo, action, object_key):
+        assert object_key is None
         assert action == "lift"
         assert root == tmp_path / "pickups"
         assert demo
