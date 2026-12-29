@@ -15,7 +15,7 @@ def covered(trial, item, items):
 
 def cabinet_side(places, items):
     for p in places:
-        if p.asset.name == "cabinet" and p.name + ".door" in items:
+        if p.asset.name in ("cabinet", "microwave") and p.name + ".door" in items:
             return -p.asset.joints[0].axis[2]
     return 0
 
@@ -33,7 +33,10 @@ def room_view(places, size, *, items=()):
     focus = np.array([[0, 0, 0.4], [0, 0, 1.35], [-0.2, -0.53, 1], [0.2, -0.53, 1]])
     if drawer:
         focus[2:] = [[-0.2, -0.60, 0.50], [-0.2, -0.40, 0.76]]
-    if side_of_pull:
+    microwave = "microwave.door" in items
+    if microwave:
+        focus[2:] = [[0.22, -0.62, 1.08], [0.33, -0.38, 1.08]]
+    elif side_of_pull:
         focus[2:] = [[0.2 * side_of_pull, -0.61, 0.71], [0.36 * side_of_pull, -0.26, 0.71]]
     focus = focus @ base.root[:3, :3].T + base.center
     obstacles = []
@@ -81,7 +84,7 @@ def room_view(places, size, *, items=()):
     if drawer:
         target = (-0.10, -0.30, 0.68)
     if side_of_pull:
-        target = (side_of_pull * 0.16, -0.32, 0.70)
+        target = (side_of_pull * 0.16, -0.32, 0.93 if microwave else 0.70)
     camera = Pinhole(*size, eye, target, up=(0, 0, 1), fovy=50)
     lens = camera.calibration(base.root)
     lens["far_clip_m"] = 100.0

@@ -116,7 +116,19 @@ CLOSE_CABINET = Task(
     OPEN_CABINET.targets,
     "Guide the door shut to within one degree, release the pull and withdraw.",
 )
-TASKS = (LIFT, PUT, OPEN, CLOSE, OPEN_CABINET, CLOSE_CABINET)
+OPEN_MICROWAVE = Task(
+    "open_microwave",
+    "Open microwave",
+    (Target("microwave", "Microwave door", "microwave"),),
+    OPEN_CABINET.criteria,
+)
+CLOSE_MICROWAVE = Task(
+    "close_microwave",
+    "Close microwave",
+    OPEN_MICROWAVE.targets,
+    CLOSE_CABINET.criteria,
+)
+TASKS = (LIFT, PUT, OPEN, CLOSE, OPEN_CABINET, CLOSE_CABINET, OPEN_MICROWAVE, CLOSE_MICROWAVE)
 
 
 def _task(action):
@@ -163,7 +175,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
     for target in _task(action).targets:
         if target.key == object_key:
             options = dict(room=recipe["scene"], target=target, design=recipe["design"])
-            if action in ("close", "close_cabinet"):
+            if action in ("close", "close_cabinet", "close_microwave"):
                 options["closing"] = True
             return options
     raise ValueError("Unknown pickup object")

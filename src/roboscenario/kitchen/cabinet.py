@@ -1,4 +1,4 @@
-"""Follow the moving pull of a hinged base cabinet using a horizontal grasp."""
+"""Follow the moving pull of a cabinet or microwave door using a horizontal grasp."""
 
 from dataclasses import replace
 from math import pi
@@ -31,8 +31,8 @@ def _park(places, seed, side):
     raise ValueError("No clear approach to this cabinet hinge side")
 
 
-def _path(arm, bank, joint, side, end):
-    pose = dict(torso=0.11, finger_joint1=-0.013, finger_joint2=0.013)
+def _path(arm, bank, joint, side, end, torso):
+    pose = dict(torso=torso, finger_joint1=-0.013, finger_joint2=0.013)
     angles = np.array([-1.3, 2.38, 0.65, 0.36, 2.16, 0.5, -2.25 + pi / 2])
     # Mirror the joint seed to reach around the opposite side of the base.
     if side > 0:
@@ -53,18 +53,30 @@ def _path(arm, bank, joint, side, end):
     return solve_path(arm, pose, angles, goals)
 
 
-class CabinetStation(HandleStation):
+class HingedDoorStation(HandleStation):
     def __init__(self, seed, room, target, design, *, cooking=True, closing=False):
         self.seed, self.room, self.design = seed, room, design
         places = ra.kitchen(**design["recipe"]).places
         if cooking:
             places = ra.cooking_setup(places)
-        side = 1 if target.key == "left_hinged_cabinet" else -1
-        base, bank, joint, self.handle = _park(places, seed, side)
-        # Angle the fixed head mount down toward the base cabinets. Keep
-        # the same extrinsics for both hinge sides and both directions.
+        if target.asset == "microwave":
+            from .microwave import park_microwave
+
+            places, base, bank, joint, self.handle = park_microwave(places)
+            side, torso = 1, 0.33
+            head_target = (0.29, -0.54, 0.12)
+            angle = Random(f"microwave/{seed}").uniform(0.65, 0.75)
+        else:
+            torso = 0.11
+            side = 1 if target.key == "left_hinged_cabinet" else -1
+            base, bank, joint, self.handle = _park(places, seed, side)
+            head_target = (0.05, -0.385, -0.09)
+            angle = Random(f"cabinet/{seed}").uniform(0.60, 0.77)
+            # Limit arc length for wide doors to keep the wrist clear of the base.
+            angle = min(angle, 0.405 / abs(joint.handle[0] - joint.pivot[0]))
+        # Fix the head pitch and yaw for the full task, including withdrawal.
         sensors = tuple(
-            replace(m, target_m=(0.05, -0.385, -0.09)) if m.name == "onboard" else m
+            replace(m, target_m=head_target) if m.name == "onboard" else m
             for m in base.asset.sensors
         )
         base = replace(base, asset=replace(base.asset, sensors=sensors))
@@ -73,9 +85,6 @@ class CabinetStation(HandleStation):
         self.item = f"{bank.name}.{joint.name}"
         self.items = (self.item,)
         self.closing = closing
-        angle = Random(f"cabinet/{seed}").uniform(0.60, 0.77)
-        # Limit arc length for wide doors to keep the wrist clear of the base.
-        angle = min(angle, 0.405 / abs(joint.handle[0] - joint.pivot[0]))
         self.opening = angle if closing else 0.0
         self.initial_handle = (bank.root @ joint.transform(self.opening) @ [*joint.handle, 1])[:3]
         self.places = tuple(base if p.name == base.name else p for p in places)
@@ -84,7 +93,7 @@ class CabinetStation(HandleStation):
             f"{verb} the {target.label.lower()} in front of you, then release the handle."
         )
         self._mount(base)
-        self.path = _path(self.arm, bank, joint, side, angle)
+        self.path = _path(self.arm, bank, joint, side, angle, torso)
         if closing:
             self.path = self.path[::-1]
         self.approach = 0.0

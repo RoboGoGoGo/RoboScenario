@@ -75,7 +75,8 @@ function setURL() {
 function describeResult(data) {
   const o = data.outcome;
   if (Number.isFinite(o.door_angle_rad)) {
-    const result = data.task === "open_cabinet" ? "Cabinet opened" : "Cabinet closed";
+    const [verb, fixture] = data.task.split("_");
+    const result = pretty(fixture) + (verb === "open" ? " opened" : " closed");
     return (o.failure ? pretty(o.failure) : result) +
       " · Final angle " + degrees(o.door_angle_rad) +
       (o.events.release != null ? " · Handle released" : "") +

@@ -27,7 +27,11 @@ def execute(station, *, efforts=None, grip_n=4.0, stationary=False):
     if station.component:
         bank, joint = station.component
         fixture_index = bank.asset.joints.index(joint)
-        handle = next(p for p in bank.asset.parts if p.name == joint.name + "_pull")
+        handle = next(
+            p
+            for p in bank.asset.parts
+            if p.link == joint.name and p.name in ("pull", joint.name + "_pull")
+        )
         key = world.key(station.item, "q")
     states = [state]
     jaw = np.zeros((steps + 1, len(station.items), 2))

@@ -1,4 +1,4 @@
-"""A hinged cabinet is driven by measured finger forces on the rotating pull."""
+"""A hinged door is driven by measured finger forces on the rotating pull."""
 
 import numpy as np
 import pytest
@@ -21,13 +21,25 @@ def test_cabinet_collection_balances_hinges(action):
 
 
 @pytest.mark.parametrize(
-    "seed,action,axis", [(1100, "open_cabinet", 1), (1131, "close_cabinet", -1)]
+    "seed,action,axis",
+    [
+        (1100, "open_cabinet", 1),
+        (1131, "close_cabinet", -1),
+        (1300, "open_microwave", -1),
+        (1310, "close_microwave", -1),
+    ],
 )
-def test_cabinet_hinge_grasp_release_and_replay(seed, action, axis):
+def test_door_hinge_grasp_release_and_replay(seed, action, axis):
     obj = tasks.shuffle(seed, action)["object"]
     station = build_station(seed, **tasks.resolve(action, obj, seed))
     bank, joint = station.component
     assert joint.axis[2] == axis
+    if obj == "microwave":
+        assert station.item == "microwave.door"
+        assert sum(p.asset.name == "microwave" for p in station.places) == 1
+        assert bank.bounds[0, 2] == pytest.approx(0.9144)
+        assert station.closing == (action == "close_microwave")
+        assert station.instruction.startswith(action.split("_")[0].capitalize())
     data = trials.execute(station)
     result = outcomes.score(station, data)
     assert result["passed"], result
