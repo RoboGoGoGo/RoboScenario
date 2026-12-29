@@ -1,6 +1,6 @@
 """Load appliances from the existing run of kitchen cabinets."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 import numpy as np
 import roboassets as ra
@@ -133,6 +133,72 @@ def open_hinge(places, fixture, hinge, name, *, omit=None):
     return replace(fixture, asset=ra.Asset(fixture.asset.name, fixed))
 
 
+@dataclass(frozen=True)
+class StockSetup:
+    """Worktop and shelf offsets in metres, measured from the refrigerator side."""
+
+    model: str
+    shelf: int
+    side: int
+    pickup: tuple[float, float]
+    landing: tuple[float, float]
+    park: tuple[float, float]
+    door_distance: float
+    opening_deg: float
+    retreat: float
+    loaded_approach: float
+    grasp_height: float
+    seating_m: float = 0.0
+    seating_ticks: int = 0
+
+
+STOCK_SETUPS = (
+    StockSetup(
+        "refrigerator_top_freezer",
+        2,
+        -1,
+        (0.110, 0.130),
+        (0.148, 0.080),
+        (0.435, -0.845),
+        door_distance=1.09,
+        opening_deg=55,
+        retreat=0.665,
+        loaded_approach=0.160,
+        grasp_height=0.147,
+        seating_m=0.019,
+        seating_ticks=450,
+    ),
+    StockSetup(
+        "refrigerator_retro",
+        2,
+        1,
+        (0.170, 0.082),
+        (0.138, 0.080),
+        (0.425, -0.840),
+        door_distance=1.04,
+        opening_deg=52,
+        retreat=0.465,
+        loaded_approach=0.080,
+        grasp_height=0.142,
+    ),
+    StockSetup(
+        "refrigerator_bottom_freezer",
+        0,
+        1,
+        (0.310, 0.110),
+        (0.168, 0.070),
+        (0.435, -0.853),
+        door_distance=1.08,
+        opening_deg=55,
+        retreat=0.600,
+        loaded_approach=0.160,
+        grasp_height=0.147,
+        seating_m=0.013,
+        seating_ticks=300,
+    ),
+)
+
+
 def refrigerator(st, places, *, articulated=False):
     old = next((p for p in places.values() if p.asset.name == "refrigerator_french_door"), None)
     if old is None:
@@ -153,21 +219,22 @@ def refrigerator(st, places, *, articulated=False):
     st.side = side
     # Pair each shelf with a reachable pickup on the adjoining counter.
     # Inset is measured from the cabinet edge nearest the refrigerator.
-    model, level, inset, depth, lateral, setback, park_x, park_y = (
-        ("refrigerator_bottom_freezer", 0, 0.115, 0.088, 0.168, 0.070, 0.435, -0.853),
-        ("refrigerator_bottom_freezer", 0, 0.240, 0.075, 0.132, 0.085, 0.435, -0.845),
-        ("refrigerator_top_freezer", 2, 0.250, 0.090, 0.200, 0.090, 0.465, -0.860),
-        ("refrigerator_retro", 2, 0.125, 0.110, 0.112, 0.070, 0.425, -0.840),
-    )[st.seed % 4]
     if articulated:
-        if side < 0:
-            raise NoWorktopError("Door sweep needs a worktop on the right")
-        model, level, park_x, park_y = "refrigerator_retro", 2, 0.425, -0.840
-        inset, depth, lateral, setback = (
-            (0.125, 0.110, 0.112, 0.070),
-            (0.170, 0.082, 0.138, 0.080),
-            (0.205, 0.100, 0.124, 0.072),
-        )[st.seed % 3]
+        setup = STOCK_SETUPS[st.seed % len(STOCK_SETUPS)]
+        if side != setup.side:
+            raise NoWorktopError("Need the worktop opposite the refrigerator hinge")
+        st.stock = setup
+        model, level = setup.model, setup.shelf
+        inset, depth = setup.pickup
+        lateral, setback = setup.landing
+        park_x, park_y = setup.park
+    else:
+        model, level, inset, depth, lateral, setback, park_x, park_y = (
+            ("refrigerator_bottom_freezer", 0, 0.115, 0.088, 0.168, 0.070, 0.435, -0.853),
+            ("refrigerator_bottom_freezer", 0, 0.240, 0.075, 0.132, 0.085, 0.435, -0.845),
+            ("refrigerator_top_freezer", 2, 0.250, 0.090, 0.200, 0.090, 0.465, -0.860),
+            ("refrigerator_retro", 2, 0.125, 0.110, 0.112, 0.070, 0.425, -0.840),
+        )[st.seed % 4]
     unit = refrigerators.build(model, right_hinge=bool(side < 0))
     bay = replace(old, asset=unit, name=unit.name)
     omit = f"shelf_{level + 1}"
@@ -201,7 +268,7 @@ def refrigerator(st, places, *, articulated=False):
     st.landing = _point(fridge, goal)
     # A smaller bottle with the same proportions fits between the open fingers.
     st.asset = scaled(st.asset, 0.78)
-    st.offset[2] = 0.142
+    st.offset[2] = st.stock.grasp_height if articulated else 0.142
     st.height = 0.105
     st.torso = 0.195
     return counter, point

@@ -56,3 +56,26 @@ def test_store_bottle_measures_order_and_rejects_broken_steps():
     replay = trials.execute(st, efforts=data["effort"])
     for field in ("q", "position", "travel", "jaw_n"):
         np.testing.assert_array_equal(replay[field], data[field])
+
+
+def test_stock_trio_changes_the_physical_task_in_fridge_coordinates():
+    from roboscenario.collect import collection_seeds
+    from roboscenario.kitchen.cameras import transfer_view
+
+    action = "stock_refrigerator"
+    fridges, swings, paths, pickup_x = set(), set(), set(), []
+    for seed in collection_seeds(2800, 3, action):
+        st = build_station(seed, **tasks.resolve(action, "bottle", seed))
+        fridge, joint = st.component
+        fridges.add(fridge.asset.name)
+        swings.add(joint.axis[2])
+        x = fridge.root[:3, 0] @ (np.asarray(st.bottle.center) - fridge.center)
+        pickup_x.append(x)
+        _, focus = transfer_view(st.places, st.arm.base.root, st.items, st.destination)
+        assert focus[0] * x > 0
+        assert x * joint.axis[2] < 0
+        assert st.pickup_support.startswith("cabinet")
+        paths.add(round(float(np.ptp(st.drive.travel(st.path))), 2))
+    assert len(fridges) == len(paths) == 3
+    assert swings == {-1, 1}
+    assert np.min(np.diff(sorted(pickup_x))) > 0.10

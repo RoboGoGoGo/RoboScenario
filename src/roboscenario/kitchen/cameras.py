@@ -46,7 +46,11 @@ def high_door(items):
 def transfer_view(places, root, items, destination):
     """Aim at both ends of an arm transfer in the parked robot's frame."""
     if destination == "refrigerator_shelf" and any(name.endswith(".door") for name in items):
-        return None, (0.11, -0.48, 1.0)
+        # Mirror both fixed views when the bottle starts across the aisle
+        # from the usual right-hand worktop.
+        bottle = next(p for p in places if p.name in items)
+        side = -1 if root[:3, 0] @ (bottle.center - root[:3, 3]) > 0 else 1
+        return None, (side * 0.11, -0.48, 1.0)
     if destination in ("bowl", "sink"):
         return None, (0, -0.51, 1.015 if destination == "bowl" else 0.94)
     if destination not in ("drawer", "dishwasher_rack", "refrigerator_shelf"):
@@ -128,7 +132,10 @@ def room_view(places, size, *, items=(), destination=None):
         # See over the near rim after the fingers withdraw.
         eyes = [(sign * 0.51, -0.26, 1.96) for sign in (side, -side)]
     elif destination == "refrigerator_shelf" and not direction:
-        eyes = [(0.15, 1.12, 1.94), (-0.21, 0.92, 1.92)]
+        direction_sign = np.sign(center[0])
+        eyes = [(direction_sign * 0.15, 1.12, 1.94), (-direction_sign * 0.21, 0.92, 1.92)]
+        if "refrigerator_bottom_freezer.door" in items:
+            eyes.insert(0, (-0.52, 0.98, 2.15))
     elif destination == "refrigerator_shelf":
         # Stay inside the open door's sightline to the back of the shelf.
         eyes = [(direction * 0.18, 0.38, 1.89), (direction * 0.20, 0.10, 1.96)]

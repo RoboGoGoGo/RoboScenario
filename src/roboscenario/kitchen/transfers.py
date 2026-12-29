@@ -89,8 +89,13 @@ class TransferPlan(HandleStation):
             head = {}
             if self.destination == "refrigerator_shelf":
                 head["eye_m"] = (-0.26 * self.side, -0.13, 0.75)
+            fovy = 58
+            if self.articulated and self.receiver.name == "refrigerator_bottom_freezer":
+                # Keep the open door in view as the bottle clears the far counter.
+                target[0] += 0.12
+                fovy = 60
             sensors = tuple(
-                replace(m, target_m=tuple(target), fovy_deg=58, **head)
+                replace(m, target_m=tuple(target), fovy_deg=fovy, **head)
                 if m.name == "onboard"
                 else m
                 for m in base.asset.sensors

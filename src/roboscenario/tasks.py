@@ -23,6 +23,14 @@ class Target:
 
 CUPS = ("cortado_mug", "porcelain_demitasse")
 SINK_MUGS = (*CUPS, "stoneware_diner_mug")
+# These full-width bays have an existing worktop to the left of the hinge bay.
+LEFT_COUNTERS = (
+    "peninsula",
+    "craftsman",
+    "suburban_horseshoe",
+    "townhouse_bar",
+    "family_peninsula",
+)
 PRODUCE = (("salad_tomato", "egg"), ("lime", "plum"))
 TARGETS = (
     Target("mug", "Cortado mug", CUPS[0], CUPS),
@@ -366,9 +374,13 @@ def shuffle(seed, action="lift", *, legacy=False):
     if not legacy:
         from roboassets import kitchen_recipe
 
+        template = choose(seed, "template", KITCHENS)
+        if action == "stock_refrigerator" and seed % 3 == 0:
+            # Reserve one run in each trio for the opposite carry direction.
+            template = choose(seed // 3, "counter_left", LEFT_COUNTERS)
         recipe = kitchen_recipe(
             seed * 751 % VARIATIONS,
-            template=choose(seed, "template", KITCHENS),
+            template=template,
             size=choose(seed, "size", kitchen_sizes(action)),
             robot="mobile_panda",
         )

@@ -95,9 +95,19 @@ the recording. Use the recorded action count for replay.
 [Watch the five-step recordings](http://localhost:8766/?steps=5&task=stock_refrigerator).
 Run `./roboscenario task stock_refrigerator bottle --seed 2802` for the
 physics result or `./roboscenario collect --task stock_refrigerator --seed 2800 --rounds 3`
-to capture three runs. Collection skips kitchens without a clear worktop
-on the right of the full-width bay. The left-hinged retro refrigerator has
-one active hinge. Both wheels and the arm are controlled throughout.
+to capture three runs. The robot uses the kitchen's existing counter. Both
+wheels and the arm are controlled throughout. The freezer stays closed.
+
+| Seed | Kitchen | Pickup facing the fridge | Refrigerator | Shelf |
+| --- | --- | --- | --- | --- |
+| 2800 | Railroad flat | Right, near the fridge | Retro | Third |
+| 2801 | Ranch corner | Right, farther along the counter | Bottom freezer | First |
+| 2802 | Townhouse bar | Left, opposite carry direction | Top freezer | Third |
+
+Shelf numbers count upward within the fresh food compartment. The three
+shelves are near counter height. The two deeper models need more clearance
+to turn past the open door. The base finishes a short forward roll as the
+bottle settles onto the shelf before the fingers open.
 
 The scorer checks the measured trajectory at 250 Hz. Each milestone must
 hold for 25 ticks. The five completion ticks are stored in `step_ticks`,

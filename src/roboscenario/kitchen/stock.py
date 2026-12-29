@@ -39,12 +39,16 @@ class StockStation(HandleStation):
 
         # Start farther back for the swing. Both the drive and the arm stay
         # connected throughout, including during the two grip changes.
-        advance = 1.04 - park.root[:3, 1] @ (park.root[:3, 3] - fridge.root[:3, 3])
+        advance = plan.stock.door_distance - park.root[:3, 1] @ (
+            park.root[:3, 3] - fridge.root[:3, 3]
+        )
         base = replace(park, center=tuple(park.root[:3, 3] + advance * park.root[:3, 1]))
         self.places = tuple(base if p is park else p for p in plan.places)
         self._mount(base)
         self.drive = StraightDrive(self.arm)
-        door = _path(self.arm, fridge, joint, 1, np.deg2rad(52), plan.torso)
+        door = _path(
+            self.arm, fridge, joint, plan.side, np.deg2rad(plan.stock.opening_deg), plan.torso
+        )
         door[:, self.jaws] = 0
         self.start = door[0]
         self._sequence(door, plan, advance)
@@ -63,10 +67,10 @@ class StockStation(HandleStation):
         cargo = plan.path.copy()
         cargo[:, :2] = advance / self.drive.radius
         turn = np.vstack((door[-1], cargo[0]))
-        turn[:, :2] = -0.465 / self.drive.radius
+        turn[:, :2] = -plan.stock.retreat / self.drive.radius
         high, _, _, raised, out, across, above = [m[0] for m in plan.moves[:7]]
         # Draw the base away during lift-out then roll up to the open shelf.
-        excursion = (0.065, 0.080, 0.095)[self.seed % 3]
+        excursion = plan.stock.loaded_approach
         cargo[raised : above + 1, :2] -= (
             np.interp(
                 np.arange(raised, above + 1),
@@ -75,6 +79,20 @@ class StockStation(HandleStation):
             )[:, None]
             / self.drive.radius
         )
+        moves = plan.moves.copy()
+        if plan.stock.seating_ticks:
+            # On the deeper shelves, finish the forward roll while the bottle
+            # is supported. Ease the base back as the open hand rises.
+            drop = moves[8][0]
+            cargo = np.insert(cargo, drop + 1, cargo[drop], axis=0)
+            roll = plan.stock.seating_m
+            cargo[drop + 1 :, :2] += (
+                np.linspace(roll, 0, len(cargo) - drop - 1)[:, None] / self.drive.radius
+            )
+            moves[9:] = [(drop + 1, plan.stock.seating_ticks, True)] + [
+                (index + 1, ticks, held) for index, ticks, held in moves[9:]
+            ]
+            self.landing = self.landing - roll * self.arm.base.root[:3, 1]
         self.path = np.vstack(
             (
                 door,
@@ -97,7 +115,7 @@ class StockStation(HandleStation):
             (end, 250, False),
         ]
         approach = [(end + 1, 625, False), (end + 2, 1050, False), (end + 3, 750, False)]
-        transfer = [(end + 3 + i, n, held) for i, n, held in plan.moves]
+        transfer = [(end + 3 + i, n, held) for i, n, held in moves]
         self.carry_start = sum(n for _, n, _ in opening)
         self.carry_end = self.carry_start + sum(n for _, n, _ in approach + transfer)
         i = end + 3 + len(cargo)
