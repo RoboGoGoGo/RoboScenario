@@ -212,9 +212,7 @@ class LidStation(HandleStation):
         pinch = pose(grab)
         raised = pose(high)
         if self.vertical:
-            # Match the 6.3 second pickup timeline, including the long hold.
-            self.path = np.vstack((self.start, pinch, raised))
-            self.moves = [(1, 225, False), (1, 75, True), (2, 350, True), (2, 925, True)]
+            self._arm_lift(pinch, raised)
         else:
             self._transfer(pinch, raised, goal)
             if self.destination:
@@ -230,6 +228,36 @@ class LidStation(HandleStation):
         self.world = session.world
         self.contact_parts = session.contact_parts
         self.initial = self.world.state_dict()
+
+    def _arm_lift(self, pinch, raised):
+        """Follow the tomato pickup phases with a stationary torso and base."""
+        self.torso_locked = True
+        names = self.model.joint_names
+        self.locked = [names.index(name) for name in ("left_wheel", "right_wheel", "torso")]
+        high = dict(zip(names, raised, strict=True))
+        wrist = self.arm.rig.site_frames(high)["wrist"][:3]
+        low = self.arm.rig.site_frames(dict(zip(names, pinch, strict=True)))["wrist"][:3]
+        path = solve_path(
+            self.arm,
+            {"torso": high["torso"]},
+            np.array([high[f"joint{i}"] for i in range(1, 8)]),
+            np.linspace(wrist, low, 25),
+        )
+        self.start = self.arm.coordinates("carry")
+        self.start[self.jaws] = 0
+        self.start[self.locked] = raised[self.locked]
+        limits = self.model.limits.copy()
+        limits[self.locked] = self.start[self.locked, None]
+        self.model = replace(self.model, limits=limits)
+        self.arm = replace(self.arm, physics=self.model)
+        self.path = np.vstack((self.start, path))
+        self.moves = [
+            (1, 175, False),
+            (len(path), 200, False),
+            (len(path), 75, True),
+            (1, 200, True),
+            (1, 925, True),
+        ]
 
     def _transfer(self, pinch, raised, goal):
         # Interpolating the two end poses in joint space sweeps an arc
@@ -299,6 +327,8 @@ class LidStation(HandleStation):
             correction = np.clip(850 * offset + 15 * speed, -grip_n, grip_n)
             limit = self.model.effort[self.jaws]
             effort[self.jaws] = np.clip(effort[self.jaws] - correction, -limit, limit)
+            if self.vertical:
+                effort[self.locked] = 0
             yield effort
 
     def _on_knob(self, q, center, axes):
@@ -396,6 +426,13 @@ class LidStation(HandleStation):
             failure = "lid_not_seated"
         elif grasp is None or lift is None or grasp >= lift:
             failure = "no_grasped_lift"
+        elif self.vertical and (
+            np.any(data["effort"][:, self.locked] != 0)
+            or not np.allclose(
+                data["q"][:, self.locked], self.start[self.locked], atol=1e-7, rtol=0
+            )
+        ):
+            failure = "base_or_torso_moved"
         elif not self._on_knob(data["q"][grasp], centers[grasp], axes[grasp]):
             failure = "missed_knob"
         elif not self.destination and not held[grasp:].all():

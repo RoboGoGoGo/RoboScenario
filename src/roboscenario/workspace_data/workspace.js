@@ -64,6 +64,7 @@ const degrees = n => (n * 180 / Math.PI).toFixed(1) + "°";
 const mm = n => (n * 1000).toFixed(1) + " mm";
 const actionMode = row => row.action_mode ?? (row.base_travel_m ? "arm_and_base" : "arm_only");
 const actionLabel = row => actionMode(row) === "arm_and_base" ? "Arm + base" : "Arm only";
+const actionDetail = row => actionLabel(row) + (row.torso_locked ? " · Torso fixed" : "");
 let stage, trial, recordings = [];
 let times = [], cursor = 0, frame = 0, mode = "policy", speed = 1;
 let generation = 0, playback = 0, animation = 0, playing = false;
@@ -158,7 +159,7 @@ function policyCameras(row) {
 }
 
 function showVersions(data) {
-  $("robot-action").textContent = "Robot action · " + actionLabel(data) +
+  $("robot-action").textContent = "Robot action · " + actionDetail(data) +
     (data.base_travel_m ? " · Base travel " + mm(data.base_travel_m) : "");
   $("policy-pair").textContent = "Policy cameras · " + pretty(policyCameras(data));
   const versions = $("versions");
@@ -262,8 +263,9 @@ function renderPair(index, tick) {
   }
   const names = trial.joints.length ? trial.joints : ["left", "right"];
   const panda = trial.robot === "mobile_panda" && trial.action === "joint_effort";
-  const active = names.map((name, i) => ({name, i})).filter(({name}) =>
-    !panda || actionMode(trial) === "arm_and_base" || !["left_wheel", "right_wheel"].includes(name));
+  const inactive = new Set(actionMode(trial) === "arm_only" ? ["left_wheel", "right_wheel"] : []);
+  if (trial.torso_locked) inactive.add("torso");
+  const active = names.map((name, i) => ({name, i})).filter(({name}) => !panda || !inactive.has(name));
   const label = panda ? actionLabel(trial) + " · " + active.length + " active joints" : pretty(trial.action);
   panel.append(node("h3", label + " · " + trial.hz + " Hz"));
   const table = node("table"),
@@ -426,7 +428,7 @@ function selection() {
     }
     if (!terms) return true;
     const text = [row.instruction, row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
-      actionMode(row), actionLabel(row), row.placement_side,
+      actionMode(row), actionDetail(row), row.placement_side,
       row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
     const searchable = text + " " + text.replaceAll("_", " ");
     return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
@@ -459,7 +461,7 @@ function card(row) {
   const badge = node("span", {ready: "VLA ready", review: "Review only", failed: "Failed"}[status], "badge " + status);
   const heading = node("div", null, "card-title");
   heading.append(node("h2", row.instruction), badge);
-  info.append(heading, node("p", pretty(row.scene) + " · " + actionLabel(row) + " · Seed " + row.seed),
+  info.append(heading, node("p", pretty(row.scene) + " · " + actionDetail(row) + " · Seed " + row.seed),
     node("p", pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter"),
     ...(demo ? [node("p", "Demo · Room, Onboard, Front, Wrist")] : []),
     node("p", "Policy · " + pretty(policyCameras(row))));

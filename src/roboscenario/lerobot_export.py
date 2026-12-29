@@ -90,7 +90,9 @@ def _active_commands(archive, meta):
     """Check optional output mappings before copying them into LeRobot metadata."""
     if "action_mode" not in meta:
         return None
-    expected = action_columns(meta["action_mode"], meta["joints"])
+    expected = action_columns(
+        meta["action_mode"], meta["joints"], torso_locked=meta.get("torso_locked", False)
+    )
     if any(meta.get(key) != value for key, value in expected.items()):
         raise ValueError("Active command columns disagree with the action mode")
     # Keep the indices and joint names in LeRobot. The file itself belongs to

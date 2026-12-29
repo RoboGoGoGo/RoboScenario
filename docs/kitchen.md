@@ -71,7 +71,8 @@ New batches default to three recordings per task.
 ## Lift a lid straight up
 
 [Straight lid lifts](http://localhost:8766/?task=lift_and_hold&object=pot_lid)
-use the same `lift` action and 6.3-second timeline as the tomato. The fingers
+use the same `lift` action and 6.3-second timeline as the tomato. The arm
+reaches down and lifts with the wheels and torso locked throughout. The fingers
 grasp the knob and keep the lid raised above its original pot. The lid must
 stay within 10 mm of the rim center horizontally from grasp onward. The final
 hold requires at least 80 mm of lift, a steady grip and an upright pot.

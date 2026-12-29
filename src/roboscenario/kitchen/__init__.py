@@ -7,10 +7,13 @@ def action_info(station, q):
     """Report how the robot was controlled and the measured chassis displacement."""
     drive = getattr(station, "drive", None)
     distance = float(drive.travel(q[-1] - q[0])) if drive else 0.0
-    return dict(action_mode="arm_and_base" if drive else "arm_only", base_travel_m=distance)
+    info = dict(action_mode="arm_and_base" if drive else "arm_only", base_travel_m=distance)
+    if getattr(station, "torso_locked", False):
+        info["torso_locked"] = True
+    return info
 
 
-def action_columns(mode, joints):
+def action_columns(mode, joints, *, torso_locked=False):
     """Map active outputs into the native joint order, without importing a simulator."""
     groups = dict(
         base=["left_wheel", "right_wheel"],
@@ -24,6 +27,11 @@ def action_columns(mode, joints):
         raise ValueError("Unexpected Mobile Panda actuation or joint list")
     # A parked wheel can have a holding torque. Use the control mode, never
     # a nonzero-effort threshold, to decide whether a wheel is an active output.
-    active = [j for j in joints if mode == "arm_and_base" or j not in groups["base"]]
+    if type(torso_locked) is not bool:
+        raise ValueError("Invalid torso lock flag")
+    inactive = set(groups["base"]) if mode == "arm_only" else set()
+    if torso_locked:
+        inactive.add("torso")
+    active = [j for j in joints if j not in inactive]
     indices = [joints.index(j) for j in active]
     return dict(action_groups=groups, active_joints=active, active_indices=indices)

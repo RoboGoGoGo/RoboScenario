@@ -21,6 +21,13 @@ def test_lid_lift_stays_above_the_pot(seed, location):
     result = outcomes.score(st, data)
     assert result["passed"], result
     assert st.steps == 1575
+    assert st.torso_locked
+    np.testing.assert_array_equal(data["effort"][:, :3], 0)
+    np.testing.assert_allclose(np.ptp(data["q"][:, :3], axis=0), 0, atol=1e-8)
+    assert (np.abs(data["q"][650, [4, 8]] - data["q"][450, [4, 8]]) > 0.20).all()
+    moved = data["q"].copy()
+    moved[900, 2] += 0.02
+    assert st.score(dict(data, q=moved))["failure"] == "base_or_torso_moved"
     assert result["final_delta_m"][2] >= tasks.LIFT_M
     assert result["lateral_drift_m"] < 0.002
     assert result["shifts_m"]["pot"] <= tasks.MAX_SHIFT_M

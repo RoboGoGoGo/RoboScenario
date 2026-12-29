@@ -69,7 +69,8 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
 3. Use **Copy link** to reopen the recording at the same tick. **Dataset ZIP**
    includes the replay source. **VLA ZIP** is available for eligible recordings.
    The **VLA** view shows the next 25 commands. The [action output](docs/vla-generation.md#robot-action-output)
-   includes torso, arm and fingers for **Arm only** and both wheels for **Arm + base**.
+   includes seven arm joints and two fingers for straight lid lifts. Other tasks
+   can also use the torso and, for **Arm + base**, both wheels.
 
 The viewer is read-only. It reads local episodes from
 `runs/workspace/pickups/episodes/`. A fresh checkout with no recordings

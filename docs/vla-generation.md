@@ -71,11 +71,13 @@ The `action_groups` field lists the joints of the base, torso, arm and gripper.
 
 | Action mode | Columns | Output at each tick |
 | --- | --- | --- |
-| `arm_only` | 10 | Torso force, seven joint torques, two finger forces |
+| `arm_only`, `torso_locked: true` | 9 | Seven joint torques and two finger forces for straight lid lifts |
+| `arm_only`, torso available | 10 | Torso force, seven joint torques, two finger forces |
 | `arm_and_base` | 12 | Left and right wheel torques followed by the same ten outputs |
 
 Forces are in newtons and torques are in newton metres. A parked wheel can
-have holding torque. Use the action mode to identify the active joints.
+have holding torque. Use `active_joints` to identify the commanded joints.
+Straight lid lifts require zero wheel and torso efforts throughout the recording.
 The full 12-channel efforts in `actions/*.npy` remain available for exact replay.
 `base_travel_m` gives the net forward travel over the episode. Lid placements
 also include `placement_side` and the trivet origin `destination_position_m` in

@@ -295,7 +295,10 @@ def read(workspace, uid, sensors):
 def _active_actions(archive, meta, chunks):
     """Provide the commanded joints alongside the full native replay commands."""
     joints = meta["joints"]
-    meta.update(action_columns(meta["action_mode"], joints), active_actions="active_actions.npy")
+    columns = action_columns(
+        meta["action_mode"], joints, torso_locked=meta.get("torso_locked", False)
+    )
+    meta.update(columns, active_actions="active_actions.npy")
     values = np.concatenate(chunks)
     if values.shape != (meta["pairs"][-1]["end_tick"], len(joints)):
         raise ValueError("Invalid action sequence")
@@ -375,6 +378,7 @@ def export(workspace, uid, kind):
                         "destination_position_m",
                         "placement_side",
                         "action_mode",
+                        "torso_locked",
                         "base_travel_m",
                         "station",
                         "pickup_position_m",

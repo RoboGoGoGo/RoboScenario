@@ -10,7 +10,7 @@ import pytest
 from roboscenario import lerobot_export as lr
 
 
-def _episode(path, uid, *, ticks=25, cameras=("onboard", "wrist"), mode=None):
+def _episode(path, uid, *, ticks=25, cameras=("onboard", "wrist"), mode=None, torso_locked=False):
     pairs = []
     with ZipFile(path, "w") as archive:
         for i in range(3):
@@ -51,7 +51,9 @@ def _episode(path, uid, *, ticks=25, cameras=("onboard", "wrist"), mode=None):
             joints = ["left_wheel", "right_wheel", "torso", *[f"joint{i}" for i in range(1, 8)]]
             joints += ["finger_joint1", "finger_joint2"]
             meta.update(joints=joints, action_mode=mode, active_actions="active_actions.npy")
-            meta.update(lr.action_columns(mode, joints))
+            if torso_locked:
+                meta["torso_locked"] = True
+            meta.update(lr.action_columns(mode, joints, torso_locked=torso_locked))
             values = np.arange(900).reshape(75, 12)
             with archive.open(meta["active_actions"], "w") as stream:
                 np.save(stream, values[:, meta["active_indices"]], allow_pickle=False)
@@ -75,10 +77,13 @@ def test_time_major_efforts_and_depth(tmp_path):
             lr._frame(episode, meta, 1, meta["pairs"][2])
 
 
-@pytest.mark.parametrize("mode,width", [("arm_only", 10), ("arm_and_base", 12)])
-def test_active_commands_must_match_native_efforts(tmp_path, mode, width):
+@pytest.mark.parametrize(
+    "mode,width,locked",
+    [("arm_only", 9, True), ("arm_only", 10, False), ("arm_and_base", 12, False)],
+)
+def test_active_commands_must_match_native_efforts(tmp_path, mode, width, locked):
     path = tmp_path / "episode.zip"
-    _episode(path, "one", mode=mode)
+    _episode(path, "one", mode=mode, torso_locked=locked)
     with ZipFile(path) as episode:
         meta = json.loads(episode.read("manifest.json"))
         with pytest.raises(ValueError, match="columns"):
