@@ -30,7 +30,8 @@ def test_storage_coverage_follows_bottle_until_it_is_stored():
 def test_store_bottle_measures_order_and_rejects_broken_steps():
     seed = 2802
     st = build_station(seed, **tasks.resolve("stock_refrigerator", "bottle", seed))
-    assert st.pickup_support == "cabinet"
+    support = next(p for p in st.places if p.name == st.pickup_support)
+    assert support.asset.name == "cabinet"
     assert not {"open_door", "prep_stand"} & {p.name for p in st.places}
     data = trials.execute(st)
     result = outcomes.score(st, data)

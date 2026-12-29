@@ -188,6 +188,20 @@ function showVersions(data) {
   }
 }
 
+function counterDetails(row) {
+  const finishes = pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter";
+  if (row.task !== "stock_refrigerator") return finishes;
+  const fridge = {
+    "refrigerator_retro.door": "Retro refrigerator",
+    "refrigerator_top_freezer.door": "Top-freezer refrigerator",
+    "refrigerator_bottom_freezer.door": "Bottom-freezer refrigerator",
+  }[row.item];
+  if (!fridge || !row.pickup_position_m || !row.destination_position_m) return finishes;
+  const [x, y] = row.pickup_position_m;
+  const [u, v] = row.destination_position_m;
+  return fridge + " · " + Math.round(100 * Math.hypot(x - u, y - v)) + " cm from pickup to shelf";
+}
+
 function showTrial(data, requested, tick) {
   showVersions(data);
   trial = data;
@@ -197,7 +211,7 @@ function showTrial(data, requested, tick) {
   $("summary").textContent = pretty(data.robot) + " · Seed " + data.seed;
   $("instruction").textContent = data.instruction;
   $("task-steps").replaceChildren(...(data.task_steps || []).map(step => node("li", step)));
-  $("recipe").textContent = pretty(data.design.fronts) + " cabinets · " + pretty(data.design.counter) + " counter";
+  $("recipe").textContent = counterDetails(data);
   if (data.handle_position_m) {
     const [x, y, z] = data.handle_position_m;
     const target = data.payload ? "Door handle" : pretty(data.object);
@@ -208,7 +222,7 @@ function showTrial(data, requested, tick) {
   }
   if (data.pickup_position_m) {
     const [x, y] = data.pickup_position_m;
-    const surface = data.station === "cabinet" ? "counter" : pretty(data.station);
+    const surface = /^cabinet(?:_\d+)?$/.test(data.station) ? "counter" : pretty(data.station);
     $("recipe").textContent += " · " + (data.payload ? pretty(data.payload) : "Pickup") + " on " + surface +
       " at (" + x.toFixed(2) + ", " + y.toFixed(2) + ") m";
   }
@@ -499,7 +513,7 @@ function card(row) {
   heading.append(node("h2", row.instruction), badge);
   const count = row.step_count ? stepLabel(row.step_count) + " · " : "";
   info.append(heading, node("p", count + pretty(row.scene) + " · " + actionDetail(row) + " · Seed " + row.seed),
-    node("p", pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter"),
+    node("p", counterDetails(row)),
     ...(demo ? [node("p", "Demo · Room, Onboard, Front, Wrist")] : []),
     node("p", "Policy · " + pretty(policyCameras(row))));
   link.append(preview, info);
