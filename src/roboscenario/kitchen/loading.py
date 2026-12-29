@@ -92,6 +92,25 @@ def dishwasher(st, places):
     return stand, point
 
 
+def open_hinge(places, fixture, hinge, name, *, omit=None):
+    """Freeze a vertical hinge with its exact yaw for contact checks and images."""
+    joint = next(j for j in fixture.asset.joints if j.name == hinge)
+    fixed, moving = [], []
+    for part in fixture.asset.parts:
+        if omit and part.name.startswith(omit):
+            continue
+        group = moving if part.link == hinge else fixed
+        group.append(replace(part, link="fixed", mass=0.0))
+    transform = joint.transform(joint.travel)
+    places[name] = ra.Place(
+        name,
+        ra.Asset(name, moving),
+        tuple(_point(fixture, transform[:3, 3])),
+        fixture.yaw + joint.axis[2] * joint.travel,
+    )
+    return replace(fixture, asset=ra.Asset(fixture.asset.name, fixed))
+
+
 def refrigerator(st, places):
     old = next((p for p in places.values() if p.asset.name == "refrigerator_french_door"), None)
     if old is None:
@@ -109,27 +128,11 @@ def refrigerator(st, places):
         ):
             del places[name]
     unit = refrigerators.build(COLD_STORAGE)
+    bay = replace(old, asset=unit, name=unit.name)
     # Remove the adjustable shelf above the bottle bay to give the wrist room.
-    joint = next(j for j in unit.joints if j.name == "door_right")
-    mat = joint.transform(joint.travel)
-    name = "open_" + joint.name
-    door = ra.Asset(
-        name, [replace(p, link="fixed", mass=0.0) for p in unit.parts if p.link == joint.name]
-    )
-    places[name] = ra.Place(
-        name, door, tuple(_point(old, mat[:3, 3])), old.yaw + joint.axis[2] * joint.travel
-    )
-    case = ra.Asset(
-        unit.name,
-        [
-            replace(p, link="fixed", mass=0.0)
-            for p in unit.parts
-            if p.link != "door_right" and not p.name.startswith("shelf_2")
-        ],
-    )
-    fridge = replace(old, asset=case, name=unit.name)
+    fridge = open_hinge(places, bay, "door_right", "open_door_right", omit="shelf_2")
     places[fridge.name] = fridge
-    shelf = next(p for p in case.parts if p.name == "shelf_1")
+    shelf = next(p for p in fridge.asset.parts if p.name == "shelf_1")
     x = st.rng.uniform(0.17, 0.219)
     goal = (x, -0.179, shelf.center[2] + shelf.half[2])
     stand, point = _stand(places, fridge, (0.155, -0.522), 0.764)

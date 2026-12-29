@@ -141,8 +141,11 @@ class TransferStation(HandleStation):
             self.offset[2] = 0.036
         elif self.item == "stoneware_diner_mug":
             # Carry a compact stoneware mug across the entire basin.
-            from .loading import scaled
+            from .loading import open_hinge, scaled
 
+            # Turn the swivel spout out of the wrist camera's path at reset.
+            sink = open_hinge(places, sink, "spout", "sink_spout")
+            places[sink.name] = self.receiver = self.pad = sink
             self.asset = scaled(self.asset, 0.74)
             start = (side * 0.34, -0.176)
             goal = (-side * 0.181, -0.047)
