@@ -456,10 +456,6 @@ function selection() {
     .split(/\s+/);
   const rows = recordings.filter(row => {
     for (const [key, field] of Object.entries(fields)) {
-      if (key === "steps" && filters.get(key) === "multi") {
-        if (!(row.step_count > 1)) return false;
-        continue;
-      }
       if (filters.has(key) && filters.get(key) !== field(row)) return false;
     }
     for (const [key, field] of Object.entries(bookmarkFields)) {
@@ -573,19 +569,16 @@ async function loadRecordings() {
         key === "steps" ? stepLabel(row.step_count) :
         key === "action_mode" ? actionLabel(row) : pretty(value));
     }
-    select.options.length = 1;
-    if (key === "steps" && recordings.some(row => row.step_count > 1)) {
-      select.add(new Option("Multiple steps", "multi"));
-    }
-    for (const [value, label] of [...values].sort((a, b) => a[1].localeCompare(b[1], undefined, {numeric: true}))) {
-      select.add(new Option(label, value));
-    }
     // An exact step count with no recordings should produce an empty result.
     if (key === "steps") {
       const count = current || params.get("steps");
       if (/^[1-9]\d{0,3}$/.test(count) && !values.has(count)) {
-        select.add(new Option(stepLabel(Number(count)), count));
+        values.set(count, stepLabel(Number(count)));
       }
+    }
+    select.options.length = 1;
+    for (const [value, label] of [...values].sort((a, b) => a[1].localeCompare(b[1], undefined, {numeric: true}))) {
+      select.add(new Option(label, value));
     }
     if ([...select.options].some(option => option.value === current)) select.value = current;
   }
@@ -627,16 +620,15 @@ async function openTaskLibrary() {
   const plans = [...catalog.actions, ...catalog.planned];
   const sizes = [...new Set(plans.map(plan => plan.step_count))].sort((a, b) => a - b);
   $("steps").options.length = 1;
-  $("steps").add(new Option("Multiple steps", "multi"));
   for (const size of sizes) $("steps").add(new Option(stepLabel(size), String(size)));
   $("steps").value = params.get("steps") || "";
+  if ($("steps").selectedIndex === -1) $("steps").selectedIndex = 0;
   $("q").value = params.get("q") || "";
   function renderPlans() {
     const query = new URLSearchParams({view: "tasks"});
     const search = $("q").value.trim().toLowerCase();
     const count = $("steps").value;
-    $("library").href = count && recordings.some(row => count === "multi" ? row.step_count > 1 : row.step_count === Number(count))
-      ? "/?steps=" + count : "/";
+    $("library").href = count ? "/?steps=" + count : "/";
     if (search) query.set("q", search);
     if (count) query.set("steps", count);
     history.replaceState(null, "", "/?" + query);
@@ -644,7 +636,7 @@ async function openTaskLibrary() {
     list.replaceChildren();
     let shown = 0;
     for (const size of sizes) {
-      if (count && (count === "multi" ? size < 2 : size !== Number(count))) continue;
+      if (count && size !== Number(count)) continue;
       const group = plans.filter(plan => plan.step_count === size &&
         [plan.label, ...plan.task_steps, plan.action].join(" ").toLowerCase().includes(search));
       if (!group.length) continue;

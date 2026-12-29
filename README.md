@@ -40,9 +40,10 @@ simulation. [How each step is checked](docs/kitchen.md#store-a-bottle-and-close-
 
 Use `./roboscenario tasks --steps 2` for the same grouping in the terminal.
 
-Filter [single-step tasks](http://localhost:8766/?steps=1) or
-[multiple steps](http://localhost:8766/?steps=multi), select an exact count,
-or sort by **Fewest steps first**. A step is an observable goal. Opening a
+Filter by the exact number of steps. The gallery currently includes
+[1 step](http://localhost:8766/?steps=1), [2 steps](http://localhost:8766/?steps=2)
+and [5 steps](http://localhost:8766/?steps=5). You can also sort by
+**Fewest steps first**. A step is an observable goal. Opening a
 drawer takes one step. Picking up a bottle and placing it on an already
 open refrigerator shelf takes two. Each replay lists the goals in order.
 The catalog and VLA manifests expose `task_steps` and `step_count`.
