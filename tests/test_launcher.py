@@ -88,6 +88,7 @@ def test_background_lifecycle_returns_reuses_and_stops(tmp_path):
         assert b"RoboScenario" in page and b"RoboPhysics" not in page and b"/physics" not in page
         assert b'data-view="vla"' in page and b'href="/vla"' not in page
         assert b'id="shuffle"' in page and b'id="rounds"' not in page
+        assert b'id="action_mode"' in page and b'id="robot-action"' in page
         for retired in (
             "/api/tasks/shuffle/103",
             "/api/batches",

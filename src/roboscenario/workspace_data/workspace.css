@@ -268,13 +268,14 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 .search:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--soft) }
 #filters { display:grid; grid-template-columns:minmax(248px,1.7fr) repeat(7,minmax(0,1fr)); gap:10px; margin-top:24px }
 #filters select { text-overflow:ellipsis; padding-right:5px }
-#filters select:has(option:checked:not([value=""])) {
+#filters select:has(option:checked:not([value=""])), #action_mode:has(option:checked:not([value=""])) {
   color:#01655e; background:var(--soft); border-color:#90c9c2
 }
-.results { margin:18px 0 12px; font-size:13px; color:var(--muted); min-height:30px }
+.results { margin:18px 0 12px; font-size:13px; color:var(--muted); min-height:30px; flex-wrap:wrap }
 #previews { margin-left:auto; padding:6px; color:var(--accent); gap:5px }
 #previews svg { width:14px; height:14px }
-#sort { color:#354354; font-weight:550; padding-block:5px }
+#sort, #action_mode { color:#354354; font-weight:550; padding-block:5px }
+#action_mode { border-radius:6px; padding-left:6px }
 #clear { color:var(--accent); padding:5px }
 #cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(315px,1fr)); gap:clamp(14px,1.3vw,24px) }
 .record-card {

@@ -154,10 +154,13 @@ def test_workspace_http_replay_saved_pickup(tmp_path, renderer):
             )
             assert fridge["model"] == "refrigerator_french_door"
             assert {"door", "door_right"} <= fridge["links"].keys()
-            assert request("/api/trials")[0]["id"] == uid
+            (row,) = request("/api/trials")
+            assert row["id"] == uid
+            assert row["action_mode"] == data["action_mode"] == "arm_only"
             assert request(path)["commands"] == data["commands"]
             with request(path + "/vla.zip") as archive:
                 assert archive.testzip() is None
+                assert "active_actions.npy" in archive.namelist()
             with request(path + "/capture.zip") as archive:
                 assert archive.testzip() is None and "source/manifest.json" in archive.namelist()
         finally:

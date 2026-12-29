@@ -7,6 +7,7 @@ Prepare a sequence offline from the checkout. The read-only
 make vla ARGS="--seed 102 --output runs/pairs"
 make vla ARGS="--task put --seed 200 --output runs/pairs"
 make vla ARGS="--task uncover_pot --seed 1640 --output runs/pairs"
+make vla ARGS="--task place_lid --seed 1905 --output runs/pairs"
 make vla ARGS="--task open --seed 690 --output runs/pairs"
 make vla ARGS="--task close --seed 813 --output runs/pairs"
 make vla ARGS="--task open_cabinet --seed 1100 --output runs/pairs"
@@ -57,6 +58,42 @@ view at triple resolution and samples the center ray of each 3 × 3 block. It
 keeps the complete render with fewer missing depths. Replay reads
 `overscan_px` from the capture configuration and uses zero for older recordings.
 
+## Robot action output
+
+Each new kitchen VLA ZIP includes `active_actions.npy`, one row per 4 ms
+control tick. Read `manifest.json` for the `action_mode`, the column order in
+`active_joints` and the corresponding full-command columns in `active_indices`.
+The `action_groups` field lists the joints of the base, torso, arm and gripper.
+
+| Action mode | Columns | Output at each tick |
+| --- | --- | --- |
+| `arm_only` | 10 | Torso force, seven joint torques, two finger forces |
+| `arm_and_base` | 12 | Left and right wheel torques followed by the same ten outputs |
+
+Forces are in newtons and torques are in newton metres. A parked wheel can
+have holding torque. Use the action mode to identify the active joints.
+The full 12-channel efforts in `actions/*.npy` remain available for exact replay.
+`base_travel_m` gives the net forward travel over the episode. Lid placements
+also include `placement_side` and the trivet origin `destination_position_m` in
+world coordinates. These fields describe the recording and stay outside the
+policy observation.
+
+For a VLA ZIP extracted to `episode`, read the active commands paired with the
+first observation as follows.
+
+```python
+import json
+from pathlib import Path
+import numpy as np
+
+root = Path("episode")
+meta = json.loads((root / "manifest.json").read_text())
+active = np.load(root / meta["active_actions"], allow_pickle=False)
+pair = meta["pairs"][0]
+command = active[pair["tick"]:pair["end_tick"]]
+print(meta["action_mode"], meta["active_joints"], command.shape)
+```
+
 ## Export a LeRobot v3 dataset
 
 Use Python 3.12. The checkout launcher installs the optional LeRobot dependencies
@@ -103,8 +140,12 @@ The terminal observation has no following command and stays in the original.
 | `observation.images.{onboard,wrist}` | 224 × 160 RGB saved as H.264 video |
 | `observation.depth.{onboard,wrist}` | 224 × 160 depth saved as 12-bit HEVC video |
 
-Configure the policy for a 300-value output per image interval. Apply the 25
-rows of `effort` in sequence at 250 Hz. Each row controls all 12 joints.
+All modes share one 300-value action feature. Apply the 25 rows of
+`effort` in sequence at 250 Hz for full replay. To select active outputs
+for training, read `episodes[episode_index]["source"]["active_indices"]` in
+`meta/roboscenario.json` and take `effort[:, active_indices]`. This returns
+25 × 10 for a parked base and 25 × 12 with wheel drive. Earlier exports
+can lack the active columns. Re-export the original recording to add them.
 RGB compression is lossy. Depth uses linear quantization over 0–10 m.
 Nonfinite values and distances outside 0.01–10 m become zero. Mask those
 pixels when using depth.
@@ -124,8 +165,10 @@ at every policy sample. The two cameras may cover different parts of the motion.
 
 Read the observation count from the manifest. For example, a wide opening
 has 60 observations for a microwave and 70 for a bottom-hinged door.
-A wide-start closing has 59, and a rack trial has 36. Each lid lift has
-45 observations and 44 observation–action pairs.
+A wide-start closing has 59, and a rack trial has 36. A lid hold has
+45 observations and 44 observation–action pairs. Lid placements have
+93 observations and 92 pairs for arm only or 107 observations and 106
+pairs with base motion.
 Each nonterminal observation is paired with the
 next 25 joint effort commands. The terminal observation
 has no following action. See [sensor timing and verification](robot-sensors.md)

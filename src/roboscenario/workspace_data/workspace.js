@@ -55,12 +55,15 @@ function taskLabel(row) {
     lift: "Lift and hold an object",
     put: "Pick up and place an object",
     uncover_pot: "Lift the lid off the pot",
+    place_lid: "Lift the lid and set it on a trivet",
     close_oven_wide: "Close a wide-open oven door",
     close_dishwasher_wide: "Close a wide-open dishwasher door",
   })[row.task] || pretty(row.task);
 }
 const degrees = n => (n * 180 / Math.PI).toFixed(1) + "°";
 const mm = n => (n * 1000).toFixed(1) + " mm";
+const actionMode = row => row.action_mode ?? (row.base_travel_m ? "arm_and_base" : "arm_only");
+const actionLabel = row => actionMode(row) === "arm_and_base" ? "Arm + base" : "Arm only";
 let stage, trial, recordings = [];
 let times = [], cursor = 0, frame = 0, mode = "policy", speed = 1;
 let generation = 0, playback = 0, animation = 0, playing = false;
@@ -86,6 +89,11 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (data.task === "place_lid") {
+    if (o.failure) return pretty(o.failure) + " · Not eligible for VLA export";
+    return "Lid placed on the " + data.placement_side + " · Lift " + mm(o.peak_rise_m) +
+      " · " + mm(o.placement_error_m) + " from trivet center";
+  }
   if (Number.isFinite(o.lid_clearance_m)) {
     return (o.failure ? pretty(o.failure) : "Lid held clear") +
       " · Lift " + mm(o.final_delta_m[2]) +
@@ -150,6 +158,8 @@ function policyCameras(row) {
 }
 
 function showVersions(data) {
+  $("robot-action").textContent = "Robot action · " + actionLabel(data) +
+    (data.base_travel_m ? " · Base travel " + mm(data.base_travel_m) : "");
   $("policy-pair").textContent = "Policy cameras · " + pretty(policyCameras(data));
   const versions = $("versions");
   versions.hidden = !data.runtime;
@@ -240,9 +250,10 @@ function renderPair(index, tick) {
   const end = trial.frames[index + 1];
   panel.replaceChildren(node("h3", "Instruction"), node("p", trial.instruction));
   for (const [camera, targets] of Object.entries(trial.visibility[index])) {
-    const counts = Object.entries(targets).map(
-      ([target, count]) => pretty(target) + " · " + count + " px",
-    );
+    const counts = Object.entries(targets).map(([target, count]) => {
+      const name = target === "destination" && trial.task === "place_lid" ? "Cork trivet" : pretty(target);
+      return name + " · " + count + " px";
+    });
     panel.append(node("small", pretty(camera) + " · " + counts.join(" / ")));
   }
   if (end === undefined) {
@@ -250,14 +261,22 @@ function renderPair(index, tick) {
     return;
   }
   const names = trial.joints.length ? trial.joints : ["left", "right"];
-  panel.append(node("h3", pretty(trial.action) + " · " + trial.hz + " Hz"));
+  const panda = trial.robot === "mobile_panda" && trial.action === "joint_effort";
+  const active = names.map((name, i) => ({name, i})).filter(({name}) =>
+    !panda || actionMode(trial) === "arm_and_base" || !["left_wheel", "right_wheel"].includes(name));
+  const label = panda ? actionLabel(trial) + " · " + active.length + " active joints" : pretty(trial.action);
+  panel.append(node("h3", label + " · " + trial.hz + " Hz"));
   const table = node("table"),
     head = node("tr");
-  for (const title of ["Tick", ...names]) head.append(node("th", pretty(title)));
+  head.append(node("th", "Tick"));
+  for (const {name} of active) {
+    const linear = name === "torso" || name.startsWith("finger_joint");
+    head.append(node("th", pretty(name) + (panda ? (linear ? " (N)" : " (N·m)") : "")));
+  }
   table.append(head);
   for (let i = tick; i < end; i++) {
     const row = node("tr");
-    row.append(node("td", String(i)), ...trial.commands[i].map((x) => node("td", x.toFixed(4))));
+    row.append(node("td", String(i)), ...active.map(col => node("td", trial.commands[i][col.i].toFixed(4))));
     table.append(row);
   }
   panel.append(table);
@@ -289,6 +308,11 @@ async function seek(index) {
       change = "Travel " + mm(Math.hypot(now[3] - start[3], now[7] - start[7], now[11] - start[11]));
     } else {
       change = "Height change " + mm(now[11] - start[11]);
+    }
+    const base = trial.motion[trial.robot + ".base"];
+    if (base && actionMode(trial) === "arm_and_base") {
+      const travel = Math.hypot(base[tick][3] - base[0][3], base[tick][7] - base[0][7]);
+      change += " · Base travel " + mm(travel);
     }
     $("readout").textContent = pretty(trial.object) + " · " + change + " · Tick " + tick + warning;
     $("readout").title = $("readout").textContent;
@@ -375,6 +399,7 @@ if (params.has("task")) params.set("task", taskFilter(params.get("task")));
 let filters;
 const fields = {
   task: row => taskFilter(row.task),
+  action_mode: actionMode,
   kitchen: row => row.scene,
   destination: row => row.destination || "",
   object: row => row.object,
@@ -391,13 +416,17 @@ function selection() {
     const value = $(key).value.trim();
     if (value) filters.set(key, value);
   }
-  const terms = filters.get("q")?.toLowerCase().split(/\s+/);
+  const terms = filters.get("q")?.toLowerCase()
+    .replace(/\barm\s*(?:\+|and|&)\s*base\b/g, "arm_and_base")
+    .replace(/\barm\s+only\b/g, "arm_only")
+    .split(/\s+/);
   const rows = recordings.filter(row => {
     for (const [key, field] of Object.entries(fields)) {
       if (filters.has(key) && filters.get(key) !== field(row)) return false;
     }
     if (!terms) return true;
     const text = [row.instruction, row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
+      actionMode(row), actionLabel(row), row.placement_side,
       row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
     const searchable = text + " " + text.replaceAll("_", " ");
     return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
@@ -430,7 +459,7 @@ function card(row) {
   const badge = node("span", {ready: "VLA ready", review: "Review only", failed: "Failed"}[status], "badge " + status);
   const heading = node("div", null, "card-title");
   heading.append(node("h2", row.instruction), badge);
-  info.append(heading, node("p", pretty(row.scene) + " · Seed " + row.seed),
+  info.append(heading, node("p", pretty(row.scene) + " · " + actionLabel(row) + " · Seed " + row.seed),
     node("p", pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter"),
     ...(demo ? [node("p", "Demo · Room, Onboard, Front, Wrist")] : []),
     node("p", "Policy · " + pretty(policyCameras(row))));
@@ -493,7 +522,8 @@ async function loadRecordings() {
     const values = new Map();
     for (const row of recordings) {
       const value = field(row);
-      if (value) values.set(value, key === "task" ? taskLabel(row) : pretty(value));
+      if (value) values.set(value, key === "task" ? taskLabel(row) :
+        key === "action_mode" ? actionLabel(row) : pretty(value));
     }
     select.options.length = 1;
     for (const [value, label] of [...values].sort((a, b) => a[1].localeCompare(b[1]))) {
@@ -501,7 +531,7 @@ async function loadRecordings() {
     }
     if (values.has(current)) select.value = current;
   }
-  $("filters").hidden = $("sort").hidden = !recordings.length;
+  $("filters").hidden = $("sort").hidden = $("action_mode").hidden = !recordings.length;
   $("q").disabled = !recordings.length;
   return true;
 }

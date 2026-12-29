@@ -14,8 +14,11 @@ Browse saved Mobile Panda recordings of
 [freezer doors](http://localhost:8766/?object=freezer).
 Browse [oven trays](http://localhost:8766/?object=oven_shelf) and
 [dishwasher racks](http://localhost:8766/?object=dishwasher_rack).
-Watch the robot [lift a pot lid](http://localhost:8766/?task=uncover_pot)
-by the knob and hold it clear of the opening.
+Watch the robot [lift and hold a lid](http://localhost:8766/?task=uncover_pot)
+or [place it on a cork trivet](http://localhost:8766/?task=place_lid).
+Compare the [arm-only placements](http://localhost:8766/?task=place_lid&action_mode=arm_only)
+on the left and right with the [arm and base approach](http://localhost:8766/?task=place_lid&action_mode=arm_and_base)
+at a prep island. Left and right follow the robot's view of the counter.
 Older gallery links using `lift`, `put`, `open` or `close` still work. The CLI
 and recorded task IDs keep those names.
 
@@ -55,7 +58,7 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
 `make run REMOTE=user@host` open locally. Use `make stop` to stop the server.
 
 1. Browse **VLA recordings**. Search by instruction or seed, or filter by
-   task, kitchen, object, destination, cabinets, counter, camera pair and VLA status. Open a card to replay
+   task, action mode, kitchen, object, destination, cabinets, counter, camera pair and VLA status. Open a card to replay
    a task. **Recordings** returns to the filtered gallery. **Shuffle**
    switches between matching recordings.
 2. Press **Play** or scrub the timeline under the four views. **Expand**
@@ -63,6 +66,8 @@ For a remote machine, run `make run ARGS=--no-browser` there and keep
    zoom and use **Reset view** to fit the room again.
 3. Use **Copy link** to reopen the recording at the same tick. **Dataset ZIP**
    includes the replay source. **VLA ZIP** is available for eligible recordings.
+   The **VLA** view shows the next 25 commands. The [action output](docs/vla-generation.md#robot-action-output)
+   includes torso, arm and fingers for **Arm only** and both wheels for **Arm + base**.
 
 The viewer is read-only. It reads local episodes from
 `runs/workspace/pickups/episodes/`. A fresh checkout with no recordings
@@ -112,6 +117,7 @@ and sensor visibility. Review visual realism separately.
 make describe
 ./roboscenario task lift --seed 102
 ./roboscenario task uncover_pot pot_lid --seed 1641
+./roboscenario task place_lid pot_lid --seed 1907
 ./roboscenario collect --seed 102 --output runs/pairs
 ./roboscenario collect --task put --seed 200 --output runs/pairs
 ./roboscenario task open middle_drawer --seed 843

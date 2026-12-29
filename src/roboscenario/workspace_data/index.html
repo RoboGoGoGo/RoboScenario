@@ -50,6 +50,9 @@
       <span id="count" role="status">Loading recordings…</span>
       <button id="clear" hidden>Clear filters</button>
       <button id="previews" hidden></button>
+      <select id="action_mode" aria-label="Robot action mode" hidden>
+        <option value="">All action modes</option>
+      </select>
       <select id="sort" aria-label="Sort recordings" hidden>
         <option value="">Newest first</option>
         <option value="oldest">Oldest first</option>
@@ -112,6 +115,7 @@
       <div id="setup">
         <h2 id="instruction"></h2>
         <p id="recipe"></p>
+        <p id="robot-action"></p>
         <p id="policy-pair"></p>
         <details id="versions" hidden>
           <summary>Recording versions</summary>

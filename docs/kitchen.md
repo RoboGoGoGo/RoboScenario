@@ -1,7 +1,7 @@
 # Shuffled kitchen tasks
 
 Choose a card in the [VLA recordings gallery](http://localhost:8766/).
-Filter by task, kitchen, object, destination, cabinet finish, counter material,
+Filter by task, action mode, kitchen, object, destination, cabinet finish, counter material,
 camera pair or status.
 Bookmark the filtered URL to return to that selection. The visible gallery checks
 for new recordings every 5 seconds and when you return to the tab. Filters
@@ -22,11 +22,12 @@ These controls change only the viewer camera.
 
 New rounds sample RoboAssets’ 30 kitchen templates in five sizes. The saved
 recipe includes the layout, finishes, household, stock, density and placement.
-The robot starts parked at a cabinet with room for its chassis. Depending on
+The robot starts facing a work area with room for its chassis. Depending on
 the layout this can be on an island, a side run or the main counter. The
 sampler varies the position along the counter, distance from the edge, pickup
 side and initial torso height. The arm works within a calibrated reach.
-The robot does not drive between stations.
+Most recordings keep the base parked. In the combined lid placement the robot
+drives straight toward the worktop and stays at that station.
 
 The setup clears the work area, removes duplicate task items and leaves
 the rest of the room furnished. The overhead view looks into the open kitchen
@@ -36,6 +37,7 @@ their saved geometry and original seed mapping.
 | Task | Objects |
 | --- | --- |
 | Lift the lid off a pot | Saucepan on a counter or burner, or an enameled Dutch oven on a burner |
+| Lift the lid and set it on a trivet | Saucepan or Dutch oven and a cork trivet to the left or right |
 | Lift and hold | Cortado mug, porcelain cup, tomato, egg, lime, plum |
 | Put on a saucer | Cortado mug, porcelain cup |
 | Put on a cutting board | Tomato, shallot, garlic bulb |
@@ -92,6 +94,35 @@ It also requires less than 10° of tilt and a speed under 15 mm/s. The
 vessel must remain upright, with at most 5 mm of movement at both the
 center of mass and the center of the rim. Touching the pot with a finger
 fails the task.
+
+## Lift and place a lid
+
+[Compare the lid recordings](http://localhost:8766/?q=lid). In `place_lid`,
+the robot lifts by the knob, carries the lid above a round cork trivet,
+lowers it, opens its fingers and withdraws. Directions are relative to the
+robot facing the counter. The Room camera may show the opposite perspective.
+
+| Seed | Kitchen | Vessel | Trivet | Robot action |
+| --- | --- | --- | --- | --- |
+| [1905](http://localhost:8766/?seed=1905&mode=demo) | Compact U-shaped | Saucepan | Right | Arm only |
+| [1906](http://localhost:8766/?seed=1906&mode=demo) | Grand L-shaped | Dutch oven | Left | Arm only |
+| [1907](http://localhost:8766/?seed=1907&mode=demo) | Wide prep island | Saucepan | Right | Arm + base |
+
+The gripper must keep the lid raised by at least 80 mm until it reaches the
+landing area. Release must start within 4 mm of the cork surface. Over the
+last 100 ms the lid must rest on the trivet, within 12 mm of its center and
+2 mm of its height, with no finger contact. The fingers must finish at least
+100 mm above the lid origin. The same pot stability limits apply as for a
+hold. The solver uses a flat contact patch inside the round cork surface.
+The trivet is visible at reset and can be hidden by the seated lid.
+
+For seed 1907, the base advances about 135 mm to reach the knob, then another
+47 mm during the transfer. Both wheels drive a passive translation along
+the robot's forward axis. This model assumes straight rolling without slip
+or steering. The controller applies wheel torques. Measured wheel travel
+moves the chassis, the arm and both mounted cameras in the replay. The
+solver checks wheel and chassis motion at every control tick. See
+[robot action output](vla-generation.md#robot-action-output) for the saved channels.
 
 ## How the lift is scored
 
