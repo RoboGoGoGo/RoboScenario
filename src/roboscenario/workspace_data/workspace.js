@@ -188,18 +188,23 @@ function showVersions(data) {
   }
 }
 
-function counterDetails(row) {
-  const finishes = pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter";
-  if (row.task !== "stock_refrigerator") return finishes;
-  const fridge = {
+function refrigeratorName(row) {
+  if (row.task !== "stock_refrigerator") return "";
+  return {
     "refrigerator_retro.door": "Retro refrigerator",
     "refrigerator_top_freezer.door": "Top-freezer refrigerator",
     "refrigerator_bottom_freezer.door": "Bottom-freezer refrigerator",
-  }[row.item];
+  }[row.item] || "";
+}
+
+function counterDetails(row, showModel = true) {
+  const finishes = pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter";
+  const fridge = refrigeratorName(row);
   if (!fridge || !row.pickup_position_m || !row.destination_position_m) return finishes;
   const [x, y] = row.pickup_position_m;
   const [u, v] = row.destination_position_m;
-  return fridge + " · " + Math.round(100 * Math.hypot(x - u, y - v)) + " cm from pickup to shelf";
+  const distance = Math.round(100 * Math.hypot(x - u, y - v)) + " cm from pickup to shelf";
+  return showModel ? fridge + " · " + distance : distance + " · " + pretty(row.design.fronts) + " cabinets";
 }
 
 function showTrial(data, requested, tick) {
@@ -476,7 +481,7 @@ function selection() {
       if (filters.has(key) && filters.get(key) !== field(row)) return false;
     }
     if (!terms) return true;
-    const text = [row.instruction, ...(row.task_steps || []), row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
+    const text = [row.instruction, refrigeratorName(row), ...(row.task_steps || []), row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
       actionMode(row), actionDetail(row), row.placement_side,
       row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
     const searchable = text + " " + text.replaceAll("_", " ");
@@ -510,10 +515,14 @@ function card(row) {
   const status = fields.status(row);
   const badge = node("span", {ready: "VLA ready", review: "Review only", failed: "Failed"}[status], "badge " + status);
   const heading = node("div", null, "card-title");
-  heading.append(node("h2", row.instruction), badge);
+  const fridge = refrigeratorName(row);
+  const title = fridge
+    ? "Store the bottle in the " + fridge.toLowerCase() + " and close the door"
+    : row.instruction;
+  heading.append(node("h2", title), badge);
   const count = row.step_count ? stepLabel(row.step_count) + " · " : "";
   info.append(heading, node("p", count + pretty(row.scene) + " · " + actionDetail(row) + " · Seed " + row.seed),
-    node("p", counterDetails(row)),
+    node("p", counterDetails(row, false)),
     ...(demo ? [node("p", "Demo · Room, Onboard, Front, Wrist")] : []),
     node("p", "Policy · " + pretty(policyCameras(row))));
   link.append(preview, info);
