@@ -9,7 +9,37 @@ from roboscenario.sensor_demo import render
 from roboscenario.sensor_review import SensorReview
 
 
-def test_demo_from_trajectory(tmp_path, monkeypatch):
+def test_overscan_preserves_off_axis_rays_and_pixel_alignment():
+    rg = pytest.importorskip("robographics")
+
+    class RayRenderer:
+        def render(self, scene, lenses):
+            frames = {}
+            for name, cal in lenses.items():
+                y, x = np.indices((cal["height"], cal["width"]))
+                k = np.asarray(cal["K"])
+                u, v = x - k[0, 2], y - k[1, 2]
+                rays = np.stack([u / k[0, 0], v / k[1, 1], np.ones_like(u)], axis=-1)
+                frames[name] = rg.Frame(rays, u + v, u - v, -rays)
+            return frames
+
+    lenses = {
+        "wrist": dict(width=11, height=9, K=[[5, 0, 4.25], [0, 6, 2.75], [0, 0, 1]]),
+        "onboard": dict(width=12, height=8, K=[[8, 0, 5.5], [0, 8, 3.5], [0, 0, 1]]),
+    }
+    before = json.dumps(lenses)
+    renderer = RayRenderer()
+    expected = renderer.render(None, lenses)
+    actual = sensor_capture.render_views(renderer, None, lenses, overscan_px=64)
+    assert json.dumps(lenses) == before
+    assert actual.keys() == expected.keys()
+    for name in actual:
+        for channel, reference in zip(actual[name], expected[name], strict=True):
+            np.testing.assert_array_equal(channel, reference)
+
+
+@pytest.mark.parametrize("overscan", [0, 8])
+def test_demo_from_trajectory(tmp_path, monkeypatch, overscan):
     rg = pytest.importorskip("robographics")
     profiles = pytest.importorskip("robographics.profiles")
     policy, demo = [], []
@@ -21,7 +51,7 @@ def test_demo_from_trajectory(tmp_path, monkeypatch):
 
         def render_batch(self, scene, cameras):
             assert self.quality == "training"
-            if self.shape == (64, 96):
+            if self.shape == (64 + 2 * overscan, 96 + 2 * overscan):
                 policy.append(rg.WorldBatch([scene]).transforms())
             size = (len(cameras), *self.shape)
             return rg.Frame(
@@ -48,8 +78,12 @@ def test_demo_from_trajectory(tmp_path, monkeypatch):
         room_camera=True,
         policy_size=(96, 64),
         policy_sizes={"room": [128, 80]},
+        overscan_px=overscan,
     )
     before = (dest / "manifest.json").read_bytes()
+    config = json.loads(before)["config"]
+    assert config.get("overscan_px", 0) == overscan
+    assert ("overscan_px" in config) == bool(overscan)
     trial = json.loads(before)["trials"][0]
     with np.load(dest / "observations/000/000000.npz") as obs:
         assert obs["tray_rgb"].shape == (64, 96, 3)

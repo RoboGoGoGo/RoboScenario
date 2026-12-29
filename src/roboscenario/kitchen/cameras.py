@@ -3,6 +3,7 @@
 from ..tasks import COLD_STORAGE
 
 POLICY_CAMERAS = ("onboard", "wrist")
+POLICY_OVERSCAN_PX = 64
 
 
 def covered(trial, item, items):

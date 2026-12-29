@@ -13,9 +13,10 @@ from robophysics.camera import Pinhole
 from robophysics.mounted_sensors import MountedFrames
 
 from roboscenario import tasks
-from roboscenario.kitchen.cameras import POLICY_CAMERAS, room_view
+from roboscenario.kitchen.cameras import POLICY_CAMERAS, POLICY_OVERSCAN_PX, room_view
 from roboscenario.kitchen.review import front_lens
 from roboscenario.kitchen.station import build_station
+from roboscenario.sensor_capture import render_views
 
 
 def audit(renderer, seed, plan=None, action=None):
@@ -46,7 +47,9 @@ def audit(renderer, seed, plan=None, action=None):
         base.root, world, world.transforms(), view.labels, station.items, station.places
     )
     lenses["front"] = resized(front, (320, 180))
-    frames = renderer.render(view.scene, lenses)
+    policy = {name: lenses.pop(name) for name in POLICY_CAMERAS}
+    frames = render_views(renderer, view.scene, policy, POLICY_OVERSCAN_PX)
+    frames.update(renderer.render(view.scene, lenses))
     counts = {}
     failures = []
     for name, f in frames.items():

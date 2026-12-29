@@ -34,6 +34,34 @@ def inventory(asset):
     return {m.name: mount_record(m) for m in sensor_mounts(asset)}
 
 
+def render_views(renderer, scene, calibrations, overscan_px=0):
+    """Move raster clipping outside the sensor window without changing its rays."""
+    if not overscan_px:
+        return renderer.render(scene, calibrations)
+
+    from robographics import Frame
+
+    # Thin triangles clipped against a small viewport can leave streaks from
+    # distant geometry over a near object. Move the principal point by the
+    # border width and take the same pixel window from every rendered channel.
+    border = overscan_px
+    lenses = {}
+    for name, cal in calibrations.items():
+        k = np.array(cal["K"], dtype=float)
+        k[:2, 2] += border
+        lenses[name] = dict(
+            cal,
+            width=cal["width"] + 2 * border,
+            height=cal["height"] + 2 * border,
+            K=k.tolist(),
+        )
+    window = slice(border, -border)
+    return {
+        name: Frame(*(channel[window, window] for channel in frame))
+        for name, frame in renderer.render(scene, lenses).items()
+    }
+
+
 def _store(root, folder, name, arrays, verify):
     if verify:
         path = local_file(root, f"{folder}/{name}")
@@ -198,7 +226,10 @@ class Rig:
         calibrations = self.calibrations(parents)
         for name, cal in calibrations.items():
             meta[name] = {"calibration": cal}
-        for name, f in self.renderer.render(self.view.scene, calibrations).items():
+        frames = render_views(
+            self.renderer, self.view.scene, calibrations, self.config.get("overscan_px", 0)
+        )
+        for name, f in frames.items():
             if self.effects_config:
                 f = self.effects.apply(
                     f, meta[name]["calibration"], seed=[self.config["seed"], tick, *name.encode()]
@@ -301,6 +332,7 @@ def capture(
     profile=None,
     policy_sizes=None,
     policy_size=None,
+    overscan_px=0,
     save_overview=False,
     verify=False,
     _legacy=False,
@@ -329,6 +361,10 @@ def capture(
         effects=effects or {},
         min_pixels=min_pixels,
     )
+    if type(overscan_px) is not int or overscan_px < 0:
+        raise ValueError("Expected a nonnegative integer overscan in pixels")
+    if overscan_px:
+        config["overscan_px"] = overscan_px
     if not _legacy and (not verify or profile is not None):
         if profile not in (None, "policy"):
             raise ValueError("Expected policy observations")

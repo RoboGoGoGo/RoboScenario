@@ -162,7 +162,7 @@ def run(workspace, scene, task, control, record):
     installed = [] if diagnostic else [m.name for m in s.base.asset.sensors]
     size = (width, width * 5 // 8)
     if kitchen:
-        from .kitchen.cameras import POLICY_CAMERAS
+        from .kitchen.cameras import POLICY_CAMERAS, POLICY_OVERSCAN_PX
 
         installed = list(POLICY_CAMERAS)
         size = (224, 160)
@@ -190,6 +190,7 @@ def run(workspace, scene, task, control, record):
             select=selected,
             room_camera=room,
             policy_size=size,
+            overscan_px=POLICY_OVERSCAN_PX if kitchen else 0,
             save_overview=True,
             _episode=episode,
         )

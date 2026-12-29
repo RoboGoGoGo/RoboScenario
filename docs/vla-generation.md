@@ -49,6 +49,12 @@ can have `front_*` in place of `onboard_*`. Keep the two mounts distinct when
 training or comparing policies. The gallery’s camera filter reads the saved
 channels, so it also works for captures made before runtime tracking.
 
+New kitchen captures render a 64-pixel border around each policy camera to
+keep clipping artifacts out of the image. RGB, depth and instance labels use
+the same center crop. The saved calibration and 224 × 160 sensor window stay
+unchanged. Replay reads `overscan_px` from the capture configuration and uses
+zero for older recordings.
+
 ## Export a LeRobot v3 dataset
 
 Use Python 3.12. The checkout launcher installs the optional LeRobot dependencies
