@@ -97,6 +97,9 @@ class MicrowaveStorage(HandleStation):
         )
         # Sight along the pickup side, clear of the elbow as the base backs out.
         eye = (-0.34, -0.28, 0.83) if side > 0 else (0.35, -0.30, 0.86)
+        # The returning elbow can cover the door for a frame after unloading.
+        if retrieve and side > 0:
+            eye = (-0.35, -0.30, 0.86)
         sensors = tuple(
             replace(m, eye_m=eye, target_m=(0.0, -0.75, 0.14), fovy_deg=76)
             if m.name == "onboard"
