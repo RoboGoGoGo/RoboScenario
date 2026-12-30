@@ -337,6 +337,18 @@ TASKS = (
         for action, (key, label) in TABLETOP.items()
     ),
     Task(
+        "retrieve_peeler",
+        "Take a peeler out of a drawer",
+        (Target("peeler", "Peeler", "pbr_swivel_peeler", destination="counter"),),
+        "Open the top drawer, lift the peeler out and leave it on the counter.",
+        (
+            "Open the top drawer",
+            "Lift the peeler from the drawer",
+            "Carry it over the counter",
+            "Set the peeler down and release it",
+        ),
+    ),
+    Task(
         "retrieve_bottle",
         "Take a bottle out and close the refrigerator",
         (Target("bottle", "Bottle", "bottle", destination="counter"),),
@@ -447,6 +459,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
             if action in TRANSFERS or action in (
                 "stock_refrigerator",
                 "retrieve_bottle",
+                "retrieve_peeler",
                 "clear_two_mugs",
             ):
                 options["transfer"] = action

@@ -244,11 +244,11 @@ def run(workspace, scene, task, control, record):
             if "step_ticks" in outcome:
                 summary["step_ticks"] = outcome["step_ticks"]
             if "step_ticks" in outcome and s.component:
-                summary.update(
-                    pickup_position_m=list(s.bench.bottle.center),
-                    payload=s.bench.bottle.name,
-                    base_excursion_m=outcome["base_excursion_m"],
-                )
+                (payload,) = s.bench.bodies
+                pickup = next(p for p in s.places if p.name == payload)
+                summary.update(pickup_position_m=list(pickup.center), payload=payload)
+                if "base_excursion_m" in outcome:
+                    summary["base_excursion_m"] = outcome["base_excursion_m"]
             if s.component:
                 summary["handle_position_m"] = s.bench.initial_handle.tolist()
                 if s.component[1].pivot is not None:

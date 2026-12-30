@@ -17,6 +17,14 @@ def covered(trial, item, items):
                 and max(view["visible_pixels"][items[1]] for view in frame["sensors"].values()) < 8
             ):
                 return False
+    if trial["outcome"].get("source") == "drawer":
+        # The utensil is hidden until the drawer opens.
+        opened = trial["outcome"]["step_ticks"][0]
+        return all(
+            max(view["visible_pixels"][items[1]] for view in frame["sensors"].values()) >= 8
+            for frame in trial["frames"]
+            if frame["tick"] >= opened
+        )
     if "step_ticks" in trial["outcome"] and item.endswith(".door"):
         ticks = trial["outcome"]["step_ticks"]
         opened, placed = ticks[0], ticks[-2]
@@ -64,6 +72,10 @@ def high_door(items):
 
 def transfer_view(places, root, items, destination):
     """Aim at both ends of an arm transfer in the parked robot's frame."""
+    if destination == "counter" and any(".drawer_" in name for name in items):
+        item = next(p for p in places if p.name in items)
+        side = 1 if root[:3, 0] @ (item.center - root[:3, 3]) > 0 else -1
+        return side, (side * 0.38, -0.38, 0.86)
     if destination in ("counter", "refrigerator_shelf") and any(
         name.endswith(".door") for name in items
     ):

@@ -415,6 +415,20 @@ The two-mug trials start with a demitasse on the front ledge and a cortado
 mug on the side ledge. Seeds 3102 and 3104 vary the first pickup by 105 mm.
 Seed 3103 swaps sides. Both placements are checked against their own targets.
 
+### Take a peeler out of a drawer
+
+The four steps in `retrieve_peeler` are opening the top drawer, lifting
+the peeler, carrying it above the counter and placing it there. The base
+and torso stay parked beside the opening. The robot pulls with vertical
+jaws, releases the handle, raises the wrist above the front and turns
+to pick up the peeler. The drawer stays open.
+
+The utensil is a free body from the first frame. It must move with the
+drawer before pickup, remain in the gripper during transport and touch
+the counter before release. The drawer must remain visible in at least
+one policy view throughout. The peeler must be visible from the completed
+opening through the last frame.
+
 ### Remaining manipulation work
 
 The following checks describe the current Mobile Panda controller. They do
@@ -427,9 +441,6 @@ not establish that a task is impossible with another grasp or base pose.
   a single installation with an accessible closing contact after loading.
   The simulator can now track the dishwasher door and lower basket separately.
   The basket uses its front wire rim for contact.
-* **Drawer.** For seeds 3200–3202, the top drawer opening pose did not
-  yield a valid transfer path at 220, 280 or 360 mm of travel. The peeler
-  transfer needs a second approach pose with the drawer still open.
 * **Upper cabinet.** The base cabinet controller exceeded joint 4's limit
   when applied to a wall cabinet at a 65° opening in those same layouts.
   The tested offsets were 750, 900 and 1,020 mm from the cabinet origin.

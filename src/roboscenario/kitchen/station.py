@@ -42,6 +42,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
         from .stock import StockStation
 
         return StockStation(seed, room, target, design, retrieve=transfer == "retrieve_bottle")
+    if transfer == "retrieve_peeler":
+        from .retrieval import DrawerRetrieval
+
+        return DrawerRetrieval(seed, room, target, design)
     if transfer == "clear_two_mugs":
         from .clear_sink import ClearSink
 

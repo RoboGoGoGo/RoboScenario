@@ -116,6 +116,10 @@ function describeResult(data) {
       " · Travel " + mm(Math.hypot(...o.final_delta_m)) +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
+  if (data.task === "retrieve_peeler") {
+    return (o.failure ? pretty(o.failure) : "Peeler placed on counter") +
+      " · Drawer opening " + mm(o.opening_m) + " · Placement error " + mm(o.placement_error_m);
+  }
   if (data.task === "stock_refrigerator" || data.task === "retrieve_bottle") {
     const verb = data.task === "retrieve_bottle" ? "retrieved" : "stored";
     return (o.failure ? pretty(o.failure) : "Bottle " + verb + " · Door closed") +
@@ -224,7 +228,7 @@ function showTrial(data, requested, tick) {
   $("recipe").textContent = counterDetails(data);
   if (data.handle_position_m) {
     const [x, y, z] = data.handle_position_m;
-    const target = data.payload ? "Door handle" : pretty(data.object);
+    const target = data.task === "retrieve_peeler" ? "Drawer pull" : data.payload ? "Door handle" : pretty(data.object);
     $("recipe").textContent += " · " + target + " at (" + x.toFixed(2) + ", " + y.toFixed(2) +
       ", " + z.toFixed(2) + ") m";
     if (Number.isFinite(data.initial_angle_rad)) $("recipe").textContent += " · Initial angle " + degrees(data.initial_angle_rad);
@@ -232,8 +236,9 @@ function showTrial(data, requested, tick) {
   }
   if (data.pickup_position_m) {
     const [x, y] = data.pickup_position_m;
-    const surface = /^cabinet(?:_\d+)?$/.test(data.station) ? "counter" : pretty(data.station);
-    $("recipe").textContent += " · " + (data.payload ? pretty(data.payload) : "Pickup") + " on " + surface +
+    const surface = data.task === "retrieve_peeler" ? "top drawer" : /^cabinet(?:_\d+)?$/.test(data.station) ? "counter" : pretty(data.station);
+    const pickup = data.task === "retrieve_peeler" ? "Peeler in " : (data.payload ? pretty(data.payload) : "Pickup") + " on ";
+    $("recipe").textContent += " · " + pickup + surface +
       " at (" + x.toFixed(2) + ", " + y.toFixed(2) + ") m";
   }
   $("inspector").hidden = $("timeline").hidden = false;
