@@ -100,7 +100,7 @@ function describeResult(data) {
       stack_plates: "Plates stacked", nest_bowls: "Small bowl nested",
       select_apple: "Apple held up · Other fruit undisturbed",
       basket_tomatoes: "Three tomatoes in bowl", set_place: "Place set at counter",
-    }[data.task];
+    }[data.task] || o.result_label;
     return result + (o.errors_m.length ? " · Placement error " + o.errors_m.map(mm).join(", ") : "");
   }
   if (data.task === "clear_two_mugs") {

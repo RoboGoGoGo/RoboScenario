@@ -8,6 +8,7 @@ from roboassets.solids import body_frame
 
 from . import DT
 from .finishes import BLUE, STEEL, WHITE
+from .jobs import JOBS
 from .layout import worktop
 from .loading import scaled
 from .outcomes import _clear, _first
@@ -258,7 +259,16 @@ class CounterService(TransferPlan):
         dest = -sign * (0.16, 0.11, 0.175)[variant]
         self.receiver = self.pad = counter
         self.distractors = []
-        if action == "unstack_plates":
+        self.hold = action == "select_apple"
+        if action in JOBS:
+            from .prep import arrange
+
+            job = JOBS[action]
+            self.hold = job.goal == "hold"
+            self.instruction = job.label + "."
+            self.pickup_support = counter.name if job.source == "counter" else job.source
+            arrange(self, job, places, base, point, rest, carry, fixed, variant, sign)
+        elif action == "unstack_plates":
             self.instruction = "Lift the top plate off the white plate and set it on the clear counter beside the stack."
             self.pickup_support = "white_plate"
             rest(self.pickup_support, _fixed(_plate(WHITE)), (x, y))
@@ -451,7 +461,7 @@ class CounterService(TransferPlan):
                 moves.append((begin, 425, False))
             paths.append(self.path)
             steps = self.moves
-            if self.action == "select_apple":
+            if self.hold:
                 steps = steps[:5] + [(steps[4][0], 250, True)]
             moves.extend((begin + i, t, g) for i, t, g in steps)
         self.path = np.vstack(paths)
@@ -473,6 +483,14 @@ class CounterService(TransferPlan):
                 destination=self.destination,
                 workpieces=list(self.items),
                 errors_m=errors,
+                **(
+                    {
+                        "result_label": "Held clear" if self.hold else "Placed on target",
+                        "object_variant": self.seed % 3,
+                    }
+                    if self.action in JOBS
+                    else {}
+                ),
             )
 
         if not np.allclose(data["q"][:, self.locked], self.start[self.locked], atol=1e-7, rtol=0):
@@ -504,9 +522,9 @@ class CounterService(TransferPlan):
             lift = _first(lifted, after=grasp)
             if lift is None:
                 return result("no_lift_" + name)
-            if self.action == "select_apple":
+            if self.hold:
                 if not held[grasp:].all() or not lifted[-125:].all():
-                    return result("lost_apple")
+                    return result("lost_" + name)
                 ticks.extend([grasp, len(held) - 1])
                 continue
             delta = root - self.goals[i]

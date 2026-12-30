@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from roboassets.kitchen_design import SIZES, VARIATIONS
 
 from .kitchen import DT
+from .kitchen.jobs import JOBS
 from .shuffle import COUNTERS, FRONTS, KITCHENS, LEGACY_KITCHENS, choose
 
 LIFT_M = 0.08
@@ -260,6 +261,24 @@ TABLETOP = {
 }
 
 TASKS = (
+    *(
+        Task(
+            job.name,
+            job.label,
+            tuple(
+                Target(
+                    key,
+                    key.replace("_", " ").capitalize(),
+                    key,
+                    destination=None if job.goal == "hold" else job.goal,
+                )
+                for key in job.objects
+            ),
+            job.label + ".",
+            job.steps,
+        )
+        for job in JOBS.values()
+    ),
     LIFT,
     PUT,
     OPEN,
@@ -589,6 +608,7 @@ TASKS = (
 
 FREEZER_TASKS = ("stock_freezer", "retrieve_frozen_food")
 COUNTER_SERVICE = (
+    *JOBS,
     "unstack_plates",
     "separate_bowls",
     "rest_spoon",
@@ -661,7 +681,11 @@ def shuffle(seed, action="lift", *, legacy=False):
         return dict(
             seed=seed,
             scene=recipe["template"],
-            object=choose(seed, "object", shuffled_targets(action)).key,
+            object=(
+                JOBS[action].objects[seed % len(JOBS[action].objects)]
+                if action in JOBS
+                else choose(seed, "object", shuffled_targets(action)).key
+            ),
             design=dict(**recipe["finishes"], recipe=recipe),
         )
     return dict(
