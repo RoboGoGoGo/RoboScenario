@@ -65,8 +65,21 @@ def dishwasher(st, places):
     for key in list(places):
         if key.startswith(unit.name + "__"):
             del places[key]
-    inset = (0.142, 0.215, 0.103)[st.seed % 3]
-    xy = (-st.side * (cap.half[0] - inset), -cap.half[1] + 0.124)
+    counter, point = plate_stand(places, counter, cap, st.side, st.seed)
+    _park(places, unit, (st.side * 0.575, -0.85))
+    st.receiver = st.pad = unit
+    st.landing = _point(unit, goal)
+    st.floor = 0.0
+    st.asset = side_plate()
+    st.height = 0.104
+    st.torso = 0.156
+    st.offset[2] = 0.136
+    return counter, point
+
+
+def plate_stand(places, counter, cap, side, seed):
+    inset = (0.142, 0.215, 0.103)[seed % 3]
+    xy = (-side * (cap.half[0] - inset), -cap.half[1] + 0.124)
     local = np.array(cap.center) + (*xy, cap.half[2])
     point = _point(counter, local)
     _clear_pickup(places, counter, point, (0.09, 0.12))
@@ -93,12 +106,12 @@ def dishwasher(st, places):
         )
     counter = replace(counter, asset=replace(counter.asset, parts=(*counter.asset.parts, *parts)))
     places[counter.name] = counter
-    _park(places, unit, (st.side * 0.575, -0.85))
-    st.receiver = st.pad = unit
-    st.landing = _point(unit, goal)
-    st.floor = 0.0
+    return counter, point
+
+
+def side_plate():
     # Edge-on ceramic side plate with a raised rim, recessed well and foot.
-    st.asset = prop(
+    return prop(
         "side_plate",
         (0.018, 0.162, 0.162),
         0.185,
@@ -108,10 +121,6 @@ def dishwasher(st, places):
             ra.Part("foot", (-0.008, 0, 0.081), (0.002, 0.104, 0.104), WHITE, round_axis="x"),
         ],
     )
-    st.height = 0.104
-    st.torso = 0.156
-    st.offset[2] = 0.136
-    return counter, point
 
 
 def open_hinge(places, fixture, hinge, name, *, omit=None):

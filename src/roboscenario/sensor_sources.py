@@ -117,9 +117,9 @@ class Relay:
                 state[self.world.key(name + ".body", channel)] = a[channel][tick, i]
         if getattr(self, "component", None):
             state[self.world.key(self.bench.item, "q")] = self.travel[tick]
-            for joint, positions in self.secondary_joints:
+            for joint, travel in self.secondary_joints:
                 name = f"{self.component[0].name}.{joint.name}"
-                state[self.world.key(name, "q")] = positions[tick]
+                state[self.world.key(name, "q")] = travel[tick]
         self.state = state
         self.roots = {}
         for i, name in enumerate(self.bodies):

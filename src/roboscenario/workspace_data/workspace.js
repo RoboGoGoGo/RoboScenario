@@ -116,6 +116,11 @@ function describeResult(data) {
       " · Travel " + mm(Math.hypot(...o.final_delta_m)) +
       (!data.vla ? " · Not eligible for VLA export" : "");
   }
+  if (data.task === "load_dishwasher") {
+    return (o.failure ? pretty(o.failure) : "Plate loaded · Dishwasher closed") +
+      " · Peak opening " + degrees(o.peak_angle_rad) + " · Rack travel " + mm(o.rack_opening_m) +
+      " · Placement error " + mm(o.placement_error_m);
+  }
   if (data.task === "store_cup") {
     return (o.failure ? pretty(o.failure) : "Cup stored · Cabinet closed") +
       " · Peak opening " + degrees(o.peak_angle_rad) + " · Placement error " + mm(o.placement_error_m);
@@ -241,7 +246,7 @@ function showTrial(data, requested, tick) {
   if (data.pickup_position_m) {
     const [x, y] = data.pickup_position_m;
     const surface = data.task === "retrieve_peeler" ? "top drawer" : /^cabinet(?:_\d+)?$/.test(data.station) ? "counter" : pretty(data.station);
-    const pickup = data.task === "store_cup" ? "Cup on " : data.task === "retrieve_peeler" ? "Peeler in " : (data.payload ? pretty(data.payload) : "Pickup") + " on ";
+    const pickup = data.task === "load_dishwasher" ? "Plate on " : data.task === "store_cup" ? "Cup on " : data.task === "retrieve_peeler" ? "Peeler in " : (data.payload ? pretty(data.payload) : "Pickup") + " on ";
     $("recipe").textContent += " · " + pickup + (data.task === "store_cup" ? "counter" : surface) +
       " at (" + x.toFixed(2) + ", " + y.toFixed(2) + ") m";
   }

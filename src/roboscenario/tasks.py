@@ -337,6 +337,21 @@ TASKS = (
         for action, (key, label) in TABLETOP.items()
     ),
     Task(
+        "load_dishwasher",
+        "Load a plate and close the dishwasher",
+        (Target("plate", "Side plate", "side_plate", destination="dishwasher_rack"),),
+        "Move the plate from the counter into the lower rack and close the dishwasher.",
+        (
+            "Open the dishwasher",
+            "Pull out the lower rack",
+            "Lift the plate from the counter",
+            "Carry it over the empty slot",
+            "Set the plate between the tines",
+            "Slide the loaded rack back in",
+            "Close the dishwasher",
+        ),
+    ),
+    Task(
         "store_cup",
         "Store a cup in an upper cabinet",
         (Target("cup", "Porcelain cup", "porcelain_demitasse", destination="upper_cabinet"),),
@@ -473,6 +488,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
                 "stock_refrigerator",
                 "retrieve_bottle",
                 "store_cup",
+                "load_dishwasher",
                 "retrieve_peeler",
                 "clear_two_mugs",
             ):

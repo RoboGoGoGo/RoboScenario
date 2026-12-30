@@ -444,19 +444,33 @@ onboard and wrist views must cover the door throughout and the cup from
 opening through placement. The current controller requires a left hinge,
 a matching counter below the cabinet and a clear aisle for the retreat.
 
+### Load a plate and close the dishwasher
+
+The seven steps in `load_dishwasher` are opening the door, pulling out the
+lower rack, lifting a side plate from a drying stand on the adjacent counter,
+carrying it above the slot, seating it between the tines, returning the rack
+and shutting the door. The wheels stay parked. The torso changes height
+between the counter and the low rack. The approach mirrors for a counter
+on the right.
+
+This task uses a raised installation and a single spring and damper for the
+whole trial. The gripper opens the door by the pull and releases it at 32°.
+Gravity completes the swing to about 83°. The fingers grasp the basket's
+front wire rim and push the leading edge of the door to close it.
+The door, moving basket and free plate each have separate contact channels.
+The scorer checks the plate's position relative to the moving tines and
+requires continuous support after release. The camera checks cover the
+door throughout, the plate until placement and the basket from opening
+through retraction. Each run lasts 61.5 seconds and yields 615 action blocks.
+
 ### Remaining manipulation work
 
-The following checks describe the current Mobile Panda controller. They do
-not establish that a task is impossible with another grasp or base pose.
-
-* **Dishwasher and oven.** In kitchen 3102 the fully lowered door pull is
-  60 mm above the floor. Following the pull to 80° with the opening pose
-  exceeded joint 2's limit. The existing close task uses a raised appliance
-  and a different counterbalance. Loading a plate or removing a pan needs
-  a single installation with an accessible closing contact after loading.
-  The simulator can now track the dishwasher door and lower basket separately.
-  The basket uses its front wire rim for contact.
+* **Oven.** The low pull in kitchen 3102 exceeds joint 2's reach during
+  the swing. A raised installation can expose the leading edge for closing.
+  The saucepan's coarse collision envelope spans both the bowl and handle.
+  Removing it by the handle needs separate grasp geometry and clearance
+  checks against the rack and door.
 * **Microwave.** The opening in kitchen 3102 is 227 mm high. The vertical
   carry pose puts the upper edge of the sixth joint about 253 mm above
-  the finger contact. Check a rim grasp and a sideways wrist approach
-  against the housing before attempting a loaded insertion.
+  the finger contact. Tests with a 32° tilted wrist at two base positions
+  still encountered the open door, the housing or a joint limit.

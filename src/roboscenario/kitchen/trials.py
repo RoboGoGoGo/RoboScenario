@@ -72,6 +72,9 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
     # Parallel jaws are sampled left pad first, with equal probe counts.
     probes_per_pad = len(station.contact_parts) // 2
     contact = np.zeros(steps + 1)
+    edge = getattr(station, "push_edge", None)
+    if edge is not None:
+        edge_force = np.zeros(steps + 1)
     support_body = getattr(station, "support_body", None)
     drive = getattr(station, "drive", None)
     if adaptive:
@@ -95,6 +98,13 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
                     local = frame[:3, :3].T @ (hit.point - frame[:3, 3]) - link.handle
                     if (abs(local) <= extent).all():
                         jaw[tick, channel, hit.sphere // probes_per_pad] += force
+                        continue
+                    if (
+                        edge is not None
+                        and link == joint
+                        and (abs(local + link.handle - edge) <= (0.04, 0.024, 0.024)).all()
+                    ):
+                        edge_force[tick] += force
                         continue
                 if hit.fixture is not None or hit.fixed is not None:
                     contact[tick] += force
@@ -140,6 +150,8 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
         data["other_drawers"] = np.array([[s[k] for k in others] for s in states])
     if not all(np.isfinite(x).all() for x in data.values()):
         raise ValueError("Nonfinite kitchen state")
+    if edge is not None:
+        data["edge_n"] = edge_force[: steps + 1]
     if report:
         data["expert"] = report
     return data

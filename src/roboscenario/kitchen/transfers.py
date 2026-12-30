@@ -202,12 +202,19 @@ class TransferPlan(HandleStation):
         return refrigerator(self, places, articulated=self.articulated)
 
     def _route(self, point, base, bend=0.0):
+        self._carry(point, base, bend)
         self.locked = [
             self.model.joint_names.index(n) for n in ("left_wheel", "right_wheel", "torso")
         ]
+        limits = self.model.limits.copy()
+        limits[self.locked] = self.start[self.locked, None]
+        self.model = replace(self.model, limits=limits)
+        self.arm = replace(self.arm, physics=self.model)
+
+    def _carry(self, point, base, bend):
         self.start = self.arm.coordinates("carry")
         self.start[self.jaws] = 0
-        self.start[self.locked[-1]] = self.torso
+        self.start[self.model.joint_names.index("torso")] = self.torso
         pose = dict(zip(self.model.joint_names, self.start, strict=True))
         wrist = self.arm.rig.site_frames(pose)["wrist"][:3]
         tip = self.arm.rig.interaction_points(pose)["left_contact"]
@@ -253,10 +260,6 @@ class TransferPlan(HandleStation):
             np.array([pose[f"joint{i}"] for i in range(1, 8)]),
             goals,
         )
-        limits = self.model.limits.copy()
-        limits[self.locked] = self.start[self.locked, None]
-        self.model = replace(self.model, limits=limits)
-        self.arm = replace(self.arm, physics=self.model)
 
     def teacher(self, grip_n, stationary=False):
         for effort in super().teacher(grip_n, stationary):

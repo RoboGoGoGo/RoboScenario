@@ -104,6 +104,7 @@ def _clear(station, data, *, moving=None, planned_roots=None):
     component = getattr(station, "component", None)
     if moving is None:
         moving = station.bodies if component else (station.item,)
+    secondary = getattr(station, "secondary_surfaces", {})
     objects = []
     base = station.arm.base
     rig = station.arm.rig
@@ -120,7 +121,11 @@ def _clear(station, data, *, moving=None, planned_roots=None):
             continue
         R = p.root[:3, :3]
         for b in p.asset.parts:
-            if component and p.name == station.support and b.link == component[1].name:
+            if (
+                component
+                and p.name == station.support
+                and (b.link == component[1].name or b.link in secondary)
+            ):
                 continue
             if b.visible or (b.collision and not p.asset.movable):
                 centers.append(R @ b.center + p.root[:3, 3])
@@ -142,6 +147,28 @@ def _clear(station, data, *, moving=None, planned_roots=None):
         ]
         door_centers = np.array([p.center for p in panels])
         door_extents = np.array([p.half for p in panels])
+    if secondary:
+        bank, primary = component
+        other = [joint for joint in bank.asset.joints if joint != primary]
+        surfaces = []
+        for joint in (primary, *other):
+            if joint != primary and joint.name not in secondary:
+                continue
+            values = (
+                data["travel"] if joint == primary else data["other_drawers"][:, other.index(joint)]
+            )
+            geometry = [
+                part for part in bank.asset.parts if part.link == joint.name and part.visible
+            ]
+            surfaces.append(
+                (
+                    joint,
+                    values,
+                    np.array([p.center for p in geometry]),
+                    np.array([p.half for p in geometry]),
+                    [p.name for p in geometry],
+                )
+            )
     # Plans already contain sampled configurations. Execution traces run at 250 Hz.
     stride = 1 if planned_roots is not None else 10
     for i in range(0, len(data["q"]), stride):
@@ -164,6 +191,27 @@ def _clear(station, data, *, moving=None, planned_roots=None):
             root[:3, 3] = data["position"][i, index]
             root[:3, :3] = data["rotation"][i, index]
             moving_parts.append((body_parts, root @ inverse, station.bodies[index]))
+        if secondary:
+            # Neither moving fixture belongs in the frozen scenery. Test the
+            # arm in each link frame, including the pull after it is released.
+            for joint, values, centers_local, extents, part_names in surfaces:
+                inverse = np.linalg.inv(bank.root @ joint.transform(values[i]))
+                local = {key: inverse @ value for key, value in transforms.items()}
+                for part in parts:
+                    frame = local[links[part.name]]
+                    axes = frame[:3, :3]
+                    pos = axes @ part.center + frame[:3, 3]
+                    delta = pos - centers_local
+                    near = np.flatnonzero(
+                        (abs(delta) < extents + abs(axes) @ part.half - 0.002).all(axis=1)
+                    )
+                    for k in near:
+                        if not (
+                            abs(delta[k] @ axes) < extents[k] @ abs(axes) + part.half - 0.002
+                        ).all():
+                            continue
+                        if not station.finger_contact(part, part_names[k], pos):
+                            return False
         for obj, transform, name in moving_parts:
             for part in obj:
                 if not part.visible:

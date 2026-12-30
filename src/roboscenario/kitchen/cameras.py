@@ -17,6 +17,18 @@ def covered(trial, item, items):
                 and max(view["visible_pixels"][items[1]] for view in frame["sensors"].values()) < 8
             ):
                 return False
+    if "rack_opening_m" in trial["outcome"]:
+        # The opaque door conceals the rack until opening, and the plate
+        # disappears inside the bay as the rack retracts.
+        opened, _, _, _, placed, retracted, _ = trial["outcome"]["step_ticks"]
+        for name, start, end in ((items[1], 0, placed), (items[2], opened, retracted)):
+            for frame in trial["frames"]:
+                if (
+                    start <= frame["tick"] <= end
+                    and max(view["visible_pixels"][name] for view in frame["sensors"].values()) < 8
+                ):
+                    return False
+        return True
     if trial["outcome"].get("source") == "drawer":
         # The utensil is hidden until the drawer opens.
         opened = trial["outcome"]["step_ticks"][0]
@@ -72,6 +84,10 @@ def high_door(items):
 
 def transfer_view(places, root, items, destination):
     """Aim at both ends of an arm transfer in the parked robot's frame."""
+    if destination == "dishwasher_rack" and "dishwasher.door" in items:
+        unit = next(p for p in places if p.name == "dishwasher")
+        side = 1 if root[:3, 0] @ (unit.center - root[:3, 3]) > 0 else -1
+        return side, (side * 0.34, -0.44, 0.79)
     if destination == "upper_cabinet":
         return -1, (-0.05, -0.57, 1.28)
     if destination == "counter" and any(".drawer_" in name for name in items):
