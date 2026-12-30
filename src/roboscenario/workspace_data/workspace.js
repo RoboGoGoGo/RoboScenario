@@ -280,7 +280,22 @@ function showTrial(data, requested, tick) {
   if (size) $("scene-title").textContent += " · " + pretty(size);
   $("summary").textContent = pretty(data.robot) + " · Seed " + data.seed;
   $("instruction").textContent = data.instruction;
-  $("task-steps").replaceChildren(...(data.task_steps || []).map(step => node("li", step)));
+  $("task-steps").replaceChildren(...(data.task_steps || []).map((step, index) => {
+    const previous = index ? data.step_ticks?.[index - 1] : -1;
+    if (!data.step_ticks || previous == null || data.task_steps.length < 2) return node("li", step);
+    const line = node("li");
+    const jump = node("button", step);
+    jump.type = "button";
+    jump.title = "Go to step " + (index + 1);
+    jump.onclick = () => {
+      const start = times.findIndex(time => Math.round(time * data.hz) > previous);
+      if (start < 0) return;
+      pause();
+      seek(start);
+    };
+    line.append(jump);
+    return line;
+  }));
   $("recipe").textContent = counterDetails(data);
   const effects = $("effects");
   effects.hidden = !data.effects;
@@ -443,7 +458,10 @@ async function seek(index) {
         focus = trial.controls[current < 0 ? trial.controls.length - 1 : Math.min(current, trial.controls.length - 1)];
       }
       const objects = trial.outcome.workpieces;
-      if (objects?.length > 1) {
+      if (trial.workpiece_ends) {
+        const index = trial.workpiece_ends.findIndex(end => tick <= end);
+        focus = objects.at(index);
+      } else if (objects?.length > 1) {
         const perObject = trial.step_ticks.length / objects.length;
         focus = objects[current < 0 ? objects.length - 1 : Math.floor(current / perObject)];
       }
@@ -460,7 +478,8 @@ async function seek(index) {
       Object.values(trial.visibility[index]).map(camera => camera[focus] || 0);
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
     const trackingCup = trial.outcome.served_cup && focus === trial.payload;
-    let motionKey = trial.handle_position_m ? trial.item : trial.item + ".body";
+    const item = trial.workpiece_ends ? focus : trial.item;
+    let motionKey = trial.handle_position_m ? item : item + ".body";
     if (trial.controls) motionKey = trackingCup ? focus + ".body" : focus;
     const poses = trial.motion[motionKey];
     const start = poses[0], now = poses[tick];
@@ -487,7 +506,8 @@ async function seek(index) {
       const travel = Math.hypot(base[tick][3] - base[0][3], base[tick][7] - base[0][7]);
       change += " · Base travel " + mm(travel);
     }
-    $("readout").textContent = pretty(trial.appliance || trial.object) + " · " + change + " · Tick " + tick + warning;
+    const label = trial.workpiece_ends ? focus.replace(/^next_\d+_/, "") : trial.appliance || trial.object;
+    $("readout").textContent = pretty(label) + " · " + change + " · Tick " + tick + warning;
     $("readout").title = $("readout").textContent;
     message("");
   } catch {

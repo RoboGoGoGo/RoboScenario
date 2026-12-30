@@ -1,13 +1,14 @@
 """Mixed-duration transfers must preserve sensor coverage for the active object."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 pytest.importorskip("roboassets")
 
-from roboscenario import tasks
+from roboscenario import tasks, workspace_runs
 from roboscenario.kitchen.cameras import covered, placement_ticks
 from roboscenario.kitchen.procedure_jobs import PARERS, WASH_SERVICE
 from roboscenario.kitchen.sink_service import accessory, verify_service
@@ -15,7 +16,7 @@ from roboscenario.kitchen.station import build_station
 
 
 @pytest.mark.parametrize("job", WASH_SERVICE, ids=lambda j: j.name)
-def test_sensor_switch_and_process_steps(job):
+def test_sensor_switch_and_process_steps(job, tmp_path, monkeypatch):
     # A dry accessory gets only a lift and release. Its neighbours have
     # three extra process checkpoints on the way to the draining board.
     assert len(job.steps) == 12
@@ -32,6 +33,24 @@ def test_sensor_switch_and_process_steps(job):
         ends.append(ticks[index - 1])
     outcome = dict(workpieces=list(names), step_ticks=ticks, events=events, passed=True)
     assert placement_ticks(outcome) == ends
+
+    # Serving an existing replay should use these same release times,
+    # without updating the checksummed capture on disk.
+    uid = "a" * 32
+    folder = tmp_path / "episodes" / uid
+    folder.mkdir(parents=True)
+    workspace_runs._write(folder / "replay.json", dict(outcome=outcome))
+    workspace_runs._write(folder / "manifest.json", {})
+    replay = workspace_runs.sha256(folder / "replay.json")
+    capture = workspace_runs.sha256(folder / "manifest.json")
+    monkeypatch.setattr(
+        workspace_runs, "_summary", lambda _: dict(replay_sha256=replay, capture_sha256=capture)
+    )
+    sensors = SimpleNamespace(register=lambda _: {})
+    row = workspace_runs.read(tmp_path, uid, sensors)
+    assert row["workpiece_ends"] == ends
+    assert workspace_runs.sha256(folder / "replay.json") == replay
+
     frames = []
     for t in [0, *ticks]:
         j = sum(t > e for e in ends)

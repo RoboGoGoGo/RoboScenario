@@ -307,6 +307,15 @@ def read(workspace, uid, sensors):
     summary = _summary(root)
     data = _read(root, "replay.json", summary["replay_sha256"])
     _file(root, "manifest.json", summary["capture_sha256"])
+    outcome = data.get("outcome", {})
+    if len(outcome.get("workpieces", ())) > 1 and outcome.get("step_ticks"):
+        # Some grasps include washes or tool strokes. Use the same release
+        # boundaries as camera coverage, even for previously saved episodes.
+        from .kitchen.cameras import placement_ticks
+
+        ends = placement_ticks(outcome)
+        if ends and all(t is not None for t in ends):
+            data["workpiece_ends"] = ends
     item = sensors.register(root)
     try:
         videos = list(_videos(root))
