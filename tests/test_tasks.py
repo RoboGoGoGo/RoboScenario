@@ -455,6 +455,30 @@ def test_front_camera_avoids_a_wall_when_food_is_hidden_by_a_lid(monkeypatch):
     np.testing.assert_allclose(eye, [0.78, -0.03, 1.42])
 
 
+def test_front_prefers_a_distinct_angle_but_can_use_the_only_clear_view(monkeypatch):
+    from types import SimpleNamespace
+
+    rg = pytest.importorskip("robographics")
+    from roboscenario.kitchen.review import front_lens
+
+    only_clear_eye = None
+
+    def frame(world, camera, *, transforms):
+        visible = only_clear_eye is None or np.allclose(camera.eye, only_clear_eye)
+        labels = np.full((180, 320), int(visible), dtype=np.uint32)
+        return SimpleNamespace(depth=np.ones_like(labels), instance=labels)
+
+    monkeypatch.setattr(rg, "Renderer", lambda *a, **kw: SimpleNamespace(render_worlds=frame))
+    options = (np.eye(4), None, None, {"blue_plate": 1}, ["blue_plate"], (), "counter")
+    left = front_lens(*options)
+    right = front_lens(*options, room=left)
+    assert left["camera_to_world_cv"][0][3] < 0 < right["camera_to_world_cv"][0][3]
+
+    # A nearby view is still better than placing the camera behind a wall.
+    only_clear_eye = np.asarray(left["camera_to_world_cv"])[:3, 3]
+    assert front_lens(*options, room=left) == left
+
+
 def test_room_closeup_uses_the_entire_reach_and_keeps_the_same_camera_during_a_dwell():
     from types import SimpleNamespace
 
@@ -489,6 +513,24 @@ def test_room_closeup_uses_the_entire_reach_and_keeps_the_same_camera_during_a_d
     assert lens([start, sample(0.95, 1.1)]) == wide
     asset.sensors = ()
     assert lens([start, end]) == wide
+
+
+@pytest.mark.parametrize("item", ["blue_plate", "small_bowl"])
+def test_counter_placements_keep_the_room_camera_beside_the_arm(item):
+    from types import SimpleNamespace
+
+    from roboscenario.kitchen.cameras import room_view
+
+    sensor = SimpleNamespace(name="wrist", target_m=(0, 0, -0.12), eye_m=(0, 0, 0))
+    asset = SimpleNamespace(name="mobile_panda", sensors=(sensor,))
+    base = SimpleNamespace(name=asset.name, asset=asset, root=np.eye(4), center=np.zeros(3))
+    pose = np.eye(4)
+    pose[:3, 3] = [0, -0.5, 1.1]
+    frame = dict(sensors=dict(wrist=dict(calibration=dict(camera_to_world_cv=pose))))
+    lens = room_view([base], (1920, 1080), items=[item], destination="counter", frames=[frame])
+    eye = np.asarray(lens["camera_to_world_cv"])[:3, 3]
+    assert abs(eye[0]) > 0.4
+    assert np.linalg.norm(eye - [0, -0.5, 0.98]) < 1.3
 
 
 def test_room_camera_clears_split_level_fridge():

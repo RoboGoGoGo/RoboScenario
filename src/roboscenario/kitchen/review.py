@@ -25,7 +25,7 @@ def _lens(parent, eye, target, fovy):
     return lens
 
 
-def front_lens(root, world, pose, labels, items, places=(), destination=None):
+def front_lens(root, world, pose, labels, items, places=(), destination=None, *, room=None):
     """Keep the original fixed view unless cabinetry or the arm hides the pickup."""
     from robographics import Renderer
     from robographics.profiles import resized
@@ -93,10 +93,21 @@ def front_lens(root, world, pose, labels, items, places=(), destination=None):
         target = (0, -0.53, 1.06)
         eyes = ((-0.32, 0.05, 1.30), (0.32, 0.05, 1.30), *eyes)
         fovy = 41
-    for eye in eyes:
-        if side:
-            eye = (-side * eye[0], eye[1], eye[2])
-        lens = _lens(root, eye, target, fovy)
+    if room is not None and not center and not side and destination == "counter":
+        # At the end of a worktop a tall cabinet may block one side.
+        # Look down from the aisle before trying a position by the uppers.
+        eyes = (*eyes[:4], (-0.49, 0.04, 1.96), (0.49, 0.04, 1.96), *eyes[4:])
+    if side:
+        eyes = [(-side * x, y, z) for x, y, z in eyes]
+    lenses = [_lens(root, eye, target, fovy) for eye in eyes]
+    if room is not None and not center:
+        # A closer Room camera may now be beside the first Front position.
+        # Try a different angle first, keeping nearby views as a fallback
+        # when the other side of the counter is blocked.
+        forward = np.asarray(room["camera_to_world_cv"])[:3, 2]
+        limit = np.cos(np.deg2rad(25))
+        lenses.sort(key=lambda c: forward @ np.asarray(c["camera_to_world_cv"])[:3, 2] > limit)
+    for lens in lenses:
         camera = calibrated_camera(resized(lens, size))
         frame = renderer.render_worlds(world, camera, transforms=pose)
         if np.mean(frame.depth < 0.05) > 0.1:
@@ -235,22 +246,9 @@ def render(folder):
     follow = bool(trial["outcome"].get("route"))
     if follow:
         head = data["cameras"][:, names.index("onboard")]
-    elif set(names) == {"onboard", "wrist"}:
-        plate = None
-        front = front_lens(
-            base.root,
-            world,
-            data["initial"],
-            trial["instances"],
-            trial["frames_without_coverage"],
-            places,
-            trial["outcome"].get("destination"),
-        )
-    elif set(names) == {"front", "wrist"}:
-        plate = _mount(world, base)
     else:
-        raise ValueError("Unexpected pickup camera pair")
-    if not follow:
+        if set(names) not in ({"onboard", "wrist"}, {"front", "wrist"}):
+            raise ValueError("Unexpected pickup camera pair")
         room = room_view(
             places,
             SIZE,
@@ -258,6 +256,20 @@ def render(folder):
             destination=trial["outcome"].get("destination"),
             frames=trial["frames"],
         )
+        if "onboard" in names:
+            plate = None
+            front = front_lens(
+                base.root,
+                world,
+                data["initial"],
+                trial["instances"],
+                trial["frames_without_coverage"],
+                places,
+                trial["outcome"].get("destination"),
+                room=room,
+            )
+        else:
+            plate = _mount(world, base)
     renderer = DemoRenderer(SIZE, SAMPLES)
     track = dict(inspection=[k for k in VIEWS if k not in names], frames=[])
     doc = dict(

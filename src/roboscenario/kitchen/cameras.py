@@ -227,7 +227,11 @@ def transfer_view(places, root, items, destination):
         if destination == "counter":
             side = -side
         return None, (side * 0.11, -0.48, 1.0)
-    if any(name in items for name in ("apple", "blue_plate", "small_bowl", "tomato_1")):
+    # A plate or bowl placed on this same worktop needs a side view.
+    # A centered transfer target would put both cameras behind the arm.
+    if destination != "counter" and any(
+        name in items for name in ("apple", "blue_plate", "small_bowl", "tomato_1")
+    ):
         return None, (0, -0.53, 1.035)
     if destination in ("bowl", "sink"):
         return None, (0, -0.51, 1.015 if destination == "bowl" else 0.94)

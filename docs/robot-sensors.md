@@ -48,7 +48,9 @@ The HD frames have their own checksums and share the policy timeline.
 To choose a fixed **Front** inspection view, the renderer compares the
 targets visible from each angle at the start of the recording. For example,
 a closed lunch box hides the food from every angle. A clear view of the lid
-still scores higher than a view blocked by a wall.
+still scores higher than a view blocked by a wall. For short reaches the
+renderer tries Front angles at least 25 degrees from the Room view first.
+A nearby angle remains available if cabinets block the other positions.
 
 For short actions without a task-specific camera, **Room** uses the recorded
 wrist poses to frame the entire reach. One fixed angle covers the motion from
