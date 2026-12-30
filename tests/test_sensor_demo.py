@@ -38,7 +38,12 @@ def test_overscan_preserves_off_axis_rays_and_pixel_alignment():
             np.testing.assert_array_equal(channel, reference)
 
 
-def test_missing_depth_retries_only_the_affected_lens_at_the_original_rays():
+@pytest.mark.parametrize(
+    "distance,threshold,passes", [(np.nan, 0, 2), (0.001, 0.01, 2), (0.001, 0, 1), (0.01, 0.01, 1)]
+)
+def test_missing_depth_retries_only_the_affected_lens_at_the_original_rays(
+    distance, threshold, passes
+):
     rg = pytest.importorskip("robographics")
     calls = []
 
@@ -55,7 +60,7 @@ def test_missing_depth_retries_only_the_affected_lens_at_the_original_rays():
                 depth = np.ones(x.shape)
                 labels = np.full(x.shape, len(calls))
                 if len(calls) == 1:
-                    depth[4, 5] = np.nan
+                    depth[4, 5] = distance
                     if name == "onboard":
                         labels[4, 5] = 0
                 frames[name] = rg.Frame(rays, depth, labels, -rays)
@@ -63,9 +68,14 @@ def test_missing_depth_retries_only_the_affected_lens_at_the_original_rays():
 
     cal = dict(width=9, height=7, K=[[5, 0, 4.25], [0, 6, 2.75], [0, 0, 1]])
     lenses = {"wrist": cal, "onboard": cal}
-    frames = sensor_capture.render_views(Raster(), None, lenses, overscan_px=2)
-    assert calls == [["wrist", "onboard"], ["wrist"]]
-    assert np.isnan(frames["onboard"].depth[2, 3])
+    frames = sensor_capture.render_views(
+        Raster(), None, lenses, overscan_px=2, min_depth_m=threshold
+    )
+    assert calls == [["wrist", "onboard"], ["wrist"]][:passes]
+    np.testing.assert_equal(frames["onboard"].depth[2, 3], distance)
+    if passes == 1:
+        assert frames["wrist"].depth[2, 3] == distance
+        return
     assert np.all(frames["wrist"].depth == 1)
     assert np.all(frames["wrist"].instance == 2)
     np.testing.assert_allclose(frames["wrist"].rgb, frames["onboard"].rgb)
