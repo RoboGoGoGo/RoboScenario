@@ -91,6 +91,14 @@ class ApplianceTransfer(TransferPlan):
                 ]
                 self.asset = replace(self.asset, parts=(*parts, liquid))
             item = ra.Place(self.item, self.asset, tuple(source), unit.yaw + np.pi)
+            # The tilted horizontal grasp puts the standard underside camera
+            # below the counter. Mount it above the wrist for both tray moves.
+            sensors = tuple(
+                replace(m, eye_m=(0, 0.084, -0.038)) if m.name == "wrist" else m
+                for m in base.asset.sensors
+            )
+            base = replace(base, asset=replace(base.asset, sensors=sensors))
+            places[base.name] = base
             self._mount(base)
             self._cup_path(unit)
             # A rigid cup spans several 6 mm slots. Use the top plane of
