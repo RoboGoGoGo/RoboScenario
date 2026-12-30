@@ -363,6 +363,27 @@ TASKS = (
         ),
     ),
     Task(
+        "stack_plates",
+        "Stack two dipping plates",
+        (Target("plate", "Blue dipping plate", "blue_plate", destination="white_plate"),),
+        "Stack the blue plate stably on the white one.",
+        ("Lift the blue plate", "Align it over the white plate", "Lower and release the plate"),
+    ),
+    Task(
+        "nest_bowls",
+        "Nest two bowls",
+        (Target("bowl", "Small bowl", "small_bowl", destination="large_bowl"),),
+        "Seat the small bowl inside the larger one.",
+        ("Lift the small bowl", "Center it over the large bowl", "Lower and release it inside"),
+    ),
+    Task(
+        "select_apple",
+        "Pick the red apple from mixed fruit",
+        (Target("apple", "Red apple", "apple"),),
+        "Hold up the apple while leaving the other fruits in place.",
+        ("Grasp the red apple", "Lift and hold it up"),
+    ),
+    Task(
         "unload_dishwasher",
         "Unload a plate from the dishwasher",
         (Target("plate", "Side plate", "side_plate", destination="counter"),),
@@ -474,6 +495,8 @@ TASKS = (
 )
 
 
+COUNTER_SERVICE = ("select_apple", "stack_plates", "nest_bowls")
+
 PLANNED: tuple[Task, ...] = ()
 
 
@@ -554,6 +577,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
             if action in TRANSFERS or action in (
                 "stock_refrigerator",
                 "retrieve_bottle",
+                *COUNTER_SERVICE,
                 "store_cup",
                 "retrieve_cup",
                 "unload_microwave",

@@ -1,0 +1,267 @@
+"""Selection, stacking and ordered transfers on a furnished worktop."""
+
+from dataclasses import replace
+
+import numpy as np
+import roboassets as ra
+from roboassets.solids import body_frame
+
+from . import DT
+from .finishes import BLUE, WHITE
+from .layout import worktop
+from .loading import scaled
+from .outcomes import _clear, _first
+from .tabletop import prop
+from .transfers import TransferPlan
+
+
+def _plate(color=BLUE):
+    # Small thick-walled dipping plate, sized for the 76 mm gripper opening.
+    return prop(
+        "dipping_plate",
+        (0.068, 0.068, 0.032),
+        0.065,
+        [
+            ra.Part("foot", (0, 0, 0.002), (0.0315, 0.004), WHITE),
+            ra.Part(
+                "dish",
+                (0, 0, 0.0175),
+                (0.034, 0.029),
+                color,
+                collision=False,
+                profile=(
+                    (0, -0.0145),
+                    (0.023, -0.0145),
+                    (0.031, -0.01),
+                    (0.034, 0.010),
+                    (0.033, 0.0145),
+                    (0.031, 0.0145),
+                    (0.027, -0.005),
+                    (0, -0.005),
+                ),
+            ),
+        ],
+    )
+
+
+def _fixed(asset):
+    return replace(asset, parts=tuple(replace(p, link="fixed", mass=0.0) for p in asset.parts))
+
+
+class CounterService(TransferPlan):
+    """Carry each body with the same locked base and no intervening reset."""
+
+    grip_n = 5.0
+    torso = 0.17
+    height = 0.128
+    floor = 0.0
+
+    def __init__(self, seed, room, target, design, action):
+        self.seed, self.room, self.design, self.action = seed, room, design, action
+        self.item, self.destination = target.asset, target.destination
+        scene = worktop(design, seed, (self.item,), margin=0.30, edge_range=(0.16, 0.19))
+        places = {p.name: p for p in ra.cooking_setup(scene)}
+        base = places["mobile_panda"]
+        anchor = places.pop("cortado_mug")
+        mid = np.array(anchor.center) + base.root[:3, 0] * 0.16
+        counter = next(
+            p
+            for p in places.values()
+            if p.asset.name == "cabinet"
+            and np.all(p.bounds[0, :2] < mid[:2])
+            and np.all(p.bounds[1, :2] > mid[:2])
+            and abs(p.bounds[1, 2] - mid[2]) < 0.001
+        )
+        self.support = counter.name
+        self._mount(base)
+        loads = []
+        fixed = []
+
+        def point(x, y, z=0):
+            return mid + base.root[:3, :3] @ [x, y, z]
+
+        def carry(name, asset, source, goal, grip):
+            places.pop(name, None)
+            loads.append(
+                (ra.Place(name, asset, tuple(point(*source)), base.yaw), point(*goal), grip)
+            )
+
+        def load(name, scale=1):
+            a = ra.load(name, fidelity="L1")
+            return scaled(a, scale) if scale != 1 else a
+
+        def rest(name, asset, pos):
+            p = ra.Place(name, asset, tuple(point(*pos)), base.yaw)
+            places[name] = p
+            fixed.append(p)
+            return p
+
+        sign = 1 if seed % 2 else -1
+        variant = seed % 3
+        x = sign * (0.105, 0.165, 0.218)[variant]
+        y = (0.048, -0.032, 0.004)[variant]
+        dest = -sign * (0.16, 0.11, 0.175)[variant]
+        self.receiver = self.pad = counter
+        self.distractors = []
+        if action == "select_apple":
+            self.instruction = "Pick the red apple from the mixed fruit and hold it up. Leave the other fruit in place."
+            carry(self.item, load("apple", 0.8), (x, y), (dest, 0), 0.031)
+            for name, dx, dy in (
+                ("lime", -0.19, 0.048),
+                ("pear", 0, -0.055),
+                ("apricot", 0.18, 0.05),
+            ):
+                if abs(dx - x) < 0.10:
+                    dx = -0.075 * sign
+                places.pop(name, None)
+                self.distractors.append(ra.Place(name, load(name), tuple(point(dx, dy)), base.yaw))
+        elif action == "stack_plates":
+            self.instruction = (
+                "Pick up the blue dipping plate, center it over the white plate and stack them."
+            )
+            self.receiver = self.pad = rest("white_plate", _fixed(_plate(WHITE)), (dest, -y))
+            carry(self.item, _plate(), (x, y), (dest, -y, 0.032), 0.016)
+        elif action == "nest_bowls":
+            self.instruction = (
+                "Lift the small bowl, align it with the larger bowl and nest it inside."
+            )
+            outer = load("bowl", 0.88)
+            self.receiver = ra.Place("large_bowl", outer, tuple(point(dest, -y)), base.yaw)
+            places[self.receiver.name] = self.receiver
+            self.pad = _well(self.receiver)
+            fixed.append(self.pad)
+            carry(self.item, load("ramekin", 0.70), (x, y), (dest, -y, 0.012 * 0.88), 0.024)
+        else:
+            raise ValueError(action)
+        self.bodies = tuple(p.name for p, _, _ in loads) + tuple(p.name for p in self.distractors)
+        self.items = tuple(p.name for p, _, _ in loads)
+        objects = [p for p, _, _ in loads] + self.distractors
+        self.places = (*places.values(), *objects)
+        self.goals = [g for _, g, _ in loads]
+        self._plan(base, loads)
+        session = self.arm.connect(
+            [base, counter, *fixed, *objects],
+            pose=dict(zip(self.model.joint_names, self.start, strict=True)),
+            dt=DT,
+            center_column=True,
+        )
+        self.world, self.contact_parts = session.world, session.contact_parts
+        self.initial = self.world.state_dict()
+
+    def _plan(self, base, loads):
+        paths = []
+        moves = []
+        for p, goal, grip in loads:
+            self.offset = np.array([0, 0, grip])
+            self.landing = goal
+            self._route(p.center, base)
+            begin = sum(map(len, paths))
+            if paths:
+                moves.append((begin, 425, False))
+            paths.append(self.path)
+            steps = self.moves
+            if self.action == "select_apple":
+                steps = steps[:5] + [(steps[4][0], 250, True)]
+            moves.extend((begin + i, t, g) for i, t, g in steps)
+        self.path = np.vstack(paths)
+        self.moves = moves
+        self.landing = self.goals[0]
+        self.steps = sum(t for _, t, _ in moves)
+
+    def score(self, data):
+        ticks = []
+        errors = []
+        events = {}
+
+        def result(failure):
+            return dict(
+                passed=failure is None,
+                failure=failure,
+                events=events,
+                step_ticks=ticks,
+                destination=self.destination,
+                workpieces=list(self.items),
+                errors_m=errors,
+            )
+
+        if not np.allclose(data["q"][:, self.locked], self.start[self.locked], atol=1e-7, rtol=0):
+            return result("base_or_torso_moved")
+        for i, name in enumerate(self.bodies):
+            p = next(p for p in self.places if p.name == name)
+            inv = np.linalg.inv(body_frame(p.asset)[0])
+            rotation = data["rotation"][:, i]
+            root = data["position"][:, i] + rotation @ inv[:3, 3]
+            support = data["support_n"][:, i] > 0.1
+            if i >= len(self.items):
+                if np.linalg.norm(root - root[0], axis=1).max() > 0.005:
+                    return result("disturbed_" + name)
+                continue
+            jaw = data["jaw_n"][:, i]
+            held = (jaw > 0.2).all(axis=1)
+            released = (jaw < 0.05).all(axis=1)
+            start = ticks[-1] + 1 if ticks else 0
+            grasp = _first(held, after=start)
+            events["grasp_" + name] = grasp
+            if (
+                grasp is None
+                or not support[max(1, grasp - 35) : grasp].any()
+                or not released[:start].all()
+                or np.linalg.norm(root[:grasp] - root[0], axis=1).max() > 0.005
+            ):
+                return result("invalid_pickup_" + name)
+            lifted = held & ~support & (root[:, 2] >= root[0, 2] + 0.08)
+            lift = _first(lifted, after=grasp)
+            if lift is None:
+                return result("no_lift_" + name)
+            if self.action == "select_apple":
+                if not held[grasp:].all() or not lifted[-125:].all():
+                    return result("lost_apple")
+                ticks.extend([grasp, len(held) - 1])
+                continue
+            delta = root - self.goals[i]
+            distance = np.linalg.norm(delta[:, :2], axis=1)
+            errors.append(float(distance[-1]))
+            ticks.append(lift)
+            approach = _first(lifted & (distance < 0.025), after=lift)
+            if approach is None:
+                return result("not_aligned_" + name)
+            ticks.append(approach)
+            release = np.flatnonzero(~held[grasp:])
+            if not len(release):
+                return result("not_released_" + name)
+            loss = grasp + release[0]
+            if loss <= approach or abs(delta[loss, 2]) > 0.006 or distance[loss] > 0.012:
+                return result("dropped_" + name)
+            stable = (
+                support
+                & released
+                & (distance < 0.012)
+                & (abs(delta[:, 2]) < 0.002)
+                & ((rotation @ inv[:3, 2])[:, 2] > 0.98)
+                & (np.linalg.norm(data["velocity"][:, i], axis=1) < 0.01)
+            )
+            place = _first(stable, after=loss)
+            if place is None or not stable[place:].all():
+                return result("displaced_" + name)
+            ticks.append(place)
+        if data["contact_n"].max() > 0.1:
+            return result("jaw_hit_fixture")
+        if not _clear(self, data, moving=self.bodies):
+            return result("scenery_overlap")
+        return result(None)
+
+
+def _well(receiver):
+    """Contact floor and lip follow the bowl's revolved interior."""
+    glaze = next(p for p in receiver.asset.parts if p.name == "glaze")
+    floor = glaze.center[2] + glaze.profile[-1][1]
+    radius, _, height = receiver.asset.bounds[1]
+    parts = [ra.Part("floor", (0, 0, floor / 2), (radius, floor), WHITE)]
+    for i in (0, 1):
+        for sign in (-1, 1):
+            pos = [0, 0, (height + floor) / 2]
+            size = [2 * radius, 2 * radius, height - floor]
+            pos[i] = sign * (radius - 0.005)
+            size[i] = 0.01
+            parts.append(ra.Part("wall_" + str(len(parts)), tuple(pos), tuple(size), WHITE))
+    return replace(receiver, asset=ra.Asset("well", parts))

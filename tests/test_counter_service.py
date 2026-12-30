@@ -1,0 +1,41 @@
+"""Transfers require independent support, a stable grasp and undisturbed neighbors."""
+
+import numpy as np
+import pytest
+
+pytest.importorskip("roboassets")
+
+from roboscenario import tasks
+from roboscenario.kitchen import trials
+from roboscenario.kitchen.station import build_station
+
+
+@pytest.mark.parametrize(
+    "action,seed",
+    [
+        ("stack_plates", 4001),
+        ("nest_bowls", 4100),
+        ("select_apple", 4201),
+    ],
+)
+def test_counter_service(action, seed):
+    key = tasks.shuffle(seed, action)["object"]
+    station = build_station(seed, **tasks.resolve(action, key, seed))
+    d = trials.execute(station)
+    r = station.score(d)
+    assert r["passed"], r
+    assert len(r["step_ticks"]) == len(tasks.task_steps(action))
+    assert np.all(np.diff(r["step_ticks"]) > 0)
+    assert station.torso_locked
+    for i, name in enumerate(station.items):
+        edited = d["jaw_n"].copy()
+        edited[:, i] = 0
+        assert not station.score({**d, "jaw_n": edited})["passed"], name
+    if action == "select_apple":
+        edited = d["position"].copy()
+        edited[-1, 1, 0] += 0.01
+        assert not station.score({**d, "position": edited})["passed"]
+    else:
+        edited = d["support_n"].copy()
+        edited[-1, 0] = 0
+        assert not station.score({**d, "support_n": edited})["passed"]

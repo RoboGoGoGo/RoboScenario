@@ -91,6 +91,14 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (o.workpieces) {
+    if (o.failure) return pretty(o.failure);
+    const result = {
+      stack_plates: "Plates stacked", nest_bowls: "Small bowl nested",
+      select_apple: "Apple held up · Other fruit undisturbed",
+    }[data.task];
+    return result + (o.errors_m.length ? " · Placement error " + o.errors_m.map(mm).join(", ") : "");
+  }
   if (data.task === "clear_two_mugs") {
     return o.failure ? pretty(o.failure) : "Both mugs in sink · Placement errors " +
       o.placement_errors_m.map(value => mm(value)).join(" and ");

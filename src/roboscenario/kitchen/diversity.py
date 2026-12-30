@@ -11,7 +11,11 @@ def signature(replay):
     # The closed appliance or the range is the common origin across layouts.
     anchors = [name for name in motion if name.endswith(".door")]
     anchor = "sink" if replay["task"] == "clear_two_mugs" else "oven"
-    if replay["task"] == "retrieve_peeler":
+    if replay.get("outcome", {}).get("workpieces"):
+        # A counter task can be on any wall. Measure left and right relative
+        # to the parked robot instead of an unrelated oven across the room.
+        anchor = "mobile_panda"
+    elif replay["task"] == "retrieve_peeler":
         anchor = replay["item"].split(".")[0]
     elif anchors:
         anchor = anchors[0].split(".")[0]

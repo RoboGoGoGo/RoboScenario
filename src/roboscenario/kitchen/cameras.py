@@ -123,6 +123,8 @@ def transfer_view(places, root, items, destination):
         if destination == "counter":
             side = -side
         return None, (side * 0.11, -0.48, 1.0)
+    if any(name in items for name in ("apple", "blue_plate", "small_bowl")):
+        return None, (0, -0.53, 1.035)
     if destination in ("bowl", "sink"):
         return None, (0, -0.51, 1.015 if destination == "bowl" else 0.94)
     if destination not in ("drawer", "dishwasher_rack", "refrigerator_shelf"):

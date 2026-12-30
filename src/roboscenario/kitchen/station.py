@@ -9,7 +9,7 @@ from robophysics.arm import dynamics
 from ..asset_arm import mount_tree
 from ..asset_inputs import load_layout
 from ..shuffle import finishes
-from ..tasks import COLD_STORAGE, CUPS, TABLETOP
+from ..tasks import COLD_STORAGE, COUNTER_SERVICE, CUPS, TABLETOP
 from . import DT
 
 
@@ -42,6 +42,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
         from .stock import StockStation
 
         return StockStation(seed, room, target, design, retrieve=transfer == "retrieve_bottle")
+    if transfer in COUNTER_SERVICE:
+        from .counter_service import CounterService
+
+        return CounterService(seed, room, target, design, transfer)
     if transfer == "remove_oven_pan":
         from .oven_removal import OvenRemoval
 
