@@ -101,12 +101,23 @@ def _profile_height(profile, vertical):
     return (center - span).min(), (center + span).max()
 
 
+def _boxes_overlap(delta, first, half, second, other):
+    """Separating axes of two boxes, including tilted fixtures such as a swivel tap."""
+    cross = np.cross(first.T[:, None], second.T).reshape(9, 3)
+    axes = np.vstack((first.T, second.T, cross))
+    lengths = np.linalg.norm(axes, axis=1)
+    usable = lengths > 1e-9
+    projections = axes[usable] / lengths[usable, None]
+    extent = abs(projections @ first) @ half + abs(projections @ second) @ other
+    return np.all(abs(projections @ delta) < extent - 0.001)
+
+
 def _clear(station, data, *, moving=None, planned_roots=None):
     """Conservative 25 Hz box screen for overlaps with frozen room geometry.
 
-    Rooms use axis-aligned quarter-turn placements. Test projections on the
-    room and moving box axes with a 1 mm tolerance. This can reject a near miss
-    and does not establish continuous collision freedom.
+    Test projections on the room and moving box axes with a 1 mm tolerance.
+    Resolve oblique scenery using its own axes as well. Sampling can reject
+    a near miss and does not establish continuous collision freedom.
     """
     component = getattr(station, "component", None)
     if moving is None:
@@ -117,6 +128,7 @@ def _clear(station, data, *, moving=None, planned_roots=None):
     base = station.arm.base
     rig = station.arm.rig
     centers, half, names = [], [], []
+    oblique = {}
     # Check the same open interiors as the solver for multi-dish transfers.
     wells = getattr(station, "contact_wells", {})
     for p in station.places:
@@ -131,6 +143,7 @@ def _clear(station, data, *, moving=None, planned_roots=None):
         if p.name == base.name:
             continue
         R = p.root[:3, :3]
+        angled = not np.allclose(R, R.round(), atol=1e-9)
         for b in p.asset.parts:
             if (
                 component
@@ -139,15 +152,20 @@ def _clear(station, data, *, moving=None, planned_roots=None):
             ):
                 continue
             if b.visible or (b.collision and not p.asset.movable):
+                if angled:
+                    oblique[len(centers)] = R, b.half
                 centers.append(R @ b.center + p.root[:3, 3])
                 half.append(abs(R) @ b.half)
                 names.append(p.name)
     c, h = np.array(centers), np.array(half)
+    drive = getattr(station, "drive", None)
     links = {name: j.name for j in rig.joints for name in j.members}
-    parts = [b for b in rig.asset.parts if b.name in links and b.visible]
+    # The deck, bumper and column are fixed to the base. They sweep the
+    # room along with the arm whenever the wheel motors drive the chassis.
+    mobile = bool(drive) or "base_root" in data
+    parts = [b for b in rig.asset.parts if b.visible and (mobile or b.name in links)]
     if len(objects) != len(moving):
         raise ValueError("Missing moving object")
-    drive = getattr(station, "drive", None)
     # For a moving approach the arm can sweep through an open door even
     # while its fingertips stay clear. Check in the rotating panel frame.
     # The multi-link check below already tests every door part and allows
@@ -187,7 +205,14 @@ def _clear(station, data, *, moving=None, planned_roots=None):
     for i in range(0, len(data["q"]), stride):
         q = np.clip(data["q"][i], *station.model.limits.T)
         poses = rig.transforms(dict(zip(station.model.joint_names, q, strict=True)))
-        mount = drive.root(q) if drive else base.root
+        if "base_root" in data:
+            # A worktop can share a free-turning chassis with the preceding
+            # drive. Contact can turn it slightly while the arm is loaded.
+            mount = data["base_root"][i]
+        elif drive:
+            mount = drive.root(data["odometry"][i] if "odometry" in data else q)
+        else:
+            mount = base.root
         transforms = {key: mount @ value for key, value in poses.items()}
         moving_parts = [(parts, None, base.name)]
         if component:
@@ -211,7 +236,7 @@ def _clear(station, data, *, moving=None, planned_roots=None):
                 inverse = np.linalg.inv(bank.root @ joint.transform(values[i]))
                 local = {key: inverse @ value for key, value in transforms.items()}
                 for part in parts:
-                    frame = local[links[part.name]]
+                    frame = local[links.get(part.name, "base")]
                     axes = frame[:3, :3]
                     pos = axes @ part.center + frame[:3, 3]
                     delta = pos - centers_local
@@ -233,7 +258,7 @@ def _clear(station, data, *, moving=None, planned_roots=None):
                 r = mat[:3, :3]
                 center = r @ part.center + mat[:3, 3]
                 extent = abs(r) @ part.half
-                if drive and transform is None and part.round_axis == "x":
+                if mobile and transform is None and part.round_axis == "x":
                     # A rotating tire has a circular cross section. Its rotating
                     # bounding square would appear to penetrate the floor.
                     extent = (
@@ -277,6 +302,10 @@ def _clear(station, data, *, moving=None, planned_roots=None):
                         and transform[2, 3] >= station.receiver.center[2] + station.floor - 0.002
                     ):
                         # The concave lid's lip fits around the cork disc.
+                        continue
+                    if j in oblique and not _boxes_overlap(
+                        center - c[j], r, part.half, *oblique[j]
+                    ):
                         continue
                     if np.all(abs((center - c[j]) @ r) < h[j] @ abs(r) + part.half - 0.001):
                         return False

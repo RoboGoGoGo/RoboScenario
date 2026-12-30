@@ -48,3 +48,48 @@ def test_turn_drive_and_carry():
     path[720, -2] += 0.001
     with pytest.raises(ValueError, match="odometry"):
         drive.validate(path[:, :-3], path[:, -3:])
+
+
+def test_crossing_checks_the_fixed_deck_at_the_measured_pose():
+    from types import SimpleNamespace
+
+    from roboscenario.kitchen.outcomes import _clear
+
+    rig = ra.robots.load_robot("mobile_panda")
+    base = ra.Place("mobile_panda", rig.asset)
+    arm = mount_tree(base, rig, parked=True)
+    drive = RollingDrive(arm)
+    deck = next(p for p in rig.asset.parts if p.name == "deck")
+    obstacle = ra.Part("bracket", (0, 0, 0), (0.01, 0.01, 0.01), deck.finish)
+    end = (1.5, 0, np.pi / 2)
+    # Just below the rear edge of the deck, away from the wheels and arm.
+    rear = (drive.root(end) @ [0, 0.40, 0.183, 1])[:3]
+    block = ra.Place("post", ra.Asset("post", (obstacle,)), tuple(rear))
+    station = SimpleNamespace(
+        arm=arm, model=arm.physics, drive=drive, places=(base, block), item="bottle"
+    )
+    q = np.tile(arm.coordinates("carry"), (11, 1))
+    odometry = np.zeros((11, 3))
+    trace = dict(q=q, odometry=odometry)
+    assert _clear(station, trace, moving=())
+    odometry[-1] = end
+    assert not _clear(station, trace, moving=())
+    # Recheck an individual manipulation whose original local plan was parked.
+    station.drive = None
+    trace["base_root"] = np.stack([drive.root(p) for p in odometry])
+    assert not _clear(station, trace, moving=())
+
+
+def test_swivel_clearance_uses_the_actual_orientation():
+    from roboscenario.kitchen.outcomes import _boxes_overlap
+
+    # The tip of a 45 degree spout is clear of a finger in an empty
+    # corner of its axis-aligned envelope. Touching its shaft must fail.
+    c = np.sqrt(0.5)
+    yaw = np.array([[c, -c, 0], [c, c, 0], [0, 0, 1]])
+    finger = np.full(3, 0.01)
+    spout = np.array([0.12, 0.01, 0.015])
+    for side in (-1, 1):
+        delta = np.array([0.06, side * 0.06, 0])
+        assert _boxes_overlap(delta, np.eye(3), finger, yaw, spout) == (side == 1)
+        assert _boxes_overlap(-delta, yaw, spout, np.eye(3), finger) == (side == 1)
