@@ -210,6 +210,33 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     etag = head.split(b"ETag: ")[1].split(b"\r\n")[0].decode()
     conditional = f"If-None-Match: {etag}\r\n"
     assert request("GET", "/api/trials", 304, headers=conditional) == b""
+    from roboscenario import runtime, workspace_runs
+
+    current, archived = "a" * 40, "b" * 40
+    saved = [
+        dict(
+            **tasks.shuffle(3402, "make_coffee"),
+            task="make_coffee",
+            id=uid,
+            runtime={"roboassets": {"commit": version}},
+            vla=True,
+            passed=True,
+            covered=True,
+        )
+        for version, uid in ((archived, "first"), (current, "second"))
+    ]
+    with monkeypatch.context() as patch:
+        patch.setattr(workspace_runs, "history", lambda folder: saved)
+        patch.setattr(runtime, "expected_revisions", lambda: {"roboassets": current})
+        endpoint = "/api/routines"
+        key = "make_coffee_continuous"
+        assert json.loads(request("GET", endpoint, 200))[key][0]["id"] == "second"
+        old = json.loads(request("GET", f"{endpoint}/{archived}", 200))
+        assert old[key][0]["id"] == "first"
+        assert "kitchens" not in old[key][0]
+        assert json.loads(request("GET", f"{endpoint}/{'c' * 40}", 200)) == {}
+        for suffix in (archived[:8], "unknown", "../" + archived, archived + "/extra"):
+            request("GET", f"{endpoint}/{suffix}", 404)
     request("GET", "/api/tasks/shuffle/106", 404)
     plans = json.loads(request("GET", "/api/task-plans", 200))
     stock = next(row for row in plans["actions"] if row["action"] == "stock_refrigerator")

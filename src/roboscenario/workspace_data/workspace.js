@@ -874,7 +874,10 @@ function watchGallery() {
     if (updating || document.hidden) return;
     updating = true;
     try {
-      if (await loadRecordings()) showCards();
+      if (await loadRecordings()) {
+        showCards();
+        showRoutines();
+      }
     } catch {
       // Keep the last working gallery through a viewer restart.
     } finally {
@@ -961,20 +964,32 @@ async function openTaskLibrary() {
 }
 
 let activeRoutine = "";
+let routineRequest = 0;
 async function showRoutines(id) {
-  const sets = await api("/api/routines").catch(() => ({}));
+  const request = ++routineRequest;
+  const nav = $(id ? "sequence" : "routines");
+  nav.hidden = true;
+  nav.replaceChildren();
+  if (!id && params.has("collection")) return;
+  // Follow the saved trial when opening a bookmarked routine after an upgrade.
+  const saved = id && recordings.find(row => row.id === id);
+  const revision = saved ? fields.assets(saved) : $("assets").value;
+  if (revision && !/^[a-f0-9]{40}$/.test(revision)) return;
+  const sets = await api("/api/routines" + (revision ? "/" + revision : "")).catch(() => ({}));
+  if (request !== routineRequest) return;
   const name = params.get("routine");
   const stages = Object.hasOwn(sets, name) ? sets[name] : [];
-  const nav = $(id ? "sequence" : "routines");
   function link(title, key, row) {
     const a = node("a", title);
-    a.href = "/?" + new URLSearchParams({routine: key, trial: row.id, seed: row.seed});
+    const target = new URLSearchParams({routine: key, trial: row.id, seed: row.seed});
+    if (revision) target.set("assets", revision);
+    a.href = "/?" + target;
     if (row.id === id) a.setAttribute("aria-current", "step");
     nav.append(a);
   }
   if (!id) {
     if (!Object.keys(sets).length) return;
-    nav.append(node("strong", "Routines"));
+    nav.append(node("strong", revision ? "Routines · Assets " + revision.slice(0, 8) : "Routines"));
     for (const [key, rows] of Object.entries(sets)) {
       const title = rows.length === 1 ? pretty(rows[0].task) + " · Continuous" : pretty(key);
       link(title, key, rows[0]);
@@ -1019,19 +1034,20 @@ async function openWorkspace() {
     if ($(key).selectedIndex === -1) $(key).selectedIndex = 0;
   }
   if (!replay) {
-    if (!params.has("collection")) showRoutines();
+    showRoutines();
     watchGallery();
     for (const key of controls) $(key).oninput = showCards;
+    $("assets").addEventListener("input", () => showRoutines());
     $("previews").onclick = () => {
       previews = !previews;
       showCards();
     };
     $("clear").onclick = () => {
-      if (params.has("collection")) showRoutines();
       for (const key of Object.keys(bookmarkFields)) params.delete(key);
       for (const key of controls) if (key !== "sort") $(key).value = "";
       updateFilterOptions();
       showCards();
+      showRoutines();
     };
     showCards();
     return;
