@@ -237,6 +237,14 @@ class TransferPlan(HandleStation):
         goals = [wrist]
         self.moves = []
         carry = [(second, 400, True)]
+        if getattr(self, "operation", None) is not None:
+            # Intermediate goals specify workpiece roots in world coordinates.
+            inv = np.linalg.inv(base.root)
+            carry = [
+                ((inv @ [*root, 1])[:3] + shift, duration, True)
+                for root, duration in self.operation.route()
+            ]
+            carry.append((second, 300, True))
         if self.destination == "refrigerator_shelf":
             out, across = first.copy(), second.copy()
             out[1] = across[1] = -0.32

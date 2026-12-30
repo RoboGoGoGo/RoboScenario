@@ -52,6 +52,18 @@ def dining_area(design, seed):
 def service_area(activity, design, seed, item):
     if activity and activity.site == "table":
         return dining_area(design, seed)
+    if activity and activity.site == "sink":
+        from .loading import open_hinge
+        from .transfers import _park, _point
+
+        room = ra.kitchen(**design["recipe"])
+        places = {p.name: p for p in ra.cooking_setup(room.places)}
+        sink = places["sink"]
+        places["sink"] = sink = open_hinge(places, sink, "spout", "sink_spout")
+        for name in ("wash_sink_0", "wash_sink_1"):
+            places.pop(name, None)
+        _park(places, sink, (0, -0.62))
+        return places, sink, _point(sink, (0, -0.09, 0.9))
     scene = worktop(design, seed, (item,), margin=0.30, edge_range=(0.16, 0.19))
     places = {p.name: p for p in ra.cooking_setup(scene)}
     base = places["mobile_panda"]

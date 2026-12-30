@@ -115,8 +115,18 @@ def check(r):
         if len(body) != n + 1 or not np.isfinite(body).all() or z.max() - z[0] < 0.08:
             raise ValueError(f"Incomplete lift of {name}")
         grasp = outcome["events"]["grasp_" + name]
-        if not (0 < grasp <= ticks[2 * i]) or (i and grasp <= ticks[2 * i - 1]):
+        width = len(ticks) // len(targets)
+        if not (0 < grasp <= ticks[width * i]) or (i and grasp <= ticks[width * i - 1]):
             raise ValueError(f"Out of order grasp of {name}")
+        activity = ACTIVITIES.get(r["task"])
+        if activity and activity.between:
+            evidence = outcome["events"]["process_" + name]
+            if evidence["ticks"] != ticks[width * i + 1 : width * (i + 1) - 1]:
+                raise ValueError("Process step times disagree")
+            if activity.site == "sink":
+                from .washing import verify_dip
+
+                verify_dip(r, body[:, :, 3], evidence)
         for camera in ("onboard", "wrist"):
             seen = [
                 sample[camera][name]

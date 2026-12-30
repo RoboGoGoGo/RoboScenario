@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from .jobs import BAKES, BOTTLES, CUPS, EGGS, FRUIT, SPOONS, SWEET, TONGS
+from .jobs import BAKES, BOTTLES, BRUSHES, CITRUS, CUPS, EGGS, FRUIT, SPONGES, SPOONS, SWEET, TONGS
 
 FORKS = ("salad_fork", "dinner_fork", "dessert_fork")
 KNIVES = ("butter_knife", "jam_spreader", "cheese_knife")
@@ -23,13 +23,15 @@ class Activity:
     goal: str
     moves: tuple[tuple[tuple[str, str, str], str, str], ...]
 
+    between: tuple[str, ...] = ()
+
     @property
     def objects(self):
         return self.moves[0][0]
 
     @property
     def steps(self):
-        return tuple(step for _, pick, place in self.moves for step in (pick, place))
+        return tuple(step for _, pick, place in self.moves for step in (pick, *self.between, place))
 
 
 def dining(name, label, goal, *moves):
@@ -154,4 +156,99 @@ DINING = (
         (TONGS, "Pick up the tongs", "Set them on the left"),
     ),
 )
-ACTIVITIES = {item.name: item for item in DINING}
+PEARS = ("pear", "apple", "kiwi")
+TOMATOES = ("roma_tomato", "salad_tomato", "vine_tomato")
+
+
+def rinse(name, label, goal, *moves):
+    return Activity(
+        name,
+        label,
+        "sink",
+        goal,
+        moves,
+        ("Dip into the water", "Swish back and forth", "Lift clear and drain"),
+    )
+
+
+WASHING = (
+    rinse(
+        "wash_citrus",
+        "Wash the citrus fruit and drain it onto the cutting board",
+        "juice_board",
+        (CITRUS, "Lift the citrus fruit", "Set it on the juice board"),
+    ),
+    rinse(
+        "wash_tomato",
+        "Rinse the tomato and transfer it to a colander",
+        "colander",
+        (TOMATOES, "Pick up the tomato", "Release inside the colander"),
+    ),
+    rinse(
+        "rinse_sponge",
+        "Rinse the scrub sponge in the sink and leave it on the ribbed holder",
+        "sponge_rest",
+        (SPONGES, "Lift the sponge", "Put it on the ribbed holder"),
+    ),
+    rinse(
+        "wash_fork",
+        "Wash the fork tines and return the fork to the cutlery drainer",
+        "cutlery_drainer",
+        (FORKS, "Lift by the fork handle", "Lay it in the drainer"),
+    ),
+    rinse(
+        "rinse_brush",
+        "Dip and rinse the brush bristles before resting the brush across the rack",
+        "brush_rack",
+        (BRUSHES, "Grasp the brush", "Rest it across the rack"),
+    ),
+    rinse(
+        "wash_tongs",
+        "Swish the serving tongs in the wash basin and park them on a drip mat",
+        "drip_mat",
+        (TONGS, "Lift the tongs", "Rest them on the mat"),
+    ),
+    rinse(
+        "wash_snack_pair",
+        "Wash two different fruits for a snack and arrange them on separate plates",
+        "snack_plates",
+        (PEARS, "Pick up the larger fruit", "Serve it on the far plate"),
+        (FRUIT, "Take the smaller fruit", "Serve it on the near plate"),
+    ),
+    rinse(
+        "rinse_salsa_produce",
+        "Rinse the tomato and citrus in turn and move both onto the salsa board",
+        "salsa_board",
+        (TOMATOES, "Lift the tomato", "Set it at the far end"),
+        (CITRUS, "Lift the citrus", "Set it at the near end"),
+    ),
+    rinse(
+        "wash_coffee_service",
+        "Wash the outside base of the espresso cup and its spoon, then leave them to drain",
+        "coffee_drainer",
+        (CUPS, "Lift the empty cup", "Stand on the draining board"),
+        (SPOONS, "Pick up the spoon", "Lay beside the cup"),
+    ),
+    rinse(
+        "rinse_dipping_set",
+        "Rinse the dipping dish exterior and spreader and set them out to dry",
+        "dip_drainer",
+        (DISHES, "Take the dipping dish", "Set it on the drying mat"),
+        (KNIVES, "Take the spreader", "Lay alongside the dish"),
+    ),
+    rinse(
+        "rinse_cleanup_kit",
+        "Rinse a sponge and brush and sort them onto separate drying rests",
+        "tool_rests",
+        (SPONGES, "Lift the sponge", "Put it in the sponge rest"),
+        (BRUSHES, "Lift the brush", "Park it on the tool rest"),
+    ),
+    rinse(
+        "wash_fruit_salad",
+        "Rinse a citrus fruit and a sweet fruit and drain them together in a strainer",
+        "salad_strainer",
+        (CITRUS, "Pick the citrus fruit", "Lower it into the far end"),
+        (PEARS, "Pick the second fruit", "Lower it into the near end"),
+    ),
+)
+ACTIVITIES = {item.name: item for item in (*DINING, *WASHING)}

@@ -110,7 +110,10 @@ def piece(key, v):
     if key in a.DISHES:
         q = (0.91, 0.96, 1)[v]
         return _tableware(_plate(), v, q), 0.019 * q
-    if key in FOOD or key in EGGS + BAKES + DESSERT:
+    if key in a.TOMATOES:
+        fruit, grip = _food("salad_tomato", v)
+        return fruit, grip
+    if key == "key_lime" or key in FOOD or key in EGGS + BAKES + DESSERT:
         return _food(key, v)
     if key in a.SALT:
         return _package("salt", v)
@@ -126,14 +129,15 @@ class Area:
         self.fixed, self.v, self.sign = fixed, v, sign
         self.wells = st.contact_wells = {}
         self.item = st.item
+        self.processes = st.processes = {}
         self.x = sign * (0.122, 0.158, 0.196)[v]
         self.dest = -sign * (0.142, 0.166, 0.133)[v]
         self.y = (0.037, -0.044, -0.014)[v]
         self.loaded = 0
 
-    def dish(self, name, x, y, scale=1, *, bowl=False, color=WHITE):
+    def dish(self, name, x, y, scale=1, *, bowl=False, color=WHITE, z=0):
         obj = ra.load("bowl", fidelity="L1") if bowl else _saucer(color)
-        dish = ra.Place(name, scaled(obj, scale), tuple(self.point(x, y)), self.base.yaw)
+        dish = ra.Place(name, scaled(obj, scale), tuple(self.point(x, y, z)), self.base.yaw)
         self.places[name] = dish
         pad = _well(dish)
         self.wells[name] = pad
@@ -149,21 +153,33 @@ class Area:
         self.rest(name, obj, (x, y))
         return h
 
-    def serve(self, source, goal):
+    def serve(self, source, goal, *, process=None):
         i = self.loaded
         keys = self.job.moves[i][0]
         key = self.item if i == 0 else keys[self.v]
         if key not in keys:
             raise ValueError("Unsupported workpiece")
         obj, grip = piece(key, self.v)
+        if self.job.site == "sink":
+            # Carry the tall pear through the bath close to its center of mass.
+            if key == "pear":
+                grip = 0.5 * next(p for p in obj.parts if p.collision).size[-1]
+            grip = max(grip, 0.017)
         name = key if i == 0 else f"next_{i}_{key}"
+        if process is not None:
+            self.processes[name] = process
         self.carry(name, obj, source, goal, grip)
         self.loaded += 1
 
 
 def arrange_service(st, job, places, base, point, rest, carry, fixed, v, sign):
     area = Area(st, job, places, base, point, rest, carry, fixed, v, sign)
-    dining(area)
+    if job.site == "sink":
+        from .washing import wash
+
+        wash(area)
+    else:
+        dining(area)
     if area.loaded != len(job.moves):
         raise ValueError(f"Incomplete physical plan for {job.name}")
 

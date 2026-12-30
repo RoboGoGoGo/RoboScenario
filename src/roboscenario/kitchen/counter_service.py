@@ -252,6 +252,7 @@ class CounterService(TransferPlan):
         dest = -sign * (0.16, 0.11, 0.175)[variant]
         self.receiver = self.pad = counter
         self.distractors = []
+        self.processes = {}
         self.hold = action == "select_apple"
         if activity:
             from .service import arrange_service
@@ -452,6 +453,7 @@ class CounterService(TransferPlan):
         paths = []
         moves = []
         for p, goal, grip in loads:
+            self.operation = self.processes.get(p.name)
             self.offset = np.array([0, 0, grip])
             self.landing = goal
             self._route(p.center, base)
@@ -530,10 +532,17 @@ class CounterService(TransferPlan):
             distance = np.linalg.norm(delta[:, :2], axis=1)
             errors.append(float(distance[-1]))
             ticks.append(lift)
-            approach = _first(lifted & (distance < 0.025), after=lift)
+            operation = self.processes.get(name)
+            if operation:
+                evidence = operation.measure(root, held & ~support, lift)
+                if evidence is None:
+                    return result("incomplete_process_" + name)
+                events["process_" + name] = evidence
+                ticks.extend(evidence["ticks"])
+            approach = _first(lifted & (distance < 0.025), after=ticks[-1])
             if approach is None:
                 return result("not_aligned_" + name)
-            if len(self.items) == 1 or self.action == "set_place":
+            if (len(self.items) == 1 and not operation) or self.action == "set_place":
                 ticks.append(approach)
             release = np.flatnonzero(~held[grasp:])
             if not len(release):

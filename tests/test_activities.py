@@ -12,7 +12,7 @@ from roboscenario.kitchen.station import build_station
 
 @pytest.mark.parametrize("activity", ACTIVITIES.values(), ids=lambda item: item.name)
 def test_activity_targets(activity):
-    assert len(activity.moves) >= 2
+    assert len(activity.moves) >= 2 or len(activity.between) >= 2
     assert len(set(activity.objects)) == 3
     assert tasks.task_steps(activity.name) == activity.steps
     for v, key in enumerate(activity.objects):
