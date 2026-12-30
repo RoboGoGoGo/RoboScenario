@@ -1,5 +1,8 @@
 # Shuffled kitchen tasks
 
+The [counter task index](counter-tasks.md) lists three seeds for each of
+50 recorded tasks and explains how to audit their saved replays.
+
 Choose a card in the [VLA recordings gallery](http://localhost:8766/).
 Filter by steps, task, action mode, camera pair or status. Search for kitchens,
 objects, destinations, cabinet finishes and counter materials. Existing links
