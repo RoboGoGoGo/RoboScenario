@@ -22,7 +22,7 @@ from .stock import score_storage
 class KeySequence:
     press_keys = True
 
-    def _operate(self, unit):
+    def _operate(self, unit, *, from_right=False):
         keys = CONTROLS[self.name]
         self.secondary_surfaces = {
             **getattr(self, "secondary_surfaces", {}),
@@ -31,13 +31,22 @@ class KeySequence:
         self.links = [next(j for j in unit.asset.joints if j.name == k) for k, _ in keys]
         self.items += tuple(unit.name + "." + k for k, _ in keys)
         microwave = self.name == "microwave"
-        advance = 0 if microwave else 0.20
-        torso = 0.30 if microwave else 0.32
-        angles = np.array(
-            [1.17, 2.38, -0.85, 0.27, -2.40, 0.42, -0.67]
-            if microwave
-            else [-1.94, 1.74, 0.64, 0.016, 1.63, 0.51, -1.64]
-        )
+        axes = np.array([[0.0, 1, 0], [0, 0, 1], [1, 0, 0]])
+        if microwave:
+            advance, torso = 0.0, 0.30
+            angles = np.array([1.17, 2.38, -0.85, 0.27, -2.40, 0.42, -0.67])
+        elif from_right:
+            # Quick is at the far end of the panel. Drive closer, roll the
+            # gripper over and yaw the fingertips toward the distant key.
+            # Both strokes still move along the normal to the panel.
+            advance, torso = 0.30, 0.24
+            angles = np.array([1.68, 2.26, -0.47, 1.67, -1.23, 0.35, 0.55])
+            yaw = np.deg2rad(10)
+            c, s = np.cos(yaw), np.sin(yaw)
+            axes = np.array([[0, -c, -s], [0, -s, c], [-1, 0, 0]])
+        else:
+            advance, torso = 0.20, 0.32
+            angles = np.array([-1.94, 1.74, 0.64, 0.016, 1.63, 0.51, -1.64])
         goals = []
         for j in self.links:
             x, y, z = (np.linalg.inv(self.arm.base.root) @ unit.root @ [*j.handle, 1])[:3]
@@ -45,8 +54,10 @@ class KeySequence:
             if j.name == "press_key_12":
                 z += 0.006
 
+            wrist = np.array([x, y, z]) + 0.1084 * axes[:, 2]
+
             def button(d):
-                return np.array([[0.0, 1, 0, x], [0, 0, 1, y + 0.1084 + d], [1, 0, 0, z]])
+                return np.column_stack((axes, wrist + [0, d, 0]))
 
             if goals:
                 goals.extend(np.linspace(goals[-1], button(0.045), 13)[1:])
@@ -74,7 +85,7 @@ class KeySequence:
         self.path = np.vstack((self.path, top, approach, press))
         self.moves.extend(
             [
-                (i, 450, False),
+                (i, 750 if from_right else 450, False),
                 (i + 1, 875, False),
                 (i + 2, 400, False),
                 (i + 8, 175, False),
@@ -226,7 +237,7 @@ class QuickWash(KeySequence, LoadDishwasher):
     def _plan(self, unit, door, rack, side):
         self.drive = StraightDrive(self.arm)
         super()._plan(unit, door, rack, side)
-        self._operate(unit)
+        self._operate(unit, from_right=side > 0)
 
 
 class HotBreakfast(KeySequence, MicrowaveStorage):

@@ -509,7 +509,14 @@ of measured volume. The model omits fluid dynamics and sloshing.
 For the shorter appliance tasks, collect `heat_breakfast` (seed 3501),
 `load_and_start_dishwasher` or `wash_dinner_plate` (seed 3401) directly.
 The first dishwasher task ends at powered spray. The second checks the full
-program. Each VLA export includes `step_ticks` and the corresponding
+program.
+
+To compare the two loading directions, use `load_and_start_dishwasher` with
+seeds 3401 and 3404. In the loft kitchen (3404), the plate starts on the
+right. After closing the door the robot rolls closer and angles its wrist
+toward the far Quick key. Both presses still move straight into the panel.
+
+Each VLA export includes `step_ticks` and the corresponding
 `step_targets` when the scorer recorded them. Re-exporting a saved episode
 reads these labels from its original capture without changing the source.
 Existing recordings retain their original task, kitchen and episode

@@ -36,6 +36,26 @@ def test_each_control_must_be_visible_on_approach():
     assert not covered(trial, keys[0], keys)
 
 
+def test_press_the_far_program_key_after_loading_from_the_right():
+    seed, action = 3404, "load_and_start_dishwasher"
+    row = tasks.shuffle(seed, action)
+    station = build_station(seed, **tasks.resolve(action, row["object"], seed))
+    unit, _ = station.component
+    # Keep this a test of the right-hand stand even if the sampler changes.
+    local = np.linalg.inv(unit.root) @ [*station.plate.center, 1]
+    assert local[0] > 0 and station.links[0].handle[0] < 0
+    data = trials.execute(station)
+    result = station.score(data)
+    assert result["passed"], result
+    assert result["effects"]["program"] == "Quick"
+    assert result["effects"]["spray_angle_rad"] > 0.1
+    assert station._presses(data) == result["step_ticks"][-3:-1]
+    assert data["contact_n"].max() < 0.1
+    for column in (-2, -1):
+        pads = data["jaw_n"][:, column]
+        assert pads.max() > 0.1 and pads[-20:].max() < 0.1
+
+
 @pytest.mark.parametrize("action", [*OPERATIONS, *HANDLING])
 def test_measured_appliance_operation(action):
     seed = {
