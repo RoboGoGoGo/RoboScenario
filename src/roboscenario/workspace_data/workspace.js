@@ -470,7 +470,9 @@ async function seek(index) {
     if (mode === "vla") renderPair(index, tick);
     let focus = target.id;
     if (trial.step_ticks) {
-      const current = trial.step_ticks.findIndex(end => end == null || end > tick);
+      // A sample exactly on a completion tick still shows that goal.
+      // The next step starts at the first later sample, as in the jump list.
+      const current = trial.step_ticks.findIndex(end => end == null || tick <= end);
       if (trial.controls) {
         focus = trial.controls[current < 0 ? trial.controls.length - 1 : Math.min(current, trial.controls.length - 1)];
       }
@@ -479,7 +481,7 @@ async function seek(index) {
         const perObject = trial.step_ticks.length / objects.length;
         focus = objects[current < 0 ? objects.length - 1 : Math.floor(current / perObject)];
       }
-      if (trial.task === "clear_two_mugs" && tick >= trial.step_ticks[1]) focus = "cortado_mug";
+      if (trial.task === "clear_two_mugs" && tick > trial.step_ticks[1]) focus = "cortado_mug";
       if (trial.outcome.step_targets) {
         focus = trial.outcome.step_targets.at(current);
       } else if (trial.outcome.served_cup) {
