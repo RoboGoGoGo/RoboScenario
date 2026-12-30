@@ -143,6 +143,35 @@ def test_corner_microwave_leaves_wrist_clearance_on_both_passes():
     assert rolling[1] == pytest.approx(-0.097)
 
 
+@pytest.mark.parametrize("seed", [3501, 3503])
+def test_return_grasp_tracks_settled_ramekin_on_rotated_worktops(seed):
+    recipe = tasks.shuffle(seed, "prepare_breakfast")
+    piece = tasks.shuffle(seed, "heat_breakfast")
+    request = tasks.resolve("heat_breakfast", piece["object"], seed)
+    request.update(room=recipe["scene"], design=recipe["design"])
+    plan = build_station(seed, **request, rolling=True)
+    path = plan.path.copy()
+    # The open gripper can clip a rim displaced by only five millimetres.
+    shift = np.array([0.00535, -0.00098, 0])
+    center = plan.turntable + plan.arm.base.root[:3, :3] @ shift
+    aligned = plan._return_path(center)
+    np.testing.assert_array_equal(plan.path, path)
+    a = plan.return_carry
+    np.testing.assert_array_equal(aligned[: a + 1], path[: a + 1])
+    np.testing.assert_array_equal(aligned[a + 36 :], path[a + 36 :])
+    np.testing.assert_array_equal(aligned[:, :3], path[:, :3])
+    np.testing.assert_array_equal(aligned[:, -2:], path[:, -2:])
+
+    def wrist(q):
+        pose = dict(zip(plan.model.joint_names, q, strict=True))
+        return plan.arm.rig.site_frames(pose)["wrist"]
+
+    for index in (a + 8, a + 12, a + 24):
+        expected = wrist(path[index]).copy()
+        expected[:3, 3] += shift
+        np.testing.assert_allclose(wrist(aligned[index]), expected, atol=1e-8, rtol=0)
+
+
 def test_continuity_uses_measured_commands_and_objects():
     from roboscenario.kitchen.rolling import RollingDrive
 

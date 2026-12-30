@@ -242,8 +242,39 @@ class HotBreakfast(KeySequence, MicrowaveStorage):
         i = len(self.path)
         self.path = np.vstack((self.path, inbound))
         self.moves.extend([(i - 1, round(30 / DT), False), (i, 925, False)])
+        self.return_tick = sum(t for _, t, _ in self.moves)
+        self.return_carry = i + self.carry_index
         self.moves.extend((i + j, t, g) for j, t, g in returning)
         self.steps = sum(t for _, t, _ in self.moves)
         self.turntable = self.landing
         self.destination = "counter"
         self.landing = np.array(self.bowl.center)
+
+    def _return_path(self, center):
+        """Reach for the settled ramekin, accounting for slip during loading."""
+        shift = self.arm.base.root[:3, :3].T @ (center - self.turntable)
+        path = self.path.copy()
+        # Approach, lift and retreat each span twelve IK intervals. Move the
+        # open fingers into alignment before they reach the rim, then blend
+        # back to the nominal path as the held bowl clears the turntable.
+        for j in range(1, 36):
+            q = self.path[self.return_carry + j]
+            pose = dict(zip(self.model.joint_names, q, strict=True))
+            wrist = self.arm.rig.site_frames(pose)["wrist"][:3].copy()
+            wrist[:, 3] += shift * min(j / 8, 1, (36 - j) / 12)
+            aligned = solve_path(self.arm, dict(torso=pose["torso"]), q[3:10].copy(), [wrist])
+            path[self.return_carry + j, 3:10] = aligned[0, 3:10]
+        return path
+
+    def teacher(self, grip_n, stationary=False):
+        for tick, command in enumerate(super().teacher(grip_n, stationary), 1):
+            yield command
+            if tick == self.return_tick and hasattr(self, "wheel_origin") and not stationary:
+                # The mobile teacher knows the measured pose in this one
+                # shared world. Replay needs only its recorded motor commands.
+                body = self.bodies[0] + ".body"
+                state = self.world.observe()
+                inverse = np.linalg.inv(body_frame(self.bowl.asset)[0])
+                center = state[self.world.key(body, "position")]
+                rotation = state[self.world.key(body, "rotation")]
+                self.path = self._return_path(center + rotation @ inverse[:3, 3])
