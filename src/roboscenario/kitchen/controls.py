@@ -77,6 +77,21 @@ def _staged(unit, action):
     return ra.Place("staged_" + name, asset, tuple(_point(unit, xyz)), unit.yaw)
 
 
+def filled_cup(data, index, asset, volume, *, name, radius, color):
+    """Place a display surface in a free vessel, including after dispensing stops."""
+    from roboassets.solids import body_frame
+
+    height = volume * 1e-6 / (np.pi * radius**2)
+    surface = ra.Part("surface", (0, 0, 0), (radius, 0.001), ra.Finish(color, 0.16), "body", 0.001)
+    liquid = ra.Place(name, ra.Asset(name, (surface,)))
+    inverse = np.linalg.inv(body_frame(asset)[0])
+    rotation = data["rotation"][:, index] @ inverse[:3, :3]
+    origin = data["position"][:, index] + data["rotation"][:, index] @ inverse[:3, 3]
+    position = origin + rotation[:, :, 2] * (0.005 + height[:, None])
+    position[height < 0.001] = (0, 0, -1)
+    return liquid, position, rotation
+
+
 class LiquidDisplay:
     def render_channels(self, data):
         """Add render-only fluid geometry after simulation, never to the contact solver."""
@@ -104,7 +119,9 @@ class LiquidDisplay:
             for i, (x, y, z, r, h) in enumerate(geometry):
                 parts.append(ra.Part(f"{key}_{i}", (x, y, z - lift), (r, h), liquid, key, 0.001))
 
-        bottom = floor + (0.022 if self.action == "rinse_plate" else 0.001)
+        bottom = floor + (
+            getattr(self, "rinse_height", 0.022) if self.action == "rinse_plate" else 0.001
+        )
         channel(
             "liquid_stream",
             np.where(active, 0.0, -1.0),
@@ -113,7 +130,7 @@ class LiquidDisplay:
                 for x, y, z in streams
             ],
         )
-        if self.action in ("fill_cup", "brew_espresso"):
+        if self.action in ("fill_cup", "brew_espresso") and self.load.name not in self.bodies:
             radius = 0.022 if coffee else 0.026
             height = self.volume * 1e-6 / (np.pi * radius**2)
             channel(
@@ -314,7 +331,20 @@ class ControlStation(LiquidDisplay, HandleStation):
                 return fail("other_control_moved")
         if self.load:
             expected = _staged(self.component[0], self.action)
-            if self.load not in self.places or not np.allclose(
+            if self.load.name in self.bodies:
+                from roboassets.solids import body_frame
+
+                index = self.bodies.index(self.load.name)
+                inverse = np.linalg.inv(body_frame(self.load.asset)[0])
+                rotation = data["rotation"][:, index]
+                roots = data["position"][:, index] + rotation @ inverse[:3, 3]
+                if (
+                    np.linalg.norm(roots - expected.center, axis=1).max() > 0.01
+                    or (rotation @ inverse[:3, 2])[:, 2].min() < 0.995
+                    or (data["support_n"][1:, index] < 0.1).any()
+                ):
+                    return fail("cup_outside_stream")
+            elif self.load not in self.places or not np.allclose(
                 expected.root, self.load.root, atol=1e-5
             ):
                 return fail("misaligned_load")

@@ -3,7 +3,7 @@
 import numpy as np
 
 from .appliance_transfer import ApplianceTransfer
-from .controls import OUTLETS, LiquidDisplay, espresso_cycle
+from .controls import OUTLETS, LiquidDisplay, espresso_cycle, filled_cup
 from .handle import solve_path
 from .layout import NoWorktopError
 from .transfers import _point
@@ -202,26 +202,7 @@ class CoffeeStation(LiquidDisplay, ApplianceTransfer):
 
     def render_bodies(self, data):
         """Keep the metered liquid surface with the same free cup through service."""
-        import roboassets as ra
-        from roboassets.solids import body_frame
-
-        if getattr(self, "volume", None) is None:
-            return
-        radius = 0.022
-        height = self.volume * 1e-6 / (np.pi * radius**2)
-        surface = ra.Part(
-            "surface",
-            (0, 0, 0),
-            (radius, 0.001),
-            ra.Finish((93, 46, 20), 0.16),
-            "body",
-            0.001,
-        )
-        liquid = ra.Place("espresso", ra.Asset("espresso", (surface,)))
-        inverse = np.linalg.inv(body_frame(self.asset)[0])
-        rotation = data["rotation"][:, 0] @ inverse[:3, :3]
-        origin = data["position"][:, 0] + data["rotation"][:, 0] @ inverse[:3, 3]
-        # Stow the surface below the room until there is liquid in the cup.
-        position = origin + rotation[:, :, 2] * (0.005 + height[:, None])
-        position[height < 0.001] = (0, 0, -1)
-        yield liquid, position, rotation
+        if getattr(self, "volume", None) is not None:
+            yield filled_cup(
+                data, 0, self.asset, self.volume, name="espresso", radius=0.022, color=(93, 46, 20)
+            )
