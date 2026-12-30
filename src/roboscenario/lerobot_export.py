@@ -37,27 +37,32 @@ def _archives(path):
                         yield episode
 
 
-def _matches_revision(row, revision):
+def _matches(row, revision, activities):
+    if activities:
+        from .kitchen.activities import ACTIVITIES
+
+        if row.get("task") not in ACTIVITIES:
+            return False
     if revision is None:
         return True
     actual = row.get("runtime", {}).get("roboassets", {}).get("commit")
     return actual == revision if actual else revision == "unknown"
 
 
-def _selected_archives(path, revision):
+def _selected_archives(path, revision, *, activities=False):
     for archive in _archives(path):
-        if revision is None or _matches_revision(
-            json.loads(archive.read("manifest.json")), revision
+        if (revision is None and not activities) or _matches(
+            json.loads(archive.read("manifest.json")), revision, activities
         ):
             yield archive
 
 
-def _workspace(workspace, revision=None):
+def _workspace(workspace, revision=None, *, activities=False):
     from . import workspace_runs
 
     collection = workspace / "pickups"
     for row in reversed(workspace_runs.history(collection)):
-        if row["vla"] and _matches_revision(row, revision):
+        if row["vla"] and _matches(row, revision, activities):
             data = workspace_runs.export(collection, row["id"], "vla")
             with ZipFile(io.BytesIO(data)) as archive:
                 yield archive
@@ -283,6 +288,11 @@ def main(argv=None):
     parser.add_argument(
         "--assets-revision", help="Only export episodes from this full RoboAssets commit or unknown"
     )
+    parser.add_argument(
+        "--activities",
+        action="store_true",
+        help="Only export tasks in the Kitchen activities gallery collection",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--repo-id", default="local/roboscenario-kitchens")
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
@@ -297,9 +307,15 @@ def main(argv=None):
         else Path.home() / ".local/share/roboscenario"
     )
     episodes = (
-        _selected_archives(args.pairs.expanduser(), args.assets_revision)
+        _selected_archives(
+            args.pairs.expanduser(), args.assets_revision, activities=args.activities
+        )
         if args.pairs
-        else _workspace((args.workspace or default).expanduser(), args.assets_revision)
+        else _workspace(
+            (args.workspace or default).expanduser(),
+            args.assets_revision,
+            activities=args.activities,
+        )
     )
     output = args.output.expanduser().absolute()
     try:

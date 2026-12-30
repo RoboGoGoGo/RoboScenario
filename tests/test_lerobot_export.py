@@ -204,3 +204,36 @@ def test_workspace_revision_filter_skips_other_exports(monkeypatch, tmp_path):
     monkeypatch.setattr(workspace_runs, "export", export)
     assert len(list(lr._workspace(tmp_path, "a" * 40))) == 1
     assert exported == ["a"]
+
+
+def test_activity_selection_uses_task_ids_and_respects_asset_revision(tmp_path, monkeypatch):
+    from roboscenario import workspace_runs
+
+    rows = []
+    for trial, task, revision in (
+        ("a", "set_cutlery", "0"),
+        ("b", "lift", "0"),
+        ("c", "stir_and_cover_soup", "1"),
+        ("d", None, "0"),
+    ):
+        meta = {"trial": trial, "task": task, "runtime": {"roboassets": {"commit": revision * 40}}}
+        rows.append(dict(meta, id=trial, vla=True))
+        with ZipFile(tmp_path / f"{trial}.zip", "w") as z:
+            z.writestr("manifest.json", json.dumps(meta))
+
+    def trials(episodes):
+        return [json.loads(z.read("manifest.json"))["trial"] for z in episodes]
+
+    assert trials(lr._selected_archives(tmp_path, None, activities=True)) == ["a", "c"]
+    assert trials(lr._selected_archives(tmp_path, "1" * 40, activities=True)) == ["c"]
+    rows.append(dict(rows[0], id="failed", vla=False))
+    monkeypatch.setattr(workspace_runs, "history", lambda _: rows)
+    exported = []
+
+    def export(root, uid, kind):
+        exported.append(uid)
+        return (tmp_path / f"{uid}.zip").read_bytes()
+
+    monkeypatch.setattr(workspace_runs, "export", export)
+    assert trials(lr._workspace(tmp_path, "0" * 40, activities=True)) == ["a"]
+    assert exported == ["a"]
