@@ -59,6 +59,24 @@ def _check_meal(goal, local, fixtures):
         layered(other, 3)
         if local[other, 1] - local[0, 1] < 0.11:
             raise ValueError("Portions out of order")
+    elif goal == "muffin_pan":
+        for i in range(3):
+            target(i, goal, (0, (i - 1) * 0.097), radius=0.010)
+    elif goal == "muffin_rack":
+        target(0, "cooling_rack", (0.045, -0.044))
+        target(1, "cooling_rack", (-0.045, 0.044))
+    elif goal == "bonbon_box":
+        for i, (x, y) in enumerate(((1, -1), (-1, -1), (1, 1), (-1, 1))):
+            target(i, goal, (x * 0.056, y * 0.052))
+    elif goal == "fruit_tart":
+        for i, offset in enumerate(((0, -0.058), (0.051, 0.036), (-0.051, 0.036))):
+            target(i, goal, offset)
+    elif goal == "drink_tray":
+        for i in range(2):
+            drink = fixtures[f"drink_{i}"]
+            delta = abs(local[i, :2] - drink[:2])
+            if delta[1] > 0.012 or not 0.101 < delta[0] < 0.13:
+                raise ValueError("Cookie missing from its drink")
     elif goal == "covered_lunch":
         target(0, "lunch_box", (0, -0.042))
         target(1, "lunch_box", (0, 0.042))
@@ -89,7 +107,7 @@ def check_directions(replay, positions):
     frame = instances["mobile_panda"]
     local = (np.asarray(positions) - frame[:, 3]) @ frame[:, :3]
     activity = ACTIVITIES.get(task)
-    if activity and activity.site == "meal":
+    if activity and activity.site in {"meal", "baking"} and not activity.between:
         fixtures = {
             name: (pose[:, 3] - frame[:, 3]) @ frame[:, :3] for name, pose in instances.items()
         }
@@ -204,7 +222,7 @@ def check(r):
             evidence = outcome["events"]["process_" + name]
             if evidence["ticks"] != ticks[width * i + 1 : width * (i + 1) - 1]:
                 raise ValueError("Process step times disagree")
-            if activity in CLEANING:
+            if activity in CLEANING or activity.site == "baking":
                 from .surface_motion import verify_surface
 
                 verify_surface(r, body[:, :, 3], evidence)

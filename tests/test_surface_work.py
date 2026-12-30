@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("roboassets")
-from roboscenario.kitchen.activities import CLEANING
+from roboscenario.kitchen.activities import BAKING, CLEANING
 from roboscenario.kitchen.surface_motion import Stroke, pattern, verify_surface
 
 
@@ -18,7 +18,9 @@ def trace(name):
     return p, np.ones(len(p), bool), (p[:, 2] == 0) * 0.30
 
 
-@pytest.mark.parametrize("job", CLEANING, ids=lambda j: j.name)
+@pytest.mark.parametrize(
+    "job", CLEANING + tuple(j for j in BAKING if j.between), ids=lambda j: j.name
+)
 def test_surface_requires_contact_during_the_stroke(job):
     name = job.name
     op = Stroke(name, np.zeros(3), np.eye(3), 1)

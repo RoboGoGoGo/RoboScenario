@@ -35,6 +35,23 @@ def loop(radius, offset=0):
 
 
 def pattern(name):
+    if name == "butter_loaf_pan":
+        return lanes(0.044, 0.086)
+    if name == "brush_strudel":
+        return [
+            (x * (-1) ** i, y, t)
+            for i, y in enumerate((-0.073, -0.024, 0.024, 0.073))
+            for x, t in ((-0.041, 150), (0.041, 225))
+        ]
+    if name == "smooth_frosting":
+        return [
+            (
+                j * 0.00175 * cos(j * tau / 20),
+                j * 0.00175 * sin(j * tau / 20),
+                1350 if j == 40 else 0,
+            )
+            for j in range(41)
+        ]
     if name == "scrub_board":
         return lanes(0.047, 0.068, across=True)
     if name == "wipe_dining_table":
@@ -158,7 +175,11 @@ def verify_surface(replay, root, evidence):
     fixture = {i["name"]: np.asarray(i["pose"]).reshape(3, 4) for i in replay["instances"]}
     side = 1 if replay["seed"] % 2 else -1
     rot = fixture["mobile_panda"][:, :3]
-    if job.goal in {"dining_place", "work_strip"}:
+    if job.site == "baking":
+        from .bakery import CAKE_HEIGHTS
+
+        center = fixture[job.goal][:, 3] + [0, 0, CAKE_HEIGHTS[job.goal]]
+    elif job.goal in {"dining_place", "work_strip"}:
         center = fixture["drying_tray"][:, 3] + rot[:, 0] * side * tray_offset(
             job.goal, replay["seed"] % 3
         )

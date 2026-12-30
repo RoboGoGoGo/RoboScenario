@@ -121,6 +121,11 @@ def piece(key, v):
         return _package(key, v)
     if key in a.BRUSHES + a.SPOONS + a.SPONGES + a.TONGS + a.NAPKINS:
         return _tool(key, v)
+    from .bakery import PIECES, sweet
+
+    if key in PIECES:
+        return sweet(key, v)
+
     from .surface_jobs import CLOTHS, POLISH, SCRUBS
 
     if key in CLOTHS + POLISH + SCRUBS:
@@ -206,7 +211,11 @@ def arrange_service(st, job, places, base, point, rest, carry, fixed, v, sign):
     area = Area(st, job, places, base, point, rest, carry, fixed, v, sign)
     from .surface_jobs import CLEANING
 
-    if job in CLEANING:
+    if job.site == "baking":
+        from .bakery import bake
+
+        bake(area)
+    elif job in CLEANING:
         from .surfaces import surface
 
         surface(area)

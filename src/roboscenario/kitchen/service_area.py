@@ -68,14 +68,18 @@ def service_area(activity, design, seed, item):
         return places, sink, _point(sink, (0, -0.09, 0.9))
     # The long meal board has to clear the counter lip and the arm needs
     # space under the upper units when reaching for the farthest item.
-    edge = (0.153, 0.158) if activity and activity.site in {"meal", "surface"} else (0.16, 0.19)
+    edge = (
+        (0.153, 0.158)
+        if activity and activity.site in {"meal", "surface", "baking"}
+        else (0.16, 0.19)
+    )
     scene = worktop(
         design,
         seed,
         (item,),
         margin=0.30,
         edge_range=edge,
-        prefer_open=bool(activity and activity.site in {"meal", "surface"}),
+        prefer_open=bool(activity and activity.site in {"meal", "surface", "baking"}),
     )
     places = {p.name: p for p in ra.cooking_setup(scene)}
     base = places["mobile_panda"]
