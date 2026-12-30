@@ -205,7 +205,9 @@ def _pair(st, job, rest, carry, well, surface, x, dest, v):
         one, g1 = _package(first, v)
         two, g2 = _tool(SPOONS[v], v)
         carry(first, one, (x, 0.055), (dest + 0.033, 0, h), g1)
-        carry("spoon", two, (x - 0.111, -0.021), (dest - 0.122, 0), g2)
+        # Leave clearance between the open jaw and the edge of the saucer.
+        spoon_x = x + 0.111 if v == 0 else x - 0.111
+        carry("spoon", two, (spoon_x, -0.021), (dest - 0.122, 0), g2)
     elif cue == "clear":
         z = surface("cutting_board", x, 0)
         h1 = well("fruit_bowl", scaled(ra.load("bowl", fidelity="L1"), 0.73), dest, -0.067)
