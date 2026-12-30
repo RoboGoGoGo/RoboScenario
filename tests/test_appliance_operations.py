@@ -46,6 +46,20 @@ def test_measured_appliance_operation(action):
     assert len(result["step_ticks"]) == len(tasks.task_steps(action))
     assert np.all(np.diff(result["step_ticks"]) > 0)
     assert not station.score(dict(data, jaw_n=np.zeros_like(data["jaw_n"])))["passed"]
+    if action == "load_oven":
+        # When the empty gripper rises past the control panel, the camera
+        # must stay outside the dial by at least the depth stream's near limit.
+        oven = station.component[0]
+        dial = next(p for p in oven.asset.parts if p.name == "dial_rear_right")
+        camera = next(m for m in station.arm.base.asset.sensors if m.name == "wrist")
+        frame = np.linalg.inv(oven.root) @ station.arm.base.root
+        # Use the same joint-stop rounding as the sensor renderer.
+        for q in np.clip(data["q"][::25], *station.arm.physics.limits.T):
+            values = dict(zip(station.model.joint_names, q, strict=True))
+            wrist = station.arm.rig.site_frames(values)["wrist"]
+            eye = (frame @ wrist @ np.r_[camera.eye_m, 1])[:3]
+            gap = np.maximum(np.abs(eye - dial.center) - dial.half, 0)
+            assert np.linalg.norm(gap) >= 0.01
     if action in OPERATIONS:
         assert result["effects"]
         assert not station.score(dict(data, travel=np.zeros_like(data["travel"])))["passed"]

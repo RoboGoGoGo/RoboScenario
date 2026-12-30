@@ -92,17 +92,22 @@ class OvenRemoval(DropDoorTransfer):
             start, self.landing = self.landing, np.array(self.pan.center)
             self.pan = replace(self.pan, center=tuple(start))
         base = _park(layout, unit, (side * 0.575, -0.96))
-        sensors = tuple(
-            replace(
+
+        def camera(m):
+            if m.name == "wrist":
+                # Set the lens back along the tool axis so that it clears
+                # the burner dial as the gripper passes the control panel.
+                return replace(m, eye_m=(0, -0.084, 0.005))
+            if m.name != "onboard":
+                return m
+            return replace(
                 m,
                 eye_m=(-side * 0.26, -0.14, 0.79),
                 target_m=(side * 0.32, -0.53, 0.0),
                 fovy_deg=78,
             )
-            if m.name == "onboard"
-            else m
-            for m in base.asset.sensors
-        )
+
+        sensors = tuple(camera(m) for m in base.asset.sensors)
         base = replace(base, asset=replace(base.asset, sensors=sensors))
         layout[base.name] = base
         self.places = (*layout.values(), self.pan)
