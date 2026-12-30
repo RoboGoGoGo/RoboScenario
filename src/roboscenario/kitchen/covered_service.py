@@ -65,6 +65,7 @@ def under_lid(area, legs):
         legs.put((x, y, food), (side, -0.067, z))
         legs.move(lid)
         w = area.dish("jam_saucer", side, 0.073, 0.88, color=COLORS[v])
-        legs.put((s * 0.024, -0.151), (side, 0.073, w))
+        # Leave the jar at the front, outside the arm shadow as the lid closes.
+        legs.put((s * 0.035, 0.149), (side, 0.073, w))
     else:
         raise ValueError(kind)
