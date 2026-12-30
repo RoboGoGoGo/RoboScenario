@@ -9,6 +9,7 @@ import numpy as np
 from roboscenario.kitchen.activities import ACTIVITIES, CLEANING
 from roboscenario.kitchen.diversity import validate_trio
 from roboscenario.kitchen.jobs import JOBS
+from roboscenario.kitchen.procedure_jobs import Procedure
 from roboscenario.kitchen.sequence_jobs import Sequence
 from roboscenario.lerobot_export import CAMERAS, DEPTH_LIMIT_M, DEPTH_MIN_M, HEIGHT, WIDTH
 from roboscenario.tasks import task_steps
@@ -109,11 +110,18 @@ def check_directions(replay, positions):
     frame = instances["mobile_panda"]
     local = (np.asarray(positions) - frame[:, 3]) @ frame[:, :3]
     activity = ACTIVITIES.get(task)
-    if isinstance(activity, Sequence):
-        from .sequence_review import directions
-
+    if isinstance(activity, (Sequence, Procedure)):
         fixtures = {name: (p[:, 3] - frame[:, 3]) @ frame[:, :3] for name, p in instances.items()}
-        directions(activity, local, fixtures)
+        if isinstance(activity, Sequence):
+            from .sequence_review import directions
+
+            directions(activity, local, fixtures)
+        elif activity.site == "sink":
+            from .sink_service import verify_service
+
+            verify_service(activity, local, fixtures)
+        else:
+            raise ValueError("Unknown procedure")
         return
     if activity and activity.site in {"meal", "baking"} and not activity.between:
         fixtures = {
@@ -222,18 +230,24 @@ def check(r):
         transfers = visits(activity, r)
     shapes = []
     positions = []
+    start = 0
     for i, name in enumerate(targets):
         body = np.asarray(r["motion"][name + ".body"]).reshape(-1, 3, 4)
         z = body[:, 2, 3]
         if len(body) != n + 1 or not np.isfinite(body).all() or z.max() - z[0] < 0.08:
             raise ValueError(f"Incomplete lift of {name}")
         grasp = transfers[i]["grasp"] if transfers else outcome["events"]["grasp_" + name]
-        width = len(ticks) // len(targets)
-        if not (0 < grasp <= ticks[width * i]) or (i and grasp <= ticks[width * i - 1]):
+        processed = bool(activity and activity.between)
+        if isinstance(activity, Procedure):
+            processed = i in activity.processed
+        end = start + 2 + (len(activity.between) if processed else 0)
+        if not (0 < grasp <= ticks[start]) or (i and grasp <= ticks[start - 1]):
             raise ValueError(f"Out of order grasp of {name}")
-        if activity and activity.between:
-            evidence = outcome["events"]["process_" + name]
-            if evidence["ticks"] != ticks[width * i + 1 : width * (i + 1) - 1]:
+        evidence = outcome["events"].get("process_" + name)
+        if processed != (evidence is not None):
+            raise ValueError("Unexpected or missing contact process")
+        if processed:
+            if evidence["ticks"] != ticks[start + 1 : end - 1]:
                 raise ValueError("Process step times disagree")
             if activity in CLEANING or activity.site == "baking":
                 from .surface_motion import verify_surface
@@ -255,7 +269,8 @@ def check(r):
             ]
             if not seen or max(seen) == 0:
                 raise ValueError(f"No {camera} view approaching {name}")
-        positions.append(body[ticks[2 * i + 1] if transfers else -1, :, 3])
+        positions.append(body[ticks[end - 1] if transfers else -1, :, 3])
+        start = end
         final = body[-125:, :, 3]
         if np.linalg.norm(final - final[-1], axis=1).max() > 0.005:
             raise ValueError(f"Unstable final position of {name}")

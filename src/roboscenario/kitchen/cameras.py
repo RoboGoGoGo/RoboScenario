@@ -7,6 +7,28 @@ POLICY_CAMERAS = ("onboard", "wrist")
 POLICY_OVERSCAN_PX = 64
 
 
+def placement_ticks(outcome):
+    """Select the actual release checkpoints, including dry transfers between rinses."""
+    names = outcome["workpieces"]
+    ticks = outcome["step_ticks"]
+    events = outcome.get("events", {})
+    actions = [events.get("process_" + n) for n in names]
+    if not any(actions):
+        width, extra = divmod(len(ticks), len(names))
+        return ticks[width - 1 :: width] if not extra and width >= 2 else ()
+    ends = []
+    i = 0
+    for action in actions:
+        inner = action["ticks"] if action is not None else []
+        if ticks[i + 1 : i + 1 + len(inner)] != inner:
+            return ()
+        i += 2 + len(inner)
+        if i > len(ticks):
+            return ()
+        ends.append(ticks[i - 1])
+    return ends if i == len(ticks) else ()
+
+
 def covered(trial, item, items):
     outcome = trial["outcome"]
     if not outcome["passed"]:
@@ -29,8 +51,7 @@ def covered(trial, item, items):
         # Track the object currently being manipulated. A later grasp can
         # briefly hide an earlier object, especially in the same bowl.
         names = outcome["workpieces"]
-        ticks = outcome["step_ticks"]
-        per_item = len(ticks) // len(names)
+        ends = placement_ticks(outcome)
         # A sequence visits the same body again. There is still only one
         # segmented instance per physical object in the camera buffers.
         bodies = (
@@ -38,17 +59,17 @@ def covered(trial, item, items):
             if "transfers" in outcome.get("events", {})
             else tuple(names)
         )
-        if bodies != tuple(items) or per_item < 2 or len(ticks) != per_item * len(names):
+        if bodies != tuple(items) or len(ends) != len(names):
             return False
         for frame in trial["frames"]:
             t = frame["tick"]
-            index = sum(t > end for end in ticks[per_item - 1 :: per_item])
+            index = sum(t > end for end in ends)
             # Check hidden contents on the first frame after uncovering.
             boxed = outcome.get("destination") in CONCEALED
             active = (names[min(index, len(names) - 1)],)
             if t == 0 and not boxed:
                 active = names
-            if boxed and ticks[per_item - 1] <= t < ticks[per_item - 1] + 25:
+            if boxed and ends[0] <= t < ends[0] + 25:
                 active = names
             for name in active:
                 if max(v["visible_pixels"][name] for v in frame["sensors"].values()) < 8:
