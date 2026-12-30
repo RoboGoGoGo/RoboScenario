@@ -111,12 +111,22 @@ class MicrowaveStorage(HandleStation):
         # The returning elbow can cover the door for a frame after unloading.
         if retrieve and side > 0:
             eye = (-0.35, -0.30, 0.86)
+        # On a mirrored route this same rig also opens the refrigerator.
+        # Set the raised camera behind the door swing and move the wrist
+        # lens 10 mm toward the fingers to clear the folded forearm.
+        if rolling and side < 0:
+            eye = (0.35, 0.0, 0.86)
         sensors = tuple(
             replace(m, eye_m=eye, target_m=(0.0, -0.75, 0.14), fovy_deg=76)
             if m.name == "onboard"
             else m
             for m in base.asset.sensors
         )
+        if rolling and side < 0:
+            sensors = tuple(
+                replace(m, eye_m=(*m.eye_m[:2], m.eye_m[2] - 0.010)) if m.name == "wrist" else m
+                for m in sensors
+            )
         base = replace(base, asset=replace(base.asset, sensors=sensors))
         places[base.name] = base
         self._mount(base)

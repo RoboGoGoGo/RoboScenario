@@ -133,6 +133,9 @@ def test_corner_microwave_leaves_wrist_clearance_on_both_passes():
     def landing(rolling):
         plan = build_station(seed, **request, rolling=rolling)
         unit, _ = plan.component
+        cameras = {m.name: m.eye_m for m in plan.arm.base.asset.sensors}
+        assert cameras["onboard"][1] == pytest.approx(0 if rolling else -0.30)
+        assert cameras["wrist"][2] == pytest.approx(-0.048 if rolling else -0.038)
         return np.linalg.solve(unit.root, [*plan.turntable, 1])[:3]
 
     # The alternate kitchen used a deeper landing. Preserve the isolated
