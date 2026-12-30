@@ -166,9 +166,12 @@ class Area:
             raise ValueError("Unsupported workpiece")
         obj, grip = piece(key, self.v)
         if self.job.site == "sink":
-            # Carry the tall pear through the bath close to its center of mass.
-            if key == "pear":
-                grip = 0.5 * next(p for p in obj.parts if p.collision).size[-1]
+            # Keep the produce centered between the pads through each
+            # reversal. Larger apples need clearance on both sides.
+            if key == "apple":
+                obj = scaled(obj, 0.925)
+            if key in {"pear", "apple"}:
+                grip = next(p for p in obj.parts if p.collision).center[2]
             grip = max(grip, 0.017)
         name = key if i == 0 else f"next_{i}_{key}"
         if process is not None:
