@@ -65,12 +65,13 @@ def test_one_drive_and_three_bodies_in_the_selected_room(name):
         assert rinse.plate.name == wash.plate.name
         assert wash.plate not in route.places
         np.testing.assert_allclose(carry.landing, wash.plate.center)
-        # Extend and reacquire the rack at the same wrist pose. A parked
-        # loading stroke uses a different reach that can catch just one pad.
+        # The nominal path reaches the unloaded extension. The teacher
+        # corrects this after the plate shifts the rim.
         extension = wash.moves[len(wash.opening_moves) + 3][0]
         end = np.cumsum([ticks for _, ticks, _ in wash.moves])
         after_carry = np.searchsorted(end, wash.carry_end, side="right")
         approach, regrasp = wash.moves[after_carry + 2 : after_carry + 4]
+        assert wash.rack_return == after_carry + 2
         assert approach[0] == regrasp[0] and not approach[2] and regrasp[2]
         np.testing.assert_allclose(wash.path[regrasp[0]], wash.path[extension])
         assert set(clear.bodies) | {wash.plate.name} == set(route.bodies)
@@ -91,6 +92,26 @@ def test_one_drive_and_three_bodies_in_the_selected_room(name):
         state = route.world.step({"arm.effort": np.r_[effort, 0, 0, 0]})
         assert not state["arm.effort"][-3:].any()
     assert route.world.state_dict()["warm_start"]["contacts"]
+
+
+@pytest.mark.parametrize("extension", [0.297, 0.3103, 0.3136])
+def test_basket_grasp_uses_measured_extension_after_loading(extension):
+    from roboscenario.kitchen.dishwasher import LoadDishwasher
+
+    plan = object.__new__(LoadDishwasher)
+    plan.rack_return = 1
+    plan.items = ("dishwasher.door", "side_plate", "dishwasher.rack")
+    state = {"dishwasher.rack.q": 0.0}
+    plan.world = SimpleNamespace(observe=lambda: state, key=lambda name, field: f"{name}.{field}")
+    plan.moves = [(16, 475, False), (24, 175, False), (24, 125, True), (54, 550, True)]
+    moves = plan._loaded_rack_moves()
+    assert next(moves) == plan.moves[0]
+    state["dishwasher.rack.q"] = extension
+    approach, close, push = moves
+    assert approach[0] == close[0] and push == plan.moves[-1]
+    assert approach[1:] == (175, False) and close[1:] == (125, True)
+    assert (push[0] - close[0]) * 0.01 == pytest.approx(extension + 0.0025)
+    assert plan.moves[1][0] == 24
 
 
 def test_retro_refrigerator_shelf_reach_keeps_shoulder_within_speed_limit():

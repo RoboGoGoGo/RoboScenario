@@ -81,9 +81,13 @@ class HandleStation:
         delta = self.path[k + 1] - self.path[k]
         return self.path[k] + (s - k) * delta, (speed / self.sample_spacing) * delta
 
-    def teacher(self, grip_n, stationary=False):
+    def teacher(self, grip_n, stationary=False, *, moves=None):
         start = self.approach
-        for end, n, grasp in [(start, self.steps, False)] if stationary else self.moves:
+        if stationary:
+            moves = [(start, self.steps, False)]
+        elif moves is None:
+            moves = self.moves
+        for end, n, grasp in moves:
             for i in range(1, n + 1):
                 u = i / n
                 distance = start + (end - start) * (u**3 * (10 - 15 * u + 6 * u * u))

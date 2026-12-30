@@ -6,7 +6,7 @@ import numpy as np
 import roboassets as ra
 
 from . import DT, drawer
-from .handle import solve_path
+from .handle import STEP, solve_path
 from .loading import _counter, _tines, plate_stand, side_plate
 from .racks import rack_asset
 from .transfers import TransferPlan, _park, _point
@@ -178,8 +178,8 @@ class LoadDishwasher(DropDoorTransfer):
         self.carry_start = sum(n for _, n, _ in self.moves)
         self.carry_end = self.carry_start + sum(n for _, n, _ in moves)
         # The parked loading stroke rolls the basket forward by 7.5 mm.
-        # With a mobile base the rim stays near the original extension.
-        # Pinch there so both pads keep contact as the rack reaches its stop.
+        # The mobile controller measures the actual rim before closing.
+        self.rack_return = len(self.moves) + len(moves) + 2
         rim = r + (24 if self.unload or self.rolling else 23.25)
         self.moves.extend(
             [
@@ -203,9 +203,24 @@ class LoadDishwasher(DropDoorTransfer):
         )
         self.steps = sum(n for _, n, _ in self.moves)
 
+    def _loaded_rack_moves(self):
+        """Measure the slide after seating the plate, immediately before regrasp."""
+        i = self.rack_return
+        yield from self.moves[:i]
+        extension = self.world.observe()[self.world.key(self.items[2], "q")]
+        # The reversed slide continues straight for another 80 mm beyond
+        # nominal extension. Pinch 2.5 mm toward the outside of the rim so
+        # the fingers stay on the bar all the way to the closed stop.
+        closed = self.moves[i + 2][0]
+        reach = closed - (extension + 0.0025) / STEP
+        for _, ticks, grasp in self.moves[i : i + 2]:
+            yield reach, ticks, grasp
+        yield from self.moves[i + 2 :]
+
     def teacher(self, grip_n, stationary=False):
         limit = min(5.0, grip_n)
-        for tick, effort in enumerate(super().teacher(grip_n, stationary)):
+        moves = self._loaded_rack_moves() if self.rolling else self.moves
+        for tick, effort in enumerate(super().teacher(grip_n, stationary, moves=moves)):
             if not stationary and self.carry_start <= tick < self.carry_end:
                 state = self.world.observe()
                 correction = np.clip(
