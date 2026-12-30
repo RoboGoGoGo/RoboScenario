@@ -7,6 +7,7 @@ pytest.importorskip("roboassets")
 
 from roboscenario import tasks
 from roboscenario.kitchen import trials
+from roboscenario.kitchen.cameras import covered
 from roboscenario.kitchen.station import build_station
 
 
@@ -41,3 +42,21 @@ def test_counter_service(action, seed):
         edited = d["support_n"].copy()
         edited[-1, 0] = 0
         assert not station.score({**d, "support_n": edited})["passed"]
+
+
+@pytest.mark.parametrize("steps", [2, 3])
+def test_visibility_follows_current_object_through_release(steps):
+    names = ("first", "second", "third")
+    ticks = list(range(1, 3 * steps + 1))
+    frames = []
+    for t in range(ticks[-1] + 2):
+        active = min((t - 1) // steps, 2)
+        pixels = {name: 8 if t == 0 or i == active else 0 for i, name in enumerate(names)}
+        frames.append(dict(tick=t, sensors={"wrist": dict(visible_pixels=pixels)}))
+    trial = dict(frames=frames, outcome=dict(passed=True, workpieces=names, step_ticks=ticks))
+    assert covered(trial, names[0], names)
+    for tick, name in [(0, "third"), (steps, "first"), (steps + 1, "second"), (-1, "third")]:
+        pixels = frames[tick]["sensors"]["wrist"]["visible_pixels"]
+        pixels[name] = 7
+        assert not covered(trial, names[0], names)
+        pixels[name] = 8
