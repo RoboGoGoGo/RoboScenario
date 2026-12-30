@@ -373,7 +373,8 @@ def execute(
             raise ValueError("Pickup settings disagree with the seed")
         station = build_station(seed, **resolve(task, object, seed, legacy=legacy), cooking=cooking)
         data = simulate(station)
-        return KitchenArm(station, data), station.instruction, data["effort"], score(station, data)
+        outcome = score(station, data)
+        return KitchenArm(station, data), station.instruction, data["effort"], outcome
     if seed is not None:
         raise ValueError("Only kitchen trials accept a seed")
     if task == "inspection":

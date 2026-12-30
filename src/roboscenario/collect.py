@@ -77,6 +77,8 @@ def main(argv=None):
     # A furnished counter can be full on both sides of the range. Allow one
     # kitchen cycle per requested recording without clearing those supplies.
     limited = args.task in (
+        *tasks.OPERATIONS,
+        *tasks.HANDLING,
         "lift",
         "put",
         tasks.PLACE_LID_ON_COUNTER.action,

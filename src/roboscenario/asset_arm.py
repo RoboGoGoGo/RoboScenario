@@ -39,7 +39,7 @@ class MountedArm:
             raise ValueError("Expected two compatible parallel jaw contacts")
         return tuple(probe for _, probe in pads)
 
-    def _pads(self, center_column=False):
+    def _pads(self, center_column=False, fingertip=False):
         parts = {p.name: p for p in self.rig.asset.parts}
         probes = []
         for side in ("left", "right"):
@@ -60,15 +60,18 @@ class MountedArm:
                 return ()
             # A round knob can touch the middle of the pad before its edges.
             columns = (-2 / 3, 0, 2 / 3) if center_column else (-2 / 3, 2 / 3)
-            for y, z in product(columns, (-2 / 3, 2 / 3)):
+            # Front presses need probes tangent to the leading end of the
+            # pad. Retain the original inner-face probes for grasp tasks.
+            rows = (radius / pad.half[2] - 1,) if fingertip else (-2 / 3, 2 / 3)
+            for y, z in product(columns, rows):
                 local = np.subtract(pad.center, joint.origin) + pad.half * (0, y, z)
                 probes.append(
                     (pad.name, Sphere(index, tuple(local), radius, friction=pad.friction))
                 )
         return tuple(probes)
 
-    def _contacts(self, link_contacts, center_column):
-        pads = self._pads(center_column)
+    def _contacts(self, link_contacts, center_column, fingertip=False):
+        pads = self._pads(center_column, fingertip)
         if not link_contacts:
             if not pads:
                 raise ValueError("Expected parallel jaw contacts or link_contacts=True")
@@ -99,13 +102,14 @@ class MountedArm:
         link_contacts=False,
         self_contacts=(),
         center_column=False,
+        fingertip=False,
     ):
         """Replace the rest assembly with a dynamic arm and selected collision shapes."""
         places = tuple(places)
         if [p for p in places if p.name == self.base.name] != [self.base]:
             raise ValueError("Expected exactly one matching arm placement")
         model = self.physics
-        contacts = self._contacts(link_contacts, center_column)
+        contacts = self._contacts(link_contacts, center_column, fingertip)
         names, spheres = zip(*contacts, strict=True)
         if hasattr(model, "world_options"):
             options = model.world_options()

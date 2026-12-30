@@ -94,6 +94,13 @@ def score(station, data):
     )
 
 
+def _profile_height(profile, vertical):
+    radius, height = np.asarray(profile).T
+    span = radius * np.linalg.norm(vertical[:2])
+    center = height * vertical[2]
+    return (center - span).min(), (center + span).max()
+
+
 def _clear(station, data, *, moving=None, planned_roots=None):
     """Conservative 25 Hz box screen for overlaps with frozen room geometry.
 
@@ -247,6 +254,17 @@ def _clear(station, data, *, moving=None, planned_roots=None):
                     ):
                         return False
                 near = np.flatnonzero(np.all(abs(c - center) < h + extent - 0.001, axis=1))
+                if len(near) and part.profile:
+                    # A tilted cup's narrow foot can clear a counter even
+                    # when its cylindrical envelope extends below the top.
+                    # Bound every revolved ring along the room's vertical.
+                    low, high = _profile_height(part.profile, r[2])
+                    near = [
+                        j
+                        for j in near
+                        if center[2] + low < c[j, 2] + h[j, 2] - 0.001
+                        and center[2] + high > c[j, 2] - h[j, 2] + 0.001
+                    ]
                 for j in near:
                     if transform is not None and names[j] == station.support:
                         continue

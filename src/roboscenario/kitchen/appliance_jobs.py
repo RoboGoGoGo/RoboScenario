@@ -1,0 +1,96 @@
+"""Task names and ordered goals for the furnished appliance stations."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Operation:
+    fixture: str
+    target: str
+    label: str
+    steps: tuple[str, ...]
+
+
+OPERATIONS = {
+    "turn_on_faucet": Operation(
+        "sink",
+        "cold",
+        "Turn on the cold faucet",
+        ("Grasp the cold lever", "Turn on the water", "Release with the water flowing"),
+    ),
+    "turn_off_faucet": Operation(
+        "sink",
+        "cold",
+        "Turn off the running faucet",
+        ("Grasp the open cold lever", "Shut the valve", "Release with the water off"),
+    ),
+    "fill_cup": Operation(
+        "sink",
+        "cup",
+        "Dispense cold water into the cup",
+        ("Open the cold faucet", "Fill the cup to the measured serving", "Shut the faucet"),
+    ),
+    "rinse_plate": Operation(
+        "sink",
+        "plate",
+        "Rinse the plate under running water",
+        ("Open the cold faucet", "Run water over the plate", "Shut the faucet"),
+    ),
+    "start_microwave": Operation(
+        "microwave",
+        "ramekin",
+        "Heat the ramekin for 30 seconds",
+        ("Press +30", "Press GO", "Verify heating has started"),
+    ),
+    "start_dishwasher": Operation(
+        "dishwasher",
+        "plate",
+        "Start a quick wash with the plate loaded",
+        ("Select Quick", "Press Start", "Verify the spray arm is running"),
+    ),
+    "start_oven": Operation(
+        "oven",
+        "mini_loaf_pan",
+        "Start the oven with the pan inside",
+        ("Turn the temperature dial", "Set the timer", "Verify the oven heats"),
+    ),
+    "brew_espresso": Operation(
+        "espresso_machine",
+        "cup",
+        "Brew a single espresso into the waiting cup",
+        ("Press the espresso switch", "Check the pump starts", "Collect the metered shot"),
+    ),
+}
+
+HANDLING = {
+    "load_oven": Operation(
+        "oven",
+        "mini_loaf_pan",
+        "Load a loaf pan into the oven",
+        (
+            "Open the oven",
+            "Lift the pan",
+            "Insert the pan",
+            "Set it on the upper rack",
+            "Close the door",
+        ),
+    ),
+    "position_espresso_cup": Operation(
+        "espresso_machine",
+        "porcelain_demitasse",
+        "Place a cup under both coffee outlets",
+        ("Lift the cup", "Carry it to the machine", "Set it on the drip tray"),
+    ),
+    "retrieve_espresso": Operation(
+        "espresso_machine",
+        "porcelain_demitasse",
+        "Serve the espresso on the counter",
+        ("Lift the filled cup", "Withdraw it from the machine", "Set it on the counter"),
+    ),
+    "organize_refrigerator": Operation(
+        "refrigerator",
+        "bottle",
+        "Organize the refrigerator shelf",
+        ("Grasp the bottle", "Move it along the shelf", "Set it beside the other bottle"),
+    ),
+}

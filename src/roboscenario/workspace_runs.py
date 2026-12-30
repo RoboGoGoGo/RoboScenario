@@ -243,7 +243,10 @@ def run(workspace, scene, task, control, record):
             summary["station"] = getattr(s.bench, "pickup_support", s.bench.support)
             if "step_ticks" in outcome:
                 summary["step_ticks"] = outcome["step_ticks"]
-            if "step_ticks" in outcome and s.component:
+            if "effects" in outcome:
+                for field in ("appliance", "controls", "effects"):
+                    summary[field] = outcome[field]
+            if "step_ticks" in outcome and s.component and s.bench.bodies:
                 (payload,) = s.bench.bodies
                 pickup = next(p for p in s.places if p.name == payload)
                 summary.update(pickup_position_m=list(pickup.center), payload=payload)
@@ -393,6 +396,9 @@ def export(workspace, uid, kind):
                         "task_steps",
                         "step_ticks",
                         "payload",
+                        "appliance",
+                        "controls",
+                        "effects",
                         "base_excursion_m",
                         "step_count",
                         "item",

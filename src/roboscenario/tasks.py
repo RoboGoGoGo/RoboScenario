@@ -6,6 +6,7 @@ from roboassets.kitchen_design import SIZES, VARIATIONS
 
 from .kitchen import DT
 from .kitchen.activities import ACTIVITIES
+from .kitchen.appliance_jobs import HANDLING, OPERATIONS
 from .kitchen.jobs import JOBS
 from .shuffle import COUNTERS, FRONTS, KITCHENS, LEGACY_KITCHENS, choose
 
@@ -263,6 +264,16 @@ TABLETOP = {
 }
 
 TASKS = (
+    *(
+        Task(
+            action,
+            job.label,
+            (Target(job.target, job.target.replace("_", " ").capitalize(), job.target),),
+            "Complete the ordered steps with measured pad contact and release.",
+            job.steps,
+        )
+        for action, job in (OPERATIONS | HANDLING).items()
+    ),
     *(
         Task(
             job.name,
@@ -653,6 +664,7 @@ def kitchen_sizes(action):
     if _task(action).targets[0].asset == COLD_STORAGE or action in (
         *FREEZER_TASKS,
         "put_bottle_in_fridge",
+        "organize_refrigerator",
         "retrieve_bottle",
         "stock_refrigerator",
     ):
@@ -711,6 +723,8 @@ def resolve(action, object_key, seed=100, *, legacy=False):
         if target.key == object_key:
             options = dict(room=recipe["scene"], target=target, design=recipe["design"])
             if action in TRANSFERS or action in (
+                *OPERATIONS,
+                *HANDLING,
                 "stock_refrigerator",
                 "retrieve_bottle",
                 *COUNTER_SERVICE,

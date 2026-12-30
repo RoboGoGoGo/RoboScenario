@@ -211,3 +211,42 @@ for the archive contents and replay command.
 When preparing training and evaluation sets, keep repetitions of the same
 start together. Hold out a kitchen or object deliberately when testing
 transfer. A different seed alone does not guarantee a new layout or target.
+
+## Appliance interactions
+
+Use the Mobile Panda collector to record one or more of these tasks. A step
+is an observed goal in a single trial. The seeds below are starting points
+for reproducing the demonstrated kitchen layouts.
+
+| Appliance | Actions | Seed |
+| --- | --- | --- |
+| Sink | `turn_on_faucet`, `turn_off_faucet`, `fill_cup`, `rinse_plate` | 3402 |
+| Microwave | `load_microwave`, `start_microwave`, `unload_microwave` | 3501, 3402, 3903 |
+| Dishwasher | `load_dishwasher`, `start_dishwasher`, `unload_dishwasher` | 3401, 3402, 3700 |
+| Coffee machine | `position_espresso_cup`, `brew_espresso`, `retrieve_espresso` | 3402 |
+| Refrigerator | `retrieve_bottle`, `organize_refrigerator`, `stock_refrigerator` | 2900, 2700, 2800 |
+| Oven | `load_oven`, `start_oven`, `remove_oven_pan` | 3601, 3402, 3601 |
+
+```sh
+./roboscenario collect --task fill_cup --seed 3402 --rounds 1 --no-demo
+./roboscenario collect --task start_dishwasher --seed 3402 --rounds 1 --no-demo
+```
+
+Each control trial starts with a staged load where appropriate. The arm drives
+the physical control through pad contacts. The scorer checks the contact order,
+joint travel, release and clearance, then uses the RoboAssets device controller
+to evaluate the observed operation. Read `controls` and `effects` in the episode
+summary or exported VLA manifest. The following limitations matter for training.
+
+- Water volume integrates measured cold-valve opening at fixed supply pressure.
+  Cup filling and plate rinsing assume a stationary receiver under the outlet.
+  The visible stream and liquid level illustrate the meter. There is no fluid
+  particle simulation, spill measurement or estimate of soil removal.
+- The coffee machine has a maintained single-shot switch. It meters a 40 mL
+  shot into the staged cup. Retrieval represents the drink as an extra 40 g.
+- The microwave receives +30 then GO. The dishwasher receives Quick then Start.
+  The oven uses two measured dial settings and the controller's start command.
+  The scoring window verifies the start of heating or spray. It ends well
+  before the full wash or cook cycle finishes.
+- Shelf organization begins with the refrigerator open. Separate stocking
+  and retrieval tasks include opening and closing the door.

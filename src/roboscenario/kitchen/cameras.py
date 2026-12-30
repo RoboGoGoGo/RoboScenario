@@ -10,6 +10,20 @@ def covered(trial, item, items):
     outcome = trial["outcome"]
     if not outcome["passed"]:
         return False
+    if "controls" in outcome:
+        # Fingers can cover a whole button during the press. Require the
+        # correct control in view at reset and during its actual approach.
+        if tuple(outcome["controls"]) != tuple(items):
+            return False
+        for key, tick in zip(items, outcome["step_ticks"]):
+            seen = [
+                f["tick"]
+                for f in trial["frames"]
+                if max(v["visible_pixels"].get(key, 0) for v in f["sensors"].values()) >= 8
+            ]
+            if not seen or seen[0] != 0 or not any(0 <= tick - t <= 150 for t in seen):
+                return False
+        return True
     if len(outcome.get("workpieces", ())) > 1:
         # Track the object currently being manipulated. A later grasp can
         # briefly hide an earlier object, especially in the same bowl.

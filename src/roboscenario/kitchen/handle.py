@@ -58,7 +58,7 @@ class HandleStation:
         self.model = self.arm.physics
         self.jaws = [self.model.joint_names.index(k) for k in ("finger_joint1", "finger_joint2")]
 
-    def _connect(self, contents):
+    def _connect(self, contents, *, fingertip=False):
         base = self.arm.base
         bank, _ = self.component
         self.bodies = tuple(p.name for p in contents)
@@ -66,6 +66,7 @@ class HandleStation:
             [base, bank, *contents],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
             dt=DT,
+            fingertip=fingertip,
         )
         self.world = session.world
         self.contact_parts = session.contact_parts

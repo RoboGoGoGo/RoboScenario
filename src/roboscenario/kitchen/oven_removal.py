@@ -39,7 +39,8 @@ class OvenRemoval(DropDoorTransfer):
     destination = "counter"
     instruction = "Open the cool oven, lift the mini loaf pan from the upper rack, bring it out, set it on the counter and shut the oven."
 
-    def __init__(self, seed, room, target, design):
+    def __init__(self, seed, room, target, design, *, load=False):
+        self.load = load
         self.seed, self.room, self.design = seed, room, design
         kitchen = ra.cooking_setup(ra.kitchen(**design["recipe"]).places)
         scene, unit, j = raised_bay(kitchen, "oven")
@@ -83,6 +84,13 @@ class OvenRemoval(DropDoorTransfer):
             tuple(_point(unit, (side * 0.21, -0.151, 0.547))),
             unit.yaw + np.pi / 2,
         )
+        if load:
+            self.instruction = "Open the cool oven, carry the mini loaf pan from the counter to the upper rack and close the oven."
+            self.pickup_support = counter.name
+            self.destination = "oven"
+            self.receiver = self.pad = unit
+            start, self.landing = self.landing, np.array(self.pan.center)
+            self.pan = replace(self.pan, center=tuple(start))
         base = _park(layout, unit, (side * 0.575, -0.96))
         sensors = tuple(
             replace(
@@ -156,6 +164,8 @@ class OvenRemoval(DropDoorTransfer):
             ),
             goals,
         )
+        if self.load:
+            pick = pick[::-1]
         turn = np.vstack((opening[-1], pick[0], pick[-1], close[0]))
         turn[:, 2] = 0.215
         a = len(opening) + 2
@@ -187,6 +197,14 @@ class OvenRemoval(DropDoorTransfer):
             (b + 76, 200, False),
             (b + 76, 700, False),
         ]
+        if self.load:
+            # Reverse the loaded segment, with a fresh grasp and release at
+            # opposite endpoints. The door paths retain their forward timing.
+            start = len(self.opening_moves) + 3
+            durations = [375, 125, 275, 500, 625, 350, 475, 225, 125, 400]
+            for i, ticks in enumerate(durations, start):
+                end, _, grasp = self.moves[i]
+                self.moves[i] = (end, ticks, grasp)
         self.steps = sum(t for _, t, g in self.moves)
 
     def score(self, data):
@@ -212,15 +230,18 @@ class OvenRemoval(DropDoorTransfer):
         still = np.linalg.norm(data["velocity"][:, 0], axis=1) < 0.01
         events = {}
         last = 0
+        region = local[:, 1] < -0.38 if self.load else local[:, 1] > -0.22
+        crossing = local[:, 1] > -0.22 if self.load else local[:, 1] < -0.38
+        transit = "insert" if self.load else "withdraw"
         for key, mask, window in (
             ("handle", shut & handle, 25),
             ("pull", handle & (door >= np.deg2rad(28)), 25),
             ("open", wide & free, 25),
             ("grasp", pan & supported, 25),
-            ("lift", pan & ~supported & (rise > 0.022) & (local[:, 1] > -0.22), 25),
-            ("withdraw", pan & ~supported & (local[:, 1] < -0.38), 25),
+            ("lift", pan & ~supported & (rise > 0.022) & region, 25),
+            (transit, pan & ~supported & crossing, 25),
             ("land", pan & seated, 25),
-            ("place", seated & released & still, 25),
+            ("place", seated & released & still, 250 if self.load else 25),
             ("edge", wide & edge, 5),
             ("push", edge & (door < np.deg2rad(55)), 5),
             ("close", shut & ~edge, 25),
@@ -256,8 +277,8 @@ class OvenRemoval(DropDoorTransfer):
             passed=failure is None,
             failure=failure,
             events=events,
-            step_ticks=[events[k] for k in ("open", "lift", "withdraw", "place", "close")],
-            source="oven",
+            step_ticks=[events[k] for k in ("open", "lift", transit, "place", "close")],
+            source="counter" if self.load else "oven",
             destination=self.destination,
             placement_error_m=float(error[-1]),
             door_angle_rad=float(door[-1]),

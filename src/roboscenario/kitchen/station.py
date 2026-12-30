@@ -11,6 +11,7 @@ from ..asset_inputs import load_layout
 from ..shuffle import finishes
 from ..tasks import COLD_STORAGE, COUNTER_SERVICE, CUPS, FREEZER_TASKS, TABLETOP
 from . import DT
+from .appliance_jobs import HANDLING, OPERATIONS
 
 
 def _adjust(rig, pose, offset, forward=0.0):
@@ -52,10 +53,18 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
         from .counter_service import CounterService
 
         return CounterService(seed, room, target, design, transfer)
-    if transfer == "remove_oven_pan":
+    if transfer in OPERATIONS:
+        from .controls import ControlStation
+
+        return ControlStation(seed, room, target, design, transfer)
+    if transfer in ("remove_oven_pan", "load_oven"):
         from .oven_removal import OvenRemoval
 
-        return OvenRemoval(seed, room, target, design)
+        return OvenRemoval(seed, room, target, design, load=transfer == "load_oven")
+    if transfer in HANDLING:
+        from .appliance_transfer import ApplianceTransfer
+
+        return ApplianceTransfer(seed, room, target, design, transfer)
     if transfer in ("load_microwave", "unload_microwave"):
         from .microwave_storage import MicrowaveStorage
 

@@ -146,12 +146,13 @@ class KitchenArm(Relay):
 
         self.bench = station
         self.drive = getattr(station, "drive", None)
-        self.world = ra.make_world(station.places, dt=DT)
+        self.places, self.component, channels = station.places, station.component, ()
+        if hasattr(station, "render_channels"):
+            self.places, self.component, channels = station.render_channels(arrays)
+        self.world = ra.make_world(self.places, dt=DT)
         self.rig = station.arm.rig
         self.base = station.arm.base
-        self.places = station.places
-        self.component = station.component
-        self.secondary_joints = []
+        self.secondary_joints = list(channels)
         if self.component:
             self.travel = arrays["travel"]
             fixture, primary = self.component
