@@ -429,6 +429,21 @@ the counter before release. The drawer must remain visible in at least
 one policy view throughout. The peeler must be visible from the completed
 opening through the last frame.
 
+### Store a cup in an upper cabinet
+
+In `store_cup` the arm opens a 610 mm wall cabinet, grasps a porcelain cup
+on the existing counter, lifts it to the bottom shelf, sets it down and
+closes the cabinet. The five steps use the same physics session. Both
+wheels roll the chassis 430 mm back to clear the open door during each
+change of grip. The cup stays on the worktop or shelf during these turns.
+The gripper approaches horizontally so the wrist clears the shelf above.
+
+The outcome checks both handle grasps, the approach to the shelf, upward
+support before release, a stable upright cup and the closed door. The
+onboard and wrist views must cover the door throughout and the cup from
+opening through placement. The current controller requires a left hinge,
+a matching counter below the cabinet and a clear aisle for the retreat.
+
 ### Remaining manipulation work
 
 The following checks describe the current Mobile Panda controller. They do
@@ -441,9 +456,6 @@ not establish that a task is impossible with another grasp or base pose.
   a single installation with an accessible closing contact after loading.
   The simulator can now track the dishwasher door and lower basket separately.
   The basket uses its front wire rim for contact.
-* **Upper cabinet.** The base cabinet controller exceeded joint 4's limit
-  when applied to a wall cabinet at a 65° opening in those same layouts.
-  The tested offsets were 750, 900 and 1,020 mm from the cabinet origin.
 * **Microwave.** The opening in kitchen 3102 is 227 mm high. The vertical
   carry pose puts the upper edge of the sixth joint about 253 mm above
   the finger contact. Check a rim grasp and a sideways wrist approach

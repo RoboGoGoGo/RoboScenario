@@ -205,107 +205,125 @@ class StockStation(HandleStation):
 
     def score(self, data):
         """Require measured milestones in order, independent of reference times."""
-        from roboassets.solids import body_frame
+        return score_storage(self, data, self.bottle, retrieve=self.retrieve)
 
-        from .outcomes import _clear, _first
 
-        angle = data["travel"]
-        shut = abs(angle) < np.deg2rad(1)
-        wide = angle >= np.deg2rad(50)
-        handle, bottle = data["jaw_n"].transpose(1, 0, 2)
-        grasp = (handle > 0.2).all(axis=1)
-        free = (handle < 0.05).all(axis=1)
-        held = (bottle > 0.2).all(axis=1)
-        released = (bottle < 0.05).all(axis=1)
-        supported = data["support_n"][:, 0] > 0.1
-        rotation = data["rotation"][:, 0]
-        inv = np.linalg.inv(body_frame(self.bottle.asset)[0])
-        root = data["position"][:, 0] + rotation @ inv[:3, 3]
-        rise = root[:, 2] - root[0, 2]
-        offset = root - self.landing
-        distance = np.linalg.norm(offset[:, :2], axis=1)
-        upright = (rotation @ inv[:3, 2])[:, 2] > 0.98
-        slow = np.linalg.norm(data["velocity"][:, 0], axis=1) < 0.01
-        seated = supported & (distance < 0.025) & (abs(offset[:, 2]) < 0.002)
-        settled = seated & upright & released & slow
-        wheels = self.drive.travel(data["q"])
-        events = {}
+def score_storage(station, data, payload, *, retrieve=False):
+    """Check a continuous handle, payload and handle sequence from contact traces."""
+    from roboassets.solids import body_frame
 
-        def result(error):
-            return dict(
-                passed=error is None,
-                failure=error,
-                events=events,
-                step_ticks=[events.get(k) for k in ("open", "lift", "approach", "place", "close")],
-                destination=self.destination,
-                source="refrigerator_shelf" if self.retrieve else "counter",
-                peak_rise_m=float(rise.max()),
-                placement_error_m=float(distance[-1]),
-                door_angle_rad=float(angle[-1]),
-                peak_angle_rad=float(angle.max()),
-                base_excursion_m=float(np.ptp(wheels)),
-            )
+    from .outcomes import _clear, _first
 
-        def event(name, mask):
-            after = next(reversed(events.values())) + 1 if events else 0
-            events[name] = _first(mask, after=after)
-            return events[name] is not None
+    angle = data["travel"]
+    shut = abs(angle) < np.deg2rad(1)
+    wide = angle >= np.deg2rad(50)
+    handle, cargo = data["jaw_n"].transpose(1, 0, 2)
+    grasp = (handle > 0.2).all(axis=1)
+    free = (handle < 0.05).all(axis=1)
+    held = (cargo > 0.2).all(axis=1)
+    released = (cargo < 0.05).all(axis=1)
+    supported = data["support_n"][:, 0] > 0.1
+    rotation = data["rotation"][:, 0]
+    inv = np.linalg.inv(body_frame(payload.asset)[0])
+    root = data["position"][:, 0] + rotation @ inv[:3, 3]
+    rise = root[:, 2] - root[0, 2]
+    offset = root - station.landing
+    distance = np.linalg.norm(offset[:, :2], axis=1)
+    upright = (rotation @ inv[:3, 2])[:, 2] > 0.98
+    slow = np.linalg.norm(data["velocity"][:, 0], axis=1) < 0.01
+    seated = supported & (distance < 0.025) & (abs(offset[:, 2]) < 0.002)
+    settled = seated & upright & released & slow
+    wheels = station.drive.travel(data["q"])
+    events = {}
 
-        if not shut[0] or np.linalg.norm(root[0] - self.bottle.center) > 0.002:
-            return result("invalid_start")
-        if (
-            not event("pull", shut & grasp)
-            or not event("swing", wide & grasp)
-            or not event("open", wide & free)
-        ):
-            return result("door_not_opened")
-        if (
-            not grasp[events["pull"] : events["swing"] + 1].all()
-            or not released[: events["open"]].all()
-        ):
-            return result("invalid_opening_grasp")
-        if not event("grasp", held & supported) or not event(
-            "lift", held & ~supported & (rise >= 0.08)
-        ):
-            return result("no_shelf_pickup" if self.retrieve else "no_counter_pickup")
-        if np.linalg.norm(root[events["grasp"]] - root[0]) > 0.01:
-            return result("disturbed_before_pickup")
+    def result(error):
+        return dict(
+            passed=error is None,
+            failure=error,
+            events=events,
+            step_ticks=[events.get(k) for k in ("open", "lift", "approach", "place", "close")],
+            destination=station.destination,
+            source="refrigerator_shelf" if retrieve else "counter",
+            peak_rise_m=float(rise.max()),
+            placement_error_m=float(distance[-1]),
+            door_angle_rad=float(angle[-1]),
+            peak_angle_rad=float(angle.max()),
+            base_excursion_m=float(np.ptp(wheels)),
+        )
+
+    def event(name, mask):
+        after = next(reversed(events.values())) + 1 if events else 0
+        events[name] = _first(mask, after=after)
+        return events[name] is not None
+
+    if not shut[0] or np.linalg.norm(root[0] - payload.center) > 0.002:
+        return result("invalid_start")
+    if (
+        not event("pull", shut & grasp)
+        or not event("swing", wide & grasp)
+        or not event("open", wide & free)
+    ):
+        return result("door_not_opened")
+    if (
+        not grasp[events["pull"] : events["swing"] + 1].all()
+        or not released[: events["open"]].all()
+    ):
+        return result("invalid_opening_grasp")
+    if not event("grasp", held & supported) or not event(
+        "lift", held & ~supported & (rise >= 0.08)
+    ):
+        return result("no_shelf_pickup" if retrieve else "no_counter_pickup")
+    if np.linalg.norm(root[events["grasp"]] - root[0]) > 0.01:
+        return result("disturbed_before_pickup")
+    if station.destination == "upper_cabinet":
+        if not event("approach", held & ~supported & (offset[:, 2] > 0.02) & (distance < 0.075)):
+            return result("missed_shelf")
+        if np.ptp(wheels[events["open"] : events["grasp"]]) < 0.35:
+            return result("missing_counter_approach")
+    else:
         advance = np.zeros_like(wheels)
         start = events["lift"]
         advance[start:] = wheels[start:] - np.minimum.accumulate(wheels[start:])
         if not event("approach", held & ~supported & (advance >= 0.05) & (distance < 0.08)):
             return result("missing_loaded_approach")
-        # On a tilted landing the foot touches at its edge first. Require
-        # sustained upward support at the target before the jaws separate,
-        # then the tighter flat-foot height test throughout door closure.
-        touch = seated
-        if self.retrieve:
-            touch = (
-                supported
-                & (distance < 0.025)
-                & (abs(offset[:, 2]) < 0.003)
-                & ((rotation @ inv[:3, 2])[:, 2] >= np.cos(np.deg2rad(5)))
-            )
-        if not event("land", touch & held) or not held[events["grasp"] : events["land"] + 1].all():
-            return result("dropped_before_counter" if self.retrieve else "dropped_before_shelf")
-        if not event("place", settled) or not event("push", wide & grasp):
-            return result("placement_or_regrasp_failed")
-        if (
-            not wide[events["open"] : events["push"] + 1].all()
-            or not free[events["grasp"] : events["place"]].all()
-        ):
-            return result("premature_close")
-        if not event("shut", shut & grasp) or not event("close", shut & free):
-            return result("door_not_closed")
-        if (
-            not grasp[events["push"] : events["shut"] + 1].all()
-            or not (shut & free)[events["close"] :].all()
-        ):
-            return result("lost_closing_grasp")
-        if not settled[events["place"] :].all():
-            return result("bottle_displaced")
-        if (data["contact_n"] > 0.1).any():
-            return result("jaw_hit_fixture")
-        if not _clear(self, data):
-            return result("scenery_overlap")
-        return result(None)
+    # On a tilted landing the foot touches at its edge first. Require
+    # sustained upward support at the target before the jaws separate,
+    # then the tighter flat-foot height test throughout door closure.
+    touch = seated
+    if retrieve:
+        touch = (
+            supported
+            & (distance < 0.025)
+            & (abs(offset[:, 2]) < 0.003)
+            & ((rotation @ inv[:3, 2])[:, 2] >= np.cos(np.deg2rad(5)))
+        )
+    if not event("land", touch & held) or not held[events["grasp"] : events["land"] + 1].all():
+        return result("dropped_before_counter" if retrieve else "dropped_before_shelf")
+    if not event("place", settled) or not event("push", wide & grasp):
+        return result("placement_or_regrasp_failed")
+    if (
+        not wide[events["open"] : events["push"] + 1].all()
+        or not free[events["grasp"] : events["place"]].all()
+    ):
+        return result("premature_close")
+    if not event("shut", shut & grasp) or not event("close", shut & free):
+        return result("door_not_closed")
+    if (
+        not grasp[events["push"] : events["shut"] + 1].all()
+        or not (shut & free)[events["close"] :].all()
+    ):
+        return result("lost_closing_grasp")
+    if not settled[events["place"] :].all():
+        return result(
+            "cup_displaced" if station.destination == "upper_cabinet" else "bottle_displaced"
+        )
+    if (
+        station.destination == "upper_cabinet"
+        and np.ptp(wheels[events["place"] : events["push"]]) < 0.35
+    ):
+        return result("missing_door_approach")
+    if (data["contact_n"] > 0.1).any():
+        return result("jaw_hit_fixture")
+    if not _clear(station, data):
+        return result("scenery_overlap")
+    return result(None)

@@ -42,6 +42,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
         from .stock import StockStation
 
         return StockStation(seed, room, target, design, retrieve=transfer == "retrieve_bottle")
+    if transfer == "store_cup":
+        from .upper import UpperStorage
+
+        return UpperStorage(seed, room, target, design)
     if transfer == "retrieve_peeler":
         from .retrieval import DrawerRetrieval
 

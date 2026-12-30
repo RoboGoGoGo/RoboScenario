@@ -72,6 +72,8 @@ def high_door(items):
 
 def transfer_view(places, root, items, destination):
     """Aim at both ends of an arm transfer in the parked robot's frame."""
+    if destination == "upper_cabinet":
+        return -1, (-0.05, -0.57, 1.28)
     if destination == "counter" and any(".drawer_" in name for name in items):
         item = next(p for p in places if p.name in items)
         side = 1 if root[:3, 0] @ (item.center - root[:3, 3]) > 0 else -1
@@ -163,7 +165,9 @@ def room_view(places, size, *, items=(), destination=None):
             (x * side_of_pull, y, z)
             for x, y, z in ((1.25, 0.86, 1.90), (0.95, 1.04, 2.05), (0.6, 1.0, 2.25))
         ] + eyes
-    if destination == "sink":
+    if destination == "upper_cabinet":
+        eyes = [(-0.88, 0.64, 1.91), (-0.65, 0.84, 1.75), (-0.75, 0.52, 1.84)]
+    elif destination == "sink":
         # See over the near rim after the fingers withdraw.
         eyes = [(sign * 0.51, -0.26, 1.96) for sign in (side, -side)]
     elif center and destination in ("counter", "refrigerator_shelf") and not direction:

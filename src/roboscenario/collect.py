@@ -84,6 +84,7 @@ def main(argv=None):
         "uncover_to_trivet",
         "stock_refrigerator",
         "retrieve_bottle",
+        "store_cup",
         "retrieve_peeler",
         "clear_two_mugs",
         *tasks.TRANSFERS,

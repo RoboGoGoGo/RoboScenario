@@ -337,6 +337,19 @@ TASKS = (
         for action, (key, label) in TABLETOP.items()
     ),
     Task(
+        "store_cup",
+        "Store a cup in an upper cabinet",
+        (Target("cup", "Porcelain cup", "porcelain_demitasse", destination="upper_cabinet"),),
+        "Carry the cup from the counter onto the bottom shelf and close the cabinet.",
+        (
+            "Open the upper cabinet",
+            "Pick up the cup on the counter",
+            "Lift the cup to the bottom shelf",
+            "Set it inside and release it",
+            "Close the upper cabinet",
+        ),
+    ),
+    Task(
         "retrieve_peeler",
         "Take a peeler out of a drawer",
         (Target("peeler", "Peeler", "pbr_swivel_peeler", destination="counter"),),
@@ -459,6 +472,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
             if action in TRANSFERS or action in (
                 "stock_refrigerator",
                 "retrieve_bottle",
+                "store_cup",
                 "retrieve_peeler",
                 "clear_two_mugs",
             ):
