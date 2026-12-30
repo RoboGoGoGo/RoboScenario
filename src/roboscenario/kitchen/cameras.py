@@ -191,6 +191,20 @@ def room_view(places, size, *, items=(), destination=None):
                 mid = (place.root @ [*part.center, 1])[:3]
                 half = abs(place.root[:3, :3]) @ part.half
                 obstacles.append((mid - half, mid + half))
+    from .activities import ACTIVITIES
+
+    # Work either side of a real table, sink or cooktop. Destination names
+    # can be shared by other tasks, so also check the first workpiece.
+    site = next(
+        (
+            job.site
+            for job in ACTIVITIES.values()
+            if job.goal == destination and set(job.objects).intersection(items)
+        ),
+        None,
+    )
+    if site:
+        center = (0, -0.52, 0.852 if site == "table" else 0.998)
         elif place.bounds[1, 2] > 1.0:
             obstacles.append(place.bounds)
 
@@ -283,6 +297,17 @@ def room_view(places, size, *, items=(), destination=None):
     if center and destination in ("counter", "refrigerator_shelf", "freezer_shelf"):
         fovy = 38 if direction else 46
     camera = Pinhole(*size, eye, center or target, up=(0, 0, 1), fovy=fovy)
+    if site:
+        # Keep the camera inside even a small breakfast nook, and high
+        # enough to see past the arm and over a washing basin or skillet.
+        item = next((p for p in places if p.name in items), None)
+        if item is not None:
+            side = 1 if base.root[:3, 0] @ (item.center - base.root[:3, 3]) > 0 else -1
+        eyes = [
+            (sign * x, y, center[2] + height)
+            for x, y, height in ((0.54, -0.045, 0.805), (0.40, -0.20, 0.93), (0.22, -0.28, 1.02))
+            for sign in (side, -side)
+        ]
     lens = camera.calibration(base.root)
     lens["far_clip_m"] = 100.0
     return lens
