@@ -165,10 +165,11 @@ A checkout also records the RoboScenario commit and whether the
 source has local edits. Existing recordings without this field still play and
 export. Keep the original source and environment for exact resimulation.
 
-Under **All asset versions**, the gallery shows recordings from every
-release and links to routines from the current kitchens. Select a specific
-asset revision to see its recordings and complete routines together. An
-older routine can reopen its original kitchen choices from a saved link.
+Under **All asset versions**, the gallery gives current kitchens priority.
+If a routine is still missing on the current release, **Earlier routines**
+links to a complete recording set and shows its original asset revision.
+Select a specific version to see only its recordings and complete routines.
+Saved routine links reopen their original kitchen choices.
 Searching by a short commit also works. Existing recordings keep the images,
 commands and replay they were captured with. To compare a changed kitchen,
 collect the same task and seed into a separate workspace and check its result.

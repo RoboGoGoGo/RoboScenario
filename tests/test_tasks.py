@@ -234,6 +234,14 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
         old = json.loads(request("GET", f"{endpoint}/{archived}", 200))
         assert old[key][0]["id"] == "first"
         assert "kitchens" not in old[key][0]
+        menu = json.loads(request("GET", endpoint + "/gallery", 200))
+        assert len(menu) == 1 and menu[0]["current"]
+        assert menu[0]["routines"][key][0]["id"] == "second"
+        saved.pop()
+        assert json.loads(request("GET", endpoint, 200)) == {}
+        assert json.loads(request("GET", endpoint + "/gallery", 200)) == [
+            dict(current=False, revision=archived, routines=old)
+        ]
         assert json.loads(request("GET", f"{endpoint}/{'c' * 40}", 200)) == {}
         for suffix in (archived[:8], "unknown", "../" + archived, archived + "/extra"):
             request("GET", f"{endpoint}/{suffix}", 404)

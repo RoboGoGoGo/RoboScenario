@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 from . import tasks, workspace_runs
@@ -106,6 +107,35 @@ def available(rows, revision):
                 stage["kitchens"] = sorted(choices.values(), key=lambda r: (r["scene"], r["seed"]))
             result[name + "_continuous"] = [stage]
     return result
+
+
+def gallery(rows, revision):
+    """Prefer the current release, then show any missing routines as archived."""
+    # History is newest first. Group whole episodes before selecting, so even
+    # the staged routines cannot combine kitchens from two releases.
+    grouped = {}
+    order = {}
+    for i, row in enumerate(rows):
+        commit = ((row.get("runtime") or {}).get("roboassets") or {}).get("commit")
+        if isinstance(commit, str) and re.fullmatch("[0-9a-f]{40}", commit):
+            grouped.setdefault(commit, []).append(row)
+            order[row["id"]] = i
+    best = {}
+    for commit, episodes in grouped.items():
+        for name, stages in available(episodes, commit).items():
+            # A recent capture of an unrelated task must not promote an
+            # older recording of this routine above a more recent one.
+            rank = -1 if commit == revision else min(order[s["id"]] for s in stages)
+            if name not in best or rank < best[name][0]:
+                best[name] = rank, commit, stages
+    sections = {}
+    for name, (_, commit, stages) in sorted(best.items(), key=lambda item: item[1][0]):
+        sections.setdefault(commit, {})[name] = stages
+    groups = [
+        dict(revision=commit, current=commit == revision, routines=choices)
+        for commit, choices in sections.items()
+    ]
+    return groups
 
 
 def stage(folder, row, setup):

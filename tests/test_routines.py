@@ -206,3 +206,37 @@ def test_kitchen_switcher_lists_only_current_complete_rollouts():
         dict(id="default", seed=default, scene=a["scene"]),
     ]
     assert key not in routines.available(rows, "d" * 40)
+
+
+def test_gallery_keeps_prior_routines_visible_without_combining_different_releases():
+    latest, middle, old = "a" * 40, "b" * 40, "c" * 40
+    stages = routines.ROUTINES["make_coffee"]
+
+    def saved(version, action, seed):
+        return dict(row(action, seed, version), id=version[0] + action)
+
+    rows = [
+        saved("unknown", "prepare_breakfast", 3501),
+        saved(old, "fill_cup", 3402),
+        saved(middle, "prepare_breakfast", 3503),
+        saved(old, "prepare_breakfast", 3501),
+        saved(old, "make_coffee", 3402),
+        saved(latest, "make_coffee", 3403),
+        saved(latest, *stages[0][:2]),
+        *(saved(middle, *step[:2]) for step in stages[1:]),
+        *(saved(old, *step[:2]) for step in stages),
+    ]
+    groups = routines.gallery(rows, latest)
+    assert [g["revision"] for g in groups] == [latest, middle, old]
+    assert [g["current"] for g in groups] == [True, False, False]
+    assert [list(g["routines"]) for g in groups] == [
+        ["make_coffee_continuous"],
+        ["prepare_breakfast_continuous"],
+        ["make_coffee"],
+    ]
+    assert groups[0]["routines"]["make_coffee_continuous"][0]["seed"] == 3403
+    assert groups[1]["routines"]["prepare_breakfast_continuous"][0]["seed"] == 3503
+    assert all(r["id"].startswith("c") for r in groups[2]["routines"]["make_coffee"])
+    assert "make_coffee" not in routines.available(rows, latest)
+    assert "prepare_breakfast_continuous" not in routines.available(rows, latest)
+    assert routines.gallery([], latest) == []

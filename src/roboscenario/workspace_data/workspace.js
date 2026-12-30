@@ -975,26 +975,37 @@ async function showRoutines(id) {
   const saved = id && recordings.find(row => row.id === id);
   const revision = saved ? fields.assets(saved) : $("assets").value;
   if (revision && !/^[a-f0-9]{40}$/.test(revision)) return;
-  const sets = await api("/api/routines" + (revision ? "/" + revision : "")).catch(() => ({}));
+  const groups = revision
+    ? [{revision, routines: await api("/api/routines/" + revision).catch(() => ({}))}]
+    : await api("/api/routines/gallery").catch(() => []);
   if (request !== routineRequest) return;
-  const name = params.get("routine");
-  const stages = Object.hasOwn(sets, name) ? sets[name] : [];
-  function link(title, key, row) {
+  function link(title, key, row, version = revision) {
     const a = node("a", title);
     const target = new URLSearchParams({routine: key, trial: row.id, seed: row.seed});
-    if (revision) target.set("assets", revision);
+    if (version) target.set("assets", version);
     a.href = "/?" + target;
     if (row.id === id) a.setAttribute("aria-current", "step");
-    nav.append(a);
+    return a;
   }
   if (!id) {
-    if (!Object.keys(sets).length) return;
-    nav.append(node("strong", revision ? "Routines · Assets " + revision.slice(0, 8) : "Routines"));
-    for (const [key, rows] of Object.entries(sets)) {
-      const title = rows.length === 1 ? pretty(rows[0].task) + " · Continuous" : pretty(key);
-      link(title, key, rows[0]);
+    for (const group of groups) {
+      if (!Object.keys(group.routines).length) continue;
+      const line = node("div", null, "routine-group");
+      const earlier = !revision && !group.current;
+      const heading = earlier ? "Earlier routines" : "Routines";
+      const version = group.current ? "" : group.revision;
+      line.append(node("strong", version ? heading + " · Assets " + version.slice(0, 8) : heading));
+      for (const [key, rows] of Object.entries(group.routines)) {
+        const title = rows.length === 1 ? pretty(rows[0].task) + " · Continuous" : pretty(key);
+        line.append(link(title, key, rows[0], version));
+      }
+      nav.append(line);
     }
+    if (!nav.childElementCount) return;
   } else {
+    const name = params.get("routine");
+    const sets = groups[0]?.routines || {};
+    const stages = Object.hasOwn(sets, name) ? sets[name] : [];
     const index = stages.findIndex(row => row.id === id || row.kitchens?.some(k => k.id === id));
     if (index < 0) return;
     activeRoutine = name;
@@ -1016,7 +1027,7 @@ async function showRoutines(id) {
       }
     } else {
       nav.append(node("strong", pretty(name) + " · Separate recordings"));
-      stages.forEach((row, i) => link((i + 1) + ". " + pretty(row.task), name, row));
+      stages.forEach((row, i) => nav.append(link((i + 1) + ". " + pretty(row.task), name, row)));
     }
     nav.append(node("span", "Starting setup · " + stages[index].setup));
   }

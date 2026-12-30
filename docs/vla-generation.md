@@ -385,11 +385,12 @@ seeds are available, the selector shows one passing recording per seed on
 the selected RoboAssets revision. Changing kitchens starts that recording
 at tick zero. Each recording keeps its own goals and camera timeline.
 
-The gallery defaults to routines from the latest local kitchens. Choose a
-specific asset revision in **All asset versions** to revisit an earlier set.
-A bookmarked routine uses the saved trial’s revision. An incomplete set stays
-hidden even if its missing stages exist on another revision. This filter only
-changes playback. The collection commands still use the current kitchens.
+The gallery lists routines from the latest kitchens first. Until a routine
+is available on that release, **Earlier routines** links to its most recent
+complete set and shows the asset revision. Choose a specific version in
+**All asset versions** to limit playback to that release. A bookmarked
+routine uses the saved trial’s revision. Stages from two revisions never
+form a set. Collection always uses the current kitchens.
 
 Use `--seed` with `--continuous` to select another kitchen for the same
 task. For example, `./roboscenario routine make_coffee --continuous --seed 3403`

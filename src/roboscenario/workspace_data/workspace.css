@@ -364,6 +364,7 @@ article.plan strong { color:var(--muted) }
   display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 18px;
   font-size:14px; margin:12px 0 18px;
 }
+.routine-group { display:flex; align-items:baseline; gap:8px 18px; flex-wrap:wrap; width:100% }
 .routine-links a { color:var(--accent); font-weight:550 }
 .routine-links a:hover, .routine-links [aria-current] { text-decoration:underline; text-underline-offset:3px }
 #sequence strong, #sequence span { width:100% }
