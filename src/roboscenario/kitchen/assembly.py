@@ -316,7 +316,13 @@ def assemble(area):
         sy = (i - 1) * 0.095 * (1 if v == 0 or not back_to_front else -1)
         if kind == "tasting_plates":
             h = area.dish(f"saucer_{i}", d, lane * row, 0.75, color=COLORS[(i + v) % 3])
-        area.serve((x if i == 0 else s * 0.164, sy, z), (d, lane * row, h))
+        sx = x if i == 0 else s * 0.164
+        if kind == "ice_tub" and v == 2:
+            # Keep the slender can away from the taller one and avoid a
+            # diagonal sweep over the other two drinks on the first lift.
+            sx = s * (0.217, 0.086, 0.207)[i]
+            sy = (0.073, 0.004, -0.083)[i]
+        area.serve((sx, sy, z), (d, lane * row, h))
 
 
 def lunchbox(area):
