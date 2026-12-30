@@ -283,8 +283,9 @@ function showTrial(data, requested, tick) {
   const size = data.design.recipe?.size;
   if (size) $("scene-title").textContent += " · " + pretty(size);
   $("summary").textContent = pretty(data.robot) + " · Seed " + data.seed;
-  $("instruction").textContent = data.instruction;
-  $("task-steps").replaceChildren(...(data.task_steps || []).map((step, index) => {
+  const caption = data.activity_caption;
+  $("instruction").textContent = caption?.instruction || data.instruction;
+  $("task-steps").replaceChildren(...(caption?.steps || data.task_steps || []).map((step, index) => {
     const previous = index ? data.step_ticks?.[index - 1] : -1;
     if (!data.step_ticks || previous == null || data.task_steps.length < 2) return node("li", step);
     const line = node("li");
@@ -338,8 +339,10 @@ function showTrial(data, requested, tick) {
       sort_produce: "Tomato in ", serve_coffee: "First cup on ",
       store_cup: "Cup on ", retrieve_peeler: "Peeler in ", remove_oven_pan: "Pan in "
     })[data.task] || (data.payload ? pretty(data.payload) : "Pickup") + " on ";
-    $("recipe").textContent += " · " + pickup + (["store_cup", "load_microwave"].includes(data.task) ? "counter" : surface) +
-      " at (" + x.toFixed(2) + ", " + y.toFixed(2) + ") m";
+    const station = caption && data.station === "oven" ? "Pickup by the cooktop"
+      : caption && data.station === "sink" ? "Pickup by the sink"
+      : pickup + (["store_cup", "load_microwave"].includes(data.task) ? "counter" : surface);
+    $("recipe").textContent += " · " + station + " at (" + x.toFixed(2) + ", " + y.toFixed(2) + ") m";
   }
   $("inspector").hidden = $("timeline").hidden = false;
   showOutcome(data);
@@ -385,12 +388,17 @@ function showTrial(data, requested, tick) {
   const view = Array.from(views).find(b => !b.hidden && b.dataset.view === preferred);
   setMode(view?.dataset.view || "policy", (Number(tick) || 0) / data.hz, true);
 }
+function objectLabel(data, key) {
+  const name = data.activity_caption?.objects[key];
+  return name ? name.replace(/(^|\s)\S/g, part => part.toUpperCase()) : pretty(key);
+}
+
 function trackedObject(data, tick) {
-  if (!data.workpiece_ends) return {id: data.item, label: pretty(data.object)};
+  if (!data.workpiece_ends) return {id: data.item, label: objectLabel(data, data.object)};
   const visit = data.workpiece_ends.findIndex(end => tick <= end);
   // After the last release, continue displaying the final object.
   const id = data.outcome.workpieces.at(visit);
-  return {id, label: pretty(id.replace(/^next_\d+_/, ""))};
+  return {id, label: objectLabel(data, id.replace(/^next_\d+_/, ""))};
 }
 
 function setMode(next, time, opening = false) {
@@ -416,7 +424,7 @@ function setMode(next, time, opening = false) {
 function renderPair(index, tick) {
   const panel = $("pair");
   const end = trial.frames[index + 1];
-  panel.replaceChildren(node("h3", "Instruction"), node("p", trial.instruction));
+  panel.replaceChildren(node("h3", trial.activity_caption ? "Recorded instruction" : "Instruction"), node("p", trial.instruction));
   for (const [camera, targets] of Object.entries(trial.visibility[index])) {
     const counts = Object.entries(targets).map(([target, count]) => {
       const name = target === "destination" && ["place_lid", "uncover_to_trivet"].includes(trial.task) ? "Cork trivet" : pretty(target);
@@ -632,6 +640,8 @@ const bookmarkFields = {
 };
 const controls = ["q", ...Object.keys(fields), "sort"];
 
+const searchText = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+
 function selection() {
   filters = new URLSearchParams();
   for (const key of controls) {
@@ -641,10 +651,10 @@ function selection() {
   for (const key of Object.keys(bookmarkFields)) {
     if (params.get(key)) filters.set(key, params.get(key));
   }
-  const terms = filters.get("q")?.toLowerCase()
+  const terms = searchText(filters.get("q") || "").trim()
     .replace(/\barm\s*(?:\+|and|&)\s*base\b/g, "arm_and_base")
     .replace(/\barm\s+only\b/g, "arm_only")
-    .split(/\s+/);
+    .split(/\s+/).filter(Boolean);
   const rows = recordings.filter(row => {
     for (const [key, field] of Object.entries(fields)) {
       if (filters.has(key) && filters.get(key) !== field(row)) return false;
@@ -652,10 +662,10 @@ function selection() {
     for (const [key, field] of Object.entries(bookmarkFields)) {
       if (filters.has(key) && filters.get(key) !== field(row)) return false;
     }
-    if (!terms) return true;
-    const text = [row.instruction, refrigeratorName(row), ...(row.task_steps || []), row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
+    if (!terms.length) return true;
+    const text = searchText([row.instruction, row.episode_instruction, refrigeratorName(row), ...(row.task_steps || []), row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
       actionMode(row), actionDetail(row), row.placement_side, fields.assets(row),
-      row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
+      row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" "));
     const searchable = text + " " + text.replaceAll("_", " ");
     return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
   });
@@ -686,14 +696,15 @@ function card(row) {
   const info = node("div", null, "details");
   const status = fields.status(row);
   const badge = node("span", {ready: "VLA ready", review: "Review only", failed: "Failed"}[status], "badge " + status);
-  const heading = node("div", null, "card-title");
+  preview.append(badge);
   const fridge = refrigeratorName(row);
   const title = fridge
     ? "Store the bottle in the " + fridge.toLowerCase() + " and close the door"
-    : row.instruction;
-  heading.append(node("h2", title), badge);
+    : row.episode_instruction || row.instruction;
+  const heading = node("h2", title, "card-title");
   const count = row.step_count ? stepLabel(row.step_count) + " · " : "";
-  info.append(heading, node("p", count + pretty(row.scene) + " · " + actionDetail(row) + " · Seed " + row.seed),
+  info.append(heading, node("p", count + pretty(row.scene) + " · Seed " + row.seed),
+    node("p", actionDetail(row)),
     node("p", counterDetails(row, false)),
     ...(demo ? [node("p", "Demo · Room, Onboard, Front, Wrist")] : []),
     node("p", "Policy · " + pretty(policyCameras(row))));
@@ -735,7 +746,7 @@ async function reopen(id, view, tick) {
     const data = await api("/api/trials/" + id);
     stage ??= new Stage();
     showTrial(data, view, tick);
-    document.title = pretty(data.object) + " · Seed " + data.seed + " · RoboScenario";
+    document.title = objectLabel(data, data.object) + " · Seed " + data.seed + " · RoboScenario";
   } catch (error) {
     message(error.message, true);
   } finally {

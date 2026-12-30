@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v84"
+API_REVISION = "roboscenario-workspace-v85"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -69,6 +69,7 @@ def _link_revisions(rows):
 
 
 def make_server(port, workspace, server_instance=None, checkout=None):
+    from .kitchen.activity_language import describe
     from .sensor_review import SensorReview
 
     workspace = Path(workspace).resolve()
@@ -89,6 +90,8 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 row["task_label"] = task.label
                 if task.collection:
                     row["collection"] = task.collection
+                if caption := describe(row):
+                    row["episode_instruction"] = caption["instruction"]
         _link_revisions(rows)
         body = _encode(rows)
         return body, f'"{sha256(body).hexdigest()}"'
@@ -230,7 +233,10 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     if kind:
                         payload = workspace_runs.export(collection, uid, kind)
                         return self._send(payload, "application/zip", download=f"{kind}-{uid}.zip")
-                    return self._send(_encode(workspace_runs.read(collection, uid, sensors)))
+                    data = workspace_runs.read(collection, uid, sensors)
+                    if caption := describe(data):
+                        data["activity_caption"] = caption
+                    return self._send(_encode(data))
             except (BrokenPipeError, ConnectionResetError):
                 return
             except (ValueError, OSError, TypeError, KeyError, IndexError):

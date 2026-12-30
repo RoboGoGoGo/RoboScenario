@@ -265,10 +265,10 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
   display:block; width:100%;
   padding:clamp(20px, 2vw, 36px) clamp(16px, 2vw, 40px) 48px
 }
-.gallery-title, .results, .card-title, .search, .duration {
+.gallery-title, .results, .search, .duration {
   display:flex; align-items:center; gap:12px
 }
-.gallery-title, .card-title { justify-content:space-between }
+.gallery-title { justify-content:space-between }
 #library, .plan strong { color:var(--accent); font-weight:600 }
 .plan-preview { display:flex; align-items:center; gap:6px; color:var(--accent); font-weight:600 }
 .plan-preview svg { width:16px; height:16px }
@@ -301,6 +301,9 @@ article.plan strong { color:var(--muted) }
 #sort { color:#354354; font-weight:550; padding-block:5px }
 #clear { color:var(--accent); padding:5px }
 #cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(315px,1fr)); gap:clamp(14px,1.3vw,24px) }
+@media (min-width:1051px) {
+  #cards:has(> .record-card:nth-child(3):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
 .record-card {
   display:block; border-radius:14px; overflow:hidden; background:white;
   border:1px solid #dce4e8; box-shadow:0 2px 4px #18374306;
@@ -320,10 +323,9 @@ article.plan strong { color:var(--muted) }
 }
 .duration svg { width:13px; height:13px }
 .details { padding:16px 18px 18px; font-size:13px }
-.card-title { margin-bottom:7px; gap:8px }
-.card-title h2 { line-height:1.25 }
+.card-title { margin-bottom:9px; font-size:16px; line-height:1.35; text-wrap:pretty }
 .details p + p { margin-top:3px; color:var(--muted) }
-.badge { white-space:nowrap; font-weight:600; font-size:11.5px; padding:3px 8px; border-radius:6px; background:var(--hover) }
+.badge { position:absolute; left:11px; top:11px; white-space:nowrap; font-weight:600; font-size:11.5px; padding:3px 8px; border-radius:6px; background:var(--hover) }
 .badge.ready { color:#00675d; background:var(--soft) }
 .badge.failed { color:#8e4a13; background:#fff3e6 }
 .empty { grid-column:1 / -1; padding:80px 16px; text-align:center; color:var(--muted) }
@@ -352,7 +354,6 @@ article.plan strong { color:var(--muted) }
 }
 @media (max-width:360px) {
   #back [data-icon] { display:none }
-  .card-title { flex-wrap:wrap }
 }
 
 .routine-links:not([hidden]) {

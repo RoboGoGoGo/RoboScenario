@@ -20,6 +20,12 @@ about 2 hours and 31 minutes of simulated activity.
   Select a numbered step on the right to jump there. During playback the
   object name and height follow the recorded transfers.
 
+Each recording card names the items in that example. Search by a later
+object as well as the first one. For example, [button mushroom](http://localhost:8766/?collection=kitchen_activities&q=button+mushroom)
+includes the griddle recording where the robot first handles an oil brush.
+The replay uses those names for the instruction and object marker. Its VLA
+panel shows the original instruction that was recorded with the actions.
+
 **Demo** shows synchronized Room, Onboard, Front and Wrist views at
 1920 × 1080. Each view has an MP4 download. **VLA** shows the onboard
 and wrist RGB-D observations at 224 × 160, the visible pixel counts
@@ -242,6 +248,39 @@ The videos and training files are local to the recording machine. The
 source repository contains the task definitions, validation code and this
 seed index. The [earlier counter tasks](counter-tasks.md) remain available
 separately.
+
+## Use the instruction for a specific recording
+
+On the recording machine, `runs/kitchen-activities/lerobot-v3` contains the
+verified LeRobot dataset. The adjacent `lerobot-v3.zip` contains the same
+23 files. See `runs/kitchen-activities/README.md` for the original RGB-D
+archives, four HD views, camera poses, step index and evaluation indices.
+To use your own recordings, run the export above.
+
+The standard LeRobot task string groups three examples under one task.
+To train with the object names from a particular recording, read the
+optional description from its saved source. The original command, step
+ticks and observation data stay unchanged. The helper uses only the
+RoboScenario package and the exported metadata.
+
+```python
+import json
+from pathlib import Path
+from roboscenario.kitchen.activity_language import describe
+
+root = Path("runs/kitchen-activities-v3")
+episodes = json.loads((root / "meta/roboscenario.json").read_text())["episodes"]
+source = episodes[0]["source"]
+caption = describe(source)
+instruction = caption.get("instruction", source["instruction"])
+steps = caption.get("steps", source["task_steps"])
+```
+
+For a different episode, use the sample's `episode_index` in place of zero.
+The helper returns an empty dictionary if the task, variant, original
+instruction or step list does not match the supported activity. Display
+labels describe the simulation's object variants. Some variants share a
+base mesh and differ in scale or finish.
 
 ## Evaluate a new recording or an unseen kitchen
 

@@ -241,11 +241,24 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     folder.mkdir(parents=True)
     from roboscenario import workspace_runs
 
+    job = tasks.ACTIVITIES["share_preserves"]
+    saved = dict(
+        id="c" * 32,
+        task=job.name,
+        object="honey",
+        instruction=job.label + ".",
+        task_steps=list(job.steps),
+    )
     monkeypatch.setattr(
         workspace_runs,
         "history",
-        lambda root: [{"id": uid, "task": "open"}, {"id": "b" * 32, "task": "set_cutlery"}],
+        lambda root: [
+            {"id": uid, "task": "open"},
+            {"id": "b" * 32, "task": "set_cutlery"},
+            dict(saved),
+        ],
     )
+    instruction = "Put the honey jar on the bread board and lay the butter knife beside it."
     assert json.loads(request("GET", "/api/trials", 200, headers=conditional)) == [
         {"id": uid, "task": "open", "task_label": "Open a drawer"},
         {
@@ -254,7 +267,22 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
             "task_label": tasks.ACTIVITIES["set_cutlery"].label,
             "collection": "kitchen_activities",
         },
+        dict(
+            saved,
+            task_label=job.label,
+            collection="kitchen_activities",
+            episode_instruction=instruction,
+        ),
     ]
+    monkeypatch.setattr(
+        workspace_runs,
+        "read",
+        lambda *args: dict(saved, outcome=dict(workpieces=["honey", "next_1_butter_knife"])),
+    )
+    detail = json.loads(request("GET", "/api/trials/" + saved["id"], 200))
+    assert detail["instruction"] == saved["instruction"]
+    assert detail["activity_caption"]["instruction"] == instruction
+    assert detail["activity_caption"]["steps"][0] == "Pick up the honey jar"
     image = folder / "kitchen.jpg"
     image.write_bytes(b"saved thumbnail")
     assert request("GET", route, 200) == b"saved thumbnail"
