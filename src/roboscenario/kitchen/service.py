@@ -170,7 +170,11 @@ class Area:
             # reversal. Larger apples need clearance on both sides.
             if key == "apple":
                 obj = scaled(obj, 0.925)
-            if key in {"pear", "apple"}:
+            if key == "coffee_tumbler":
+                from .washing import handleless_cup
+
+                obj = handleless_cup(key)
+            if key in {"pear", "apple", "coffee_tumbler"}:
                 grip = next(p for p in obj.parts if p.collision).center[2]
             grip = max(grip, 0.017)
         name = key if i == 0 else f"next_{i}_{key}"

@@ -236,3 +236,61 @@ def wash(area):
         area.serve(
             (x, y, source), (dx, dy, z), process=Rinse(bath, area.base.root[:3, 0], depth, s)
         )
+
+
+def handleless_cup(name):
+    """A centered tumbler. A side handle can roll in the pads during a wash."""
+    from .tabletop import prop
+
+    return prop(
+        name,
+        (0.027, 0.064),
+        0.068,
+        [
+            ra.Part(
+                "cup",
+                (0, 0, 0.032),
+                (0.027, 0.064),
+                COLORS[2],
+                collision=False,
+                profile=(
+                    (0, -0.032),
+                    (0.022, -0.032),
+                    (0.026, -0.029),
+                    (0.027, 0.029),
+                    (0.026, 0.032),
+                    (0.023, 0.032),
+                    (0.023, -0.026),
+                    (0, -0.026),
+                ),
+            ),
+            ra.Part(
+                "lip",
+                (0, 0, 0.061),
+                (0.0271, 0.004),
+                WHITE,
+                collision=False,
+                profile=(
+                    (0.023, -0.002),
+                    (0.0271, -0.002),
+                    (0.0271, 0.002),
+                    (0.023, 0.002),
+                    (0.023, -0.002),
+                ),
+            ),
+            ra.Part(
+                "band",
+                (0, 0, 0.011),
+                (0.0265, 0.005),
+                WHITE,
+                collision=False,
+                profile=(
+                    (0.024, -0.0025),
+                    (0.0265, -0.0025),
+                    (0.0265, 0.0025),
+                    (0.024, 0.0025),
+                    (0.024, -0.0025),
+                ),
+            ),
+        ],
+    )
