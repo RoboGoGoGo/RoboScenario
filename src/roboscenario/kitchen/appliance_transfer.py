@@ -51,7 +51,7 @@ class ApplianceTransfer(TransferPlan):
         else:
             room_places, unit = countertop(room_places, "espresso_machine")
             places = {p.name: p for p in room_places if p.name != self.item}
-            unit = replace(unit, asset=_frozen(unit.asset, {}))
+            unit = replace(unit, asset=self._machine(unit.asset))
             places[unit.name] = unit
             self.landing = _point(unit, (0, -0.055, 0.04))
             source = _point(unit, (-0.20, -0.070, 0))
@@ -100,7 +100,7 @@ class ApplianceTransfer(TransferPlan):
             base = replace(base, asset=replace(base.asset, sensors=sensors))
             places[base.name] = base
             self._mount(base)
-            self._cup_path(unit)
+            self._plan_cup(unit, counter, source)
             # A rigid cup spans several 6 mm slots. Use the top plane of
             # the grate for support while retaining every visible slat.
             grate = ra.Part(
@@ -115,6 +115,7 @@ class ApplianceTransfer(TransferPlan):
                 asset=ra.Asset(
                     unit.name,
                     (*(p for p in unit.asset.parts if not p.name.startswith("drain")), grate),
+                    unit.asset.joints,
                 ),
             )
             contacts = [
@@ -134,7 +135,14 @@ class ApplianceTransfer(TransferPlan):
         self.world, self.contact_parts = session.world, session.contact_parts
         self.initial = self.world.state_dict()
 
-    def _cup_path(self, unit):
+    @staticmethod
+    def _machine(asset):
+        return _frozen(asset, {})
+
+    def _plan_cup(self, unit, counter, source):
+        self._cup_path(unit, self.action == "retrieve_espresso")
+
+    def _cup_path(self, unit, reverse, tray_xy=(0, -0.055)):
         frame = np.linalg.inv(self.arm.base.root) @ unit.root
 
         def goal(x, y, z):
@@ -145,26 +153,27 @@ class ApplianceTransfer(TransferPlan):
                 [[-1.0, 0, 0, a], [0, -v, u, b + 0.0934 * u], [0, u, v, c + 0.034 + 0.0934 * v]]
             )
 
+        tray_x, tray_y = tray_xy
         points = [
             goal(-0.20, -0.18, 0),
             goal(-0.20, -0.07, 0),
             goal(-0.20, -0.07, 0.083),
             goal(-0.20, -0.206, 0.083),
             goal(0, -0.206, 0.083),
-            goal(0, -0.055, 0.083),
-            goal(0, -0.055, 0.041),
+            goal(tray_x, tray_y, 0.083),
+            goal(tray_x, tray_y, 0.041),
             goal(0, -0.206, 0.041),
         ]
         # Allow for the low edge of the tilted cup at the end of the
         # loaded stroke. Release above the support and let gravity seat it.
-        landing = 1 if self.action == "retrieve_espresso" else 6
+        landing = 1 if reverse else 6
         points[landing][2, 3] += 0.008
         poses = [points[0]] + [
             q for a, b in zip(points, points[1:]) for q in np.linspace(a, b, 13)[1:]
         ]
         angles = np.array([-1.58046, 1.77304, 0.98321, -0.10624, 2.58985, 0.74402, -0.66272])
         self.path = solve_path(self.arm, dict(torso=0.17), angles, poses)
-        if self.action == "retrieve_espresso":
+        if reverse:
             self.path = self.path[::-1]
         if np.any(self.path < self.model.limits[:, 0]) or np.any(
             self.path > self.model.limits[:, 1]

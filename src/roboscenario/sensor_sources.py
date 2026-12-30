@@ -149,6 +149,18 @@ class KitchenArm(Relay):
         self.places, self.component, channels = station.places, station.component, ()
         if hasattr(station, "render_channels"):
             self.places, self.component, channels = station.render_channels(arrays)
+        self.bodies = station.bodies
+        if hasattr(station, "render_bodies"):
+            # Display-only contents follow a measured pose. Never append these
+            # channels to the solver state, action trace or observation targets.
+            for place, position, rotation in station.render_bodies(arrays):
+                self.places = (*self.places, place)
+                self.bodies = (*self.bodies, place.name)
+                arrays = dict(
+                    arrays,
+                    position=np.concatenate((arrays["position"], position[:, None]), axis=1),
+                    rotation=np.concatenate((arrays["rotation"], rotation[:, None]), axis=1),
+                )
         self.world = ra.make_world(self.places, dt=DT)
         self.rig = station.arm.rig
         self.base = station.arm.base
@@ -166,11 +178,10 @@ class KitchenArm(Relay):
             p
             for p in self.places
             if p != self.base
-            and p.name not in station.bodies
+            and p.name not in self.bodies
             and (not self.component or p.name != station.support)
         ]
         self.focus = list(station.items)
-        self.bodies = station.bodies
         self.inverse = {
             p.name: np.linalg.inv(body_frame(p.asset)[0])
             for p in self.places

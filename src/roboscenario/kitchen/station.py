@@ -61,6 +61,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
         from .oven_removal import OvenRemoval
 
         return OvenRemoval(seed, room, target, design, load=transfer == "load_oven")
+    if transfer == "make_coffee":
+        from .coffee import CoffeeStation
+
+        return CoffeeStation(seed, room, target, design, transfer)
     if transfer in HANDLING:
         from .appliance_transfer import ApplianceTransfer
 

@@ -266,7 +266,33 @@ For appliance controls, **Recorded result** shows the final measurements
 for that recording, even when the playhead is at the start. The motion
 readout follows the playhead. Reload the gallery after collecting a new set.
 
-Each routine orders validated skills, with a separate simulation reset at
+### Continuous coffee service
+
+Choose **Make Coffee · Continuous** in the gallery, or run the following
+command to reuse or collect one uninterrupted episode for seed 3402.
+
+```sh
+./roboscenario routine make_coffee --continuous --collect-missing --output runs/routines/coffee-continuous.json
+```
+
+The parked Mobile Panda carries one demitasse to the tray, presses the
+machine switch, waits for a 40 mL shot and grasps the same cup again to
+serve it. The manifest has one episode and `reset_between_stages` is false.
+Its nine completion ticks are stored in the recording. The teacher reads
+the simulated cup pose after settling to plan its second grasp. This feedback
+is privileged simulator state and is excluded from policy observations.
+The scorer checks both outlet positions relative to the rim, support throughout
+the pour, control contact and travel, both grasps, upright transport and the
+final release. The liquid level follows the observed cup pose. The cup has
+constant mass in this episode. The simulation omits sloshing and spillage.
+
+For another kitchen, use `./roboscenario collect --task make_coffee --seed 3403 --rounds 1 --no-demo`.
+Keep the original staged recordings and the continuous trial as different
+episodes in training.
+
+### Separate stage recordings
+
+Without `--continuous`, each routine uses a separate simulation reset at
 each stage. The output lists the starting setup, kitchen, replay link,
 recording hashes and measured effects for each stage. Keep episode boundaries
 in training. These routines include no navigation or state transfer between

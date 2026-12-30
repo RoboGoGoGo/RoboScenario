@@ -94,3 +94,26 @@ def test_gallery_links_only_complete_current_routines():
             for i, (action, seed, setup) in enumerate(stages)
         ]
     }
+
+
+def test_continuous_coffee_requires_one_current_episode(tmp_path, monkeypatch):
+    revision = "e" * 40
+    rows = [
+        dict(row(action, seed, revision), id=action)
+        for action, seed, _ in routines.ROUTINES["make_coffee"]
+    ]
+    monkeypatch.setattr(routines.workspace_runs, "history", lambda _: rows)
+    with pytest.raises(ValueError, match="Missing passing"):
+        routines.build(tmp_path, "make_coffee", revision, continuous=True)
+    with pytest.raises(ValueError, match="No continuous"):
+        routines.build(tmp_path, "prepare_breakfast", revision, continuous=True)
+    rows.append(dict(row("make_coffee", 3402, revision), id="continuous"))
+    monkeypatch.setattr(
+        routines, "stage", lambda _, r, setup: dict(steps=tasks.task_steps(r["task"]))
+    )
+    result = routines.build(tmp_path, "make_coffee", revision, continuous=True)
+    assert not result["reset_between_stages"] and len(result["stages"]) == 1
+    assert result["total_steps"] == 9
+    available = routines.available(rows, revision)
+    assert available["make_coffee_continuous"][0]["id"] == "continuous"
+    assert len(available["make_coffee"]) == 3

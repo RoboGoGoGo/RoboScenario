@@ -33,6 +33,22 @@ def covered(trial, item, items):
     outcome = trial["outcome"]
     if not outcome["passed"]:
         return False
+    if "served_cup" in outcome:
+        cup = outcome["served_cup"]
+        ticks = outcome["step_ticks"]
+        if tuple(items) != (item, cup) or outcome["controls"] != [item] or len(ticks) != 9:
+            return False
+
+        def visible(name, tick):
+            return any(
+                0 <= tick - f["tick"] <= 150
+                and max(v["visible_pixels"].get(name, 0) for v in f["sensors"].values()) >= 8
+                for f in trial["frames"]
+            )
+
+        return visible(item, ticks[3]) and all(
+            visible(cup, t) for t in [0, *ticks[:3], *ticks[5:], trial["frames"][-1]["tick"]]
+        )
     if "controls" in outcome:
         # Fingers can cover a whole button during the press. Require the
         # correct control in view at reset and during its actual approach.

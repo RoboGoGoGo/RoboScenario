@@ -94,6 +94,7 @@ function describeResult(data) {
   const o = data.outcome;
   if (o.controls) {
     if (o.failure) return pretty(o.failure);
+    if (o.served_cup) return "Espresso served · Placement error " + mm(o.placement_error_m);
     return taskLabel(data) + " · " + (data.vla ? "Ready for VLA export" : "Check camera coverage");
   }
   const placement = {
@@ -447,7 +448,9 @@ async function seek(index) {
         focus = objects[current < 0 ? objects.length - 1 : Math.floor(current / perObject)];
       }
       if (trial.task === "clear_two_mugs" && tick >= trial.step_ticks[1]) focus = "cortado_mug";
-      if (trial.payload && current >= 1 && current <= 3) focus = trial.payload;
+      if (trial.outcome.served_cup) {
+        focus = current === 3 || current === 4 ? trial.controls[0] : trial.payload;
+      } else if (trial.payload && current >= 1 && current <= 3) focus = trial.payload;
       [...$("task-steps").children].forEach((li, i) => {
         if (i === current) li.setAttribute("aria-current", "step");
         else li.removeAttribute("aria-current");
@@ -456,10 +459,15 @@ async function seek(index) {
     const visible = mode === "demo" ? [] :
       Object.values(trial.visibility[index]).map(camera => camera[focus] || 0);
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
-    const poses = trial.motion[trial.controls ? focus : trial.handle_position_m ? trial.item : trial.item + ".body"];
+    const trackingCup = trial.outcome.served_cup && focus === trial.payload;
+    let motionKey = trial.handle_position_m ? trial.item : trial.item + ".body";
+    if (trial.controls) motionKey = trackingCup ? focus + ".body" : focus;
+    const poses = trial.motion[motionKey];
     const start = poses[0], now = poses[tick];
     let change;
-    if (trial.controls && Number.isFinite(trial.initial_angle_rad)) {
+    if (trackingCup) {
+      change = "Cup height change " + mm(now[11] - start[11]);
+    } else if (trial.controls && Number.isFinite(trial.initial_angle_rad)) {
       const trace = [0, 1, 2, 4, 5, 6, 8, 9, 10].reduce((sum, i) => sum + start[i] * now[i], 0);
       const angle = Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2)));
       const label = trial.appliance === "sink" ? "Valve" : pretty(focus.split(".").pop());
@@ -833,13 +841,20 @@ async function showRoutines(id) {
   if (!id) {
     if (!Object.keys(sets).length) return;
     nav.append(node("strong", "Routines"));
-    for (const [key, rows] of Object.entries(sets)) link(pretty(key), key, rows[0]);
+    for (const [key, rows] of Object.entries(sets)) {
+      const title = rows.length === 1 ? pretty(rows[0].task) + " · Continuous" : pretty(key);
+      link(title, key, rows[0]);
+    }
   } else {
     const index = stages.findIndex(row => row.id === id);
     if (index < 0) return;
     activeRoutine = name;
-    nav.append(node("strong", pretty(name) + " · Separate recordings"));
-    stages.forEach((row, i) => link((i + 1) + ". " + pretty(row.task), name, row));
+    if (stages.length === 1) {
+      nav.append(node("strong", pretty(stages[0].task) + " · Continuous recording"));
+    } else {
+      nav.append(node("strong", pretty(name) + " · Separate recordings"));
+      stages.forEach((row, i) => link((i + 1) + ". " + pretty(row.task), name, row));
+    }
     nav.append(node("span", "Starting setup · " + stages[index].setup));
   }
   nav.hidden = false;

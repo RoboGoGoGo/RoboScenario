@@ -32,6 +32,12 @@ ROUTINES = {
 }
 
 
+# A continuous routine is a single scored rollout with no reset between goals.
+CONTINUOUS = {
+    "make_coffee": (("make_coffee", 3402, "Empty demitasse on the counter"),),
+}
+
+
 def select(rows, action, seed, revision):
     """Select a valid recording without mixing old and current kitchens."""
     expected = tasks.shuffle(seed, action)
@@ -54,7 +60,8 @@ def select(rows, action, seed, revision):
 def available(rows, revision):
     """Link complete sets in the read-only gallery without starting collection."""
     result = {}
-    for name, stages in ROUTINES.items():
+    continuous = {name + "_continuous": stages for name, stages in CONTINUOUS.items()}
+    for name, stages in (ROUTINES | continuous).items():
         sequence = []
         for action, seed, setup in stages:
             row = select(rows, action, seed, revision)
@@ -100,10 +107,13 @@ def stage(folder, row, setup):
     )
 
 
-def build(folder, name, revision, *, collect_missing=False):
+def build(folder, name, revision, *, collect_missing=False, continuous=False):
+    if continuous and name not in CONTINUOUS:
+        raise ValueError(f"No continuous recording task for {name}")
+    plan = (CONTINUOUS if continuous else ROUTINES)[name]
     rows = workspace_runs.history(folder)
     stages = []
-    for action, seed, setup in ROUTINES[name]:
+    for action, seed, setup in plan:
         row = select(rows, action, seed, revision)
         if row is None and collect_missing:
             uid = tasks.record(folder, seed, demo=False, action=action)
@@ -117,7 +127,7 @@ def build(folder, name, revision, *, collect_missing=False):
         format="roboscenario.routine/1",
         routine=name,
         assets_revision=revision,
-        reset_between_stages=True,
+        reset_between_stages=not continuous,
         stages=stages,
         total_steps=sum(len(s["steps"]) for s in stages),
     )
@@ -127,6 +137,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("name", choices=ROUTINES)
     parser.add_argument("--workspace", type=Path)
+    parser.add_argument(
+        "--continuous",
+        action="store_true",
+        help="Require one uninterrupted episode (available for make_coffee)",
+    )
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path)
     parser.add_argument(
@@ -149,6 +164,7 @@ def main(argv=None):
             args.name,
             revision,
             collect_missing=args.collect_missing,
+            continuous=args.continuous,
         )
     except (ValueError, OSError) as exc:
         parser.error(str(exc))

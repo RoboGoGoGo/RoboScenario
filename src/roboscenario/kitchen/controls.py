@@ -24,6 +24,21 @@ CONTROLS = {
 }
 
 
+OUTLETS = ((-0.0155, -0.045, 0.214), (0.0155, -0.045, 0.214))
+
+
+def espresso_cycle(device, start, length):
+    """Meter one shot following a measured switch press at a control tick."""
+    device.switch()
+    volume = np.zeros(length)
+    for tick in range(start + 1, length):
+        volume[tick] = device.step()["drink.volume"] * 1e6
+        if not device.running:
+            volume[tick:] = volume[tick]
+            return volume, tick
+    return volume, None
+
+
 def countertop(places, name):
     try:
         room, _, unit, _, _ = park_microwave(places, wide=True)
@@ -62,7 +77,59 @@ def _staged(unit, action):
     return ra.Place("staged_" + name, asset, tuple(_point(unit, xyz)), unit.yaw)
 
 
-class ControlStation(HandleStation):
+class LiquidDisplay:
+    def render_channels(self, data):
+        """Add render-only fluid geometry after simulation, never to the contact solver."""
+        if getattr(self, "volume", None) is None:
+            return self.places, self.component, ()
+        from roboassets.model import Finish, Joint
+
+        unit, joint = self.component
+        coffee = self.name == "espresso_machine"
+        liquid = Finish((93, 46, 20) if coffee else (96, 196, 239), 0.16)
+        streams = OUTLETS if coffee else [(0, -0.011, 1.1025)]
+        active = np.diff(self.volume, prepend=0) > 1e-6
+        if not coffee:
+            active = data["travel"] > 0.002
+        floor = 0.040 if coffee else 0.6944
+        parts = list(unit.asset.parts)
+        channels = []
+
+        # Translation stows inactive render geometry inside the closed cabinet.
+        def channel(key, values, geometry):
+            lift = 0.48
+            x0, y0, z0, _, _ = geometry[0]
+            slider = Joint(key, (0, 0, 1), lift + 0.08, (x0, y0, z0 - lift))
+            channels.append((slider, np.where(values >= 0, lift + values, 0.0)))
+            for i, (x, y, z, r, h) in enumerate(geometry):
+                parts.append(ra.Part(f"{key}_{i}", (x, y, z - lift), (r, h), liquid, key, 0.001))
+
+        bottom = floor + (0.022 if self.action == "rinse_plate" else 0.001)
+        channel(
+            "liquid_stream",
+            np.where(active, 0.0, -1.0),
+            [
+                (x, y, (z + bottom) / 2, 0.0025 if coffee else 0.004, z - bottom)
+                for x, y, z in streams
+            ],
+        )
+        if self.action in ("fill_cup", "brew_espresso"):
+            radius = 0.022 if coffee else 0.026
+            height = self.volume * 1e-6 / (np.pi * radius**2)
+            channel(
+                "liquid_surface",
+                np.where(height > 0.001, height, -1.0),
+                [(0, -0.055 if coffee else -0.011, floor + 0.005, radius, 0.002)],
+            )
+        asset = replace(
+            unit.asset, parts=tuple(parts), joints=(*unit.asset.joints, *(c[0] for c in channels))
+        )
+        rendered = replace(unit, asset=asset)
+        places = tuple(rendered if p.name == unit.name else p for p in self.places)
+        return places, (rendered, joint), channels
+
+
+class ControlStation(LiquidDisplay, HandleStation):
     sample_spacing = 1.0
     approach = 0.0
     grip_n = 6.0
@@ -289,15 +356,10 @@ class ControlStation(HandleStation):
             device.switch()
             result.update(setpoint_c=device.setpoint, timer_s=device.remaining)
         elif self.name == "espresso_machine":
-            device.switch()
-            start = ticks[0]
-            amount = [0.0] * (start + 1)
-            for _ in range(start + 1, len(data["travel"])):
-                amount.append(device.step()["drink.volume"] * 1e6)
-            volume = np.asarray(amount)
+            volume, end = espresso_cycle(device, ticks[0], len(data["travel"]))
             first = _first(volume > 0.1, window=1)
             shot = _first(volume >= 39.9, window=1)
-            if first is None or shot is None or device.running:
+            if first is None or shot is None or end is None:
                 return fail("incomplete_shot")
             ticks.extend((first, shot))
             result.update(espresso_ml=float(volume[-1]))
@@ -379,55 +441,3 @@ class ControlStation(HandleStation):
         return self._result(
             ticks, dict(dispensed_ml=float(volume[-1]), final_flow_ml_s=float(flow[-1]))
         )
-
-    def render_channels(self, data):
-        """Add render-only fluid geometry after simulation, never to the contact solver."""
-        if not hasattr(self, "volume"):
-            return self.places, self.component, ()
-        from roboassets.model import Finish, Joint
-
-        unit, joint = self.component
-        coffee = self.name == "espresso_machine"
-        liquid = Finish((93, 46, 20) if coffee else (96, 196, 239), 0.16)
-        streams = (
-            [(-0.0155, -0.045, 0.214), (0.0155, -0.045, 0.214)] if coffee else [(0, -0.011, 1.1025)]
-        )
-        active = np.diff(self.volume, prepend=0) > 1e-6
-        if not coffee:
-            active = data["travel"] > 0.002
-        floor = 0.040 if coffee else 0.6944
-        parts = list(unit.asset.parts)
-        channels = []
-
-        # Translation stows inactive render geometry inside the closed cabinet.
-        def channel(key, values, geometry):
-            lift = 0.48
-            x0, y0, z0, _, _ = geometry[0]
-            slider = Joint(key, (0, 0, 1), lift + 0.08, (x0, y0, z0 - lift))
-            channels.append((slider, np.where(values >= 0, lift + values, 0.0)))
-            for i, (x, y, z, r, h) in enumerate(geometry):
-                parts.append(ra.Part(f"{key}_{i}", (x, y, z - lift), (r, h), liquid, key, 0.001))
-
-        bottom = floor + (0.022 if self.action == "rinse_plate" else 0.001)
-        channel(
-            "liquid_stream",
-            np.where(active, 0.0, -1.0),
-            [
-                (x, y, (z + bottom) / 2, 0.0025 if coffee else 0.004, z - bottom)
-                for x, y, z in streams
-            ],
-        )
-        if self.action in ("fill_cup", "brew_espresso"):
-            radius = 0.022 if coffee else 0.026
-            height = self.volume * 1e-6 / (np.pi * radius**2)
-            channel(
-                "liquid_surface",
-                np.where(height > 0.001, height, -1.0),
-                [(0, -0.055 if coffee else -0.011, floor + 0.005, radius, 0.002)],
-            )
-        asset = replace(
-            unit.asset, parts=tuple(parts), joints=(*unit.asset.joints, *(c[0] for c in channels))
-        )
-        rendered = replace(unit, asset=asset)
-        places = tuple(rendered if p.name == unit.name else p for p in self.places)
-        return places, (rendered, joint), channels

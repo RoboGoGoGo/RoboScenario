@@ -63,6 +63,22 @@ OPERATIONS = {
 }
 
 HANDLING = {
+    "make_coffee": Operation(
+        "espresso_machine",
+        "porcelain_demitasse",
+        "Place the cup, brew an espresso and serve it on the counter",
+        (
+            "Lift the empty cup",
+            "Carry it to the machine",
+            "Set it on the drip tray",
+            "Press the espresso switch",
+            "Check the pump starts",
+            "Collect the metered shot",
+            "Lift the filled cup",
+            "Withdraw it from the machine",
+            "Set it on the counter",
+        ),
+    ),
     "load_oven": Operation(
         "oven",
         "mini_loaf_pan",

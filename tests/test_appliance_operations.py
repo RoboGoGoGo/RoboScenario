@@ -46,6 +46,32 @@ def test_measured_appliance_operation(action):
     assert len(result["step_ticks"]) == len(tasks.task_steps(action))
     assert np.all(np.diff(result["step_ticks"]) > 0)
     assert not station.score(dict(data, jaw_n=np.zeros_like(data["jaw_n"])))["passed"]
+    if action == "make_coffee":
+        assert station.bodies == (result["served_cup"],)
+        assert result["effects"]["espresso_ml"] == pytest.approx(40, abs=0.1)
+        assert result["placement_error_m"] < 0.02
+        ticks = result["step_ticks"]
+        for channel, interval in (
+            (0, slice(None)),
+            (1, slice(None, ticks[3])),
+            (1, slice(ticks[5], None)),
+        ):
+            forces = data["jaw_n"].copy()
+            forces[interval, channel] = 0
+            assert not station.score(dict(data, jaw_n=forces))["passed"]
+        assert not station.score(dict(data, travel=np.zeros_like(data["travel"])))["passed"]
+        for key in ("support_n", "position"):
+            altered = data[key].copy()
+            if key == "position":
+                altered[ticks[4], 0, 0] += 0.04
+            else:
+                altered[ticks[4], 0] = 0
+            assert not station.score({**data, key: altered})["passed"]
+        assert station.score(data) == result
+        _, positions, _ = next(station.render_bodies(data))
+        assert positions[0, 2] < 0
+        assert np.linalg.norm(positions[-1, :2] - station.landing[:2]) < 0.02
+        assert np.linalg.norm(positions[-1, :2] - positions[ticks[5], :2]) > 0.15
     if action == "load_oven":
         # When the empty gripper rises past the control panel, the camera
         # must stay outside the dial by at least the depth stream's near limit.
@@ -82,3 +108,21 @@ def test_tapered_cup_clearance_uses_both_radii():
     assert low == pytest.approx(-0.027 * 0.8 - 0.018 * 0.6)
     assert high == pytest.approx(0.027 * 0.8 + 0.028 * 0.6)
     assert _profile_height(profile, -vertical) == pytest.approx((-high, -low))
+
+
+def test_coffee_requires_cup_and_switch_coverage_in_their_own_phases():
+    key, cup = "machine.control", "cup"
+    ticks = list(range(200, 2000, 200))
+    frames = [
+        dict(tick=t, sensors={"wrist": dict(visible_pixels={key: 10, cup: 20})})
+        for t in [0, *ticks, 2000]
+    ]
+    trial = dict(
+        outcome=dict(passed=True, controls=[key], served_cup=cup, step_ticks=ticks), frames=frames
+    )
+    assert covered(trial, key, (key, cup))
+    frames[4]["sensors"]["wrist"]["visible_pixels"][key] = 0
+    assert not covered(trial, key, (key, cup))
+    frames[4]["sensors"]["wrist"]["visible_pixels"][key] = 10
+    frames[7]["sensors"]["wrist"]["visible_pixels"][cup] = 0
+    assert not covered(trial, key, (key, cup))
