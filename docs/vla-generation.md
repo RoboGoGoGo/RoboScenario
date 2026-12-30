@@ -500,6 +500,16 @@ boundary. Use new output paths for the longer routines.
 
 ### Separate stage recordings
 
+New recordings of the twelve stages include one camera instance name in
+`step_targets` for each measured goal in `step_ticks`. A fill or rinse
+follows the valve, the vessel and the valve again. A coffee shot follows
+the switch through pump startup, then the cup. Dishwasher loading tracks
+the door, rack and plate in order as the robot handles them. At least one
+policy camera must show eight pixels of each target during the preceding
+150 ticks (0.6 seconds), including the event tick. The original checks
+for visibility during grasp and transport still apply. Older staged
+recordings can omit these target labels.
+
 Without `--continuous`, each routine uses a separate simulation reset at
 each stage. The output lists the starting setup, kitchen, replay link,
 recording hashes and measured effects for each stage. Keep episode boundaries

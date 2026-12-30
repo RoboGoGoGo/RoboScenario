@@ -85,16 +85,12 @@ class Household(Route):
         if "step_targets" in result:
             return result["step_targets"]
         name = self.sequence[self.stops.index(stop)]
-        if name == "retrieve_bottle":
-            return [stop.item, *([stop.bottle.name] * 3), stop.item]
-        if name == "fill_cup":
-            return [stop.item, stop.load.name, stop.item]
+        if hasattr(stop, "step_targets"):
+            return stop.step_targets
         if name == "rinse_plate":
             return [stop.item, stop.plate.name, stop.item, "sink.spout"]
         if name == "stage_plate":
             return [stop.item, stop.item]
-        if name == "clear_two_mugs":
-            return [m for m in stop.bodies for _ in range(2)]
         raise ValueError("Missing physical step targets")
 
     def render_bodies(self, data):

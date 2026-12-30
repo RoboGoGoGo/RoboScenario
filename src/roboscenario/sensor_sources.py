@@ -196,7 +196,9 @@ class KitchenArm(Relay):
             and p.name not in self.bodies
             and (not self.component or p.name != station.support)
         ]
-        self.focus = list(station.items)
+        # The staged cup or plate is visible during dispensing, even though
+        # only the appliance controls are actuated in this episode.
+        self.focus = list(dict.fromkeys((*station.items, *getattr(station, "step_targets", ()))))
         self.inverse = {
             p.name: np.linalg.inv(body_frame(p.asset)[0])
             for p in self.places

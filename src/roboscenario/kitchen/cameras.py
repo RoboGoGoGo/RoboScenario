@@ -34,7 +34,8 @@ def covered(trial, item, items):
     outcome = trial["outcome"]
     if not outcome["passed"]:
         return False
-    if "route" in outcome or "loaded_payload" in outcome or "served_cup" in outcome:
+    continuous = "route" in outcome or "loaded_payload" in outcome or "served_cup" in outcome
+    if continuous or "step_targets" in outcome:
         if "served_cup" in outcome and (
             tuple(items) != (item, outcome["served_cup"]) or outcome.get("controls") != [item]
         ):
@@ -44,11 +45,13 @@ def covered(trial, item, items):
         except ValueError:
             return False
         targets, ticks = goals.get("step_targets", ()), goals.get("step_ticks", ())
+        expected = items if continuous else trial.get("frames_without_coverage", {})
         if (
             not ticks
             or not trial["frames"]
             or len(targets) != len(ticks)
-            or set(targets) != set(items)
+            or set(targets) != set(expected)
+            or not set(items).issubset(targets)
         ):
             return False
         # A loaded appliance run starts with the dish in plain sight.
@@ -60,7 +63,7 @@ def covered(trial, item, items):
         if "served_cup" in outcome:
             visits.insert(0, (outcome["served_cup"], 0))
             visits.append((outcome["served_cup"], trial["frames"][-1]["tick"]))
-        return all(
+        if not all(
             any(
                 camera["visible_pixels"].get(name, 0) >= 8
                 for frame in trial["frames"]
@@ -68,7 +71,12 @@ def covered(trial, item, items):
                 for camera in frame["sensors"].values()
             )
             for name, tick in visits
-        )
+        ):
+            return False
+        if continuous:
+            return True
+        # Separate stages also keep their existing visibility checks across
+        # the full grasp, transfer or control approach.
     if "controls" in outcome:
         # Fingers can cover a whole button during the press. Require the
         # correct control in view at reset and during its actual approach.

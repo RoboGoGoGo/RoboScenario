@@ -21,7 +21,12 @@ def _first(mask, after=0, window=WINDOW):
 def score(station, data):
     """Measure object motion, bilateral forces and support without teacher targets."""
     if hasattr(station, "score"):
-        return station.score(data)
+        result = station.score(data)
+        if result["passed"] and hasattr(station, "step_targets"):
+            if len(station.step_targets) != len(result["step_ticks"]):
+                raise ValueError("Each stage target needs a measured event")
+            result["step_targets"] = list(station.step_targets)
+        return result
     if getattr(station, "grasp_surface", None) == "panel":
         return _push_score(station, data)
     if getattr(station, "component", None):

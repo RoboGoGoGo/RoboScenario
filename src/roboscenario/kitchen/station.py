@@ -41,6 +41,7 @@ def _adjust(rig, pose, offset, forward=0.0):
 def build_station(
     seed, room, target, design, *, cooking=True, closing=False, transfer=None, rolling=False
 ):
+    from .goals import stage_targets
     from .ingredients import check_pins
 
     station = _build_station(
@@ -54,6 +55,8 @@ def build_station(
         rolling=rolling,
     )
     check_pins(station.places, design)
+    if targets := stage_targets(transfer, station):
+        station.step_targets = targets
     return station
 
 
