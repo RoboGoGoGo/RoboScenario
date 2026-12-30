@@ -70,9 +70,12 @@ def wash_service(area):
         other = -s * 0.47 - dest
     if kind == "snack_tin":
         lid = container(area, "vegetable_tin", -s * 0.235, -0.026, h)
+        # The spout swivels across the rear of the negative-x board.
+        # Leave its entire projected width free during the vertical lid lift.
+        supply_y, lid_y = (0.105, -0.043) if s < 0 else (0.090, -0.081)
         for i, x in zip((-1, 1), (a, b), strict=True):
-            take((x, 0.09, z), (-s * 0.235, -0.026 + i * 0.042, h + 0.008), 0.022)
-        take((s * 0.235, -0.081, z), (-s * 0.235, -0.026, lid))
+            take((x, supply_y, z), (-s * 0.235, -0.026 + i * 0.042, h + 0.008), 0.022)
+        take((s * 0.235, lid_y, z), (-s * 0.235, -0.026, lid))
     elif kind == "flatware_board":
         take((a, 0.085, z), (-s * 0.235, 0.084, h))
         for i, x in zip((1, -1), (a, b), strict=True):

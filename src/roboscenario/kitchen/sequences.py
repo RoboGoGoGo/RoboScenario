@@ -114,6 +114,7 @@ def arrange(area):
             )
         # Keep the waiting rice visible while moving the other portions.
         y = (0.059, 0.076, 0.07)[v]
+        d = -s * (0.195, 0.171, 0.127)[v]
         h = area.dish("spare", d, y, 1.13)
         put((x, -0.093, z), (d, y, h))
         put((x, 0, z), (x, -0.093, z))

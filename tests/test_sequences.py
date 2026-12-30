@@ -28,7 +28,12 @@ def test_handoff_plan_rejects_new_body_or_swap():
 
 @pytest.mark.parametrize(
     "name,seed",
-    [("weigh_then_pack", 17403), ("swap_breakfast_plates", 17805), ("reorder_bento", 17922)],
+    [
+        ("weigh_then_pack", 17403),
+        ("swap_breakfast_plates", 17805),
+        ("reorder_bento", 17922),
+        ("reorder_bento", 17906),
+    ],
 )
 def test_sequence_uses_actual_prior_placement(name, seed):
     job = ACTIVITIES[name]

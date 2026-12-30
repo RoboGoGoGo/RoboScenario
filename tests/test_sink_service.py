@@ -68,3 +68,20 @@ def test_only_selected_items_go_in_the_bath(job, seed):
         verify_service(job, landings[::-1], fixtures)
     with pytest.raises(ValueError):
         verify_service(job, landings + [0.3, 0, 0], fixtures)
+
+
+def test_vegetable_lid_clears_swivel_spout():
+    seed = 18400
+    job = WASH_SERVICE[0]
+    station = build_station(seed, **tasks.resolve(job.name, job.objects[seed % 3], seed))
+    f = station.arm.base.root
+    parts = {p.name: p for p in station.places}
+    lid = parts[station.items[-1]]
+    spout = parts["sink_spout"]
+
+    def front_axis(p):
+        return (p.bounds - f[:3, 3]) @ f[:3, 1]
+
+    assert front_axis(lid).min() > front_axis(spout).max() + 0.005
+    for name in station.items[:2]:
+        assert front_axis(parts[name]).min() > front_axis(lid).max() + 0.005
