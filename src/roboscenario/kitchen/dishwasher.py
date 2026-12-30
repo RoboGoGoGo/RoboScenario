@@ -38,14 +38,25 @@ class LoadDishwasher(DropDoorTransfer):
         counter, cap, side = _counter(places, unit)
         counter, point = plate_stand(places, counter, cap, side, seed)
         door = self.balanced_hinge(unit, hinge)
-        asset = rack_asset(replace(unit.asset, joints=(door,)), lower=True, moving_door=True)
+        asset = rack_asset(unit.asset, lower=True, moving_door=True)
         rack = asset.joints[0]
         rack = replace(rack, handle=(side * abs(rack.handle[0]), *rack.handle[1:]))
         basket = next(p for p in asset.parts if p.name == "basket_0")
         guide = (side * 0.14, -0.118, basket.center[2] + basket.half[2])
         tines = tuple(replace(g, link="rack", mass=0.012) for g in _tines(guide))
+        # Stage the removable inserts in the rear half of the lower rack.
+        # The front row needs room for the plate guides and both gripper pads.
+        parts = tuple(
+            replace(p, center=(p.center[0], -p.center[1], p.center[2]))
+            if p.link == "rack" and p.name in {"cutlery", "plate_dividers"}
+            else p
+            for p in asset.parts
+        )
+        # Replace only the task joints. Keep the upper basket, spray arm and
+        # spring keys on their original links, including during replay.
+        other = tuple(j for j in asset.joints if j.name not in ("rack", "door"))
         unit = replace(
-            unit, asset=replace(asset, parts=(*asset.parts, *tines), joints=(rack, door))
+            unit, asset=replace(asset, parts=(*parts, *tines), joints=(rack, door, *other))
         )
         places[unit.name] = unit
         self.receiver = self.pad = unit

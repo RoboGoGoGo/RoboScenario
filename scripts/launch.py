@@ -12,7 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-def local_requirements(root, extra, work, log):
+def local_requirements(root, extra, work, log, *, assets_revision=None):
     """Use only committed package files from siblings containing the requested pin."""
     sources = {
         "roboassets": ["src"],
@@ -35,6 +35,9 @@ def local_requirements(root, extra, work, log):
         if not match:
             continue
         package, extras, revision = match.groups()
+        if package == "roboassets" and assets_revision:
+            revision = assets_revision
+            requirements[i] = req.rsplit("@", 1)[0] + "@" + revision
         sibling = root.parent / package
         if not (sibling / ".git").exists():
             continue
@@ -65,7 +68,7 @@ def local_requirements(root, extra, work, log):
         print(f"Using local {package} package at {revision}", file=log, flush=True)
         requirements[i] = f"{package}{extras or ''} @ {archive.as_uri()}"
         local = True
-    return requirements if local else None
+    return requirements if local or assets_revision else None
 
 
 def interpreter(root, command):
@@ -92,7 +95,21 @@ def interpreter(root, command):
     cache = root / "runs/launcher"
     name = extra.replace(",", "-") or "physics"
     signature = hashlib.sha256(b"launcher-v2")
-    signature.update((root / "pyproject.toml").read_bytes())
+    project = (root / "pyproject.toml").read_bytes()
+    signature.update(project)
+    assets_revision = None
+    if {"assets", "asset-camera"} & set(extra.split(",")) and command != "lerobot":
+        from roboscenario.runtime import kitchen_revision
+
+        # A managed recording environment belongs to an exact RoboAssets commit.
+        # Older environments remain intact for saved episodes.
+        match = re.search(rb"/RoboAssets\.git@([0-9a-f]{40})", project)
+        if match:
+            pinned = match[1].decode()
+            latest = kitchen_revision(root, pinned)
+            if latest != pinned:
+                assets_revision = latest
+                signature.update(latest.encode())
     signature.update(str(root).encode())
     signature.update(extra.encode())
     # Older simulator/asset combinations can be required for exact replay.
@@ -117,7 +134,9 @@ def interpreter(root, command):
     with log.open("w") as stream, TemporaryDirectory(dir=tmp) as work:
         # Install the same declared dependencies, keeping the source checkout editable.
         # Only the local archive path needs a separate step to avoid a second Git fetch.
-        requirements = local_requirements(root, extra, Path(work), stream)
+        requirements = local_requirements(
+            root, extra, Path(work), stream, assets_revision=assets_revision
+        )
         editable = ["--editable", str(root) + profile]
         steps = [requirements, ["--no-deps", *editable]] if requirements else [editable]
         for args in steps:

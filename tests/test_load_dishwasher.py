@@ -15,6 +15,10 @@ from roboscenario.sensor_sources import KitchenArm
 def test_load_from_counter_and_close():
     n = 3402
     station = build_station(n, **tasks.resolve("load_dishwasher", "plate", n))
+    washer = station.component[0].asset
+    assert {"door", "rack", "upper_rack", "spray_arm", "press_key_4"} <= {
+        joint.name for joint in washer.joints
+    }
     counter = next(p for p in station.places if p.name == station.pickup_support)
     assert counter.asset.name == "cabinet"
     cap = next(p for p in counter.asset.parts if p.name == "cap")

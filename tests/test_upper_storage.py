@@ -47,3 +47,19 @@ def test_storage_from_counter(action, key, seed, fixture, retreat):
         altered = data[field].copy()
         altered[index] = 0
         assert not station.score({**data, field: altered})["passed"], (field, index)
+
+
+def test_opposite_microwave_reflects_every_joint():
+    from roboassets import Place
+    from roboassets.appliances import microwave
+
+    from roboscenario.kitchen.microwave_storage import _opposite
+
+    unit = Place("microwave", microwave())
+    reflected = _opposite(unit).asset
+    mirror = np.diag([-1, 1, 1, 1])
+    for original, other in zip(unit.asset.joints, reflected.joints, strict=True):
+        assert other.name == original.name
+        q = original.travel / 3
+        np.testing.assert_allclose(other.transform(q), mirror @ original.transform(q) @ mirror)
+        np.testing.assert_allclose(other.handle, mirror[:3, :3] @ original.handle)

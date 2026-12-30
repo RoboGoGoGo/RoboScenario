@@ -20,12 +20,19 @@ def _opposite(unit):
     def mirror(xyz):
         return (-xyz[0], *xyz[1:])
 
-    joint = unit.asset.joints[0]
     parts = tuple(replace(p, center=mirror(p.center)) for p in unit.asset.parts)
-    joint = replace(
-        joint, pivot=mirror(joint.pivot), handle=mirror(joint.handle), axis=(0, 0, -joint.axis[2])
+    # Slide directions are vectors. Rotation axes are axial vectors, so
+    # reflection reverses the sense of rotation as well.
+    joints = tuple(
+        replace(
+            j,
+            pivot=mirror(j.pivot) if j.pivot is not None else None,
+            handle=mirror(j.handle),
+            axis=tuple(-v for v in mirror(j.axis)) if j.pivot is not None else mirror(j.axis),
+        )
+        for j in unit.asset.joints
     )
-    return replace(unit, asset=replace(unit.asset, parts=parts, joints=(joint,)))
+    return replace(unit, asset=replace(unit.asset, parts=parts, joints=joints))
 
 
 def _bay(places, pickup):

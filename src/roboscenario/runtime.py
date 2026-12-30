@@ -41,6 +41,24 @@ def pins(requirements):
     return result
 
 
+def kitchen_revision(root, pinned):
+    """Prefer a committed upgrade from the adjacent RoboAssets checkout."""
+    assets = root.parent / "roboassets"
+    if not (assets / ".git").exists():
+        return pinned
+    # Only follow forward revisions, never an older checkout or unrelated history.
+    # Resolve HEAD once so the cache key and the archive refer to the same tree.
+    git = ["git", "-C", str(assets)]
+    head = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+    if head == pinned:
+        return pinned
+    ancestry = subprocess.run(
+        [*git, "merge-base", "--is-ancestor", pinned, head],
+        stderr=subprocess.DEVNULL,
+    )
+    return head if ancestry.returncode == 0 else pinned
+
+
 def _installed(name, expected):
     try:
         dist = metadata.distribution(name)
@@ -70,7 +88,10 @@ def _installed(name, expected):
 
 def pickup_runtime():
     """Collect provenance before simulation. Reading saved episodes needs no version check."""
-    packages = {name: _installed(name, rev) for name, rev in pins(_requirements()).items()}
+    expected = pins(_requirements())
+    if CHECKOUT:
+        expected["roboassets"] = kitchen_revision(ROOT, expected["roboassets"])
+    packages = {name: _installed(name, rev) for name, rev in expected.items()}
     scenario = dict(version=__version__)
     if CHECKOUT and (ROOT / ".git").exists():
 

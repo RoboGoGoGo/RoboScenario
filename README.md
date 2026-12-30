@@ -125,14 +125,18 @@ only policy observations.
 
 ## Check the recording environment
 
-Run `./roboscenario versions` to check the installed RoboAssets, RoboPhysics
-and RoboGraphics commits against `pyproject.toml`. Updating a sibling checkout
-leaves those pins unchanged. The launcher builds from a local sibling's
-committed package files when it has that exact revision. Otherwise it uses
-the declared Git dependency. Local edits and Studio media stay out of the
-install. Pickup collection checks all three imports before simulation
-and rejects mismatched or shadowed imports. Keep `PYTHON` and `PYTHONPATH`
-unset to use the managed packages.
+Run `./roboscenario versions` to see the exact commits used for new recordings.
+The checkout launcher checks the adjacent `../roboassets` Git checkout on each
+launch. When its HEAD descends from the RoboAssets revision in `pyproject.toml`,
+new tasks use that committed revision in a separate cached environment.
+An absent, older or unrelated checkout falls back to the declared pin.
+This check works offline and ignores uncommitted edits. Pull or update the
+sibling checkout to pick up changes from other machines.
+
+RoboPhysics and RoboGraphics stay pinned. Collection checks all three imports
+before simulation and rejects mismatched or shadowed packages. If RoboAssets
+advances during a batch, restart collection to use the new revision for the
+remaining trials. Keep `PYTHON` and `PYTHONPATH` unset for managed installation.
 
 New recordings save `runtime` in the source manifest, episode summary and VLA
 manifest. Open **Recording versions** under the kitchen to inspect these commits.
@@ -140,9 +144,10 @@ A checkout also records the RoboScenario commit and whether the
 source has local edits. Existing recordings without this field still play and
 export. Keep the original source and environment for exact resimulation.
 
-To adopt an upgrade, change matching pins together on a branch. The launcher
-keeps the previous environment. Check versions, run the tests and collect a
-fixed seed into an isolated workspace before merging.
+Use **All asset versions** in the recordings gallery to compare revisions.
+Searching by a short commit also works. Existing recordings keep the images,
+commands and replay they were captured with. To compare a changed kitchen,
+collect the same task and seed into a separate workspace and check its result.
 
 ```sh
 ./roboscenario versions

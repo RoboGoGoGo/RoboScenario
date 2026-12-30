@@ -244,3 +244,66 @@ def test_local_asset_archive_uses_exact_pin_and_excludes_studio(tmp_path):
         assert not any("studio" in name for name in tree.getnames())
     assert resolve("0" * 40) is None
     assert package.read_text() == "local edits"
+
+
+def test_kitchen_upgrade_follows_commits_and_preserves_previous_environment(tmp_path, monkeypatch):
+    import runpy
+    import tarfile
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from roboscenario.runtime import kitchen_revision
+
+    launch = runpy.run_path(str(Path(__file__).parents[1] / "scripts/launch.py"))
+    root = tmp_path / "roboscenario"
+    root.mkdir()
+    assets = tmp_path / "roboassets"
+    assert kitchen_revision(root, "a" * 40) == "a" * 40
+    assets.mkdir()
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=assets, text=True).strip()
+
+    def commit(contents):
+        package.write_text(contents)
+        git("add", ".")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", contents)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-q")
+    for name in ("pyproject.toml", "README.md", "LICENSE", "LICENSE-CONTENT", "LICENSING.md"):
+        (assets / name).touch()
+    (assets / "src").mkdir()
+    package = assets / "src/kitchen.py"
+    pin = commit("first")
+    (root / "pyproject.toml").write_text(
+        "[project]\ndependencies = []\n[project.optional-dependencies]\n"
+        'asset-camera = ["roboassets[labels] @ git+https://github.com/RoboGoGoGo/'
+        f'RoboAssets.git@{pin}"]\n'
+    )
+    installed = []
+    original = subprocess.run
+
+    def install(command, **options):
+        if command[0] == "git":
+            return original(command, **options)
+        if command[2] == "venv":
+            python = Path(command[-1]) / "bin/python"
+            python.parent.mkdir(parents=True)
+            python.touch()
+        elif "--no-deps" not in command:
+            archive = command[-1].split("file://")[1]
+            with tarfile.open(archive) as tree:
+                installed.append(tree.extractfile("roboassets/src/kitchen.py").read())
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", install)
+    first = launch["interpreter"](root, "collect")
+    latest = commit("second")
+    package.write_text("pending")
+    assert kitchen_revision(root, pin) == latest
+    assert kitchen_revision(root, "b" * 40) == "b" * 40
+    second = launch["interpreter"](root, "collect")
+    assert second != first and Path(first).is_file()
+    assert launch["interpreter"](root, "versions") == second
+    assert installed == [b"first", b"second"]

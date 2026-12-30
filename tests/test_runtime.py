@@ -42,3 +42,24 @@ def test_check_actual_import_and_installed_revision(monkeypatch, tmp_path, archi
     spec.origin = tmp_path / "other" / package / "__init__.py"
     with pytest.raises(ValueError, match="shadowed"):
         runtime._installed(package, commit)
+
+
+def test_collection_rechecks_kitchen_before_next_trial(monkeypatch, tmp_path):
+    requirements = runtime._requirements()
+    pinned = runtime.pins(requirements)
+    latest = pinned["roboassets"]
+    monkeypatch.setattr(runtime, "ROOT", tmp_path)
+    monkeypatch.setattr(runtime, "CHECKOUT", True)
+    monkeypatch.setattr(runtime, "_requirements", lambda: requirements)
+    monkeypatch.setattr(runtime, "kitchen_revision", lambda root, pin: latest)
+
+    def installed(name, expected):
+        if pinned[name] != expected:
+            raise ValueError(f"{name} requires {expected}")
+        return {"commit": expected}
+
+    monkeypatch.setattr(runtime, "_installed", installed)
+    assert runtime.pickup_runtime()["roboassets"]["commit"] == latest
+    latest = "e" * 40
+    with pytest.raises(ValueError, match=f"roboassets requires {latest}"):
+        runtime.pickup_runtime()
