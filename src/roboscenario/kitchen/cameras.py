@@ -1,6 +1,7 @@
 """Pickup camera coverage and robot-relative Room framing for replays and cards."""
 
 from ..tasks import COLD_STORAGE
+from .appliance_jobs import step_metadata
 from .covered_jobs import CONCEALED
 
 POLICY_CAMERAS = ("onboard", "wrist")
@@ -33,9 +34,22 @@ def covered(trial, item, items):
     outcome = trial["outcome"]
     if not outcome["passed"]:
         return False
-    if "route" in outcome or "loaded_payload" in outcome:
-        targets, ticks = outcome["step_targets"], outcome["step_ticks"]
-        if not ticks or len(targets) != len(ticks) or set(targets) != set(items):
+    if "route" in outcome or "loaded_payload" in outcome or "served_cup" in outcome:
+        if "served_cup" in outcome and (
+            tuple(items) != (item, outcome["served_cup"]) or outcome.get("controls") != [item]
+        ):
+            return False
+        try:
+            goals = step_metadata(outcome)
+        except ValueError:
+            return False
+        targets, ticks = goals.get("step_targets", ()), goals.get("step_ticks", ())
+        if (
+            not ticks
+            or not trial["frames"]
+            or len(targets) != len(ticks)
+            or set(targets) != set(items)
+        ):
             return False
         # A loaded appliance run starts with the dish in plain sight.
         # A route can start with the bottle behind a closed fridge door.
@@ -43,6 +57,9 @@ def covered(trial, item, items):
         visits = list(zip(targets, ticks, strict=True))
         if "loaded_payload" in outcome:
             visits.insert(0, (outcome["loaded_payload"], 0))
+        if "served_cup" in outcome:
+            visits.insert(0, (outcome["served_cup"], 0))
+            visits.append((outcome["served_cup"], trial["frames"][-1]["tick"]))
         return all(
             any(
                 camera["visible_pixels"].get(name, 0) >= 8
@@ -51,22 +68,6 @@ def covered(trial, item, items):
                 for camera in frame["sensors"].values()
             )
             for name, tick in visits
-        )
-    if "served_cup" in outcome:
-        cup = outcome["served_cup"]
-        ticks = outcome["step_ticks"]
-        if tuple(items) != (item, cup) or outcome["controls"] != [item] or len(ticks) != 9:
-            return False
-
-        def visible(name, tick):
-            return any(
-                0 <= tick - f["tick"] <= 150
-                and max(v["visible_pixels"].get(name, 0) for v in f["sensors"].values()) >= 8
-                for f in trial["frames"]
-            )
-
-        return visible(item, ticks[3]) and all(
-            visible(cup, t) for t in [0, *ticks[:3], *ticks[5:], trial["frames"][-1]["tick"]]
         )
     if "controls" in outcome:
         # Fingers can cover a whole button during the press. Require the

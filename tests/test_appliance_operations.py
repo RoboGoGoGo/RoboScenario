@@ -7,7 +7,7 @@ pytest.importorskip("roboassets")
 
 from roboscenario import tasks
 from roboscenario.kitchen import trials
-from roboscenario.kitchen.appliance_jobs import HANDLING, OPERATIONS
+from roboscenario.kitchen.appliance_jobs import HANDLING, OPERATIONS, step_metadata
 from roboscenario.kitchen.cameras import covered
 from roboscenario.kitchen.station import build_station
 
@@ -183,8 +183,31 @@ def test_coffee_requires_cup_and_switch_coverage_in_their_own_phases():
     frames[4]["sensors"]["wrist"]["visible_pixels"][key] = 0
     assert not covered(trial, key, (key, cup))
     frames[4]["sensors"]["wrist"]["visible_pixels"][key] = 10
+    frames[5]["sensors"]["wrist"]["visible_pixels"][key] = 0
+    assert not covered(trial, key, (key, cup))
+    frames[5]["sensors"]["wrist"]["visible_pixels"][key] = 10
     frames[7]["sensors"]["wrist"]["visible_pixels"][cup] = 0
     assert not covered(trial, key, (key, cup))
+
+
+def test_measured_coffee_goals_recover_the_original_cup_and_switch_without_rewriting():
+    cup, key = "cup_a", "maker.switch"
+    ticks = list(range(0, 900, 100))
+    saved = dict(step_ticks=ticks, served_cup=cup, controls=[key])
+    targets = [cup, cup, cup, key, key, cup, cup, cup, cup]
+    goals = step_metadata(saved)
+    assert goals == dict(step_targets=targets, step_ticks=ticks)
+    assert "step_targets" not in saved
+    assert step_metadata({**saved, **goals}) == goals
+    for bad in (
+        dict(step_ticks=ticks[:-1]),
+        dict(step_targets=[cup] * 9),
+        dict(controls=[key, key]),
+        dict(controls=[cup]),
+        dict(controls=[]),
+    ):
+        with pytest.raises(ValueError):
+            step_metadata({**saved, **bad})
 
 
 def test_loaded_appliance_camera_tracks_active_target():

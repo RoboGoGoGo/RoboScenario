@@ -13,6 +13,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from .kitchen import action_columns
+from .kitchen.appliance_jobs import step_metadata
 from .room_rgbd_capture import sha256
 from .runtime import pickup_runtime
 from .scene_trials import FORMAT, manipulation_control, recording, replay_motion
@@ -53,16 +54,6 @@ def _eligible(summary):
         and summary.get("covered", True)
         and any(k.endswith("_rgb") for k in summary["channels"])
     )
-
-
-def step_metadata(outcome):
-    """Read the measured labels, including targets omitted from older summaries."""
-    result = {k: outcome[k] for k in ("step_ticks", "step_targets") if k in outcome}
-    if "step_targets" in result and len(result["step_targets"]) != len(
-        result.get("step_ticks", [])
-    ):
-        raise ValueError("Each step target must have a measured tick")
-    return result
 
 
 def _summary(root):

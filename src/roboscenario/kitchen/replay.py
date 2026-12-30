@@ -9,6 +9,7 @@ import numpy as np
 from .. import lerobot_export, tasks
 from ..runtime import pickup_runtime
 from . import action_info, trials
+from .appliance_jobs import step_metadata
 from .outcomes import score
 from .station import build_station
 
@@ -57,6 +58,7 @@ def verify_pairs(path):
     if not outcome["passed"]:
         raise ValueError(f"Replay failed: {outcome['failure']}")
     mode = action_info(station, data["q"])
+    outcome = {**outcome, **step_metadata(outcome)}
     measured = {**mode, **outcome}
     for field in ("step_ticks", "step_targets", "route", "effects", *mode):
         if field in meta and measured.get(field) != meta[field]:

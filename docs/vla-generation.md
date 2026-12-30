@@ -350,9 +350,15 @@ command to reuse or collect one uninterrupted episode for seed 3402.
 The parked Mobile Panda carries one demitasse to the tray, presses the
 machine switch, waits for a 40 mL shot and grasps the same cup again to
 serve it. The manifest has one episode and `reset_between_stages` is false.
-Its nine completion ticks are stored in the recording. The teacher reads
-the simulated cup pose after settling to plan its second grasp. This feedback
-is privileged simulator state and is excluded from policy observations.
+The nine `step_ticks` have matching `step_targets`. The first three and
+last four target the cup. Pressing the switch and checking pump startup
+target the control. Re-exporting older trials uses their saved cup, switch
+and event times without changing the source. LeRobot retains all 12 motor
+columns. The active command array omits the two parked wheels.
+
+The teacher reads the simulated cup pose after settling to plan its second
+grasp. This feedback is privileged simulator state and is excluded from
+policy observations.
 The scorer checks both outlet positions relative to the rim, support throughout
 the pour, control contact and travel, both grasps, upright transport and the
 final release. The liquid level follows the observed cup pose. The cup has
