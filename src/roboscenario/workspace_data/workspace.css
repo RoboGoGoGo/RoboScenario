@@ -368,4 +368,5 @@ article.plan strong { color:var(--muted) }
 .routine-links a:hover, .routine-links [aria-current] { text-decoration:underline; text-underline-offset:3px }
 #sequence strong, #sequence span { width:100% }
 #sequence span { color:var(--muted); font-size:13px }
+#routine-kitchen { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px }
 #effects { font-size:14px; font-weight:550; margin-block:8px }

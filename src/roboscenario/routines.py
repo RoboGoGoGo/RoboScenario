@@ -74,8 +74,7 @@ def select(rows, action, seed, revision):
 def available(rows, revision):
     """Link complete sets in the read-only gallery without starting collection."""
     result = {}
-    continuous = {name + "_continuous": stages for name, stages in CONTINUOUS.items()}
-    for name, stages in (ROUTINES | continuous).items():
+    for name, stages in ROUTINES.items():
         sequence = []
         for action, seed, setup in stages:
             row = select(rows, action, seed, revision)
@@ -84,6 +83,28 @@ def available(rows, revision):
             sequence.append(dict(id=row["id"], seed=seed, task=action, setup=setup))
         else:
             result[name] = sequence
+
+    for name, ((action, preferred, setup),) in CONTINUOUS.items():
+        # History is newest first. Keep one passing episode per exact layout
+        # and seed. Each choice is a whole run, never an additional stage.
+        choices = {}
+        for row in rows:
+            seed = row.get("seed")
+            if (
+                row.get("task") != action
+                or type(seed) is not int
+                or not 0 <= seed < 2**32
+                or seed in choices
+            ):
+                continue
+            if select((row,), action, seed, revision):
+                choices[seed] = dict(id=row["id"], seed=seed, scene=row["scene"])
+        if choices:
+            selected = choices.get(preferred) or next(iter(choices.values()))
+            stage = dict(id=selected["id"], seed=selected["seed"], task=action, setup=setup)
+            if len(choices) > 1:
+                stage["kitchens"] = sorted(choices.values(), key=lambda r: (r["scene"], r["seed"]))
+            result[name + "_continuous"] = [stage]
     return result
 
 

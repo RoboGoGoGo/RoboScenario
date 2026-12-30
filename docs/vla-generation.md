@@ -341,6 +341,11 @@ belongs to the same 250 Hz trajectory.
 ./roboscenario routine clean_after_dinner --continuous --collect-missing --output runs/routines/cleanup-route.json
 ```
 
+Open a continuous routine in the gallery to switch kitchens. When several
+seeds are available, the selector shows one passing recording per seed on
+the current asset revision. Changing kitchens starts that recording at
+tick zero. Each recording keeps its own goals and camera timeline.
+
 Use `--seed` with `--continuous` to select another kitchen for the same
 task. For example, `./roboscenario routine make_coffee --continuous --seed 3403`
 selects the prep island kitchen. Only a passing recording with that seed,

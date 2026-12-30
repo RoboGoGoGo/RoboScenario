@@ -179,3 +179,30 @@ def test_continuous_selects_exact_alternate_kitchen(tmp_path, monkeypatch, name,
     assert doc["stages"] == [dict(steps=[], seed=seed, setup=setup)]
     assert not doc["reset_between_stages"]
     assert routines.build(tmp_path, name, revision, continuous=True)["stages"][0]["seed"] == default
+
+
+def test_kitchen_switcher_lists_only_current_complete_rollouts():
+    revision = "c" * 40
+    task, default, other = "prepare_breakfast", 3501, 3503
+    key = task + "_continuous"
+    a, b = row(task, default, revision), row(task, other, revision)
+    rows = [
+        dict(b, id="wrong-version", runtime={}),
+        dict(b, id="not-covered", covered=False),
+        dict(b, id="not-passing", passed=False),
+        dict(b, id="invalid", seed=-1),
+        dict(b, id="changed-recipe", design={}),
+        dict(b, id="latest"),
+        dict(b, id="earlier"),
+    ]
+    # Sites with only the alternate layout can still open the whole routine.
+    (one,) = routines.available(rows, revision)[key]
+    assert one["id"] == "latest" and "kitchens" not in one
+    rows.append(dict(a, id="default"))
+    (stage,) = routines.available(rows, revision)[key]
+    assert stage["id"] == "default"
+    assert stage["kitchens"] == [
+        dict(id="latest", seed=other, scene=b["scene"]),
+        dict(id="default", seed=default, scene=a["scene"]),
+    ]
+    assert key not in routines.available(rows, "d" * 40)

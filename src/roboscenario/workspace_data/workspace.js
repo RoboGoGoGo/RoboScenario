@@ -980,11 +980,25 @@ async function showRoutines(id) {
       link(title, key, rows[0]);
     }
   } else {
-    const index = stages.findIndex(row => row.id === id);
+    const index = stages.findIndex(row => row.id === id || row.kitchens?.some(k => k.id === id));
     if (index < 0) return;
     activeRoutine = name;
     if (stages.length === 1) {
       nav.append(node("strong", pretty(stages[0].task) + " · Continuous recording"));
+      const kitchens = stages[0].kitchens || [];
+      if (kitchens.length > 1) {
+        const select = node("select");
+        select.id = "routine-kitchen";
+        select.setAttribute("aria-label", "Kitchen for this routine");
+        for (const row of kitchens) {
+          select.add(new Option(pretty(row.scene) + " · Seed " + row.seed, row.id, false, row.id === id));
+        }
+        select.onchange = () => {
+          const row = kitchens.find(k => k.id === select.value);
+          if (row) location.assign(replayURL(row, mode, 0));
+        };
+        nav.append(select);
+      }
     } else {
       nav.append(node("strong", pretty(name) + " · Separate recordings"));
       stages.forEach((row, i) => link((i + 1) + ". " + pretty(row.task), name, row));
