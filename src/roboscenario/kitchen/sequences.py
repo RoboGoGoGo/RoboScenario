@@ -112,6 +112,8 @@ def arrange(area):
                 ra.Asset("divider", (ra.Part("rail", (0, 0, 0.010), (0.133, 0.004, 0.011), CORK),)),
                 (x, 0.047 * i),
             )
+        # Keep the waiting rice visible while moving the other portions.
+        y = (0.059, 0.076, 0.07)[v]
         h = area.dish("spare", d, y, 1.13)
         put((x, -0.093, z), (d, y, h))
         put((x, 0, z), (x, -0.093, z))

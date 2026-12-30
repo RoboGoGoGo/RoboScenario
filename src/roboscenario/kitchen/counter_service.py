@@ -471,6 +471,9 @@ class CounterService(TransferPlan):
         )
         first = (np.asarray(loads[0][0].center) - mid) @ base.root[:3, :3]
         side = first[0]
+        if activity and activity.goal == "cookie_tin":
+            # The lid is parked in front of the far cookie as the first grip opens.
+            side = -side
         if activity and activity.goal == "breakfast_swap" and first[1] > 0.035:
             # The near plate sits between the wrist and the far roll
             # as the egg is parked. Look in from the roll side.
