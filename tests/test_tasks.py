@@ -214,6 +214,10 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     plans = json.loads(request("GET", "/api/task-plans", 200))
     stock = next(row for row in plans["actions"] if row["action"] == "stock_refrigerator")
     assert stock["step_count"] == 5 and "preview" not in stock
+    assert "collection" not in stock
+    assert {
+        row["action"] for row in plans["actions"] if row.get("collection") == "kitchen_activities"
+    } == set(tasks.ACTIVITIES)
     video = tmp_path / "task-previews" / "stock_refrigerator.mp4"
     video.parent.mkdir()
     video.write_bytes(b"test video")
@@ -237,9 +241,19 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     folder.mkdir(parents=True)
     from roboscenario import workspace_runs
 
-    monkeypatch.setattr(workspace_runs, "history", lambda root: [{"id": uid, "task": "open"}])
+    monkeypatch.setattr(
+        workspace_runs,
+        "history",
+        lambda root: [{"id": uid, "task": "open"}, {"id": "b" * 32, "task": "set_cutlery"}],
+    )
     assert json.loads(request("GET", "/api/trials", 200, headers=conditional)) == [
-        {"id": uid, "task": "open", "task_label": "Open a drawer"}
+        {"id": uid, "task": "open", "task_label": "Open a drawer"},
+        {
+            "id": "b" * 32,
+            "task": "set_cutlery",
+            "task_label": tasks.ACTIVITIES["set_cutlery"].label,
+            "collection": "kitchen_activities",
+        },
     ]
     image = folder / "kitchen.jpg"
     image.write_bytes(b"saved thumbnail")

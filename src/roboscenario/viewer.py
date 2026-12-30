@@ -82,11 +82,13 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         from .tasks import TASKS
         from .workspace_runs import history
 
-        labels = {t.action: t.label for t in TASKS}
+        tasks = {t.action: t for t in TASKS}
         rows = history(collection) if revision else []
         for row in rows:
-            if row.get("task") in labels:
-                row["task_label"] = labels[row["task"]]
+            if task := tasks.get(row.get("task")):
+                row["task_label"] = task.label
+                if task.collection:
+                    row["collection"] = task.collection
         _link_revisions(rows)
         body = _encode(rows)
         return body, f'"{sha256(body).hexdigest()}"'

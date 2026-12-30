@@ -59,10 +59,15 @@ class Task:
         """Ordered goals. A simulation tick or a finger command is not a goal."""
         return self.sequence or (self.label,)
 
+    @property
+    def collection(self):
+        return "kitchen_activities" if self.action in ACTIVITIES else None
+
     def describe(self):
         return dict(
             action=self.action,
             label=self.label,
+            **({"collection": self.collection} if self.collection else {}),
             task_steps=list(self.task_steps),
             step_count=len(self.task_steps),
             criteria=self.criteria

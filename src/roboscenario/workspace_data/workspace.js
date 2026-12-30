@@ -579,8 +579,9 @@ const fields = {
   assets: row => row.runtime?.roboassets?.commit || "unknown",
   status: row => row.vla ? "ready" : row.passed ? "review" : "failed",
 };
-// Keep old exact-match links usable and show their constraints until cleared.
+// Keep collection and legacy bookmarks visible until the user clears them.
 const bookmarkFields = {
+  collection: row => row.collection || "",
   kitchen: row => row.scene,
   destination: row => row.destination || "",
   object: row => row.object,
@@ -665,7 +666,9 @@ function showCards() {
   const rows = selection();
   const title = filters.has("task") ? $("task").selectedOptions[0].text : "VLA recordings";
   document.title = "RoboScenario · " + title;
-  $("library").href = filters.has("steps") ? "/?view=tasks&steps=" + filters.get("steps") : "/?view=tasks";
+  const library = new URLSearchParams({view: "tasks"});
+  for (const key of ["collection", "steps"]) if (filters.has(key)) library.set(key, filters.get(key));
+  $("library").href = "/?" + library;
   const matching = filters.size > Number(filters.has("sort"));
   $("clear").hidden = !matching;
   const bookmarks = Object.keys(bookmarkFields).filter(key => filters.has(key));
@@ -710,12 +713,19 @@ async function loadRecordings() {
   if (!tag && galleryTag === null && JSON.stringify(rows) === JSON.stringify(recordings)) return false;
   galleryTag = tag;
   recordings = rows;
+  updateFilterOptions();
+  return true;
+}
+
+function updateFilterOptions() {
+  const collection = params.get("collection");
+  const available = collection ? recordings.filter(row => row.collection === collection) : recordings;
   for (const [key, field] of Object.entries(fields)) {
     if (key === "status") continue;
     const select = $(key);
     const current = select.value;
     const values = new Map();
-    for (const row of recordings) {
+    for (const row of available) {
       const value = field(row);
       if (value) values.set(value, key === "task" ? taskLabel(row) :
         key === "assets" ? (value === "unknown" ? "Version unknown" : "Assets " + value.slice(0, 8)) :
@@ -743,7 +753,6 @@ async function loadRecordings() {
   }
   $("filters").hidden = $("sort").hidden = $("action_mode").hidden = !recordings.length;
   $("q").disabled = !recordings.length;
-  return true;
 }
 
 function watchGallery() {
@@ -776,7 +785,9 @@ async function openTaskLibrary() {
   $("sort").hidden = true;
   $("q").disabled = false;
   const catalog = await api("/api/task-plans");
-  const plans = [...catalog.actions, ...catalog.planned];
+  const collection = params.get("collection");
+  const plans = [...catalog.actions, ...catalog.planned].filter(plan => !collection || plan.collection === collection);
+  if (collection) $("page-title").textContent = pretty(collection);
   const sizes = [...new Set(plans.map(plan => plan.step_count))].sort((a, b) => a - b);
   $("steps").options.length = 1;
   for (const size of sizes) $("steps").add(new Option(stepLabel(size), String(size)));
@@ -787,7 +798,13 @@ async function openTaskLibrary() {
     const query = new URLSearchParams({view: "tasks"});
     const search = $("q").value.trim().toLowerCase();
     const count = $("steps").value;
-    $("library").href = count ? "/?steps=" + count : "/";
+    const gallery = new URLSearchParams();
+    if (collection) {
+      gallery.set("collection", collection);
+      query.set("collection", collection);
+    }
+    if (count) gallery.set("steps", count);
+    $("library").href = gallery.size ? "/?" + gallery : "/";
     if (search) query.set("q", search);
     if (count) query.set("steps", count);
     history.replaceState(null, "", "/?" + query);
@@ -804,7 +821,11 @@ async function openTaskLibrary() {
       for (const plan of group) {
         const n = recordings.filter(row => row.task === plan.action && row.step_count === size).length;
         const tile = node(n ? "a" : "article", null, "record-card details plan");
-        if (n) tile.href = "/?task=" + taskFilter(plan.action) + "&steps=" + size;
+        if (n) {
+          const link = new URLSearchParams({task: taskFilter(plan.action), steps: size});
+          if (collection) link.set("collection", collection);
+          tile.href = "/?" + link;
+        }
         const sequence = node("ol");
         sequence.append(...plan.task_steps.map(text => node("li", text)));
         const status = catalog.planned.includes(plan) ? "Planned" : n + (n === 1 ? " recording" : " recordings");
@@ -871,7 +892,7 @@ async function openWorkspace() {
     if ($(key).selectedIndex === -1) $(key).selectedIndex = 0;
   }
   if (!replay) {
-    showRoutines();
+    if (!params.has("collection")) showRoutines();
     watchGallery();
     for (const key of controls) $(key).oninput = showCards;
     $("previews").onclick = () => {
@@ -879,8 +900,10 @@ async function openWorkspace() {
       showCards();
     };
     $("clear").onclick = () => {
+      if (params.has("collection")) showRoutines();
       for (const key of Object.keys(bookmarkFields)) params.delete(key);
       for (const key of controls) if (key !== "sort") $(key).value = "";
+      updateFilterOptions();
       showCards();
     };
     showCards();
