@@ -151,7 +151,6 @@ class CounterService(TransferPlan):
             and abs(p.bounds[1, 2] - mid[2]) < 0.001
         )
         self.support = counter.name
-        self._mount(base)
         loads = []
         fixed = []
 
@@ -250,6 +249,16 @@ class CounterService(TransferPlan):
             carry(self.item, load("ramekin", 0.70), (x, y), (dest, -y, 0.012 * 0.88), 0.024)
         else:
             raise ValueError(action)
+        # Sight along the pickup side so that the first transfer does not
+        # block the next object when the empty arm comes back across.
+        if len(loads) > 1 and (np.asarray(loads[0][0].center) - mid) @ base.root[:3, 0] < -0.14:
+            sensors = tuple(
+                replace(m, eye_m=(-0.26, *m.eye_m[1:])) if m.name == "onboard" else m
+                for m in base.asset.sensors
+            )
+            base = replace(base, asset=replace(base.asset, sensors=sensors))
+            places[base.name] = base
+        self._mount(base)
         self.bodies = tuple(p.name for p, _, _ in loads) + tuple(p.name for p in self.distractors)
         self.items = tuple(p.name for p, _, _ in loads)
         objects = [p for p, _, _ in loads] + self.distractors
