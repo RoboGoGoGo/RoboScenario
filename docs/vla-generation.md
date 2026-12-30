@@ -385,6 +385,14 @@ seeds are available, the selector shows one passing recording per seed on
 the selected RoboAssets revision. Changing kitchens starts that recording
 at tick zero. Each recording keeps its own goals and camera timeline.
 
+During playback, **Water flowing** and **Pouring espresso** follow the stream
+visible in the saved scene. Behind a closed door the readout counts down
+the current heating, washing, rinsing or drying phase. It uses the measured
+goal times and checks their duration against the recorded cycle. A trial
+that only starts the dishwasher has no completion countdown. **Recorded
+result** summarizes the entire episode even when you pause at an earlier
+frame. These indicators leave the stored VLA observations unchanged.
+
 The gallery lists routines from the latest kitchens first. Until a routine
 is available on that release, **Earlier routines** links to its most recent
 complete set and shows the asset revision. Choose a specific version in

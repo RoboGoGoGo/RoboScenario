@@ -382,6 +382,54 @@ def test_review_camera_follows_turns_but_ignores_the_torso_lift(side):
         )
 
 
+@pytest.mark.parametrize(
+    ("source", "phase", "levels", "spans"),
+    [
+        ("sink", "water", [1, 1, 0], [(0, 50)]),
+        ("sink", "water", [0, 1, 1], [(25, 75)]),
+        ("espresso_machine", "espresso", [0, 1, 0, 1, 0], [(25, 50), (75, 100)]),
+        ("sink", "water", [0, 0], []),
+    ],
+)
+def test_player_uses_visible_flow_at_recorded_image_ticks(source, phase, levels, spans):
+    from roboscenario.workspace_runs import _appliance_phases
+
+    poses = [[0] * 11 + [0.3 + level * 0.48] for level in levels]
+    data = dict(stride=25, motion={source + ".liquid_stream": poses}, outcome={"passed": True})
+    assert list(_appliance_phases({}, data)) == [
+        dict(phase=phase, start=a, end=b) for a, b in spans
+    ]
+
+
+@pytest.mark.parametrize("task", ["prepare_breakfast", "heat_breakfast"])
+def test_player_uses_recorded_heating_interval(task):
+    from roboscenario.workspace_runs import _appliance_phases
+
+    ticks = [160, 910, 8410, 8500, 8600, 8700, 8800, 8900]
+    meta = dict(task=task, hz=250)
+    data = dict(outcome=dict(passed=True, step_ticks=ticks, effects={"heating_s": 30.0}))
+    assert list(_appliance_phases(meta, data)) == [dict(phase="heat", start=910, end=8410)]
+    ticks[2] -= 1
+    assert not list(_appliance_phases(meta, data))
+
+
+@pytest.mark.parametrize("task", ["clean_after_dinner", "wash_dinner_plate"])
+def test_wash_check_does_not_restart_the_player_countdown(task):
+    from roboscenario.workspace_runs import _appliance_phases
+
+    meta = dict(task=task, hz=250)
+    ticks = [17260, 18335, 18395, 21460, 23960, 25835]
+    data = dict(outcome=dict(passed=True, step_ticks=ticks, effects={"cycle_s": 30.0}))
+    assert list(_appliance_phases(meta, data)) == [
+        dict(phase="wash", start=18335, end=21460),
+        dict(phase="rinse", start=21460, end=23960),
+        dict(phase="dry", start=23960, end=25835),
+    ]
+    assert not list(_appliance_phases(dict(meta, task="load_and_start_dishwasher"), data))
+    ticks[-2] = None
+    assert not list(_appliance_phases(meta, data))
+
+
 def test_player_keeps_native_commands_and_exact_image_poses():
     data = dict(
         stride=1,

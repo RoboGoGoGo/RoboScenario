@@ -62,7 +62,7 @@ function taskLabel(row) {
   })[row.task] || pretty(row.task);
 }
 const degrees = n => (n * 180 / Math.PI).toFixed(1) + "°";
-const mm = n => (n * 1000).toFixed(1) + " mm";
+const mm = n => (Math.round(n * 10000) / 10).toFixed(1) + " mm";
 const actionMode = row => row.action_mode ?? (row.base_travel_m ? "arm_and_base" : "arm_only");
 const actionLabel = row => actionMode(row) === "arm_and_base" ? "Arm + base" : "Arm only";
 const actionDetail = row => actionLabel(row) + (row.torso_locked ? " · Torso fixed" : "");
@@ -221,7 +221,7 @@ function describeResult(data) {
 function download(data) {
   // The player samples poses at image times. A trace download always
   // includes every native pose and action from the recording.
-  const fullTrace = data.route && data.stride > 1;
+  const fullTrace = data.route || data.effects;
   const href = fullTrace ? "/api/trials/" + data.id :
     URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
   const a = node("a");
@@ -423,6 +423,7 @@ const routeLabels = {
   "microwave.press_key_12": "Microwave +30",
   "microwave.press_key_11": "Microwave GO",
 };
+const phaseLabels = {heat: "Heating", wash: "Washing", rinse: "Rinsing", dry: "Drying"};
 
 function trackedObject(data, tick) {
   if (data.route && data.step_targets?.length) {
@@ -589,6 +590,15 @@ async function seek(index) {
     }
     const leg = trial.route?.find(part => part.start <= tick && tick < part.end);
     let label = trial.route ? target.label : trial.appliance ? pretty(trial.appliance) : target.label;
+    const phase = trial.appliance_phases?.find(part => part.start <= tick && tick < part.end);
+    if (phase && phaseLabels[phase.phase]) {
+      label = phase.phase === "heat" ? "Microwave" : "Dishwasher";
+      const remaining = Math.ceil((phase.end - tick) * 10 / trial.hz) / 10;
+      change = phaseLabels[phase.phase] + " · " + remaining.toFixed(1) + " s left in phase";
+    } else if (phase) {
+      const flow = phase.phase === "water" ? "Water flowing" : "Pouring espresso";
+      change = trackingBody ? flow : flow + " · " + change;
+    }
     if (leg?.action === "drive") {
       const destination = trial.route[trial.route.indexOf(leg) + 1].action;
       const stop = {fill_cup: "sink", heat_breakfast: "microwave", stage_plate: "drying stand",
@@ -802,8 +812,9 @@ async function reopen(id, view, tick) {
   $("shuffle").disabled = true;
   message("Loading recording…");
   try {
-    const route = recordings.find(row => row.id === id)?.route;
-    const data = await api("/api/trials/" + id + (route ? "/player" : ""));
+    const row = recordings.find(entry => entry.id === id);
+    const player = row?.route || row?.effects;
+    const data = await api("/api/trials/" + id + (player ? "/player" : ""));
     stage ??= new Stage();
     showTrial(data, view, tick);
     document.title = objectLabel(data, data.object) + " · Seed " + data.seed + " · RoboScenario";

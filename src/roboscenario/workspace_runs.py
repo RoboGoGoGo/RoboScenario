@@ -390,6 +390,48 @@ def _player(data):
     )
 
 
+def _appliance_phases(summary, data):
+    """Read half-open intervals from the recorded poses and completed goals."""
+    outcome = data.get("outcome", {})
+    if not outcome.get("passed"):
+        return
+    # LiquidDisplay raises the stream from its stowed position only while
+    # dispensing. Use both saved heights since a shut-off trial starts open.
+    for source, name in (("sink", "water"), ("espresso_machine", "espresso")):
+        poses = data.get("motion", {}).get(source + ".liquid_stream", ())
+        heights = np.array([pose[11] for pose in poses])
+        levels = np.unique(heights)
+        if len(levels) != 2:
+            continue
+        raised = heights == levels[-1]
+        edges = np.flatnonzero(np.diff(raised, prepend=False, append=False))
+        for start, end in (edges * data.get("stride", 1)).reshape(-1, 2).tolist():
+            yield dict(phase=name, start=start, end=end)
+
+    ticks = outcome.get("step_ticks") or []
+    effects = outcome.get("effects") or {}
+    task = summary.get("task")
+    if task in ("heat_breakfast", "prepare_breakfast") and len(ticks) >= 7:
+        # GO and the end of heating precede the five unloading goals.
+        bounds, phases = ticks[-7:-5], ("heat",)
+        duration = effects.get("heating_s")
+    elif task in ("wash_dinner_plate", "clean_after_dinner") and len(ticks) >= 5:
+        # Start, spray check, rinse, dry, stop. The spray check is mid-wash.
+        bounds, phases = [ticks[-5], *ticks[-3:]], ("wash", "rinse", "dry")
+        duration = effects.get("cycle_s")
+    else:
+        return
+    if (
+        not duration
+        or not all(type(t) is int and t >= 0 for t in bounds)
+        or any(a >= b for a, b in zip(bounds, bounds[1:]))
+        or bounds[-1] - bounds[0] != round(duration * summary.get("hz", 0))
+    ):
+        return
+    for phase, start, end in zip(phases, bounds[:-1], bounds[1:], strict=True):
+        yield dict(phase=phase, start=start, end=end)
+
+
 def read(workspace, uid, sensors, *, player=False):
     root = _path(workspace, uid)
     summary = _summary(root)
@@ -403,6 +445,10 @@ def read(workspace, uid, sensors, *, player=False):
     _file(root, "manifest.json", summary["capture_sha256"])
     outcome = data.get("outcome", {})
     data.update(step_metadata(outcome))
+    if player:
+        phases = list(_appliance_phases(summary, data))
+        if phases:
+            data["appliance_phases"] = phases
     if len(outcome.get("workpieces", ())) > 1 and outcome.get("step_ticks"):
         # Some grasps include washes or tool strokes. Use the same release
         # boundaries as camera coverage, even for previously saved episodes.
