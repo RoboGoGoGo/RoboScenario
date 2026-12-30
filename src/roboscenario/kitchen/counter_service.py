@@ -461,7 +461,11 @@ class CounterService(TransferPlan):
         # block the next object when the empty arm comes back across.
         # In a three-item dining row the last supply sits across the arm.
         # Keep it visible when leaving the second item on the far side.
-        opposite = activity and activity.site == "table" and len(loads) == 3
+        # The griddle brush is tall enough to hide the second topping
+        # if viewed from the left as the arm leaves the range.
+        opposite = activity and (
+            (activity.site == "table" and len(loads) == 3) or activity.goal == "oiled_breakfast"
+        )
         # On a long prep board the third ingredient can be hidden by the
         # forearm as the second is set down. Look along the entire row.
         side_limit = (

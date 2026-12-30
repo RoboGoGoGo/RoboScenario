@@ -11,7 +11,7 @@ from roboscenario import tasks
 from roboscenario.kitchen.cookware import FILL
 from roboscenario.kitchen.hob_motion import HobMotion, pattern, verify_hob
 from roboscenario.kitchen.range_jobs import STOVETOP
-from roboscenario.kitchen.range_service import verify_cooking
+from roboscenario.kitchen.range_service import pot_cover, verify_cooking
 from roboscenario.kitchen.station import build_station
 
 
@@ -58,3 +58,15 @@ def test_service_at_existing_front_burner(job, seed):
         wrong[i, 1] += 0.056
         with pytest.raises(ValueError):
             verify_cooking(job, wrong, fixtures)
+
+
+@pytest.mark.parametrize("variant", range(3))
+def test_lid_grip_clearance(variant):
+    model, height = pot_cover(variant)
+    knob = next(p for p in model.parts if p.name == "knob")
+    rim, *neck = model.radial.sections
+    assert rim[1] > 0.11
+    assert neck[0][0] < height < neck[-1][0]
+    for _, radius, _ in neck:
+        assert abs(radius - knob.size[0]) <= 0.0011
+        assert 0.04 - radius > 0.010

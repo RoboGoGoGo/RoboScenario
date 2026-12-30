@@ -17,9 +17,21 @@ def pot_cover(v):
     factor = (1.224, 1.246, 1.265)[v]
     model = scaled(lid(), factor)
     color = (COLORS[v], WOOD, STEEL)[v]
-    return replace(
-        model, parts=tuple(replace(p, finish=color) if p.name == "disc" else p for p in model.parts)
-    ), 0.038 * factor
+    # Size the knob separately from the rim. Scaling the whole lid to
+    # the saucepan left less than 1 mm per finger on the steel model.
+    radius = 0.022 * factor
+    parts = []
+    for part in model.parts:
+        if part.name == "knob":
+            part = replace(part, size=(radius, part.size[1]))
+        elif part.name == "disc":
+            part = replace(part, finish=color)
+        parts.append(part)
+    rim, *neck = model.radial.sections
+    radial = replace(
+        model.radial, sections=(rim, *((z, radius + 0.001, wall) for z, _, wall in neck))
+    )
+    return replace(model, parts=tuple(parts), radial=radial), 0.038 * factor
 
 
 def cook_service(area):
@@ -52,10 +64,19 @@ def cook_service(area):
         area.rest("lid_rest", ra.Asset("cork_tile", (tile,)), (s * 0.143, -0.033))
         area.serve((s * 0.143, -0.033, 0.012), (x, 0, GUARD + 0.075))
     elif grate:
-        tool(0, job.technique, (a, 0.078), (d, 0.078))
-        z = area.tray("griddle_prep", s * 0.206, -0.066, 0.248, 0.110, lip=0.009)
-        area.serve((s * 0.142, -0.066, z), (x, -0.051, h))
-        area.serve((s * 0.267, -0.066, z), (x, 0.051, h))
+        # On the side facing the camera, put the food in its own lane
+        # next to the stove. Both brush stands stay in front of the upper
+        # units, clear of the wrist during the vertical lift.
+        if s > 0:
+            tool(0, job.technique, (0.227, 0.078), (0.347, 0.078))
+            z = area.tray("griddle_prep", 0.111, 0.030, 0.104, 0.25, lip=0.009)
+            first, second = (0.111, 0.105), (0.111, -0.045)
+        else:
+            tool(0, job.technique, (a, 0.078), (d, 0.078))
+            z = area.tray("griddle_prep", s * 0.206, -0.066, 0.248, 0.110, lip=0.009)
+            first, second = (s * 0.142, -0.066), (s * 0.267, -0.066)
+        area.serve((*first, z), (x, -0.051, h))
+        area.serve((*second, z), (x, 0.051, h))
     else:
         start = s * (0.089, 0.109, 0.135)[v]
         hold = (start + s * 0.099, 0.119)
