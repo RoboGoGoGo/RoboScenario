@@ -96,6 +96,15 @@ function describeResult(data) {
     if (o.failure) return pretty(o.failure);
     return taskLabel(data) + " · " + (data.vla ? "Ready for VLA export" : "Check camera coverage");
   }
+  const placement = {
+    position_espresso_cup: "Cup beneath espresso outlets",
+    retrieve_espresso: "Espresso on counter",
+    organize_refrigerator: "Bottle aligned on refrigerator shelf",
+  }[data.task];
+  if (placement) {
+    const error = Number.isFinite(o.placement_error_m) ? " · Placement error " + mm(o.placement_error_m) : "";
+    return (o.failure ? pretty(o.failure) : placement) + error;
+  }
   if (o.workpieces) {
     if (o.failure) return pretty(o.failure);
     const result = {
