@@ -304,3 +304,62 @@ def test_gallery_keeps_old_stock_separate_on_the_same_asset_revision():
     ]
     assert not routines.gallery(stages, revision)
     assert not routines.gallery(stages, "c" * 40)
+
+
+def test_household_checks_every_kitchen_and_collects_only_the_gaps(tmp_path, monkeypatch):
+    from collections import Counter
+
+    revision = "d" * 40
+    plan = list(routines._household_plan())
+    assert Counter(k for k, *_ in plan) == dict(continuous=8, stage=12, appliance=3)
+    assert len({(task, seed) for _, task, seed, _ in plan}) == 23
+    rows = [dict(row(t, s, revision), id=str(i)) for i, (_, t, s, _) in enumerate(plan)]
+    previous = [
+        dict(rows[0], runtime=dict(roboassets=dict(commit="e" * 40))),
+        dict(rows[1], design={}),
+        dict(rows[2], covered=False),
+        *rows[3:],
+    ]
+    calls = []
+    monkeypatch.setattr(routines.workspace_runs, "history", lambda _: previous)
+    monkeypatch.setattr(
+        routines,
+        "stage",
+        lambda _, r, setup: dict(episode=r["id"], seed=r["seed"], task=r["task"], setup=setup),
+    )
+    monkeypatch.setattr(
+        routines.workspace_runs, "ensure_kitchen_demo", lambda _, uid: calls.append(uid)
+    )
+
+    def collect(folder, seed, *, demo, action):
+        assert folder == tmp_path and demo
+        i = len(calls)
+        assert (rows[i]["task"], rows[i]["seed"]) == (action, seed)
+        calls.append("new-" + str(i))
+        return str(i)
+
+    monkeypatch.setattr(tasks, "record", collect)
+    monkeypatch.setattr(routines.workspace_runs, "summary", lambda _, uid: rows[int(uid)])
+    report = routines.household(tmp_path, revision)
+    assert report["ready"] == 20 and report["with_demo"] == 0
+    assert [(m["task"], m["seed"]) for m in report["missing"]] == [p[1:3] for p in plan[:3]]
+    assert not calls
+    refreshed = routines.household(tmp_path, revision, collect_missing=True)
+    assert refreshed["ready"] == refreshed["requested"] == 23 and not refreshed["missing"]
+    assert calls == ["new-0", "new-1", "new-2", *map(str, range(3, 23))]
+    assert [e["episode"] for e in refreshed["episodes"]] == [str(i) for i in range(23)]
+    assert previous[1]["design"] == {} and not previous[2]["covered"]
+
+
+def test_household_cli_is_read_only_by_default(tmp_path, monkeypatch, capsys):
+    import json
+
+    monkeypatch.setattr(routines, "pickup_runtime", lambda: {"roboassets": {"commit": "f" * 40}})
+    args = ["all", "--workspace", str(tmp_path)]
+    assert routines.main(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["ready"] == 0 and len(report["missing"]) == 23
+    assert not list(tmp_path.iterdir())
+    for extra in (["--seed", "3403"], ["--continuous"]):
+        with pytest.raises(SystemExit):
+            routines.main(args + extra)

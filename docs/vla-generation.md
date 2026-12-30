@@ -338,6 +338,37 @@ For appliance controls, **Recorded result** shows the final measurements
 for that recording, even when the playhead is at the start. The motion
 readout follows the playhead. Reload the gallery after collecting a new set.
 
+### Check all household recordings
+
+Run `./roboscenario routine all` for a read-only inventory of 23 recordings.
+Each must match the selected RoboAssets commit and the complete recipe for
+its task and seed. The report lists missing kitchens separately from the
+passing VLA episodes. `with_demo` counts the latter with an HD manifest.
+The command checks source and replay hashes before listing an episode.
+
+| Recording | Seeds |
+| --- | --- |
+| Continuous breakfast | 3501, 3503, 3403 |
+| Continuous cleanup | 3401, 3407, 3403 |
+| Continuous coffee | 3402, 3403 |
+| Twelve separate stages | Each stage uses its own starting setup and seed |
+| Heat breakfast | 3501 |
+| Load and start dishwasher, wash dinner plate | 3401 |
+
+To fill gaps, run the offline collection command in a separate terminal.
+It can take hours for a new release. Progress goes to standard error. Each
+completed recording is saved as it finishes. Rerun the command to reuse
+completed work after an interruption. It checks existing HD views and renders
+missing ones from the matching trajectories. An invalid existing demo stops
+the check and stays intact. Use a fresh path for each report.
+
+```sh
+./roboscenario routine all --collect-missing --output runs/routines/household.json
+```
+
+The report keeps each recording as a separate episode. Earlier versions
+remain in the viewer and are excluded from the current set.
+
 ### Continuous coffee service
 
 Choose **Make Coffee · Continuous** in the gallery, or run the following

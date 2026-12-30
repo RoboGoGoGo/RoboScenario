@@ -3,6 +3,7 @@
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 from . import tasks, workspace_runs
@@ -223,6 +224,66 @@ def stage(folder, row, setup):
     )
 
 
+def _episode(folder, rows, revision, action, seed, setup, collect_missing):
+    row = select(rows, action, seed, revision)
+    reused = row is not None
+    if row is None and collect_missing:
+        uid = tasks.record(folder, seed, demo=True, action=action)
+        row = select([workspace_runs.summary(folder, uid)], action, seed, revision)
+    if row is None:
+        if not collect_missing:
+            return None
+        raise ValueError(f"New {action} seed {seed} failed the checks for {revision[:8]}")
+    result = stage(folder, row, setup)
+    if collect_missing and reused:
+        workspace_runs.ensure_kitchen_demo(folder, row["id"])
+    return result
+
+
+def _household_plan():
+    alternatives = {
+        "prepare_breakfast": (3503, 3403),
+        "clean_after_dinner": (3407, 3403),
+        "make_coffee": (3403,),
+    }
+    for name, ((action, preferred, setup),) in CONTINUOUS.items():
+        for seed in (preferred, *alternatives[name]):
+            yield "continuous", action, seed, setup
+    for stages in ROUTINES.values():
+        for action, seed, setup in stages:
+            yield "stage", action, seed, setup
+    yield "appliance", "heat_breakfast", 3501, "Ramekin on the counter"
+    yield "appliance", "load_and_start_dishwasher", 3401, "Plate in the counter stand"
+    yield "appliance", "wash_dinner_plate", 3401, "Plate in the counter stand"
+
+
+def household(folder, revision, *, collect_missing=False):
+    """Check the same tasks across releases without conflating their episode boundaries."""
+    rows = workspace_runs.history(folder)
+    plan = list(_household_plan())
+    episodes, missing = [], []
+    for index, (kind, action, seed, setup) in enumerate(plan, 1):
+        if collect_missing:
+            print(f"[{index}/{len(plan)}] {action} seed {seed}", file=sys.stderr, flush=True)
+        item = _episode(folder, rows, revision, action, seed, setup, collect_missing)
+        if item is None:
+            missing.append(
+                dict(kind=kind, task=action, seed=seed, scene=tasks.shuffle(seed, action)["scene"])
+            )
+            continue
+        demo = folder / "episodes" / item["episode"] / "demo/kitchen/manifest.json"
+        episodes.append(dict(kind=kind, has_demo=demo.is_file(), **item))
+    return dict(
+        format="roboscenario.household/1",
+        assets_revision=revision,
+        requested=len(plan),
+        ready=len(episodes),
+        with_demo=sum(e["has_demo"] for e in episodes),
+        missing=missing,
+        episodes=episodes,
+    )
+
+
 def build(folder, name, revision, *, collect_missing=False, continuous=False, seed=None):
     if continuous and name not in CONTINUOUS:
         raise ValueError(f"No continuous recording task for {name}")
@@ -235,18 +296,12 @@ def build(folder, name, revision, *, collect_missing=False, continuous=False, se
     rows = workspace_runs.history(folder)
     stages = []
     for action, seed, setup in plan:
-        row = select(rows, action, seed, revision)
-        reused = row is not None
-        if row is None and collect_missing:
-            uid = tasks.record(folder, seed, demo=True, action=action)
-            row = select([workspace_runs.summary(folder, uid)], action, seed, revision)
-        if row is None:
+        item = _episode(folder, rows, revision, action, seed, setup, collect_missing)
+        if item is None:
             raise ValueError(
                 f"Missing passing {action} seed {seed} at {revision[:8]}. Check camera coverage or use --collect-missing."
             )
-        stages.append(stage(folder, row, setup))
-        if collect_missing and reused:
-            workspace_runs.ensure_kitchen_demo(folder, row["id"])
+        stages.append(item)
     return dict(
         format="roboscenario.routine/1",
         routine=name,
@@ -259,7 +314,11 @@ def build(folder, name, revision, *, collect_missing=False, continuous=False, se
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", choices=ROUTINES)
+    parser.add_argument(
+        "name",
+        choices=[*ROUTINES, "all"],
+        help="Choose all to check every household recording and alternate kitchen",
+    )
     parser.add_argument("--workspace", type=Path)
     parser.add_argument(
         "--continuous",
@@ -286,14 +345,20 @@ def main(argv=None):
         parser.error(f"Output already exists: {args.output}")
     try:
         revision = pickup_runtime()["roboassets"]["commit"]
-        doc = build(
-            (args.workspace or default).expanduser().resolve() / "pickups",
-            args.name,
-            revision,
-            collect_missing=args.collect_missing,
-            continuous=args.continuous,
-            seed=args.seed,
-        )
+        folder = (args.workspace or default).expanduser().resolve() / "pickups"
+        if args.name == "all":
+            if args.continuous or args.seed is not None:
+                parser.error("Choose one named routine to use --continuous or --seed.")
+            doc = household(folder, revision, collect_missing=args.collect_missing)
+        else:
+            doc = build(
+                folder,
+                args.name,
+                revision,
+                collect_missing=args.collect_missing,
+                continuous=args.continuous,
+                seed=args.seed,
+            )
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     result = json.dumps(doc, indent=2, allow_nan=False)

@@ -187,6 +187,9 @@ collect the same task and seed into a separate workspace and check its result.
 ./roboscenario collect --seed 102 --workspace runs/upgrade-check --output runs/upgrade-check/pairs
 ```
 
+Use [`./roboscenario routine all`](docs/vla-generation.md#check-all-household-recordings)
+for a read-only report of the household recordings that match the current kitchens.
+Add `--collect-missing` to record missing episodes and render missing HD views.
 Check grasp success, camera coverage, observation shapes and sample timing
 against the previous run. Refresh saved videos only when you want new visuals.
 Revalidate the motion if contacts, joints or dynamics changed.
