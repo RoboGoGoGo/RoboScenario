@@ -153,3 +153,27 @@ def test_continuous_requires_one_current_episode(tmp_path, monkeypatch, name, co
     available = routines.available(rows, revision)
     assert available[name + "_continuous"][0]["id"] == "continuous"
     assert len(available[name]) == len(routines.ROUTINES[name])
+
+
+@pytest.mark.parametrize(
+    "name,seed", [("make_coffee", 3403), ("prepare_breakfast", 3503), ("clean_after_dinner", 3407)]
+)
+def test_continuous_selects_exact_alternate_kitchen(tmp_path, monkeypatch, name, seed):
+    revision = "b" * 40
+    ((action, default, setup),) = routines.CONTINUOUS[name]
+    rows = [row(action, default, revision), row(action, seed, "a" * 40)]
+    monkeypatch.setattr(routines.workspace_runs, "history", lambda _: rows)
+    with pytest.raises(ValueError, match="--continuous"):
+        routines.build(tmp_path, name, revision, seed=seed)
+    with pytest.raises(ValueError, match=f"Missing passing {action} seed {seed}"):
+        routines.build(tmp_path, name, revision, continuous=True, seed=seed)
+    with pytest.raises(ValueError, match="uint32"):
+        routines.build(tmp_path, name, revision, continuous=True, seed=-1)
+    rows.append(row(action, seed, revision))
+    monkeypatch.setattr(
+        routines, "stage", lambda _, r, setup: dict(steps=[], seed=r["seed"], setup=setup)
+    )
+    doc = routines.build(tmp_path, name, revision, continuous=True, seed=seed)
+    assert doc["stages"] == [dict(steps=[], seed=seed, setup=setup)]
+    assert not doc["reset_between_stages"]
+    assert routines.build(tmp_path, name, revision, continuous=True)["stages"][0]["seed"] == default

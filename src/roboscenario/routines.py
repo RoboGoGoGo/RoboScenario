@@ -131,10 +131,15 @@ def stage(folder, row, setup):
     )
 
 
-def build(folder, name, revision, *, collect_missing=False, continuous=False):
+def build(folder, name, revision, *, collect_missing=False, continuous=False, seed=None):
     if continuous and name not in CONTINUOUS:
         raise ValueError(f"No continuous recording task for {name}")
     plan = (CONTINUOUS if continuous else ROUTINES)[name]
+    if seed is not None:
+        if not continuous:
+            raise ValueError("Use --continuous with --seed. Each staged task has its own seed.")
+        ((action, _, setup),) = plan
+        plan = ((action, seed, setup),)
     rows = workspace_runs.history(folder)
     stages = []
     for action, seed, setup in plan:
@@ -169,6 +174,9 @@ def main(argv=None):
         action="store_true",
         help="Use one uninterrupted robot trajectory through every station",
     )
+    parser.add_argument(
+        "--seed", type=int, help="Choose an exact kitchen seed for a continuous routine"
+    )
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path)
     parser.add_argument(
@@ -192,6 +200,7 @@ def main(argv=None):
             revision,
             collect_missing=args.collect_missing,
             continuous=args.continuous,
+            seed=args.seed,
         )
     except (ValueError, OSError) as exc:
         parser.error(str(exc))

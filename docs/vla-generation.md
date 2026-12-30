@@ -341,6 +341,13 @@ belongs to the same 250 Hz trajectory.
 ./roboscenario routine clean_after_dinner --continuous --collect-missing --output runs/routines/cleanup-route.json
 ```
 
+Use `--seed` with `--continuous` to select another kitchen for the same
+task. For example, `./roboscenario routine make_coffee --continuous --seed 3403`
+selects the prep island kitchen. Only a passing recording with that seed,
+layout and current RoboAssets revision qualifies. Add `--collect-missing` to
+try the specified kitchen when no qualifying recording exists. A kitchen
+with insufficient clearance produces an error and the seed stays unchanged.
+
 - **Prepare Breakfast** (seed 3501, 23 steps) starts with a bottle behind
   the closed refrigerator door. The robot retrieves it, leaves it upright on
   the counter and closes the door. It drives to the sink, fills the cup under
