@@ -104,7 +104,12 @@ def bread(key, v):
 
 def piece(key, v):
     from .procedure_jobs import PARERS, SOAP
+    from .range_jobs import POT_COVERS
 
+    if key in POT_COVERS:
+        from .range_service import pot_cover
+
+        return pot_cover(v)
     if key in PARERS + SOAP:
         from .sink_service import accessory
 
@@ -216,6 +221,7 @@ class Area:
 def arrange_service(st, job, places, base, point, rest, carry, fixed, v, sign):
     area = Area(st, job, places, base, point, rest, carry, fixed, v, sign)
     from .procedure_jobs import WASH_SERVICE
+    from .range_jobs import STOVETOP
     from .sequence_jobs import Sequence
     from .surface_jobs import CLEANING
 
@@ -223,6 +229,10 @@ def arrange_service(st, job, places, base, point, rest, carry, fixed, v, sign):
         from .sequences import arrange
 
         arrange(area)
+    elif job in STOVETOP:
+        from .range_service import cook_service
+
+        cook_service(area)
     elif job in WASH_SERVICE:
         from .sink_service import wash_service
 

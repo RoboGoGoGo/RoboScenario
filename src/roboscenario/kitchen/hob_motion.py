@@ -156,14 +156,21 @@ class HobMotion:
         )
 
 
-def verify_hob(r, root, evidence):
+def verify_hob(r, root, evidence, *, visit=0, start=None):
     from .cookware import FILL
 
     frame = next(p["pose"] for p in r["instances"] if p["name"] == "cooking_vessel")
     mat = np.array(frame).reshape(3, 4)
     side = 1 if r["seed"] % 2 else -1
-    op = HobMotion(r["task"], mat[:, 3], mat[:, :3], FILL[r["task"]][1], side)
-    result = op.measure(root, np.ones(len(root), dtype=bool), r["step_ticks"][0])
+    from .range_jobs import STOVETOP
+
+    job = next((j for j in STOVETOP if j.name == r["task"]), None)
+    method = (job.second if visit else job.technique) if job else r["task"]
+    fill = FILL[job.technique if job else r["task"]][1]
+    op = HobMotion(method, mat[:, 3], mat[:, :3], fill, side)
+    result = op.measure(
+        root, np.ones(len(root), dtype=bool), r["step_ticks"][0] if start is None else start
+    )
     if (
         not result
         or max(abs(a - b) for a, b in zip(result["ticks"], evidence["ticks"], strict=True)) > 2

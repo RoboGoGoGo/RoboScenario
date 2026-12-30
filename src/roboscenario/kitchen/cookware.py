@@ -317,7 +317,7 @@ def vessel(area, x, kind, liquid):
                     collision=False,
                 )
             )
-        if area.job.between and area.job.name != "mash_potatoes":
+        if area.job.between and area.job.name not in {"mash_potatoes", "mash_and_fold"}:
             for i in range(24):
                 t = (i + 0.5) * tau / 24
                 rad = 0.049 if area.sign > 0 else 0.036

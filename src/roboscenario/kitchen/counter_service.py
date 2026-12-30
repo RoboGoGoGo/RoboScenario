@@ -501,6 +501,9 @@ class CounterService(TransferPlan):
             [base, counter, *fixed, *objects],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
             dt=DT,
+            # Keep a tall, narrow tool at rest through the entire first
+            # operation. Under-resolved friction accumulates visible creep.
+            iterations=32 if getattr(activity, "second", None) else 12,
             center_column=True,
         )
         self.world, self.contact_parts = session.world, session.contact_parts
@@ -511,6 +514,10 @@ class CounterService(TransferPlan):
         moves = []
         for p, goal, grip in loads:
             self.operation = self.processes.get(p.name)
+            if self.destination == "soup_cover" and p.name != self.item:
+                # The goal is already on the pot rim. Cap the clearance above it
+                # so the raised wrist stays below the wall units during pickup.
+                self.height = 0.083
             self.offset = np.array([0, 0, grip])
             self.landing = goal
             # Lower the workpiece close to the food under it before relaxing

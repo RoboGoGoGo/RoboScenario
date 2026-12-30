@@ -116,6 +116,10 @@ def check_directions(replay, positions):
             from .sequence_review import directions
 
             directions(activity, local, fixtures)
+        elif activity.site == "range":
+            from .range_service import verify_cooking
+
+            verify_cooking(activity, local, fixtures)
         elif activity.site == "sink":
             from .sink_service import verify_service
 
@@ -260,7 +264,7 @@ def check(r):
             if activity.site == "range":
                 from .hob_motion import verify_hob
 
-                verify_hob(r, body[:, :, 3], evidence)
+                verify_hob(r, body[:, :, 3], evidence, visit=i, start=ticks[start])
         for camera in ("onboard", "wrist"):
             seen = [
                 sample[camera][name]

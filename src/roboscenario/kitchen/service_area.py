@@ -53,7 +53,11 @@ def service_area(activity, design, seed, item):
     if activity and activity.site == "table":
         return dining_area(design, seed)
     if activity and activity.site == "range":
-        return stove_area(design, seed, bool(activity.between) and activity.name != "mash_potatoes")
+        return stove_area(
+            design,
+            seed,
+            bool(activity.between) and activity.name not in {"mash_potatoes", "mash_and_fold"},
+        )
     if activity and activity.site == "sink":
         from .loading import open_hinge
         from .transfers import _park, _point
