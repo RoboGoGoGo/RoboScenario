@@ -1,0 +1,73 @@
+"""Routine selection never joins reset episodes into one motion trace."""
+
+import pytest
+
+pytest.importorskip("roboassets")
+
+from roboscenario import routines, tasks
+
+
+def row(action, seed, revision):
+    recipe = tasks.shuffle(seed, action)
+    return dict(
+        **recipe,
+        task=action,
+        passed=True,
+        covered=True,
+        vla=True,
+        runtime=dict(roboassets=dict(commit=revision)),
+    )
+
+
+@pytest.mark.parametrize("name", routines.ROUTINES)
+def test_routine_selects_all_phases_in_order(tmp_path, monkeypatch, name):
+    latest = "e" * 40
+    rows = []
+    for action, seed, _ in routines.ROUTINES[name]:
+        rows.extend(
+            [
+                row(action, seed, "d" * 40),
+                dict(row(action, seed, latest), vla=False),
+                dict(row(action, seed, latest), runtime={}),
+                row(action, seed, latest),
+            ]
+        )
+    monkeypatch.setattr(routines.workspace_runs, "history", lambda _: rows[::-1])
+
+    def stage(folder, r, setup):
+        assert r["vla"] and r["runtime"]["roboassets"]["commit"] == latest
+        return dict(task=r["task"], steps=tasks.task_steps(r["task"]), setup=setup)
+
+    monkeypatch.setattr(routines, "stage", stage)
+    doc = routines.build(tmp_path, name, latest)
+    assert [s["task"] for s in doc["stages"]] == [a for a, _, _ in routines.ROUTINES[name]]
+    assert doc["total_steps"] >= 9 and doc["reset_between_stages"]
+    rows.pop()
+    with pytest.raises(ValueError, match="Missing passing"):
+        routines.build(tmp_path, name, latest)
+
+
+def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):
+    import json
+
+    from roboscenario.room_rgbd_capture import sha256
+
+    r = row("fill_cup", 3402, "d" * 40)
+    r.update(id="a" * 32, instruction="Fill the cup", task_steps=["Fill"], steps=25)
+    root = tmp_path / "episodes" / r["id"]
+    (root / "source").mkdir(parents=True)
+    spec = {key: r[key] for key in ("task", "seed", "object", "design", "scene")}
+    source = root / "source/manifest.json"
+    source.write_text(json.dumps(dict(spec=spec, runtime=r["runtime"])))
+    trial = dict(instruction=r["instruction"], outcome=dict(passed=True), frames=[{}, {}])
+    manifest = root / "manifest.json"
+    manifest.write_text(json.dumps(dict(source_sha256=sha256(source), trials=[trial])))
+    replay = root / "replay.json"
+    replay.write_text("{}")
+    r.update(capture_sha256=sha256(manifest), replay_sha256=sha256(replay))
+    assert routines.stage(tmp_path, r, "cup")["observation_action_pairs"] == 1
+    with pytest.raises(ValueError, match="source or version"):
+        routines.stage(tmp_path, dict(r, seed=999), "cup")
+    replay.write_text("changed")
+    with pytest.raises(ValueError, match="Changed recording"):
+        routines.stage(tmp_path, r, "cup")

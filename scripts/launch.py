@@ -77,6 +77,7 @@ def interpreter(root, command):
     extra = {
         "workspace": "asset-camera",
         "collect": "asset-camera",
+        "routine": "asset-camera",
         "lerobot": "assets,lerobot",
         "versions": "asset-camera",
         "room": "assets",
@@ -194,7 +195,7 @@ def main():
         paths = ["src", "tests", "scripts"]
         subprocess.run([python, "-m", "ruff", "check", *paths], check=True)
         os.execvp(python, [python, "-m", "ruff", "format", "--check", *paths])
-    if command in ("collect", "lerobot"):
+    if command in ("collect", "lerobot", "routine"):
         args.extend(["--checkout", str(root)])
     if launching:
         args = ["--checkout", str(root), *args]

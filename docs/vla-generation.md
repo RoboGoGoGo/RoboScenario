@@ -250,3 +250,24 @@ summary or exported VLA manifest. The following limitations matter for training.
   before the full wash or cook cycle finishes.
 - Shelf organization begins with the refrigerator open. Separate stocking
   and retrieval tasks include opening and closing the door.
+
+## Run a household routine
+
+Each routine orders validated skills, with a separate simulation reset at
+each stage. The output lists the starting setup, kitchen, replay link,
+recording hashes and measured effects for each stage. Keep episode boundaries
+in training. These routines include no navigation or state transfer between
+kitchens, and a completed manifest does not establish continuous execution.
+
+```sh
+./roboscenario routine make_coffee --collect-missing --output runs/routines/coffee.json
+./roboscenario routine prepare_breakfast --collect-missing --output runs/routines/breakfast.json
+./roboscenario routine clean_after_dinner --collect-missing --output runs/routines/cleanup.json
+```
+
+Omit `--collect-missing` to use existing recordings only. Each stage requires
+the current RoboAssets revision, the expected seed and kitchen design, a
+successful outcome and policy-camera coverage. The collector stops at a
+failed stage. Rerunning reuses successful recordings. Use `--workspace` to
+select another recording library. Without `--output` the manifest goes to
+standard output. Supply a new filename to save another copy.

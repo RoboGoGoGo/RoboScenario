@@ -1,0 +1,146 @@
+"""Order independently validated Mobile Panda episodes into household routines."""
+
+import argparse
+import json
+from pathlib import Path
+
+from . import tasks, workspace_runs
+from .room_rgbd_capture import sha256
+from .runtime import pickup_runtime
+
+# These are separate reset scenarios. A transition describes what the
+# operator must stage between them, never an unobserved robot action.
+ROUTINES = {
+    "make_coffee": (
+        ("position_espresso_cup", 3402, "Empty demitasse on the counter"),
+        ("brew_espresso", 3402, "Demitasse under both outlets"),
+        ("retrieve_espresso", 3402, "Metered shot on the tray"),
+    ),
+    "prepare_breakfast": (
+        ("retrieve_bottle", 2900, "Bottle on the refrigerator shelf"),
+        ("fill_cup", 3402, "Cup beneath the faucet"),
+        ("load_microwave", 3501, "Ramekin on the counter"),
+        ("start_microwave", 3402, "Ramekin on the turntable"),
+        ("unload_microwave", 3903, "Heating finished and the ramekin safe to move"),
+    ),
+    "clean_after_dinner": (
+        ("clear_two_mugs", 3102, "Two mugs to clear"),
+        ("rinse_plate", 3402, "Plate in the sink"),
+        ("load_dishwasher", 3401, "Rinsed plate in its counter stand"),
+        ("start_dishwasher", 3402, "Plate loaded and racks retracted"),
+    ),
+}
+
+
+def select(rows, action, seed, revision):
+    """Select a valid recording without mixing old and current kitchens."""
+    expected = tasks.shuffle(seed, action)
+    return next(
+        (
+            r
+            for r in rows
+            if r["task"] == action
+            and r["seed"] == seed
+            and r["vla"]
+            and r["passed"]
+            and r["covered"]
+            and r.get("runtime", {}).get("roboassets", {}).get("commit") == revision
+            and all(r.get(field) == expected[field] for field in ("object", "design", "scene"))
+        ),
+        None,
+    )
+
+
+def stage(folder, row, setup):
+    root = folder / "episodes" / row["id"]
+    for name, field in (("manifest.json", "capture_sha256"), ("replay.json", "replay_sha256")):
+        if sha256(root / name) != row[field]:
+            raise ValueError(f"Changed recording {row['id']} / {name}")
+    manifest = json.loads((root / "manifest.json").read_bytes())
+    if sha256(root / "source/manifest.json") != manifest["source_sha256"]:
+        raise ValueError("Changed source manifest")
+    source = json.loads((root / "source/manifest.json").read_bytes())
+    if source.get("runtime") != row["runtime"] or any(
+        source["spec"].get(key) != row[key] for key in ("task", "seed", "object", "design", "scene")
+    ):
+        raise ValueError("Recording source or version mismatch")
+    trial = manifest["trials"][0]
+    outcome = trial["outcome"]
+    if not outcome["passed"] or trial["instruction"] != row["instruction"]:
+        raise ValueError("Recording outcome mismatch")
+    return dict(
+        setup=setup,
+        episode=row["id"],
+        task=row["task"],
+        seed=row["seed"],
+        scene=row["scene"],
+        instruction=row["instruction"],
+        steps=row["task_steps"],
+        control_ticks=row["steps"],
+        observation_action_pairs=len(trial["frames"]) - 1,
+        replay_url=f"/?trial={row['id']}&seed={row['seed']}&mode=policy&tick=0",
+        capture_sha256=row["capture_sha256"],
+        replay_sha256=row["replay_sha256"],
+        effects=outcome.get("effects", {}),
+    )
+
+
+def build(folder, name, revision, *, collect_missing=False):
+    rows = workspace_runs.history(folder)
+    stages = []
+    for action, seed, setup in ROUTINES[name]:
+        row = select(rows, action, seed, revision)
+        if row is None and collect_missing:
+            uid = tasks.record(folder, seed, demo=False, action=action)
+            row = select([workspace_runs.summary(folder, uid)], action, seed, revision)
+        if row is None:
+            raise ValueError(
+                f"Missing passing {action} seed {seed} at {revision[:8]}. Check camera coverage or use --collect-missing."
+            )
+        stages.append(stage(folder, row, setup))
+    return dict(
+        format="roboscenario.routine/1",
+        routine=name,
+        assets_revision=revision,
+        reset_between_stages=True,
+        stages=stages,
+        total_steps=sum(len(s["steps"]) for s in stages),
+    )
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("name", choices=ROUTINES)
+    parser.add_argument("--workspace", type=Path)
+    parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--collect-missing",
+        action="store_true",
+        help="Record missing stages using the current kitchen revision",
+    )
+    args = parser.parse_args(argv)
+    default = (
+        args.checkout / "runs/workspace"
+        if args.checkout
+        else Path.home() / ".local/share/roboscenario"
+    )
+    if args.output and args.output.exists():
+        parser.error(f"Output already exists: {args.output}")
+    try:
+        revision = pickup_runtime()["roboassets"]["commit"]
+        doc = build(
+            (args.workspace or default).expanduser().resolve() / "pickups",
+            args.name,
+            revision,
+            collect_missing=args.collect_missing,
+        )
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    result = json.dumps(doc, indent=2, allow_nan=False)
+    if args.output:
+        args.output.parent.mkdir(exist_ok=True, parents=True)
+        with args.output.open("x") as stream:
+            print(result, file=stream)
+    print(result)
+    return 0
