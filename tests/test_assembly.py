@@ -85,3 +85,10 @@ def test_tray_order_comes_from_positions_not_the_instruction():
     _check_meal("taco_tray", actual, fixtures)
     with pytest.raises(ValueError, match="assigned"):
         _check_meal("taco_tray", actual[::-1], fixtures)
+
+
+def test_tall_cans_fill_near_to_far_to_clear_the_wrist_camera():
+    targets = np.array([[0, 0.096, 0.006], [0, 0, 0.006], [0, -0.096, 0.006]])
+    _check_meal("ice_tub", targets, {"ice_tub": np.zeros(3)})
+    with pytest.raises(ValueError, match="assigned"):
+        _check_meal("ice_tub", targets[::-1], {"ice_tub": np.zeros(3)})

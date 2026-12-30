@@ -307,8 +307,12 @@ def assemble(area):
                 (d, 0),
             )
     order = (0, -1, 1) if kind in {"taco_tray", "tasting_plates"} else (-1, 0, 1)
+    if kind == "ice_tub":
+        # The wrist camera projects toward the back of the counter. Keep
+        # its housing on the empty side when lifting and lowering tall cans.
+        order = (1, 0, -1)
     for i, lane in enumerate(order):
-        sy = (i - 1) * 0.095 * (1 if v == 0 else -1)
+        sy = (i - 1) * 0.095 * (1 if v == 0 or kind == "ice_tub" else -1)
         if kind == "tasting_plates":
             h = area.dish(f"saucer_{i}", d, lane * row, 0.75, color=COLORS[(i + v) % 3])
         area.serve((x if i == 0 else s * 0.164, sy, z), (d, lane * row, h))

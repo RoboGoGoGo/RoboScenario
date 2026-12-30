@@ -110,9 +110,9 @@ MEALS = (
         "chill_drink_trio",
         "Stand three drink cans in a row in the ice tub",
         "ice_tub",
-        (CANS, "Pick up a can", "Set it at the back of the tub"),
+        (CANS, "Pick up a can", "Set it at the front of the tub"),
         (CANS[1:] + CANS[:1], "Pick up another can", "Put it in the center"),
-        (CANS[2:] + CANS[:2], "Collect the last can", "Set it in the front"),
+        (CANS[2:] + CANS[:2], "Collect the last can", "Set it in the back"),
     ),
     meal(
         "fill_fruit_bowl",
