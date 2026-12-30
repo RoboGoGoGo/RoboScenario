@@ -136,9 +136,12 @@ class Relay:
             root = self.drive.root(chassis)
             rig = DrivenRig(self.rig, self.drive.relative_pose(chassis))
         if view is not None:
-            view.update(self.world, state)
+            self._update_visuals(view, state)
             view.set_robot(self.base.name, rig, positions)
         return root, positions, {"q": q, "v": a["v"][tick]}
+
+    def _update_visuals(self, view, state):
+        view.update(self.world, state)
 
 
 class KitchenArm(Relay):
@@ -181,6 +184,10 @@ class KitchenArm(Relay):
                 if f"{fixture.name}.{joint.name}" in station.items:
                     self.secondary_joints.append((joint, arrays["other_drawers"][:, index]))
         routed = {p.name for p, _, _ in self.route_joints}
+        self._initialized_view = None
+        self._animated = {self.base.name, *self.bodies, *routed}
+        if self.component:
+            self._animated.add(self.component[0].name)
         self.stationary = [
             p
             for p in self.places
@@ -198,6 +205,15 @@ class KitchenArm(Relay):
         self.joints = list(station.model.joint_names)
         self.hz = round(1 / DT)
         self.arrays = arrays
+
+    def _update_visuals(self, view, state):
+        # Apply every reset pose once per view. The arrays above describe
+        # all motion, including liquid surfaces and secondary appliance links.
+        if view is self._initialized_view and hasattr(view, "update_placements"):
+            view.update_placements(self.world, self._animated, state)
+        else:
+            super()._update_visuals(view, state)
+            self._initialized_view = view
 
 
 def recordings(path, archive, control_hz):

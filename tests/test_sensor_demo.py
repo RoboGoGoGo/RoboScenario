@@ -9,6 +9,30 @@ from roboscenario.sensor_demo import render
 from roboscenario.sensor_review import SensorReview
 
 
+def test_kitchen_applies_full_reset_before_selective_updates():
+    from types import SimpleNamespace
+
+    pytest.importorskip("roboassets")
+    from roboscenario.sensor_sources import KitchenArm
+
+    source = object.__new__(KitchenArm)
+    source.world = object()
+    source._initialized_view = None
+    source._animated = {"mobile_panda", "sink", "cup", "water"}
+    calls = []
+    view = SimpleNamespace(
+        update=lambda world, state: calls.append(("full", world, state)),
+        update_placements=lambda world, names, state: calls.append((names, world, state)),
+    )
+    older = SimpleNamespace(update=view.update)
+    for tick, target in enumerate((view, view, older, older, view)):
+        source._update_visuals(target, tick)
+    assert calls == [
+        (selection, source.world, tick)
+        for tick, selection in enumerate(("full", source._animated, "full", "full", "full"))
+    ]
+
+
 def test_overscan_preserves_off_axis_rays_and_pixel_alignment():
     rg = pytest.importorskip("robographics")
 
