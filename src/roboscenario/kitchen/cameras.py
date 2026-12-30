@@ -88,6 +88,10 @@ def transfer_view(places, root, items, destination):
         unit = next(p for p in places if p.name == "dishwasher")
         side = 1 if root[:3, 0] @ (unit.center - root[:3, 3]) > 0 else -1
         return side, (side * 0.34, -0.44, 0.79)
+    if destination == "microwave":
+        unit = next(p for p in places if p.name == "microwave")
+        side = unit.asset.joints[0].axis[2]
+        return side, (side * 0.04, -0.69, 1.04)
     if destination == "upper_cabinet":
         return -1, (-0.05, -0.57, 1.28)
     if destination == "counter" and any(".drawer_" in name for name in items):
@@ -185,6 +189,11 @@ def room_view(places, size, *, items=(), destination=None):
         eyes = [
             (direction * x, y, z)
             for x, y, z in ((1.17, 0.60, 1.74), (1.04, 0.58, 1.85), (0.95, 0.55, 1.63))
+        ]
+    elif destination == "microwave":
+        eyes = [
+            (direction * x, y, z)
+            for x, y, z in ((0.97, 0.37, 1.69), (1.05, 0.45, 1.63), (0.8, 0.52, 1.85))
         ]
     elif destination == "upper_cabinet":
         eyes = [(-0.88, 0.64, 1.91), (-0.65, 0.84, 1.75), (-0.75, 0.52, 1.84)]

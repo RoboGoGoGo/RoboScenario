@@ -1,0 +1,211 @@
+"""Carry a ramekin into a countertop microwave with a low, angled wrist."""
+
+from dataclasses import replace
+
+import numpy as np
+import roboassets as ra
+
+from . import DT, cabinet
+from .drive import StraightDrive
+from .handle import HandleStation, solve_path
+from .layout import NoWorktopError, _fits
+from .loading import _clear_pickup, scaled
+from .microwave import _clear, park_microwave
+from .transfers import _frozen, _park, _point
+
+
+def _opposite(unit):
+    """Reflect the entire housing, controls, swing and pull for the other hinge."""
+
+    def mirror(xyz):
+        return (-xyz[0], *xyz[1:])
+
+    joint = unit.asset.joints[0]
+    parts = tuple(replace(p, center=mirror(p.center)) for p in unit.asset.parts)
+    joint = replace(
+        joint, pivot=mirror(joint.pivot), handle=mirror(joint.handle), axis=(0, 0, -joint.axis[2])
+    )
+    return replace(unit, asset=replace(unit.asset, parts=parts, joints=(joint,)))
+
+
+def _bay(places, pickup):
+    try:
+        room, _, oven, _, _ = park_microwave(places, wide=True)
+    except ValueError as exc:
+        raise NoWorktopError(str(exc)) from exc
+    for side in (1, -1):
+        unit = oven if side > 0 else _opposite(oven)
+        point = _point(unit, (side * pickup[0], pickup[1], 0))
+        layout = {p.name: p for p in room if p.name not in {"microwave", "ramekin"}}
+        if side < 0 and not _clear(unit, tuple(layout.values())):
+            continue
+        for counter in room:
+            if counter.asset.name not in ("cabinet", "drawers", "dishwasher"):
+                continue
+            low, high = counter.bounds
+            if (
+                abs(high[2] - point[2]) > 1e-4
+                or np.any(low[:2] > point[:2] - 0.035)
+                or np.any(high[:2] < point[:2] + 0.035)
+            ):
+                continue
+            layout[unit.name] = unit
+            try:
+                base = _park(layout, unit, (side * 0.155, -0.919))
+            except NoWorktopError:
+                continue
+            if not _fits(base, layout.values(), (-0.36, 0)):
+                continue
+            _clear_pickup(layout, counter, point, (0.085, 0.10))
+            return layout, base, unit, counter, side, point
+    raise NoWorktopError("No clear microwave swing with an adjacent counter")
+
+
+class MicrowaveStorage(HandleStation):
+    sample_spacing = 1.0
+    opening = approach = 0.0
+    closing = False
+    grip_n = 5.0
+    destination = "microwave"
+    instruction = "Open the microwave, pick up the ramekin from the counter, carry it to the opening, set it inside and close the door."
+
+    def __init__(self, seed, room, target, design):
+        self.seed, self.room, self.design = seed, room, design
+        pickup, land = (
+            ((0.37, -0.126), (-0.01, -0.097)),
+            ((0.429, -0.142), (-0.065, -0.086)),
+            ((0.391, -0.078), (0.012, -0.08)),
+        )[seed % 3]
+        kitchen = ra.cooking_setup(ra.kitchen(**design["recipe"]).places)
+        places, base, unit, counter, side, point = _bay(kitchen, pickup)
+        self.support, self.pickup_support = unit.name, counter.name
+        self.receiver = self.pad = unit
+        joint = unit.asset.joints[0]
+        self.component = unit, joint
+        self.item = unit.name + ".door"
+        self.bodies = (target.asset,)
+        self.items = (self.item, *self.bodies)
+        self.initial_handle = _point(unit, joint.handle)
+        self.landing = _point(unit, (side * land[0], land[1], 0.054))
+        self.bowl = ra.Place(
+            target.asset, scaled(ra.load("ramekin", fidelity="L1"), 0.70), tuple(point), base.yaw
+        )
+        # Sight along the pickup side, clear of the elbow as the base backs out.
+        eye = (-0.34, -0.28, 0.83) if side > 0 else (0.35, -0.30, 0.86)
+        sensors = tuple(
+            replace(m, eye_m=eye, target_m=(0.0, -0.75, 0.14), fovy_deg=76)
+            if m.name == "onboard"
+            else m
+            for m in base.asset.sensors
+        )
+        base = replace(base, asset=replace(base.asset, sensors=sensors))
+        places[base.name] = base
+        self.places = (*places.values(), self.bowl)
+        self._mount(base)
+        self.drive = StraightDrive(self.arm)
+        try:
+            self._plan(unit, base, side, pickup, land)
+        except ValueError as exc:
+            raise NoWorktopError("Microwave carry outside joint limits") from exc
+        support = replace(counter, asset=_frozen(counter.asset, {}))
+        session = self.drive.arm.connect(
+            [base, unit, support, self.bowl],
+            pose=dict(zip(self.model.joint_names, self.start, strict=True)),
+            dt=DT,
+            center_column=True,
+        )
+        self.world, self.contact_parts = session.world, session.contact_parts
+        self.initial = self.world.state_dict()
+
+    def _plan(self, unit, base, side, pickup, land):
+        template = unit if side > 0 else _opposite(unit)
+        parking = replace(base, center=tuple(_point(unit, (0.155, -0.919, -unit.center[2]))))
+        arm = replace(self.arm, base=parking)
+        door = cabinet._path(arm, template, template.asset.joints[0], 1, np.deg2rad(82), 0.25)
+        # A vertical wrist hits the top of the 227 mm opening. Pitch the
+        # wrist and pinch the body 24 mm above the foot instead.
+        t = np.deg2rad(20)
+        c, s = np.cos(t), np.sin(t)
+
+        def g(x, y, h):
+            return np.array(
+                [
+                    [1, 0, 0, 0.155 - x],
+                    [0, s, c, -0.919 - y + 0.0934 * c],
+                    [0, -c, s, 0.9144 + h + 0.024 + 0.0934 * s],
+                ]
+            )
+
+        steps = [
+            g(pickup[0], pickup[1] - 0.088, 0),
+            g(*pickup, 0),
+            g(*pickup, 0.088),
+            g(pickup[0], -0.298, 0.088),
+            g(land[0], -0.298, 0.088),
+            g(*land, 0.088),
+            g(*land, 0.054),
+            g(land[0], -0.298, 0.054),
+        ]
+        goals = [steps[0]] + [
+            w for a, b in zip(steps, steps[1:]) for w in np.linspace(a, b, 13)[1:]
+        ]
+        path = solve_path(
+            arm,
+            dict(torso=0.01),
+            np.array(
+                [
+                    1.53506882,
+                    -0.49743310,
+                    -1.82683868,
+                    0.44030002,
+                    -2.82312494,
+                    1.34468841,
+                    1.52934253,
+                ]
+            ),
+            goals,
+        )
+        # Turn the elbow in the aisle, away from the opened panel.
+        t = np.vstack((door[-1], path[0], path[-1], door[-1]))
+        t[:, :2] = -0.36 / self.drive.radius
+        self.path = np.vstack((door, t[:2], path, t[2:], door[::-1]))
+        if side < 0:
+            self.path[:, 3:10:2] *= -1
+        self.start = self.path[0]
+        a = len(door) + 2
+        b = a + len(path) + 2
+        self.moves = [
+            (8, 225, False),
+            (8, 125, True),
+            (48, 1000, True),
+            (48, 75, True),
+            (48, 100, False),
+            (56, 175, False),
+            (a - 2, 600, False),
+            (a - 1, 1350, False),
+            (a, 600, False),
+            (a + 12, 250, False),
+            (a + 12, 100, True),
+            (a + 24, 250, True),
+            (a + 36, 375, True),
+            (a + 48, 600, True),
+            (a + 60, 400, True),
+            (a + 72, 200, True),
+            (a + 72, 125, False),
+            (a + 84, 400, False),
+            (b - 2, 600, False),
+            (b - 1, 1350, False),
+            (b, 600, False),
+            (b + 8, 175, False),
+            (b + 8, 125, True),
+            (b + 48, 1000, True),
+            (b + 48, 75, True),
+            (b + 48, 100, False),
+            (b + 56, 175, False),
+        ]
+        self.steps = sum(n for _, n, _ in self.moves)
+
+    def score(self, data):
+        from .stock import score_storage
+
+        return score_storage(self, data, self.bowl)

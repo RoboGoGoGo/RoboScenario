@@ -337,6 +337,19 @@ TASKS = (
         for action, (key, label) in TABLETOP.items()
     ),
     Task(
+        "load_microwave",
+        "Put a ramekin in the microwave",
+        (Target("ramekin", "Ceramic ramekin", "ramekin", destination="microwave"),),
+        "Move the ramekin from the adjacent counter into the microwave and close the door.",
+        (
+            "Open the microwave",
+            "Lift the ramekin from the counter",
+            "Carry it through the opening",
+            "Set it down inside and release it",
+            "Close the microwave",
+        ),
+    ),
+    Task(
         "load_dishwasher",
         "Load a plate and close the dishwasher",
         (Target("plate", "Side plate", "side_plate", destination="dishwasher_rack"),),
@@ -489,6 +502,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
                 "retrieve_bottle",
                 "store_cup",
                 "load_dishwasher",
+                "load_microwave",
                 "retrieve_peeler",
                 "clear_two_mugs",
             ):

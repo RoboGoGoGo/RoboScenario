@@ -216,7 +216,8 @@ def score_storage(station, data, payload, *, retrieve=False):
 
     angle = data["travel"]
     shut = abs(angle) < np.deg2rad(1)
-    wide = angle >= np.deg2rad(50)
+    overhead = station.destination in {"upper_cabinet", "microwave"}
+    wide = angle >= np.deg2rad(80 if station.destination == "microwave" else 50)
     handle, cargo = data["jaw_n"].transpose(1, 0, 2)
     grasp = (handle > 0.2).all(axis=1)
     free = (handle < 0.05).all(axis=1)
@@ -275,7 +276,7 @@ def score_storage(station, data, payload, *, retrieve=False):
         return result("no_shelf_pickup" if retrieve else "no_counter_pickup")
     if np.linalg.norm(root[events["grasp"]] - root[0]) > 0.01:
         return result("disturbed_before_pickup")
-    if station.destination == "upper_cabinet":
+    if overhead:
         if not event("approach", held & ~supported & (offset[:, 2] > 0.02) & (distance < 0.075)):
             return result("missed_shelf")
         if np.ptp(wheels[events["open"] : events["grasp"]]) < 0.35:
@@ -315,12 +316,11 @@ def score_storage(station, data, payload, *, retrieve=False):
         return result("lost_closing_grasp")
     if not settled[events["place"] :].all():
         return result(
-            "cup_displaced" if station.destination == "upper_cabinet" else "bottle_displaced"
+            {"upper_cabinet": "cup_displaced", "microwave": "ramekin_displaced"}.get(
+                station.destination, "bottle_displaced"
+            )
         )
-    if (
-        station.destination == "upper_cabinet"
-        and np.ptp(wheels[events["place"] : events["push"]]) < 0.35
-    ):
+    if overhead and np.ptp(wheels[events["place"] : events["push"]]) < 0.35:
         return result("missing_door_approach")
     if (data["contact_n"] > 0.1).any():
         return result("jaw_hit_fixture")

@@ -463,6 +463,20 @@ requires continuous support after release. The camera checks cover the
 door throughout, the plate until placement and the basket from opening
 through retraction. Each run lasts 61.5 seconds and yields 615 action blocks.
 
+### Put a ramekin in the microwave
+
+The five steps in `load_microwave` are opening the door to at least 80°,
+lifting a small ceramic ramekin from the adjacent worktop, carrying it
+through the opening, setting it down inside and closing the door. The
+gripper holds the outside of a 66 mm ramekin. The wrist pitches 20° to
+clear the 227 mm opening. The chassis backs away 360 mm before changing
+arm posture and returns for both pickup and closure.
+
+A counter on the left uses a right-hinged microwave with mirrored controls.
+The base and the door need clear space in the aisle. The scorer requires
+both handle grasps, continuous support after placement, and an upright
+ramekin inside the closed microwave. The appliance stays off.
+
 ### Remaining manipulation work
 
 * **Oven.** The low pull in kitchen 3102 exceeds joint 2's reach during
@@ -470,7 +484,3 @@ through retraction. Each run lasts 61.5 seconds and yields 615 action blocks.
   The saucepan's coarse collision envelope spans both the bowl and handle.
   Removing it by the handle needs separate grasp geometry and clearance
   checks against the rack and door.
-* **Microwave.** The opening in kitchen 3102 is 227 mm high. The vertical
-  carry pose puts the upper edge of the sixth joint about 253 mm above
-  the finger contact. Tests with a 32° tilted wrist at two base positions
-  still encountered the open door, the housing or a joint limit.

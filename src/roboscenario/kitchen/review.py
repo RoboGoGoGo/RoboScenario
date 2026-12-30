@@ -67,6 +67,9 @@ def front_lens(root, world, pose, labels, items, places=(), destination=None):
         else:
             eyes = ((direction * 0.82, -0.24, 1.52), (direction * 0.64, 0.14, 1.38), *eyes)
         fovy = 54
+    if destination == "microwave":
+        eyes = ((direction * 0.50, -0.09, 1.51), (direction * 0.62, -0.02, 1.47), *eyes)
+        side = 0
     if "dishwasher.door" in items and "dishwasher.rack" in items:
         # The rack starts behind the closed panel. Rank the sightlines
         # by the visible door and plate on the counter.

@@ -1,4 +1,4 @@
-"""Storage in a wall cabinet requires door, cup and chassis motion."""
+"""Countertop storage requires door, cup and chassis motion."""
 
 import numpy as np
 import pytest
@@ -10,20 +10,31 @@ from roboscenario.kitchen import trials
 from roboscenario.kitchen.station import build_station
 
 
-def test_store_cup_from_counter():
-    seed = 3300
-    station = build_station(seed, **tasks.resolve("store_cup", "cup", seed))
-    assert station.component[0].asset.name == "wall_cabinet"
-    assert len(tasks.task_steps("store_cup")) == 5
+@pytest.mark.parametrize(
+    "action, key, seed, fixture, retreat",
+    [
+        ("store_cup", "cup", 3300, "wall_cabinet", 0.40),
+        ("load_microwave", "ramekin", 3528, "microwave", 0.35),
+    ],
+)
+def test_storage_from_counter(action, key, seed, fixture, retreat):
+    station = build_station(seed, **tasks.resolve(action, key, seed))
+    assert station.component[0].asset.name == fixture
+    assert len(tasks.task_steps(action)) == 5
     support = next(p for p in station.places if p.name == station.pickup_support)
     assert support.asset.name in {"drawers", "cabinet"}
-    assert station.cup.center[2] == pytest.approx(support.bounds[1, 2])
+    payload = next(p for p in station.places if p.name == station.bodies[0])
+    assert payload.center[2] == pytest.approx(support.bounds[1, 2])
     data = trials.execute(station)
     outcome = station.score(data)
     assert outcome["passed"], outcome
     opened, lift, approach, place, closed = outcome["step_ticks"]
     assert 0 < opened < lift < approach < place < closed <= station.steps
-    assert outcome["base_excursion_m"] > 0.40
+    assert outcome["base_excursion_m"] > retreat
+    if fixture == "microwave":
+        assert station.component[1].axis[2] == 1
+        assert outcome["peak_angle_rad"] >= np.deg2rad(80)
+        assert outcome["placement_error_m"] < 0.01
     assert data["travel"][0] == 0 and abs(data["travel"][-1]) < np.deg2rad(1)
     for field, index in (
         ("jaw_n", (slice(None, opened), 0)),
