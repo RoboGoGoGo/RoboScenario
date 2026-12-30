@@ -151,7 +151,10 @@ def bridge(area, name, side, *, draining):
     # have no freestanding support or extra furniture.
     tint = WOOD if name.endswith("board") or not draining else COLORS[area.v]
     x = side * 0.235
-    parts = [ra.Part("deck", (0, 0, 0.006), (0.24, 0.391, 0.012), tint, bevel=0.005)]
+    # The napkin needs the full depth at the front of the sink. Keep
+    # the rear edge seated on the rim behind the water.
+    extension = 0.032 if area.job.goal == "flatware_board" else 0
+    parts = [ra.Part("deck", (0, 0, 0.006), (0.24, 0.391 + extension, 0.012), tint, bevel=0.005)]
     z = 0.012
     if draining and tint != WOOD:
         for i in range(19):
@@ -171,7 +174,11 @@ def bridge(area, name, side, *, draining):
     for i in (-1, 1):
         parts.append(
             ra.Part(
-                f"trim_{1 + i}", (i * 0.117, 0, 0.0055), (0.006, 0.378, 0.011), STEEL, bevel=0.002
+                f"trim_{1 + i}",
+                (i * 0.117, 0, 0.0055),
+                (0.006, 0.378 + extension, 0.011),
+                STEEL,
+                bevel=0.002,
             )
         )
     if name in {"colander", "salad_strainer"}:
@@ -197,7 +204,7 @@ def bridge(area, name, side, *, draining):
                         collision=False,
                     )
                 )
-    area.rest(name, ra.Asset(name, parts), (x, -0.038))
+    area.rest(name, ra.Asset(name, parts), (x, -0.038 + extension / 2))
     return z
 
 

@@ -64,6 +64,19 @@ def test_only_selected_items_go_in_the_bath(job, seed):
     fixtures = {p.name: (p.root[:3, 3] - f[:3, 3]) @ f[:3, :3] for p in scene.places}
     landings = (np.array(scene.goals) - f[:3, 3]) @ f[:3, :3]
     verify_service(job, landings, fixtures)
+    if job.goal == "flatware_board":
+        parts = {p.name: p for p in scene.places}
+
+        def span(name):
+            return np.sort((parts[name].bounds - f[:3, 3]) @ f[:3, 1])
+
+        napkin = span(scene.items[0])
+        for board in ("wash_board", job.goal):
+            lo, hi = span(board)
+            assert lo < napkin[0] < napkin[1] < hi
+            assert hi < span("sink")[1]
+        for key in scene.items[1:]:
+            assert span(key)[0] > span("sink_spout")[1] + 0.005
     with pytest.raises(ValueError):
         verify_service(job, landings[::-1], fixtures)
     with pytest.raises(ValueError):

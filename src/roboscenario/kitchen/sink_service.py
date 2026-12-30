@@ -76,9 +76,11 @@ def wash_service(area):
             take((x, supply_y, z), (-s * 0.235, -0.026 + i * 0.042, h + 0.008), 0.022)
         take((s * 0.235, lid_y, z), (-s * 0.235, -0.026, lid))
     elif kind == "flatware_board":
-        take((a, 0.085, z), (-s * 0.235, 0.084, h))
+        # Leave the rear of both boards free for the faucet. The wrist
+        # lens projects behind the fingers during the vertical reach.
+        take((a, 0.118, z), (-s * 0.235, 0.118, h))
         for i, x in zip((1, -1), (a, b), strict=True):
-            take((x, -0.096, z), (-s * 0.235 + i * 0.056, -0.096, h))
+            take((x, -0.043, z), (-s * 0.235 + i * 0.056, -0.043, h))
     elif kind == "sink_caddy":
         take((a, 0.081, z), (dest, 0.081, h))
         take((b, -0.037, z), (other, -0.037, h))
