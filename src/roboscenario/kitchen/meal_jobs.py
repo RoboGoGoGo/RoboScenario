@@ -61,16 +61,16 @@ MEALS = (
         "Top toast with avocado and serve it beside a spreader",
         "toast_plate",
         (TOAST, "Pick up the toast", "Set it on the plate"),
-        (AVOCADO, "Take the avocado", "Top the toast"),
         (KNIVES, "Collect the spreader", "Place to the right of the toast"),
+        (AVOCADO, "Take the avocado", "Top the toast"),
     ),
     meal(
         "serve_open_rolls",
         "Make two open-faced rolls with different toppings",
         "open_roll_plates",
         (BASES, "Pick up the first roll base", "Set it on the far plate"),
-        (CHEESE, "Pick up the cheese", "Top the far roll"),
         (BASES, "Collect the other base", "Lay it on the near plate"),
+        (CHEESE, "Pick up the cheese", "Top the far roll"),
         (SLICES, "Pick up the tomato", "Top the near roll"),
     ),
     meal(

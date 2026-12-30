@@ -204,7 +204,7 @@ def assemble(area):
 
     v, s = area.v, area.sign
     # Keep the forearm below the wall cabinets on the far reaches.
-    area.station.height = 0.096
+    area.station.height = 0.128 if area.job.goal == "toast_plate" else 0.096
     kind = area.job.goal
     if kind in {"covered_lunch", "unpacked_lunch"}:
         return lunchbox(area)
@@ -215,17 +215,15 @@ def assemble(area):
         if kind == "toast_plate":
             d = -0.112 if s > 0 else 0.179
         h = area.dish("serving_plate", d, 0, 1.28, color=COLORS[v])
-        area.station.layers = {1: 0}
-        if kind != "toast_plate":
-            area.station.layers[2] = 1
+        area.station.layers = {2: 0} if kind == "toast_plate" else {1: 0, 2: 1}
         for i, (keys, _, _) in enumerate(area.job.moves):
-            if i == 2 and kind == "toast_plate":
+            if i == 1 and kind == "toast_plate":
                 h2 = area.tray("spreader_rest", d - 0.148, 0, 0.078, 0.191, WHITE, 0.006)
                 area.serve((s * 0.264, 0, z), (d - 0.148, 0, h2))
                 continue
             y = (0.089, 0, -0.089)[i] * (1 if v == 0 else -1)
             if kind == "toast_plate":
-                y = (0.073, -0.073)[i]
+                y = 0.073 if i == 0 else -0.073
             where = x if i == 0 else s * (0.134 if kind == "toast_plate" else 0.175)
             if kind == "toast_plate" and i == 0:
                 where = s * (0.106, 0.14, 0.162)[v]
@@ -234,7 +232,9 @@ def assemble(area):
             h += next(p.size[-1] for p in food.parts if p.collision)
         return
     if kind in PAIRS:
-        area.station.layers = {1: 0, 3: 2}
+        rolls = kind == "open_roll_plates"
+        area.station.layers = {2: 0, 3: 1} if rolls else {1: 0, 3: 2}
+        toppings = []
         for j in range(2):
             y = (2 * j - 1) * 0.073
             h = area.dish(f"plate_{j}", d, y, 1.04, color=COLORS[(v + j) % 3])
@@ -242,9 +242,14 @@ def assemble(area):
             first = s * (0.087, 0.093, 0.216)[v]
             other = s * (0.222, 0.226, 0.082)[v]
             area.serve((first, row, z), (d, y, h))
-            base, _ = piece(area.job.moves[2 * j][0][v], v)
+            base, _ = piece(area.job.moves[j if rolls else 2 * j][0][v], v)
             h += next(p.size[-1] for p in base.parts if p.collision)
-            area.serve((other, row, z), (d, y, h))
+            if rolls:
+                toppings.append(((other, row, z), (d, y, h)))
+            else:
+                area.serve((other, row, z), (d, y, h))
+        for source, goal in toppings:
+            area.serve(source, goal)
         return
     row = 0.096
     if kind == "shared_fruit_bowl":

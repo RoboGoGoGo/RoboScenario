@@ -42,12 +42,12 @@ def test_load_can_briefly_jostle_a_layer_only_on_contact():
 def test_layers_must_be_centered_on_the_correct_base():
     local = np.array([[0, -0.073, 0.0], [0, -0.073, 0.033], [0, 0.073, 0.0], [0, 0.073, 0.033]])
     fixtures = {"plate_0": local[0], "plate_1": local[2]}
-    _check_meal("open_roll_plates", local, fixtures)
+    _check_meal("hash_plates", local, fixtures)
     with pytest.raises(ValueError, match="off-center"):
-        _check_meal("open_roll_plates", local[[0, 3, 2, 1]], fixtures)
+        _check_meal("open_roll_plates", local[[0, 2, 3, 1]], fixtures)
     local[1, 2] = 0
     with pytest.raises(ValueError, match="Missing"):
-        _check_meal("open_roll_plates", local, fixtures)
+        _check_meal("hash_plates", local, fixtures)
 
 
 def test_cover_must_reveal_both_items_before_plating():

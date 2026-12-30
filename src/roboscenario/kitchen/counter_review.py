@@ -43,19 +43,21 @@ def _check_meal(goal, local, fixtures):
 
     if goal in ("slider_plate", "cookie_plate", "caprese_plate", "toast_plate"):
         target(0, "serving_plate")
-        layered(0, 1)
         if goal == "toast_plate":
-            target(2, "spreader_rest")
-            if local[0, 0] - local[2, 0] < 0.1:
+            target(1, "spreader_rest")
+            layered(0, 2)
+            if local[0, 0] - local[1, 0] < 0.1:
                 raise ValueError("Spreader on wrong side")
         else:
+            layered(0, 1)
             layered(1, 2)
     elif goal in ("open_roll_plates", "hash_plates"):
+        other, topping = (1, 2) if goal == "open_roll_plates" else (2, 1)
         target(0, "plate_0")
-        target(2, "plate_1")
-        layered(0, 1)
-        layered(2, 3)
-        if local[2, 1] - local[0, 1] < 0.11:
+        target(other, "plate_1")
+        layered(0, topping)
+        layered(other, 3)
+        if local[other, 1] - local[0, 1] < 0.11:
             raise ValueError("Portions out of order")
     elif goal == "covered_lunch":
         target(0, "lunch_box", (0, -0.042))
