@@ -6,12 +6,17 @@ from . import DT, expert
 
 
 def _fixture_surfaces(station):
-    """Map contact indices to independent jaw channels for each targeted link."""
-    if not station.component:
-        return {}
-    bank, primary = station.component
+    """Resolve fixture IDs in the shared world, including other appliance banks."""
     surfaces = {}
-    for index, joint in enumerate(bank.asset.joints):
+    for action in getattr(station, "stops", (station,)):
+        if action.component:
+            _add_surfaces(surfaces, station, action)
+    return surfaces
+
+
+def _add_surfaces(surfaces, route, station):
+    bank, primary = station.component
+    for joint in bank.asset.joints:
         name = f"{bank.name}.{joint.name}"
         if name not in station.items:
             continue
@@ -24,7 +29,10 @@ def _fixture_surfaces(station):
             names = (part,)
         handle = next(p for p in bank.asset.parts if p.link == joint.name and p.name in names)
         extent = np.minimum(handle.half + 0.002, limit)
-        surfaces[index] = joint, station.world.key(name, "q"), extent, station.items.index(name)
+        key = route.world.key(name, "q")
+        index = int(key.split(".")[1])
+        edge = getattr(station, "push_edge", None) if joint == primary else None
+        surfaces[index] = bank, joint, key, extent, route.items.index(name), edge
     return surfaces
 
 
@@ -58,9 +66,6 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
         ):
             raise ValueError("Expected finite bounded kitchen efforts")
     surfaces = _fixture_surfaces(station)
-    if station.component:
-        bank, joint = station.component
-        fixture_key = world.key(station.item, "q")
     # A fixture can share the scene with movable contents. Only named
     # manipulation targets get a jaw channel, all other contacts are incidental.
     body_channels = [
@@ -72,8 +77,8 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
     # Parallel jaws are sampled left pad first, with equal probe counts.
     probes_per_pad = len(station.contact_parts) // 2
     contact = np.zeros(steps + 1)
-    edge = getattr(station, "push_edge", None)
-    if edge is not None:
+    has_edge = any(s[-1] is not None for s in surfaces.values())
+    if has_edge:
         edge_force = np.zeros(steps + 1)
     support_body = getattr(station, "support_body", None)
     # Directed support pairs in layered dishes. A contact only counts
@@ -90,13 +95,13 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
         controls = expert.teacher(station, grip_n, feedback, report)
     for tick, effort in enumerate(controls, 1):
         if drive:
-            effort = np.append(effort, 0.0)
+            effort = np.append(effort, np.zeros(getattr(drive, "passive", 1)))
         states.append(world.step({"arm.effort": effort}))
         for hit in world.contacts:
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
                 if hit.fixture in surfaces:
-                    link, key, extent, channel = surfaces[hit.fixture]
+                    bank, link, key, extent, channel, edge = surfaces[hit.fixture]
                     frame = bank.root @ link.transform(states[-1][key])
                     local = frame[:3, :3].T @ (hit.point - frame[:3, 3]) - link.handle
                     if (abs(local) <= extent).all():
@@ -104,7 +109,6 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
                         continue
                     if (
                         edge is not None
-                        and link == joint
                         and (abs(local + link.handle - edge) <= (0.04, 0.024, 0.024)).all()
                     ):
                         edge_force[tick] += force
@@ -141,7 +145,12 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
         jaw_n=jaw[: steps + 1],
         support_n=support[: steps + 1],
     )
-    if drive:
+    if drive and getattr(drive, "passive", 1) == 3:
+        data["odometry"] = data["q"][:, -3:]
+        for key in ("q", "v", "effort"):
+            data[key] = data[key][:, :-3]
+        drive.validate(data["q"], data["odometry"])
+    elif drive:
         for key in ("q", "v", "effort"):
             values = data[key]
             data[key] = values[:, :-1]
@@ -152,13 +161,18 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
     for field in ("position", "rotation", "velocity", "angular_momentum"):
         keys = [world.key(name + ".body", field) for name in station.bodies]
         data[field] = np.array([[s[k] for k in keys] for s in states])
-    if station.component:
+    if hasattr(station, "fixtures"):
+        keys = [world.key(name, "q") for name in station.fixtures]
+        data["fixture_q"] = np.array([[s[k] for k in keys] for s in states])
+    elif station.component:
+        bank, joint = station.component
+        fixture_key = world.key(station.item, "q")
         data["travel"] = np.array([s[fixture_key] for s in states])
         others = [world.key(f"{bank.name}.{j.name}", "q") for j in bank.asset.joints if j != joint]
         data["other_drawers"] = np.array([[s[k] for k in others] for s in states])
     if not all(np.isfinite(x).all() for x in data.values()):
         raise ValueError("Nonfinite kitchen state")
-    if edge is not None:
+    if has_edge:
         data["edge_n"] = edge_force[: steps + 1]
     if report:
         data["expert"] = report

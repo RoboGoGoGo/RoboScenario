@@ -322,39 +322,61 @@ For another kitchen, use `./roboscenario collect --task make_coffee --seed 3403 
 Keep the original staged recordings and the continuous trial as different
 episodes in training.
 
-### Continuous breakfast and dinner appliances
+### Continuous breakfast and dinner cleanup
 
-These versions each use one appliance, one movable dish and one simulation.
-The task name in the gallery identifies the part of the household routine
-that the robot performs continuously.
+Use `--continuous` for a single Mobile Panda rollout through a furnished
+kitchen. The robot, three movable articles and all participating appliances
+start together. Every wheel movement, grasp, release and control action
+belongs to the same 250 Hz trajectory.
 
 ```sh
-./roboscenario routine prepare_breakfast --continuous --collect-missing --output runs/routines/breakfast-continuous.json
-./roboscenario routine clean_after_dinner --continuous --collect-missing --output runs/routines/cleanup-continuous.json
+./roboscenario routine prepare_breakfast --continuous --collect-missing --output runs/routines/breakfast-route.json
+./roboscenario routine clean_after_dinner --continuous --collect-missing --output runs/routines/cleanup-route.json
 ```
 
-- **Heat Breakfast** (seed 3501) starts with a ramekin on the counter.
-  The robot opens the microwave, loads the ramekin, closes the door,
-  presses +30 and GO, waits through the full 30 seconds and serves the
-  same ramekin on the counter. The controller measures cavity temperature.
-  Food temperature and safe handling are outside this model.
-- **Load And Start Dishwasher** (seed 3401) starts with a rinsed plate in
-  the counter stand. The robot opens the door, extends the lower rack,
-  seats the plate, retracts the rack, closes the door, advances to the
-  panel and presses Quick and Start. The last check requires powered spray
-  arm motion. It does not measure the cleanliness of the plate.
-- **Wash Dinner Plate** (`wash_dinner_plate`, seed 3401) continues through
-  the accelerated 30-second Quick program. The same plate must stay seated,
-  the rack in and the door closed through wash, rinse, dry and power-off.
-  The spray angle comes from the RoboAssets controller. Wash and rinse
-  exposure and residual wetness are rack averages for a loaded dish.
-  They do not establish real-world cleanliness or sanitization.
+- **Prepare Breakfast** (seed 3501, 23 steps) starts with a bottle behind
+  the closed refrigerator door. The robot retrieves it, leaves it upright on
+  the counter and closes the door. It drives to the sink, fills the cup under
+  the tap and shuts the valve. It then drives to the microwave, loads the
+  ramekin, presses +30 and GO, waits for the 30-second cycle and serves the
+  same ramekin on the counter.
+- **Clean After Dinner** (seed 3401, 26 steps) starts with a side plate
+  upright under the faucet and two mugs on the sink ledges. The robot rinses
+  the plate, shuts the valve and swings the spout aside. It moves the plate
+  to the drying stand, returns to clear both mugs into the basin, then drives
+  to the dishwasher. It opens the door, pulls out the lower rack, loads the
+  same plate, retracts the rack, closes the door and presses Quick and Start.
+  The plate must stay seated with the rack in and the door closed throughout
+  the accelerated 30-second wash, rinse and dry program, until power-off.
 
-The scorer checks the jaw contacts and key travel before evaluating the
-appliance controller. The gallery follows each step's door, rack, dish or
-button. Refrigerator retrieval, filling a cup, clearing mugs and rinsing
-the plate remain separate episodes below. The robot drives straight within
-each bay and does not navigate between stations.
+The teacher plans turns and straight drives between known parking poses.
+The wheel motors move the chassis under a differential-drive rolling
+constraint. The scorer compares measured axle motion against both wheels,
+checks parking, tests clearance against the room and watches the articles
+left at earlier stations. Layouts need a clear aisle and reachable worktops.
+The cleanup transfer also requires the sink and stand to face the same aisle.
+These demonstrations use known geometry. They do not test a learned navigator.
+
+Each continuous manifest has one episode with `reset_between_stages` false.
+Its `route` lists the tick boundaries for work and travel, with measured
+distances and parking errors. Use `step_ticks` and `step_targets` to align
+each goal with the same episode's onboard and wrist images. Every target
+needs a recent camera observation. The room and front inspection views
+follow the base and are excluded from the training images. Each 10 Hz VLA
+pair retains 25 commands for all 12 actuators. The three passive chassis
+coordinates have no policy actions.
+
+The RoboAssets controllers model water flow and collected volume, microwave
+cavity temperature and dishwasher spray angle. Wash and rinse exposure and
+residual wetness are rack averages. These quantities cannot establish food
+temperature, cleanliness or sanitization. Water surfaces are visualizations
+of measured volume. The model omits fluid dynamics and sloshing.
+
+For the shorter appliance tasks, collect `heat_breakfast` (seed 3501),
+`load_and_start_dishwasher` or `wash_dinner_plate` (seed 3401) directly.
+The first dishwasher task ends at powered spray. The second checks the full
+program. Existing recordings retain their original task, kitchen and episode
+boundary. Use new output paths for the longer routines.
 
 ### Separate stage recordings
 

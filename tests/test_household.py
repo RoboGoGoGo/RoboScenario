@@ -1,0 +1,271 @@
+"""Physical route assembly, interrupted movements, sensor visibility and replay."""
+
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+pytest.importorskip("roboassets")
+
+from roboscenario import routines, tasks
+from roboscenario.kitchen import action_info, route_checks, trials
+from roboscenario.kitchen.appliance_jobs import ROUTES
+from roboscenario.kitchen.cameras import covered, route_views
+from roboscenario.kitchen.review import chassis_pose
+from roboscenario.kitchen.route import Crossing
+from roboscenario.kitchen.station import build_station
+from roboscenario.workspace_runs import _player
+
+
+@pytest.mark.parametrize("name", ROUTES)
+def test_one_drive_and_three_bodies_in_the_selected_room(name):
+    ((action, seed, _),) = routines.CONTINUOUS[name]
+    row = tasks.shuffle(seed, action)
+    assert action == name and row["object"] == ROUTES[name].target
+    route = build_station(seed, **tasks.resolve(action, row["object"], seed))
+    assert route.room == row["scene"]
+    assert all(plan.room == route.room and plan.design == row["design"] for plan in route.stops)
+    assert len(route.segments) == 2 * len(route.stops) - 1
+    assert len(route.bodies) == len(set(route.bodies)) == 3
+    assert len(route.model.joint_names) == 12
+    assert len(route.drive.arm.physics.joint_names) == 15
+    assert len({p.name for p in route.places}) == len(route.places)
+    for body in route.bodies:
+        assert route.world.key(body + ".body", "position") in route.initial["state"]
+    state = route.initial["state"]
+    reset = {
+        field: np.array([[state[route.world.key(name + ".body", field)] for name in route.bodies]])
+        for field in ("position", "velocity", "rotation", "angular_momentum")
+    }
+    reset["fixture_q"] = np.array([[state[route.world.key(key, "q")] for key in route.fixtures]])
+    assert route_checks._matches_reset(route, reset)
+    # The last article and controls must be in the same kitchen from tick zero.
+    for field, index in (("position", (0, -1, 2)), ("fixture_q", (0, -1))):
+        bad = reset[field].copy()
+        bad[index] += 0.01
+        assert not route_checks._matches_reset(route, dict(reset, **{field: bad}))
+    surfaces = trials._fixture_surfaces(route)
+    assert {route.items[s[4]] for s in surfaces.values()} == set(route.items) - set(route.bodies)
+    ticks, wheels = 0, route.start[:2]
+    for i, (start, plan, origin) in enumerate(route.segments):
+        assert start == ticks and start % 25 == 0
+        assert isinstance(plan, Crossing) == bool(i % 2)
+        np.testing.assert_allclose(origin + plan.start[:2], wheels)
+        wheels = plan.path[plan.moves[-1][0], :2] + origin
+        ticks += plan.steps
+    assert ticks == route.steps
+    if name == "clean_after_dinner":
+        rinse, carry, clear, wash = route.stops
+        assert rinse.plate == carry.plate
+        assert rinse.plate.name == wash.plate.name
+        assert wash.plate not in route.places
+        np.testing.assert_allclose(carry.landing, wash.plate.center)
+        assert set(clear.bodies) | {wash.plate.name} == set(route.bodies)
+    else:
+        stock, fill, heat = route.stops
+        assert route.bodies == (stock.bottle.name, fill.load.name, heat.bowl.name)
+    control = route.teacher(route.grip_n)
+    for _ in range(3):
+        effort = next(control)
+        assert effort.shape == (12,) and (abs(effort) <= route.model.effort).all()
+        state = route.world.step({"arm.effort": np.r_[effort, 0, 0, 0]})
+        assert not state["arm.effort"][-3:].any()
+
+
+def test_continuity_uses_measured_commands_and_objects():
+    from roboscenario.kitchen.rolling import RollingDrive
+
+    drive = object.__new__(RollingDrive)
+    drive.wheels, drive.radius, drive.track = [0, 1], 0.10, 0.40
+    route = SimpleNamespace(
+        drive=drive, steps=2, start=np.zeros(2), model=SimpleNamespace(effort=np.ones(2))
+    )
+    data = dict(
+        q=np.array([[0.0, 0.0], [0.012, 0.012], [0.0, 0.0]]),
+        v=np.array([[0.0, 0.0], [3.0, 3.0], [-3.0, -3.0]]),
+        effort=np.zeros((2, 2)),
+        position=np.zeros((3, 1, 3)),
+        velocity=np.zeros((3, 1, 3)),
+        contact_n=np.zeros(3),
+        odometry=np.array([[0, 0, 0], [0, -0.0012, 0], [0, 0, 0]]),
+    )
+    assert route_checks._continuous(route, data) is None
+    assert action_info(route, data["q"])["base_travel_m"] == pytest.approx(0.0024)
+    for field, index, failure in [
+        ("odometry", (1, 0), "wheel_slip"),
+        ("position", (1, 0, 2), "state_discontinuity"),
+        ("effort", (1, 0), "motor_overload"),
+        ("contact_n", 1, "incidental_contact"),
+    ]:
+        altered = data[field].copy()
+        altered[index] += 2
+        assert route_checks._continuous(route, {**data, field: altered}) == failure
+    assert (
+        route_checks._continuous(route, dict(data, effort=data["effort"][:1])) == "incomplete_route"
+    )
+
+
+def test_crossing_rejects_a_disturbed_load_key_or_finger_contact():
+    import roboassets as ra
+    from roboassets.solids import body_frame
+
+    from roboscenario.kitchen.loading import side_plate
+
+    plate = ra.Place("plate", side_plate())
+    route = SimpleNamespace(
+        items=["plate", "sink.tap"], fixtures=["sink.tap"], bodies=["plate"], places=[plate]
+    )
+    crossing = object.__new__(Crossing)
+    orientation = body_frame(plate.asset)[0][:3, :3]
+    trace = dict(
+        fixture_q=np.zeros((10, 1)),
+        support_n=np.ones((10, 1)),
+        jaw_n=np.zeros((10, 2, 2)),
+        position=np.zeros((10, 1, 3)),
+        rotation=np.tile(orientation, (10, 1, 1, 1)),
+    )
+
+    def failure(**updates):
+        return route_checks._undisturbed(route, dict(trace, **updates), crossing, slice(0, 10))
+
+    assert failure() is None
+    for field, index, value, reason in [
+        ("fixture_q", (3, 0), 0.05, "unexpected_motion_sink.tap"),
+        ("jaw_n", (4, 0, 1), 1.0, "unexpected_contact_plate"),
+        ("support_n", (3, 0), 0.0, "displaced_plate"),
+        ("position", (2, 0, 2), 0.01, "displaced_plate"),
+        ("rotation", (4, 0), -orientation, "displaced_plate"),
+    ]:
+        array = trace[field].copy()
+        array[index] = value
+        assert failure(**{field: array}) == reason
+
+
+def test_upright_cup_and_water_follow_the_vessel_not_the_inertia_axes():
+    import roboassets as ra
+    from roboassets.solids import body_frame
+
+    from roboscenario.kitchen.controls import filled_cup
+
+    cup = ra.Place("cup", ra.load("cortado_mug", fidelity="L1"))
+    route = SimpleNamespace(items=["cup"], bodies=["cup"], fixtures=[], places=[cup])
+    # The handle shifts the mass centre. A quarter turn about the vertical
+    # leaves the cup upright and the water centred over the foot.
+    frame = body_frame(cup.asset)[0]
+    rotations = np.array([np.eye(3), np.eye(3), [[0, -1, 0], [1, 0, 0], [0, 0, 1]]])
+    roots = np.array([[0.0, 0.0, 0.75], [0.0, 0.0, 0.75], [0.002, 0.0, 0.75]])
+    data = dict(
+        support_n=np.ones((3, 1)),
+        jaw_n=np.zeros((3, 1, 2)),
+        position=(roots + rotations @ frame[:3, 3])[:, None],
+        rotation=(rotations @ frame[:3, :3])[:, None],
+    )
+    crossing = object.__new__(Crossing)
+    assert route_checks._undisturbed(route, data, crossing, slice(0, 3)) is None
+    _, surface, axes = filled_cup(
+        data,
+        0,
+        cup.asset,
+        np.array([0.0, 100.0, 100.0]),
+        name="water",
+        radius=0.026,
+        color=(96, 196, 239),
+    )
+    assert surface[0, 2] < 0
+    np.testing.assert_allclose(surface[1:, :2], roots[1:, :2], atol=1e-9)
+    assert surface[1, 2] == pytest.approx(surface[2, 2]) and surface[1, 2] > 0.75
+    np.testing.assert_allclose(axes, rotations, atol=1e-9)
+
+
+def test_each_target_needs_its_own_recent_view():
+    targets = ["fridge.door", "bottle", "sink.cold", "cup", "sink.cold"]
+    ticks = list(range(200, 1001, 200))
+    frames = [
+        dict(tick=t - 150, sensors={"wrist": dict(visible_pixels={key: 8})})
+        for t, key in zip(ticks, targets, strict=True)
+    ]
+    outcome = dict(route=[{}], passed=True, step_targets=targets, step_ticks=ticks)
+    trial = dict(outcome=outcome, frames=frames)
+    assert covered(trial, "bottle", set(targets))
+    for frame in frames:
+        frame["tick"] -= 1
+        assert not covered(trial, "bottle", set(targets))
+        frame["tick"] += 1
+    assert not covered(trial, "bottle", set(targets) | {"hidden"})
+
+
+def test_review_camera_follows_turns_but_ignores_the_torso_lift():
+    root = np.eye(4)
+    root[:3, 3] = [1.7, -0.8, 0]
+    turn = np.array([[0, -1, 0, 1.5], [1, 0, 0, 2], [0, 0, 1, 0], [0, 0, 0, 1.0]])
+    start = np.array(route_views((320, 200), root)["front"]["camera_to_world_cv"])
+    moved = turn @ start
+    moved[2, 3] += 0.25
+    measured = chassis_pose(root, start, moved)
+    np.testing.assert_allclose(measured, turn @ root, atol=1e-10)
+    for name, lens in route_views((320, 200), root).items():
+        view = route_views((320, 200), measured)[name]
+        np.testing.assert_allclose(
+            view["camera_to_world_cv"], turn @ lens["camera_to_world_cv"], atol=1e-9
+        )
+
+
+def test_player_keeps_native_commands_and_exact_image_poses():
+    data = dict(
+        stride=1,
+        steps=50,
+        frames=[0, 25, 50],
+        commands=list(range(50)),
+        motion={"robot.base": list(range(51))},
+    )
+    view = _player(data)
+    assert view["stride"] == 25
+    assert view["motion"]["robot.base"] == data["frames"]
+    assert len(view["commands"]) == 50 and len(data["motion"]["robot.base"]) == 51
+    for frames in ([0], [0, 25, 49], [0, 20, 50], [0, 25]):
+        other = dict(data, frames=frames)
+        assert _player(other) is other
+
+
+def test_player_checks_the_saved_view_and_full_trace(tmp_path):
+    from roboscenario import workspace_runs
+    from roboscenario.room_rgbd_capture import sha256
+
+    uid = "d" * 32
+    root = tmp_path / "episodes" / uid
+    root.mkdir(parents=True)
+    full = dict(
+        stride=1,
+        frames=[0, 25, 50],
+        commands=list(range(50)),
+        motion={"base": list(range(51))},
+    )
+    summary = dict(
+        id=uid,
+        scene="one_wall",
+        task="clean_after_dinner",
+        passed=True,
+        control="teacher",
+        channels=["wrist_rgb"],
+    )
+    for name, data, key in [
+        ("replay", full, "replay_sha256"),
+        ("manifest", {}, "capture_sha256"),
+        ("player", _player(full), "player_sha256"),
+    ]:
+        path = root / f"{name}.json"
+        workspace_runs._write(path, data)
+        summary[key] = sha256(path)
+    workspace_runs._write(root / "summary.json", summary)
+    sensors = SimpleNamespace(register=lambda path: {})
+    assert workspace_runs.read(tmp_path, uid, sensors)["motion"] == full["motion"]
+    assert (
+        workspace_runs.read(tmp_path, uid, sensors, player=True)["motion"]["base"] == full["frames"]
+    )
+    for filename in ("player.json", "replay.json"):
+        path = root / filename
+        original = path.read_bytes()
+        path.write_bytes(b"{}")
+        with pytest.raises(ValueError, match="changed recording"):
+            workspace_runs.read(tmp_path, uid, sensors, player=True)
+        path.write_bytes(original)

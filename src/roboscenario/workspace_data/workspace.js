@@ -92,6 +92,13 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (o.route) {
+    if (o.failure) return pretty(o.failure);
+    const result = data.task === "prepare_breakfast" ?
+      "Bottle retrieved, cup filled and breakfast served" :
+      "Mugs cleared and the same plate rinsed, washed and dried";
+    return result + " · " + data.task_steps.length + " steps in one recording";
+  }
   if (o.controls) {
     if (o.failure) return pretty(o.failure);
     if (o.loaded_payload) {
@@ -212,12 +219,16 @@ function describeResult(data) {
     (!data.vla ? " · Not eligible for VLA export" : "");
 }
 function download(data) {
-  const href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+  // The player samples poses at image times. A trace download always
+  // includes every native pose and action from the recording.
+  const fullTrace = data.route && data.stride > 1;
+  const href = fullTrace ? "/api/trials/" + data.id :
+    URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
   const a = node("a");
   a.href = href;
   a.download = data.scene + "-" + data.task + "-" + data.control + ".json";
   a.click();
-  setTimeout(() => URL.revokeObjectURL(href), 2000);
+  if (!fullTrace) setTimeout(() => URL.revokeObjectURL(href), 2000);
 }
 function downloadButton(data) {
   const b = button("", () => download(data), "download");
@@ -241,7 +252,8 @@ function policyCameras(row) {
 
 function showVersions(data) {
   $("robot-action").textContent = "Robot action · " + actionDetail(data) +
-    (data.base_excursion_m ? " · Base range " + mm(data.base_excursion_m) :
+    (data.route ? " · " + data.base_travel_m.toFixed(2) + " m driven" :
+      data.base_excursion_m ? " · Base range " + mm(data.base_excursion_m) :
       data.base_travel_m ? " · Base travel " + mm(data.base_travel_m) : "");
   $("policy-pair").textContent = "Policy cameras · " + pretty(policyCameras(data));
   const versions = $("versions");
@@ -280,12 +292,15 @@ function counterDetails(row, showModel = true) {
 function showTrial(data, requested, tick) {
   showVersions(data);
   trial = data;
+  trial.stride ??= 1;
   $("scene-title").textContent = pretty(data.scene);
   const size = data.design.recipe?.size;
   if (size) $("scene-title").textContent += " · " + pretty(size);
   $("summary").textContent = pretty(data.robot) + " · Seed " + data.seed;
   const caption = data.activity_caption;
   $("instruction").textContent = caption?.instruction || data.instruction;
+  $("task-steps").classList.toggle("route", Boolean(data.route));
+  $("task-steps").scrollTop = 0;
   $("task-steps").replaceChildren(...(caption?.steps || data.task_steps || []).map((step, index) => {
     const previous = index ? data.step_ticks?.[index - 1] : -1;
     if (!data.step_ticks || previous == null || data.task_steps.length < 2) return node("li", step);
@@ -310,6 +325,7 @@ function showTrial(data, requested, tick) {
     const measurements = [
       e.dispensed_ml != null && e.dispensed_ml.toFixed(1) + " mL dispensed",
       e.final_flow_ml_s != null && (e.final_flow_ml_s < .001 ? "Flow off" : e.final_flow_ml_s.toFixed(1) + " mL/s final flow"),
+      e.spout_angle_rad != null && degrees(e.spout_angle_rad) + " faucet swivel",
       e.espresso_ml != null && e.espresso_ml.toFixed(1) + " mL espresso",
       e.setpoint_c != null && e.setpoint_c.toFixed(1) + " °C target",
       e.timer_s != null && e.timer_s.toFixed(1) + " s timer",
@@ -399,7 +415,21 @@ function objectLabel(data, key) {
   return name ? name.replace(/(^|\s)\S/g, part => part.toUpperCase()) : pretty(key);
 }
 
+const routeLabels = {
+  "sink.cold": "Cold faucet lever",
+  "sink.spout": "Faucet spout",
+  "dishwasher.press_key_0": "Dishwasher Quick",
+  "dishwasher.press_key_3": "Dishwasher Start",
+  "microwave.press_key_12": "Microwave +30",
+  "microwave.press_key_11": "Microwave GO",
+};
+
 function trackedObject(data, tick) {
+  if (data.route && data.step_targets?.length) {
+    const current = data.step_ticks.findIndex(end => tick <= end);
+    const id = data.step_targets.at(current);
+    return {id, label: routeLabels[id] ?? objectLabel(data, id.replace(/^staged_/, "").replaceAll(".", " "))};
+  }
   if (!data.workpiece_ends) return {id: data.item, label: objectLabel(data, data.object)};
   const visit = data.workpiece_ends.findIndex(end => tick <= end);
   // After the last release, continue displaying the final object.
@@ -422,7 +452,7 @@ function setMode(next, time, opening = false) {
   frame = times.reduce((best, t, i) => Math.abs(time - t) < Math.abs(time - times[best]) ? i : best, 0);
   if (opening) {
     const tick = Math.round(times[frame] * trial.hz);
-    stage.load(trial, tick, trackedObject(trial, tick));
+    stage.load(trial, Math.round(tick / trial.stride), trackedObject(trial, tick));
   }
   setURL();
   seek(frame);
@@ -475,7 +505,8 @@ async function seek(index) {
     const tick = Math.round(times[index] * trial.hz);
     $("frame").textContent = times[index].toFixed(3) + " s";
     const target = trackedObject(trial, tick);
-    stage.pose(trial.motion, tick, target);
+    const poseIndex = Math.round(tick / trial.stride);
+    stage.pose(trial.motion, poseIndex, target);
     for (const a of $("alternates").querySelectorAll("a")) {
       const url = new URL(a.href);
       url.searchParams.set("tick", tick);
@@ -501,26 +532,40 @@ async function seek(index) {
       } else if (trial.outcome.served_cup) {
         focus = current === 3 || current === 4 ? trial.controls[0] : trial.payload;
       } else if (trial.payload && current >= 1 && current <= 3) focus = trial.payload;
-      [...$("task-steps").children].forEach((li, i) => {
-        if (i === current) li.setAttribute("aria-current", "step");
-        else li.removeAttribute("aria-current");
+      const steps = $("task-steps");
+      [...steps.children].forEach((li, i) => {
+        if (i !== current) {
+          li.removeAttribute("aria-current");
+        } else if (!li.hasAttribute("aria-current")) {
+          li.setAttribute("aria-current", "step");
+          if (trial.route) {
+            // Keep the current goal visible without scrolling the whole inspector.
+            const box = steps.getBoundingClientRect(), row = li.getBoundingClientRect();
+            if (row.top < box.top || row.bottom > box.bottom) {
+              steps.scrollTop += row.top - box.top - box.height / 3;
+            }
+          }
+        }
       });
     }
     const visible = mode === "demo" ? [] :
       Object.values(trial.visibility[index]).map(camera => camera[focus] || 0);
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
-    const trackingBody = trial.payload && focus === trial.payload;
+    const trackingBody = trial.bodies?.includes(focus) || (trial.payload && focus === trial.payload);
     const cycle = trial.outcome.loaded_payload;
     let motionKey = trial.handle_position_m ? target.id : target.id + ".body";
     if (trial.controls) motionKey = trackingBody ? focus + ".body" : focus;
     const poses = trial.motion[motionKey];
-    const start = poses[0], now = poses[tick];
+    const start = poses[0], now = poses[poseIndex];
     let change;
     if (trial.controls && trackingBody) {
-      const label = cycle ? pretty(trial.payload) : "Cup";
-      change = label + " height change " + mm(now[11] - start[11]);
-    } else if (cycle && focus !== trial.item) {
-      const label = focus.endsWith(".rack") ? "Rack" : pretty(focus.split(".").pop());
+      const label = trial.route ? "" : (cycle ? pretty(trial.payload) : "Cup") + " ";
+      change = label + "height change " + mm(now[11] - start[11]);
+    } else if (trial.route && !focus.endsWith(".rack") && !focus.includes(".press_key_")) {
+      const trace = [0, 1, 2, 4, 5, 6, 8, 9, 10].reduce((sum, i) => sum + start[i] * now[i], 0);
+      change = "Angle " + degrees(Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2))));
+    } else if (trial.route || (cycle && focus !== trial.item)) {
+      const label = focus.endsWith(".rack") ? "Rack" : trial.route ? "Button" : pretty(focus.split(".").pop());
       change = label + " travel " + mm(Math.hypot(now[3] - start[3], now[7] - start[7], now[11] - start[11]));
     } else if (trial.controls && Number.isFinite(trial.initial_angle_rad)) {
       const trace = [0, 1, 2, 4, 5, 6, 8, 9, 10].reduce((sum, i) => sum + start[i] * now[i], 0);
@@ -539,10 +584,18 @@ async function seek(index) {
     }
     const base = trial.motion[trial.robot + ".base"];
     if (base && actionMode(trial) === "arm_and_base") {
-      const travel = Math.hypot(base[tick][3] - base[0][3], base[tick][7] - base[0][7]);
-      change += " · Base travel " + mm(travel);
+      const travel = Math.hypot(base[poseIndex][3] - base[0][3], base[poseIndex][7] - base[0][7]);
+      change += trial.route ? " · " + travel.toFixed(2) + " m from start" : " · Base travel " + mm(travel);
     }
-    const label = trial.appliance ? pretty(trial.appliance) : target.label;
+    const leg = trial.route?.find(part => part.start <= tick && tick < part.end);
+    let label = trial.route ? target.label : trial.appliance ? pretty(trial.appliance) : target.label;
+    if (leg?.action === "drive") {
+      const destination = trial.route[trial.route.indexOf(leg) + 1].action;
+      const stop = {fill_cup: "sink", heat_breakfast: "microwave", stage_plate: "drying stand",
+        clear_two_mugs: "sink ledge", wash_dinner_plate: "dishwasher"}[destination];
+      label = "Driving to " + (stop || target.label);
+      change = leg.distance_m.toFixed(2) + " m drive · " + degrees(leg.turn_rad) + " total turn";
+    }
     $("readout").textContent = label + " · " + change + " · Tick " + tick + warning;
     $("readout").title = $("readout").textContent;
     message("");
@@ -749,7 +802,8 @@ async function reopen(id, view, tick) {
   $("shuffle").disabled = true;
   message("Loading recording…");
   try {
-    const data = await api("/api/trials/" + id);
+    const route = recordings.find(row => row.id === id)?.route;
+    const data = await api("/api/trials/" + id + (route ? "/player" : ""));
     stage ??= new Stage();
     showTrial(data, view, tick);
     document.title = objectLabel(data, data.object) + " · Seed " + data.seed + " · RoboScenario";

@@ -34,9 +34,19 @@ ROUTINES = {
 
 # A continuous routine is a single scored rollout with no reset between goals.
 CONTINUOUS = {
-    "prepare_breakfast": (("heat_breakfast", 3501, "Breakfast ramekin on the counter"),),
+    "prepare_breakfast": (
+        (
+            "prepare_breakfast",
+            3501,
+            "Bottle in the refrigerator, cup under the tap and ramekin on the counter",
+        ),
+    ),
     "clean_after_dinner": (
-        ("load_and_start_dishwasher", 3401, "Rinsed plate in the counter stand"),
+        (
+            "clean_after_dinner",
+            3401,
+            "Plate under the faucet, two mugs on the ledges and empty lower rack",
+        ),
     ),
     "make_coffee": (("make_coffee", 3402, "Empty demitasse on the counter"),),
 }
@@ -108,6 +118,16 @@ def stage(folder, row, setup):
         capture_sha256=row["capture_sha256"],
         replay_sha256=row["replay_sha256"],
         effects=outcome.get("effects", {}),
+        **(
+            dict(
+                route=outcome["route"],
+                step_ticks=outcome["step_ticks"],
+                step_targets=outcome["step_targets"],
+                base_travel_m=row["base_travel_m"],
+            )
+            if "route" in outcome
+            else {}
+        ),
     )
 
 
@@ -146,7 +166,7 @@ def main(argv=None):
     parser.add_argument(
         "--continuous",
         action="store_true",
-        help="Use the single-appliance version in one uninterrupted episode",
+        help="Use one uninterrupted robot trajectory through every station",
     )
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path)

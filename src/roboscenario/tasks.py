@@ -6,7 +6,7 @@ from roboassets.kitchen_design import SIZES, VARIATIONS
 
 from .kitchen import DT
 from .kitchen.activities import ACTIVITIES
-from .kitchen.appliance_jobs import HANDLING, OPERATIONS
+from .kitchen.appliance_jobs import HANDLING, MUG_STEPS, OPERATIONS, RETRIEVAL_STEPS, ROUTES
 from .kitchen.jobs import JOBS
 from .shuffle import COUNTERS, FRONTS, KITCHENS, LEGACY_KITCHENS, choose
 
@@ -277,7 +277,7 @@ TASKS = (
             "Complete the ordered steps with measured pad contact and release.",
             job.steps,
         )
-        for action, job in (OPERATIONS | HANDLING).items()
+        for action, job in (OPERATIONS | HANDLING | ROUTES).items()
     ),
     *(
         Task(
@@ -328,12 +328,7 @@ TASKS = (
         "Clear two mugs into the sink",
         (Target("mugs", "Two mugs", "porcelain_demitasse", destination="sink"),),
         "Clear both mugs from the sink ledges. Set them upright in separate parts of the basin.",
-        (
-            "Lift the demitasse",
-            "Set it in the sink",
-            "Lift the cortado mug",
-            "Set it beside the demitasse",
-        ),
+        MUG_STEPS,
     ),
     Task(
         "uncover_to_trivet",
@@ -599,13 +594,7 @@ TASKS = (
         (Target("bottle", "Bottle", "bottle", destination="counter"),),
         "Start with the bottle on a shelf behind the closed door. "
         "Leave it upright on the adjacent counter and close the refrigerator.",
-        (
-            "Open the refrigerator door",
-            "Pick up the bottle from the shelf",
-            "Back away with the bottle and approach the counter",
-            "Place the bottle on the counter",
-            "Close the refrigerator door",
-        ),
+        RETRIEVAL_STEPS,
     ),
     Task(
         "stock_refrigerator",
@@ -670,6 +659,7 @@ def kitchen_sizes(action):
         *FREEZER_TASKS,
         "put_bottle_in_fridge",
         "organize_refrigerator",
+        "prepare_breakfast",
         "retrieve_bottle",
         "stock_refrigerator",
     ):
@@ -693,7 +683,10 @@ def shuffle(seed, action="lift", *, legacy=False):
 
             templates = tuple(k for k in KITCHENS if PLANS[k].annex in {"dining", "nook"})
         template = choose(seed, "template", templates)
-        if action in ("stock_refrigerator", "retrieve_bottle", *FREEZER_TASKS) and seed % 3 == 0:
+        if (
+            action in ("stock_refrigerator", "retrieve_bottle", "prepare_breakfast", *FREEZER_TASKS)
+            and seed % 3 == 0
+        ):
             # Reserve one run in each trio for the opposite carry direction.
             template = choose(seed // 3, "counter_left", LEFT_COUNTERS)
         recipe = kitchen_recipe(
@@ -730,6 +723,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
             if action in TRANSFERS or action in (
                 *OPERATIONS,
                 *HANDLING,
+                *ROUTES,
                 "stock_refrigerator",
                 "retrieve_bottle",
                 *COUNTER_SERVICE,

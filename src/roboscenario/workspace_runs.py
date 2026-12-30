@@ -249,6 +249,12 @@ def run(workspace, scene, task, control, record):
             if "effects" in outcome:
                 for field in ("appliance", "controls", "effects"):
                     summary[field] = outcome[field]
+            if "route" in outcome:
+                summary.update(
+                    route=outcome["route"],
+                    bodies=list(s.bench.bodies),
+                    step_targets=outcome.get("step_targets", []),
+                )
             if "step_ticks" in outcome and s.component and s.bench.bodies:
                 (payload,) = s.bench.bodies
                 pickup = next(p for p in s.places if p.name == payload)
@@ -293,6 +299,11 @@ def run(workspace, scene, task, control, record):
         )
         _write(root / "replay.json", data)
         summary["replay_sha256"] = sha256(root / "replay.json")
+        # A long household run can have over a million link poses. Save a
+        # small view for the player without losing any native replay ticks.
+        if "route" in outcome and (view := _player(data)) is not data:
+            _write(root / "player.json", view)
+            summary["player_sha256"] = sha256(root / "player.json")
         _write(root / "summary.json", summary)
         if demo:
             if kitchen:
@@ -337,10 +348,35 @@ def ensure_kitchen_demo(workspace, uid):
     return True
 
 
-def read(workspace, uid, sensors):
+def _player(data):
+    """For long routes, send the poses at every captured image instead of every physics tick."""
+    frames = data["frames"]
+    if len(frames) < 2 or data.get("stride", 1) != 1:
+        return data
+    stride = frames[1] - frames[0]
+    if (
+        stride <= 1
+        or frames != list(range(0, len(data["commands"]) + 1, stride))
+        or frames[-1] != len(data["commands"])
+    ):
+        return data
+    return dict(
+        data,
+        stride=stride,
+        motion={key: values[::stride] for key, values in data["motion"].items()},
+    )
+
+
+def read(workspace, uid, sensors, *, player=False):
     root = _path(workspace, uid)
     summary = _summary(root)
-    data = _read(root, "replay.json", summary["replay_sha256"])
+    if player and summary.get("player_sha256"):
+        _file(root, "replay.json", summary["replay_sha256"])
+        data = _read(root, "player.json", summary["player_sha256"])
+    else:
+        data = _read(root, "replay.json", summary["replay_sha256"])
+        if player:
+            data = _player(data)
     _file(root, "manifest.json", summary["capture_sha256"])
     outcome = data.get("outcome", {})
     if len(outcome.get("workpieces", ())) > 1 and outcome.get("step_ticks"):
@@ -439,6 +475,9 @@ def export(workspace, uid, kind):
                         "task",
                         "task_steps",
                         "step_ticks",
+                        "route",
+                        "bodies",
+                        "step_targets",
                         "payload",
                         "appliance",
                         "controls",

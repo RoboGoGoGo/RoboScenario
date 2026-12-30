@@ -49,6 +49,14 @@ the shelf, places the bottle and closes the door. The steps share one physics
 simulation. [How each step is checked](docs/kitchen.md#store-a-bottle-and-close-the-refrigerator).
 The [retrieval task](http://localhost:8766/?task=retrieve_bottle) starts with the bottle inside and ends with it on the counter.
 
+The [continuous household routines](docs/vla-generation.md#continuous-breakfast-and-dinner-cleanup)
+keep one robot and all three movable objects in the same kitchen.
+[Prepare Breakfast](http://localhost:8766/?task=prepare_breakfast) includes
+driving from the refrigerator to the sink and microwave.
+[Clean After Dinner](http://localhost:8766/?task=clean_after_dinner) tracks the
+same plate from the running faucet through a full simulated dishwasher cycle
+and checks that the robot clears both mugs into the sink.
+
 The [composite recording sets](docs/kitchen.md#composite-recording-sets)
 include [drawer retrieval](http://localhost:8766/?task=retrieve_peeler&steps=4),
 [upper-cabinet storage](http://localhost:8766/?task=store_cup&steps=5),

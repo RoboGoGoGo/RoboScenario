@@ -383,11 +383,11 @@ export class Stage {
       canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
     }
     const cam=camera(this.points,this.yaw,this.pitch,w,h,this.z,this.pan,24);
-    this.renderer.draw(this.groups,cam,this.points,this.dirty,this.target.id+".body");
+    this.renderer.draw(this.groups,cam,this.points,this.dirty,this.target.id.includes(".") ? this.target.id : this.target.id+".body");
     this.dirty=false;
     $("zoom").textContent=Math.round(this.z*100)+"%";
     $("markers").replaceChildren();
-    const group=this.groups.find(g=>g.item.name===this.target.id);
+    const group=this.groups.find(g=>g.id===this.target.id || g.item.name===this.target.id);
     if(!group) return;
     const p=group.item;
     const top=add(center(p.bounds),sub(translation(group.pose),translation(p.pose)));

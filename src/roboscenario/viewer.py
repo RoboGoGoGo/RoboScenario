@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v85"
+API_REVISION = "roboscenario-workspace-v86"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -225,7 +225,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                             workspace_runs.thumbnail(collection, thumbnail[1]), "image/jpeg"
                         )
                     match = re.fullmatch(
-                        r"/api/trials/([0-9a-f]{32})(?:/(capture|vla)\.zip)?", self.path
+                        r"/api/trials/([0-9a-f]{32})(?:/(capture|vla)\.zip|/player)?", self.path
                     )
                     if not match:
                         return self._error(404, "Unknown trial")
@@ -233,7 +233,10 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     if kind:
                         payload = workspace_runs.export(collection, uid, kind)
                         return self._send(payload, "application/zip", download=f"{kind}-{uid}.zip")
-                    data = workspace_runs.read(collection, uid, sensors)
+                    if self.path.endswith("/player"):
+                        data = workspace_runs.read(collection, uid, sensors, player=True)
+                    else:
+                        data = workspace_runs.read(collection, uid, sensors)
                     if caption := describe(data):
                         data["activity_caption"] = caption
                     return self._send(_encode(data))

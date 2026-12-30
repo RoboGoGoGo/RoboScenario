@@ -130,7 +130,7 @@ def test_gallery_links_only_complete_current_routines():
 
 
 @pytest.mark.parametrize(
-    "name,count", [("make_coffee", 9), ("prepare_breakfast", 13), ("clean_after_dinner", 10)]
+    "name,count", [("make_coffee", 9), ("prepare_breakfast", 23), ("clean_after_dinner", 26)]
 )
 def test_continuous_requires_one_current_episode(tmp_path, monkeypatch, name, count):
     revision = "e" * 40

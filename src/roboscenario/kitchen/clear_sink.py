@@ -16,7 +16,7 @@ class ClearSink(TransferPlan):
         sink = open_hinge(places, sink, "spout", "sink_spout")
         places[sink.name] = sink
         self.receiver = self.pad = sink
-        self.floor = 0.0
+        self.floor = -0.003 if self.rolling else 0.0
         self.torso, self.height = 0.115, 0.119
         for name in ("wash_sink_0", "wash_sink_1", "porcelain_demitasse", "cortado_mug"):
             places.pop(name, None)
@@ -29,14 +29,22 @@ class ClearSink(TransferPlan):
         self.landing = _point(sink, (-self.side * 0.185, -0.052, 0.6944))
         return sink, _point(sink, (x, -0.255, 0.90))
 
-    def __init__(self, seed, room, target, design):
+    def __init__(self, seed, room, target, design, *, rolling=False):
+        # A compliant, motor-held torso can leave the first foot just
+        # above the basin. Lower the wrist target, keeping the actual
+        # landing point and the measured support requirement unchanged.
+        self.rolling = rolling
         super().__init__(seed, room, target, design, "put_mug_in_sink")
+        self.floor = 0.0
         base, sink, first = self.contacts
         self.instruction = "Place the demitasse in the sink, then put the cortado mug beside it."
+        # A raised dishwasher can border the side rim. Use opposite ends
+        # of the broad front ledge to leave room for the descending wrist.
+        x, y = (0.205, -0.255) if rolling else (0.34, -0.18)
         second = ra.Place(
             "cortado_mug",
             ra.load("cortado_mug", fidelity="L1"),
-            tuple(_point(sink, (-self.side * 0.34, -0.18, 0.9))),
+            tuple(_point(sink, (-self.side * x, y, 0.9))),
             base.yaw,
         )
         self.places = (*self.places, second)

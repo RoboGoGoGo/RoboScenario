@@ -448,6 +448,10 @@ def replay_motion(s, steps, *, stride=1):
             motion[s.base.name + ".body"].append(workspace._matrix(root))
         for name, t in s.roots.items():
             motion[name + ".body"].append(workspace._matrix(t))
+        for p, joint, values in getattr(s, "route_joints", ()):
+            motion[f"{p.name}.{joint.name}"].append(
+                workspace._matrix(p.root @ joint.transform(values[tick]))
+            )
         if getattr(s, "component", None):
             p, j = s.component
             motion[p.name + "." + j.name].append(

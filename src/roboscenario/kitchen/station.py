@@ -61,6 +61,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
         from .oven_removal import OvenRemoval
 
         return OvenRemoval(seed, room, target, design, load=transfer == "load_oven")
+    if transfer in ("prepare_breakfast", "clean_after_dinner"):
+        from .household import Household
+
+        return Household(seed, room, design, transfer)
     if transfer == "wash_dinner_plate":
         from .wash_cycle import DinnerWash
 
@@ -303,13 +307,18 @@ def track(station, ref, rate, grip_n):
     q, v = state["arm.q"], state["arm.v"]
     drive = getattr(station, "drive", None)
     model = station.model
-    if drive:
-        model = drive.arm.physics
-        ref, rate = drive.reference(ref), drive.reference(rate)
-    mass, bias, *_ = dynamics(model.arm, q, v)
-    effort = bias + mass @ (85**2 * (ref - q) + 170 * (rate - v))
-    if drive:
-        effort = drive.torques(effort)
+    if hasattr(station, "wheel_origin"):
+        target = ref.copy()
+        target[drive.wheels] += station.wheel_origin
+        effort = drive.torques(q, v, target, rate)
+    else:
+        if drive:
+            model = drive.arm.physics
+            ref, rate = drive.reference(ref), drive.reference(rate)
+        mass, bias, *_ = dynamics(model.arm, q, v)
+        effort = bias + mass @ (85**2 * (ref - q) + 170 * (rate - v))
+        if drive:
+            effort = drive.torques(effort)
     if grip_n is not None:
         effort[station.jaws] = [-grip_n, grip_n]
     return np.clip(effort, -station.model.effort, station.model.effort)

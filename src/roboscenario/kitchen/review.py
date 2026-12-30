@@ -10,7 +10,7 @@ import numpy as np
 
 from ..room_rgbd_capture import local_file
 from ..sensor_demo import FORMAT, load_trajectory, pose_at
-from .cameras import door_view_side, high_door, room_frame, room_view, transfer_view
+from .cameras import door_view_side, high_door, room_frame, room_view, route_views, transfer_view
 
 SIZE = (1920, 1080)
 SAMPLES = 1
@@ -208,6 +208,13 @@ def save_videos(track):
         Path(tmp).rename(track / "video")
 
 
+def chassis_pose(root, home, current):
+    """Recover chassis motion from the calibrated head camera, removing torso lift."""
+    pose = current @ np.linalg.solve(home, root)
+    pose[2, 3] = root[2, 3]
+    return pose
+
+
 def render(folder):
     """Add four synchronized views to a pickup without changing its VLA inputs."""
     from PIL import Image
@@ -221,7 +228,10 @@ def render(folder):
     (base,) = [p for p in places if p.name == trial["instance"]]
     # Earlier episodes recorded the fixed front camera instead of the head mount.
     # Always use the saved calibration for the policy pair.
-    if set(names) == {"onboard", "wrist"}:
+    follow = bool(trial["outcome"].get("route"))
+    if follow:
+        head = data["cameras"][:, names.index("onboard")]
+    elif set(names) == {"onboard", "wrist"}:
         plate = None
         front = front_lens(
             base.root,
@@ -236,13 +246,14 @@ def render(folder):
         plate = _mount(world, base)
     else:
         raise ValueError("Unexpected pickup camera pair")
-    room = room_view(
-        places,
-        SIZE,
-        items=trial["frames_without_coverage"],
-        destination=trial["outcome"].get("destination"),
-        frames=trial["frames"],
-    )
+    if not follow:
+        room = room_view(
+            places,
+            SIZE,
+            items=trial["frames_without_coverage"],
+            destination=trial["outcome"].get("destination"),
+            frames=trial["frames"],
+        )
     renderer = DemoRenderer(SIZE, SAMPLES)
     track = dict(inspection=[k for k in VIEWS if k not in names], frames=[])
     doc = dict(
@@ -261,11 +272,12 @@ def render(folder):
         for frame in trial["frames"]:
             tick = frame["tick"]
             pose = pose_at(data, tick)
-            cameras = {"room": room}
-            if plate is None:
-                cameras["front"] = front
+            if follow:
+                cameras = route_views(SIZE, chassis_pose(base.root, head[0], head[tick]))
+            elif plate is None:
+                cameras = {"room": room, "front": front}
             else:
-                cameras["onboard"] = onboard_lens(pose[plate])
+                cameras = {"room": room, "onboard": onboard_lens(pose[plate])}
             for name in names:
                 cal = frame["sensors"][name]["calibration"]
                 if not np.array_equal(

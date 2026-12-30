@@ -79,6 +79,7 @@ def main(argv=None):
     limited = args.task in (
         *tasks.OPERATIONS,
         *tasks.HANDLING,
+        *tasks.ROUTES,
         "lift",
         "put",
         tasks.PLACE_LID_ON_COUNTER.action,

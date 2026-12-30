@@ -120,6 +120,8 @@ class Relay:
             for joint, travel in self.secondary_joints:
                 name = f"{self.component[0].name}.{joint.name}"
                 state[self.world.key(name, "q")] = travel[tick]
+        for p, joint, values in getattr(self, "route_joints", ()):
+            state[self.world.key(f"{p.name}.{joint.name}", "q")] = values[tick]
         self.state = state
         self.roots = {}
         for i, name in enumerate(self.bodies):
@@ -130,8 +132,9 @@ class Relay:
         if self.drive:
             from .kitchen.drive import DrivenRig
 
-            root = self.drive.root(q)
-            rig = DrivenRig(self.rig, self.drive.relative_pose(q))
+            chassis = a["odometry"][tick] if "odometry" in a else q
+            root = self.drive.root(chassis)
+            rig = DrivenRig(self.rig, self.drive.relative_pose(chassis))
         if view is not None:
             view.update(self.world, state)
             view.set_robot(self.base.name, rig, positions)
@@ -149,6 +152,9 @@ class KitchenArm(Relay):
         self.places, self.component, channels = station.places, station.component, ()
         if hasattr(station, "render_channels"):
             self.places, self.component, channels = station.render_channels(arrays)
+        self.route_joints = ()
+        if hasattr(station, "route_channels"):
+            self.places, self.route_joints = station.route_channels(arrays)
         self.bodies = station.bodies
         if hasattr(station, "render_bodies"):
             # Display-only contents follow a measured pose. Never append these
@@ -174,10 +180,12 @@ class KitchenArm(Relay):
             for index, joint in enumerate(others):
                 if f"{fixture.name}.{joint.name}" in station.items:
                     self.secondary_joints.append((joint, arrays["other_drawers"][:, index]))
+        routed = {p.name for p, _, _ in self.route_joints}
         self.stationary = [
             p
             for p in self.places
             if p != self.base
+            and p.name not in routed
             and p.name not in self.bodies
             and (not self.component or p.name != station.support)
         ]

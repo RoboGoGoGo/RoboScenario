@@ -7,6 +7,12 @@ def action_info(station, q):
     """Report how the robot was controlled and the measured chassis displacement."""
     drive = getattr(station, "drive", None)
     distance = float(drive.travel(q[-1] - q[0])) if drive else 0.0
+    if getattr(drive, "passive", 1) == 3:
+        # Counter-rotating wheels turn in place. A return journey should
+        # count the distance driven on both legs, even at zero net travel.
+        import numpy as np
+
+        distance = float(abs(np.diff(drive.travel(q))).sum())
     info = dict(action_mode="arm_and_base" if drive else "arm_only", base_travel_m=distance)
     if getattr(station, "torso_locked", False):
         info["torso_locked"] = True

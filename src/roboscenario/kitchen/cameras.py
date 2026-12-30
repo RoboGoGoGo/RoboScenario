@@ -33,20 +33,24 @@ def covered(trial, item, items):
     outcome = trial["outcome"]
     if not outcome["passed"]:
         return False
-    if "loaded_payload" in outcome:
-        # The door conceals the load while running. Require the body,
-        # rack, door and individual keys on their respective approaches.
-        targets = outcome["step_targets"]
-        ticks = outcome["step_ticks"]
-        if len(targets) != len(ticks) or set(targets) != set(items):
+    if "route" in outcome or "loaded_payload" in outcome:
+        targets, ticks = outcome["step_targets"], outcome["step_ticks"]
+        if not ticks or len(targets) != len(ticks) or set(targets) != set(items):
             return False
+        # A loaded appliance run starts with the dish in plain sight.
+        # A route can start with the bottle behind a closed fridge door.
+        # Require a recent view of each target on its own approach.
+        visits = list(zip(targets, ticks, strict=True))
+        if "loaded_payload" in outcome:
+            visits.insert(0, (outcome["loaded_payload"], 0))
         return all(
             any(
-                0 <= tick - f["tick"] <= 150
-                and max(v["visible_pixels"].get(name, 0) for v in f["sensors"].values()) >= 8
-                for f in trial["frames"]
+                camera["visible_pixels"].get(name, 0) >= 8
+                for frame in trial["frames"]
+                if 0 <= tick - frame["tick"] <= 150
+                for camera in frame["sensors"].values()
             )
-            for name, tick in [(outcome["loaded_payload"], 0), *zip(targets, ticks, strict=True)]
+            for name, tick in visits
         )
     if "served_cup" in outcome:
         cup = outcome["served_cup"]
@@ -438,6 +442,21 @@ def room_view(places, size, *, items=(), destination=None, frames=()):
     return lens
 
 
+def route_views(size, root):
+    """Inspection views relative to the rolling chassis, clear of the lifting column."""
+    from robophysics.camera import Pinhole
+
+    def lens(eye, target, fovy):
+        view = Pinhole(*size, eye, target, up=(0, 0, 1), fovy=fovy).calibration(root)
+        view["far_clip_m"] = 100.0
+        return view
+
+    return {
+        "room": lens((-1.07, 0.78, 2.12), (0, -0.30, 0.81), 56),
+        "front": lens((0.44, 0.26, 1.70), (0, -0.58, 1.06), 58),
+    }
+
+
 def room_frame(renderer, world, pose, lens):
     """Use the raw camera image, including walls and ceiling."""
     from PIL import Image
@@ -455,12 +474,16 @@ def save_thumbnail(root, trial):
 
     world, places, _, motion = load_trajectory(root, trial, 0)
     size = (1536, 864)
-    lens = room_view(
-        places,
-        size,
-        items=trial["frames_without_coverage"],
-        destination=trial["outcome"].get("destination"),
-        frames=trial["frames"],
-    )
+    if trial["outcome"].get("route"):
+        base = next(p for p in places if p.name == trial["instance"])
+        lens = route_views(size, base.root)["room"]
+    else:
+        lens = room_view(
+            places,
+            size,
+            items=trial["frames_without_coverage"],
+            destination=trial["outcome"].get("destination"),
+            frames=trial["frames"],
+        )
     image = room_frame(DemoRenderer(size, samples=1), world, motion["initial"], lens)
     image.resize((768, 432), Image.Resampling.LANCZOS).save(root / "kitchen.jpg", quality=89)

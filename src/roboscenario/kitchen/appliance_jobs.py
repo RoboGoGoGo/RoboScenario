@@ -158,3 +158,50 @@ HANDLING = {
         ("Grasp the bottle", "Move it along the shelf", "Set it beside the other bottle"),
     ),
 }
+
+
+MUG_STEPS = (
+    "Lift the demitasse",
+    "Set it in the sink",
+    "Lift the cortado mug",
+    "Set it beside the demitasse",
+)
+
+RETRIEVAL_STEPS = (
+    "Open the refrigerator door",
+    "Pick up the bottle from the shelf",
+    "Back away with the bottle and approach the counter",
+    "Place the bottle on the counter",
+    "Close the refrigerator door",
+)
+
+ROUTES = {
+    "prepare_breakfast": Operation(
+        "kitchen",
+        "bottle",
+        "Retrieve the bottle, fill the cup and serve a hot breakfast",
+        (
+            *RETRIEVAL_STEPS,
+            "Drive from the refrigerator to the sink",
+            *OPERATIONS["fill_cup"].steps,
+            "Drive to the microwave",
+            *HANDLING["heat_breakfast"].steps,
+        ),
+    ),
+    "clean_after_dinner": Operation(
+        "kitchen",
+        "side_plate",
+        "Rinse the plate, clear both mugs and wash the same plate",
+        (
+            *OPERATIONS["rinse_plate"].steps,
+            "Swing the faucet spout clear of the plate",
+            "Park beside the basin and drying stand",
+            "Lift the rinsed plate out of the basin",
+            "Set it upright in the counter stand",
+            "Return to the sink ledges",
+            *MUG_STEPS,
+            "Drive to the dishwasher",
+            *HANDLING["wash_dinner_plate"].steps,
+        ),
+    ),
+}
