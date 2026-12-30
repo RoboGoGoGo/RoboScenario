@@ -464,7 +464,11 @@ class CounterService(TransferPlan):
         opposite = activity and activity.site == "table" and len(loads) == 3
         # On a long prep board the third ingredient can be hidden by the
         # forearm as the second is set down. Look along the entire row.
-        side_limit = 0 if activity and activity.site == "meal" else -0.14
+        side_limit = (
+            0
+            if activity and (activity.site in {"meal", "sequence"} or activity.goal == "bonbon_box")
+            else -0.14
+        )
         if (
             len(loads) > 1
             and not opposite
@@ -482,7 +486,12 @@ class CounterService(TransferPlan):
         objects = [p for p, _, _ in loads] + self.distractors
         self.places = (*places.values(), *objects)
         self.goals = [g for _, g, _ in loads]
-        self._plan(base, loads)
+        if hasattr(self, "visits"):
+            from .sequences import expand
+
+            self._plan(base, expand(self.visits, loads))
+        else:
+            self._plan(base, loads)
         session = self.arm.connect(
             [base, counter, *fixed, *objects],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
@@ -517,6 +526,10 @@ class CounterService(TransferPlan):
         self.steps = sum(t for _, t, _ in moves)
 
     def score(self, data):
+        if hasattr(self, "visits"):
+            from .sequence_score import score_sequence
+
+            return score_sequence(self, data)
         ticks = []
         errors = []
         events = {}

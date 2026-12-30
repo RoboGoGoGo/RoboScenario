@@ -209,9 +209,14 @@ class Area:
 
 def arrange_service(st, job, places, base, point, rest, carry, fixed, v, sign):
     area = Area(st, job, places, base, point, rest, carry, fixed, v, sign)
+    from .sequence_jobs import Sequence
     from .surface_jobs import CLEANING
 
-    if job.site == "baking":
+    if isinstance(job, Sequence):
+        from .sequences import arrange
+
+        arrange(area)
+    elif job.site == "baking":
         from .bakery import bake
 
         bake(area)

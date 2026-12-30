@@ -70,7 +70,7 @@ def service_area(activity, design, seed, item):
     # space under the upper units when reaching for the farthest item.
     edge = (
         (0.153, 0.158)
-        if activity and activity.site in {"meal", "surface", "baking"}
+        if activity and activity.site in {"meal", "surface", "baking", "sequence"}
         else (0.16, 0.19)
     )
     scene = worktop(
@@ -79,7 +79,7 @@ def service_area(activity, design, seed, item):
         (item,),
         margin=0.30,
         edge_range=edge,
-        prefer_open=bool(activity and activity.site in {"meal", "surface", "baking"}),
+        prefer_open=bool(activity and activity.site in {"meal", "surface", "baking", "sequence"}),
     )
     places = {p.name: p for p in ra.cooking_setup(scene)}
     base = places["mobile_panda"]

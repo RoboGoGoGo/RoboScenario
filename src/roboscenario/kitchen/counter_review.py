@@ -9,6 +9,7 @@ import numpy as np
 from roboscenario.kitchen.activities import ACTIVITIES, CLEANING
 from roboscenario.kitchen.diversity import validate_trio
 from roboscenario.kitchen.jobs import JOBS
+from roboscenario.kitchen.sequence_jobs import Sequence
 from roboscenario.lerobot_export import CAMERAS, DEPTH_LIMIT_M, DEPTH_MIN_M, HEIGHT, WIDTH
 from roboscenario.tasks import task_steps
 
@@ -108,6 +109,11 @@ def check_directions(replay, positions):
     frame = instances["mobile_panda"]
     local = (np.asarray(positions) - frame[:, 3]) @ frame[:, :3]
     activity = ACTIVITIES.get(task)
+    if isinstance(activity, Sequence):
+        from .sequence_review import directions
+
+        fixtures = {name: (p[:, 3] - frame[:, 3]) @ frame[:, :3] for name, p in instances.items()}
+        directions(activity, local, fixtures)
     if activity and activity.site in {"meal", "baking"} and not activity.between:
         fixtures = {
             name: (pose[:, 3] - frame[:, 3]) @ frame[:, :3] for name, pose in instances.items()
@@ -207,6 +213,12 @@ def check(r):
         0 <= e < 0.012 for e in errors
     ):
         raise ValueError("Missing placement or off target")
+    activity = ACTIVITIES.get(r["task"])
+    transfers = None
+    if isinstance(activity, Sequence):
+        from .sequence_review import visits
+
+        transfers = visits(activity, r)
     shapes = []
     positions = []
     for i, name in enumerate(targets):
@@ -214,11 +226,10 @@ def check(r):
         z = body[:, 2, 3]
         if len(body) != n + 1 or not np.isfinite(body).all() or z.max() - z[0] < 0.08:
             raise ValueError(f"Incomplete lift of {name}")
-        grasp = outcome["events"]["grasp_" + name]
+        grasp = transfers[i]["grasp"] if transfers else outcome["events"]["grasp_" + name]
         width = len(ticks) // len(targets)
         if not (0 < grasp <= ticks[width * i]) or (i and grasp <= ticks[width * i - 1]):
             raise ValueError(f"Out of order grasp of {name}")
-        activity = ACTIVITIES.get(r["task"])
         if activity and activity.between:
             evidence = outcome["events"]["process_" + name]
             if evidence["ticks"] != ticks[width * i + 1 : width * (i + 1) - 1]:
@@ -243,7 +254,7 @@ def check(r):
             ]
             if not seen or max(seen) == 0:
                 raise ValueError(f"No {camera} view approaching {name}")
-        positions.append(body[-1, :, 3])
+        positions.append(body[ticks[2 * i + 1] if transfers else -1, :, 3])
         final = body[-125:, :, 3]
         if np.linalg.norm(final - final[-1], axis=1).max() > 0.005:
             raise ValueError(f"Unstable final position of {name}")

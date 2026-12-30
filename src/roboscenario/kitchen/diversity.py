@@ -30,6 +30,10 @@ def signature(replay):
         return (poses[:, :, 3] - frame[:, 3]) @ frame[:, :3]
 
     obj = points(payload + ".body")
+    # A lid can finish in its original position. Use the first completed
+    # carry to judge direction and destination for multi-grasp sequences.
+    if replay.get("outcome", {}).get("events", {}).get("transfers"):
+        obj = obj[: replay["outcome"]["step_ticks"][1] + 1]
     wrist = points("mobile_panda.joint7")
     samples = np.linspace(0, len(wrist) - 1, 101).round().astype(int)
     return dict(

@@ -30,7 +30,14 @@ def covered(trial, item, items):
         names = outcome["workpieces"]
         ticks = outcome["step_ticks"]
         per_item = len(ticks) // len(names)
-        if tuple(names) != tuple(items) or per_item < 2 or len(ticks) != per_item * len(names):
+        # A sequence visits the same body again. There is still only one
+        # segmented instance per physical object in the camera buffers.
+        bodies = (
+            tuple(dict.fromkeys(names))
+            if "transfers" in outcome.get("events", {})
+            else tuple(names)
+        )
+        if bodies != tuple(items) or per_item < 2 or len(ticks) != per_item * len(names):
             return False
         for frame in trial["frames"]:
             t = frame["tick"]
