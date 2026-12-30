@@ -7,7 +7,7 @@ import roboassets as ra
 
 from .counter_service import _basket, _fixed, _saucer, _tableware, _well
 from .finishes import BLUE, DARK, STEEL, WHITE
-from .jobs import BAKES, DESSERT, EGGS
+from .jobs import BAKES, DESSERT, EGGS, PANTRY
 from .loading import scaled
 from .tabletop import prop
 
@@ -235,6 +235,12 @@ def _fixture(name, v):
 
 
 def arrange(st, job, places, base, point, rest, carry, fixed, v, sign):
+    if job in PANTRY:
+        from .pantry import arrange_pantry
+
+        arrange_pantry(st, job, places, base, point, rest, carry, fixed, v, sign)
+        return
+
     def fixture(name, x, y):
         if name in {"counter", "hold"}:
             return 0

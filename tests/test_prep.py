@@ -24,6 +24,10 @@ def test_job_targets_and_steps(action):
 @pytest.mark.parametrize(
     "action,seed",
     [
+        ("cup_on_saucer", 6702),
+        ("fetch_spice", 7302),
+        ("chill_can", 7803),
+        ("serve_cream", 7005),
         ("stand_egg", 6201),
         ("empty_fruit_bowl", 5601),
         ("select_middle", 5403),

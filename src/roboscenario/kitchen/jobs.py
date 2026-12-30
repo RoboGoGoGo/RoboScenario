@@ -138,4 +138,107 @@ PREP = (
     ),
 )
 
-JOBS = {job.name: job for job in PREP}
+CUPS = ("espresso_cup", "tea_cup", "coffee_tumbler")
+CANS = ("citrus_soda", "seltzer", "ginger_ale")
+TINS = ("chamomile_tin", "green_tea_tin", "earl_grey_tin")
+SPICES = ("cinnamon", "paprika", "turmeric")
+BOTTLES = ("olive_oil", "vinegar", "sesame_oil")
+SAUCES = ("hot_sauce", "soy_sauce", "mustard")
+SWEET = ("honey", "marmalade", "berry_jam")
+PANTRY = (
+    Job("cup_on_saucer", "Center a cup on its empty saucer", CUPS, "counter", "saucer"),
+    Job(
+        "clear_teacup",
+        "Clear a used cup from its saucer into the wash tray",
+        CUPS,
+        "saucer",
+        "wash_tray",
+    ),
+    Job("return_tea_tin", "Put the loose tea tin in the tea chest", TINS, "tea_board", "tea_chest"),
+    Job(
+        "serve_cream",
+        "Set the creamer beside the sugar bowl",
+        ("milk_jug", "cream_jug", "oat_jug"),
+        "counter",
+        "tea_board",
+        "sugar",
+    ),
+    Job(
+        "sugar_for_coffee",
+        "Add a sugar bowl to the coffee tray",
+        ("sugar_pot", "sugar_bowl", "sugar_jar"),
+        "counter",
+        "coffee_tray",
+        "coffee",
+    ),
+    Job(
+        "pair_shakers",
+        "Put the pepper shaker beside the salt shaker",
+        ("pepper_mill", "pepper_pot", "pepper_shaker"),
+        "counter",
+        "condiment_stand",
+        "salt",
+    ),
+    Job(
+        "fetch_spice",
+        "Move the spice jar out of the organizer to the prep board",
+        SPICES,
+        "spice_rack",
+        "cutting_board",
+        "from_row",
+    ),
+    Job(
+        "refill_spice_rack",
+        "Return the missing spice jar to the gap in the rack",
+        SPICES,
+        "counter",
+        "spice_rack",
+        "to_row",
+    ),
+    Job(
+        "stow_cruet",
+        "Store the oil or vinegar bottle upright in the cruet caddy",
+        BOTTLES,
+        "counter",
+        "cruet_caddy",
+        "pair_cruets",
+    ),
+    Job(
+        "serve_sauce",
+        "Take a sauce bottle from the caddy to the serving tray",
+        SAUCES,
+        "sauce_caddy",
+        "serving_tray",
+        "sauce",
+    ),
+    Job(
+        "remove_spread",
+        "Take the spread off the breakfast tray and set it on a cork mat",
+        SWEET,
+        "breakfast_tray",
+        "trivet",
+        "breakfast",
+    ),
+    Job("chill_can", "Put a drink can in the open cooler", CANS, "counter", "cooler"),
+    Job(
+        "serve_cold_drink", "Transfer a can from the cooler to a coaster", CANS, "cooler", "coaster"
+    ),
+    Job(
+        "select_short_tin",
+        "Pick the shortest of the three pantry tins",
+        TINS,
+        "counter",
+        "hold",
+        "height",
+    ),
+    Job(
+        "line_up_cans",
+        "Complete the row of cans on the pantry tray",
+        CANS,
+        "counter",
+        "pantry_tray",
+        "row",
+    ),
+)
+
+JOBS = {job.name: job for job in (*PREP, *PANTRY)}
