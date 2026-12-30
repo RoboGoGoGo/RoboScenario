@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from roboscenario import workspace_runs
+from roboscenario.kitchen.counter_review import ACTIONS, validate_counter
 from roboscenario.kitchen.diversity import validate_trio
 from roboscenario.sensor_review import SensorReview
 
@@ -15,6 +16,8 @@ def publish(staging, gallery, ids, *, hardlink=False):
     sensors = SensorReview(staging)
     replays = [workspace_runs.read(staging, uid, sensors) for uid in ids]
     validate_trio(replays)
+    if replays[0]["task"] in ACTIONS:
+        validate_counter(replays)
     episodes = gallery / "episodes"
     episodes.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=gallery) as folder:

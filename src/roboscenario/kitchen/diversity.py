@@ -37,7 +37,13 @@ def signature(replay):
         model=anchor,
         pickup=obj[0],
         landing=obj[-1],
-        direction=np.sign(obj[-1, 0] - obj[0, 0]),
+        # Pure lifts have no horizontal carry. Measure the pickup side
+        # instead of using the sign of sub-millimetre grasp drift.
+        direction=np.sign(
+            obj[0, 0]
+            if anchor == "mobile_panda" and replay.get("destination") is None
+            else obj[-1, 0] - obj[0, 0]
+        ),
         wrist=wrist[samples] - wrist[0],
     )
 

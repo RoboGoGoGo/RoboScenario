@@ -150,8 +150,8 @@ def arrange_home(st, job, places, base, point, rest, carry, fixed, v, sign):
         if name in {"cutlery_tray", "utensil_bin"}:
             tray = _tray(name, 0.158, 0.222, STEEL if name == "cutlery_tray" else WOOD, 0.021)
         elif name == "sink_caddy":
-            tray = _tray(name, 0.168, 0.23, COLORS[v], 0.026)
-            rest("scrub_pad", _fixed(_tool("foam_sponge", 1)[0]), (ax, ay + 0.055, 0.006))
+            tray = _tray(name, 0.168, 0.264, COLORS[v], 0.026)
+            rest("scrub_pad", _fixed(_tool("foam_sponge", 1)[0]), (ax, ay + 0.065, 0.006))
         elif name == "napkin_holder":
             tray = _tray(name, 0.14, 0.163, WOOD, 0.018)
         else:
@@ -183,9 +183,9 @@ def arrange_home(st, job, places, base, point, rest, carry, fixed, v, sign):
     z = surface(job.source, x, y)
     h = surface(job.goal, dest, dy)
     if job.source == "sink_caddy":
-        y = -0.055
+        y = -0.061
     if job.goal == "sink_caddy":
-        dy = -0.055
+        dy = -0.061
     if job.goal == "prep_board":
         rest(
             "ingredient",

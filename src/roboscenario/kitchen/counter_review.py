@@ -1,0 +1,141 @@
+"""Audit the single-station counter recordings from their saved replays."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from roboscenario.kitchen.diversity import validate_trio
+from roboscenario.kitchen.jobs import JOBS
+from roboscenario.tasks import task_steps
+
+ACTIONS = ("unstack_plates", "separate_bowls", "rest_spoon", "sort_produce", "serve_coffee", *JOBS)
+
+
+def shape(instance):
+    """Ignore asset names, labels and finishes when checking for duplicate designs."""
+    parts = instance["links"]["body"]
+    return json.dumps([{k: p.get(k) for k in ("pose", "size", "bevel", "profile")} for p in parts])
+
+
+def check_directions(replay, positions):
+    """Check final placements from the parked robot looking along local -Y."""
+    task = replay["task"]
+    instances = {p["name"]: np.asarray(p["pose"]).reshape(3, 4) for p in replay["instances"]}
+    frame = instances["mobile_panda"]
+    local = (np.asarray(positions) - frame[:, 3]) @ frame[:, :3]
+    if task in {"lay_spoon", "lay_napkin"}:
+        reference = (instances["place_dish"][:, 3] - frame[:, 3]) @ frame[:, :3]
+        right = reference[0] - local[0, 0]
+        if (right if task == "lay_spoon" else -right) < 0.10:
+            raise ValueError("Wrong side of place setting")
+    if task in {"serve_coffee", "pack_lunch"}:
+        if local[1, 1] - local[0, 1] < 0.08:
+            raise ValueError("Expected the far position before the near one")
+    if task in {"order_tins", "tea_for_one"} and local[0, 0] - local[1, 0] < 0.08:
+        raise ValueError("Second object must be on the right")
+    if task == "order_tins":
+
+        def height(name):
+            bottom, top = next(p["bounds"] for p in replay["instances"] if p["name"] == name)
+            return top[2] - bottom[2]
+
+        short, tall = replay["outcome"]["workpieces"]
+        if height(short) >= height(tall):
+            raise ValueError("Tins are out of height order")
+
+
+def check(r):
+    ticks = r["step_ticks"]
+    outcome = r["outcome"]
+    n = r["steps"]
+    if (
+        ticks != outcome["step_ticks"]
+        or len(ticks) != len(task_steps(r["task"]))
+        or list(task_steps(r["task"])) != r["task_steps"]
+        or not all(a < b <= n for a, b in zip([0, *ticks], ticks))
+    ):
+        raise ValueError("Inconsistent step times or instructions")
+    if not outcome["passed"] or not r["torso_locked"] or r["base_travel_m"] > 1e-6:
+        raise ValueError("Unsuccessful or mobile trial")
+    if not np.array_equal(r["frames"], np.arange(0, n + 1, 25)) or len(r["visibility"]) != len(
+        r["frames"]
+    ):
+        raise ValueError("Policy and simulation clocks disagree")
+    cmd = np.asarray(r["commands"])
+    if cmd.shape != (n, 12) or not np.isfinite(cmd).all():
+        raise ValueError("Corrupt commands")
+    for joint in ("left_wheel", "right_wheel", "torso"):
+        m = np.asarray(r["motion"]["mobile_panda." + joint])
+        if not np.allclose(m, m[0], atol=1e-6, rtol=0):
+            raise ValueError(f"Unexpected {joint} movement")
+    targets = outcome["workpieces"]
+    errors = outcome["errors_m"]
+    if len(errors) != (len(targets) if r.get("destination") else 0) or not all(
+        0 <= e < 0.012 for e in errors
+    ):
+        raise ValueError("Missing placement or off target")
+    shapes = []
+    positions = []
+    for i, name in enumerate(targets):
+        body = np.asarray(r["motion"][name + ".body"]).reshape(-1, 3, 4)
+        z = body[:, 2, 3]
+        if len(body) != n + 1 or not np.isfinite(body).all() or z.max() - z[0] < 0.08:
+            raise ValueError(f"Incomplete lift of {name}")
+        grasp = outcome["events"]["grasp_" + name]
+        if not (0 < grasp <= ticks[2 * i]) or (i and grasp <= ticks[2 * i - 1]):
+            raise ValueError(f"Out of order grasp of {name}")
+        for camera in ("onboard", "wrist"):
+            seen = [
+                sample[camera][name]
+                for t, sample in zip(r["frames"], r["visibility"], strict=True)
+                if grasp - 250 <= t <= grasp
+            ]
+            if not seen or max(seen) == 0:
+                raise ValueError(f"No {camera} view approaching {name}")
+        positions.append(body[-1, :, 3])
+        final = body[-125:, :, 3]
+        if np.linalg.norm(final - final[-1], axis=1).max() > 0.005:
+            raise ValueError(f"Unstable final position of {name}")
+        shapes.append(shape(next(p for p in r["instances"] if p["name"] == name)))
+    check_directions(r, positions)
+    return tuple(shapes)
+
+
+def validate_counter(replays):
+    """Additional checks for the locked-torso counter task collection."""
+    shapes = [check(r) for r in replays]
+    if not all(shapes) or any(len(set(parts)) != 3 for parts in zip(*shapes, strict=True)):
+        raise ValueError("Missing or repeated workpiece geometry")
+
+
+def audit(gallery, actions):
+    groups = {key: [] for key in actions}
+    for path in (gallery / "episodes").glob("*/summary.json"):
+        row = json.loads(path.read_bytes())
+        if row["task"] in groups:
+            groups[row["task"]].append((row, path.parent))
+    failures = []
+    for key, rows in groups.items():
+        try:
+            replays = []
+            for row, folder in rows:
+                replay = json.loads((folder / "replay.json").read_bytes())
+                replays.append({**row, **replay})
+            validate_trio(replays)
+            validate_counter(replays)
+        except (OSError, KeyError, IndexError, StopIteration, ValueError) as e:
+            failures.append(f"{key} {e}")
+        else:
+            print(key, *(r["seed"] for r in replays))
+    if failures:
+        raise ValueError("\n".join(failures))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("gallery", type=Path)
+    parser.add_argument("actions", nargs="*")
+    args = parser.parse_args()
+    audit(args.gallery, args.actions or ACTIONS)
