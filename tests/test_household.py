@@ -360,7 +360,8 @@ def test_each_target_needs_its_own_recent_view():
     assert not covered(trial, "bottle", set(targets) | {"hidden"})
 
 
-def test_review_camera_follows_turns_but_ignores_the_torso_lift():
+@pytest.mark.parametrize("side", [-1, 0, 1])
+def test_review_camera_follows_turns_but_ignores_the_torso_lift(side):
     root = np.eye(4)
     root[:3, 3] = [1.7, -0.8, 0]
     turn = np.array([[0, -1, 0, 1.5], [1, 0, 0, 2], [0, 0, 1, 0], [0, 0, 0, 1.0]])
@@ -369,8 +370,13 @@ def test_review_camera_follows_turns_but_ignores_the_torso_lift():
     moved[2, 3] += 0.25
     measured = chassis_pose(root, start, moved)
     np.testing.assert_allclose(measured, turn @ root, atol=1e-10)
-    for name, lens in route_views((320, 200), root).items():
-        view = route_views((320, 200), measured)[name]
+    views = route_views((320, 200), root, microwave_side=side)
+    assert views["room"] == route_views((320, 200), root)["room"]
+    if side:
+        eye = np.asarray(views["front"]["camera_to_world_cv"])[:3, 3]
+        np.testing.assert_allclose(eye - root[:3, 3], [0.25 * side, 0.07, 1.62])
+    for name, lens in views.items():
+        view = route_views((320, 200), measured, microwave_side=side)[name]
         np.testing.assert_allclose(
             view["camera_to_world_cv"], turn @ lens["camera_to_world_cv"], atol=1e-9
         )

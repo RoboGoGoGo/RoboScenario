@@ -246,6 +246,9 @@ def render(folder):
     follow = bool(trial["outcome"].get("route"))
     if follow:
         head = data["cameras"][:, names.index("onboard")]
+        microwave_side = 0
+        if "microwave.door" in trial["outcome"]["step_targets"]:
+            microwave_side = door_view_side(places, ("microwave.door",))
     else:
         if set(names) not in ({"onboard", "wrist"}, {"front", "wrist"}):
             raise ValueError("Unexpected pickup camera pair")
@@ -289,7 +292,11 @@ def render(folder):
             tick = frame["tick"]
             pose = pose_at(data, tick)
             if follow:
-                cameras = route_views(SIZE, chassis_pose(base.root, head[0], head[tick]))
+                cameras = route_views(
+                    SIZE,
+                    chassis_pose(base.root, head[0], head[tick]),
+                    microwave_side=microwave_side,
+                )
             elif plate is None:
                 cameras = {"room": room, "front": front}
             else:

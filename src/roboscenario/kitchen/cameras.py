@@ -446,7 +446,7 @@ def room_view(places, size, *, items=(), destination=None, frames=()):
     return lens
 
 
-def route_views(size, root):
+def route_views(size, root, *, microwave_side=0):
     """Inspection views relative to the rolling chassis, clear of the lifting column."""
     from robophysics.camera import Pinhole
 
@@ -455,10 +455,13 @@ def route_views(size, root):
         view["far_clip_m"] = 100.0
         return view
 
-    return {
-        "room": lens((-1.07, 0.78, 2.12), (0, -0.30, 0.81), 56),
-        "front": lens((0.44, 0.26, 1.70), (0, -0.58, 1.06), 58),
-    }
+    # Keep the same close-up throughout the drive. Look over the shoulder
+    # on the keypad side so the wrist clears the keys and the open cavity.
+    if microwave_side:
+        front = lens((0.25 * microwave_side, 0.07, 1.62), (0, -0.60, 1.03), 52)
+    else:
+        front = lens((0.44, 0.26, 1.70), (0, -0.58, 1.06), 58)
+    return {"room": lens((-1.07, 0.78, 2.12), (0, -0.30, 0.81), 56), "front": front}
 
 
 def room_frame(renderer, world, pose, lens):

@@ -86,10 +86,11 @@ channels, so it also works for captures made before runtime tracking.
 New kitchen captures render a 64-pixel border around each policy camera to
 keep clipping artifacts out of the image. RGB, depth and instance labels use
 the same center crop. The saved calibration and 224 × 160 sensor window stay
-unchanged. If a labeled surface has missing depth, the renderer retries that
-view at triple resolution and samples the center ray of each 3 × 3 block. It
-keeps the complete render with fewer missing depths. Replay reads
-`overscan_px` from the capture configuration and uses zero for older recordings.
+unchanged. When depth falls outside 0.01–10 m, the renderer tries a wider
+border, then odd magnification factors with the center subpixel on the
+original ray. It keeps the complete frame with fewer invalid depths.
+Replay reads the saved overscan and depth limits. Older captures preserve
+their original retry settings.
 
 ## Robot action output
 
@@ -422,9 +423,11 @@ Each continuous manifest has one episode with `reset_between_stages` false.
 Its `route` lists the tick boundaries for work and travel, with measured
 distances and parking errors. Use `step_ticks` and `step_targets` to align
 each goal with the same episode's onboard and wrist images. Every target
-needs a recent camera observation. The room and front inspection views
-follow the base and are excluded from the training images. Each 10 Hz VLA
-pair retains 25 commands for all 12 actuators. The three passive chassis
+needs a recent camera observation. The Room and Front inspection views
+follow the base and are excluded from the training images. On breakfast
+routes, Front looks over the shoulder on the microwave keypad side. Its
+offset stays fixed through every drive. Each 10 Hz VLA pair retains 25
+commands for all 12 actuators. The three passive chassis
 coordinates have no policy actions.
 
 The RoboAssets controllers model water flow and collected volume, microwave
