@@ -447,7 +447,7 @@ def room_view(places, size, *, items=(), destination=None, frames=()):
     return lens
 
 
-def route_views(size, root, *, microwave_side=0):
+def route_views(size, root, *, microwave_side=0, dishwasher=None, tick=0):
     """Inspection views relative to the rolling chassis, clear of the lifting column."""
     from robophysics.camera import Pinhole
 
@@ -456,9 +456,24 @@ def route_views(size, root, *, microwave_side=0):
         view["far_clip_m"] = 100.0
         return view
 
-    # Keep the same close-up throughout the drive. Look over the shoulder
-    # on the keypad side so the wrist clears the keys and the open cavity.
-    if microwave_side:
+    if dishwasher:
+        # At the sink the stand and faucet are best seen from the counter
+        # side. Move to the rack side during the last drive, before the arm
+        # reaches across the door. Ease in and out at the parking poses.
+        side, drive = dishwasher
+        u = min(1.0, max(0.0, (tick - drive["start"]) / (drive["end"] - drive["start"])))
+        u = u * u * (3 - 2 * u)
+
+        def slide(a, b):
+            return a + (b - a) * u
+
+        front = lens(
+            (side * slide(-0.31, 0.57), slide(0.09, 0.14), slide(1.75, 1.50)),
+            (side * slide(-0.03, 0.35), slide(-0.55, -0.48), slide(0.89, 0.83)),
+            slide(55, 54),
+        )
+    elif microwave_side:
+        # Look over the shoulder on the keypad side so the wrist clears the keys.
         front = lens((0.25 * microwave_side, 0.07, 1.62), (0, -0.60, 1.03), 52)
     else:
         front = lens((0.44, 0.26, 1.70), (0, -0.58, 1.06), 58)

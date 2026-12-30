@@ -247,8 +247,19 @@ def render(folder):
     if follow:
         head = data["cameras"][:, names.index("onboard")]
         microwave_side = 0
+        dishwasher = None
+        route = trial["outcome"]["route"]
         if "microwave.door" in trial["outcome"]["step_targets"]:
             microwave_side = door_view_side(places, ("microwave.door",))
+        elif (
+            len(route) > 1
+            and route[-1]["action"] == "wash_dinner_plate"
+            and route[-2]["action"] == "drive"
+        ):
+            parked = chassis_pose(base.root, head[0], head[-1])
+            unit = next(p for p in places if p.name == "dishwasher")
+            lateral = (unit.center - parked[:3, 3]) @ parked[:3, 0]
+            dishwasher = (1 if lateral > 0 else -1, route[-2])
     else:
         if set(names) not in ({"onboard", "wrist"}, {"front", "wrist"}):
             raise ValueError("Unexpected pickup camera pair")
@@ -296,6 +307,8 @@ def render(folder):
                     SIZE,
                     chassis_pose(base.root, head[0], head[tick]),
                     microwave_side=microwave_side,
+                    dishwasher=dishwasher,
+                    tick=tick,
                 )
             elif plate is None:
                 cameras = {"room": room, "front": front}

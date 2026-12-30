@@ -399,6 +399,27 @@ def test_review_camera_follows_turns_but_ignores_the_torso_lift(side):
         )
 
 
+@pytest.mark.parametrize("side", [-1, 1])
+def test_inspection_camera_crosses_to_the_rack_side_only_during_the_last_drive(side):
+    root = np.eye(4)
+    size = (320, 180)
+    room = route_views(size, root)["room"]
+    drive = dict(action="drive", start=100, end=200)
+
+    def eye(tick):
+        views = route_views(size, root, dishwasher=(side, drive), tick=tick)
+        assert views["room"] == room
+        return np.array(views["front"]["camera_to_world_cv"])[:3, 3]
+
+    np.testing.assert_allclose(eye(0), [-0.31 * side, 0.09, 1.75])
+    np.testing.assert_allclose(eye(250), [0.57 * side, 0.14, 1.50])
+    np.testing.assert_allclose(eye(0), eye(100))
+    np.testing.assert_allclose(eye(200), eye(250))
+    np.testing.assert_allclose(eye(150), (eye(100) + eye(200)) / 2)
+    assert np.linalg.norm(eye(101) - eye(100)) < 0.001
+    assert np.linalg.norm(eye(200) - eye(199)) < 0.001
+
+
 @pytest.mark.parametrize(
     ("source", "phase", "levels", "spans"),
     [
