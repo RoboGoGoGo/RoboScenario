@@ -221,7 +221,7 @@ class TransferPlan(HandleStation):
         self.model = replace(self.model, limits=limits)
         self.arm = replace(self.arm, physics=self.model)
 
-    def _carry(self, point, base, bend):
+    def _carry(self, point, base, bend, *, release_offset_y=0.0):
         self.start = self.arm.coordinates("carry")
         self.start[self.jaws] = 0
         self.start[self.model.joint_names.index("torso")] = self.torso
@@ -234,6 +234,9 @@ class TransferPlan(HandleStation):
         drop[2] += self.floor + 0.001
         first, second = pick.copy(), drop.copy()
         first[2] = second[2] = max(pick[2], drop[2]) + self.height
+        # The offset is in the base frame. Apply it only during descent,
+        # keeping the approach above the original landing point.
+        drop[1] += release_offset_y
         goals = [wrist]
         self.moves = []
         carry = [(second, 400, True)]

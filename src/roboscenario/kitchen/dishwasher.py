@@ -135,7 +135,11 @@ class LoadDishwasher(DropDoorTransfer):
         self.landing = _point(origin, (-abs(self.guide[0]), self.guide[1] - 0.30, self.guide[2]))
         self.torso, self.height, self.floor = 0.156, self.carry_height, 0.0
         self.offset = np.array([0, 0, 0.136])
-        TransferPlan._carry(self, _point(origin, pick), base, 0.115)
+        # Under the mobile arm the tilted plate pushes the free basket
+        # outward as its bottom edge straightens. Follow the basket during
+        # descent so the plate seats between the tines before the jaws open.
+        follow = 0.012 if self.rolling and not self.unload else 0.0
+        TransferPlan._carry(self, _point(origin, pick), base, 0.115, release_offset_y=follow)
         carry, moves = self.path, self.moves
         if self.unload:
             # Start above the extended basket. Approach from above the tines

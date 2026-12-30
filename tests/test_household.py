@@ -145,6 +145,23 @@ def test_long_dish_transfer_parks_within_reach_of_both_rims():
     assert np.all(carry.path >= carry.model.limits[:, 0])
     assert np.all(carry.path <= carry.model.limits[:, 1])
 
+    # With a free basket the bottom of the tilted plate rolls the rack
+    # another 10–14 mm toward the robot. Follow it before releasing, then
+    # withdraw to the original overhead pose with both fingers open.
+    end = np.cumsum([ticks for _, ticks, _ in wash.moves])
+    transfer = [m for t, m in zip(end, wash.moves) if wash.carry_start < t <= wash.carry_end]
+    hover, lower, release, withdraw, _ = transfer[-5:]
+    assert hover[2] and lower[2] and not release[2] and not withdraw[2]
+    assert lower[0] == release[0]
+
+    def wrist(move):
+        q = dict(zip(wash.model.joint_names, wash.path[move[0]], strict=True))
+        return (wash.arm.base.root @ wash.arm.rig.site_frames(q)["wrist"])[:3, 3]
+
+    descent = wash.component[0].root[:3, :3].T @ (wrist(lower) - wrist(hover))
+    assert abs(descent[0]) < 1e-6 and -0.014 <= descent[1] <= -0.010 and descent[2] < -0.5
+    np.testing.assert_allclose(wrist(withdraw), wrist(hover), atol=1e-6)
+
 
 def test_plate_must_settle_between_the_stand_crossbars(monkeypatch):
     from roboscenario.kitchen import rinse
