@@ -7,7 +7,26 @@ POLICY_OVERSCAN_PX = 64
 
 
 def covered(trial, item, items):
-    if not trial["outcome"]["passed"] or trial["frames_without_coverage"].get(item) != 0:
+    outcome = trial["outcome"]
+    if not outcome["passed"]:
+        return False
+    if len(outcome.get("workpieces", ())) > 1:
+        # Track the object currently being manipulated. A later grasp can
+        # briefly hide an earlier object, especially in the same bowl.
+        names = outcome["workpieces"]
+        ticks = outcome["step_ticks"]
+        per_item = len(ticks) // len(names)
+        if tuple(names) != tuple(items) or len(ticks) not in (2 * len(names), 3 * len(names)):
+            return False
+        for frame in trial["frames"]:
+            t = frame["tick"]
+            index = sum(t > end for end in ticks[per_item - 1 :: per_item])
+            active = names if t == 0 else (names[min(index, len(names) - 1)],)
+            for name in active:
+                if max(v["visible_pixels"][name] for v in frame["sensors"].values()) < 8:
+                    return False
+        return True
+    if trial["frames_without_coverage"].get(item) != 0:
         return False
     if "placement_errors_m" in trial["outcome"]:
         switch = trial["outcome"]["step_ticks"][1]
@@ -123,7 +142,7 @@ def transfer_view(places, root, items, destination):
         if destination == "counter":
             side = -side
         return None, (side * 0.11, -0.48, 1.0)
-    if any(name in items for name in ("apple", "blue_plate", "small_bowl")):
+    if any(name in items for name in ("apple", "blue_plate", "small_bowl", "tomato_1")):
         return None, (0, -0.53, 1.035)
     if destination in ("bowl", "sink"):
         return None, (0, -0.51, 1.015 if destination == "bowl" else 0.94)

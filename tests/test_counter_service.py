@@ -16,6 +16,8 @@ from roboscenario.kitchen.station import build_station
         ("stack_plates", 4001),
         ("nest_bowls", 4100),
         ("select_apple", 4201),
+        ("basket_tomatoes", 4300),
+        ("set_place", 4400),
     ],
 )
 def test_counter_service(action, seed):

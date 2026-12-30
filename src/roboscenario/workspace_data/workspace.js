@@ -96,6 +96,7 @@ function describeResult(data) {
     const result = {
       stack_plates: "Plates stacked", nest_bowls: "Small bowl nested",
       select_apple: "Apple held up · Other fruit undisturbed",
+      basket_tomatoes: "Three tomatoes in bowl", set_place: "Place set at counter",
     }[data.task];
     return result + (o.errors_m.length ? " · Placement error " + o.errors_m.map(mm).join(", ") : "");
   }
@@ -377,6 +378,11 @@ async function seek(index) {
     let focus = trial.item;
     if (trial.step_ticks) {
       const current = trial.step_ticks.findIndex(end => end == null || end > tick);
+      const objects = trial.outcome.workpieces;
+      if (objects?.length > 1) {
+        const perObject = trial.step_ticks.length / objects.length;
+        focus = objects[current < 0 ? objects.length - 1 : Math.floor(current / perObject)];
+      }
       if (trial.task === "clear_two_mugs" && tick >= trial.step_ticks[1]) focus = "cortado_mug";
       if (trial.payload && current >= 1 && current <= 3) focus = trial.payload;
       [...$("task-steps").children].forEach((li, i) => {

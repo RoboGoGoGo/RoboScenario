@@ -363,6 +363,32 @@ TASKS = (
         ),
     ),
     Task(
+        "basket_tomatoes",
+        "Move three tomatoes from a basket into a bowl",
+        (Target("tomatoes", "Three tomatoes", "tomato_1", destination="large_bowl"),),
+        "Transfer the three tomatoes in order and leave them inside the bowl.",
+        tuple(
+            step
+            for n in ("first", "second", "third")
+            for step in (f"Lift the {n} tomato", f"Set the {n} tomato in the bowl")
+        ),
+    ),
+    Task(
+        "set_place",
+        "Set a place at the counter",
+        (Target("place_setting", "Plate, cup and spoon", "blue_plate", destination="counter"),),
+        "Set out a plate, cup and spoon together on the counter.",
+        tuple(
+            step
+            for name, where in (
+                ("plate", "the center"),
+                ("cup", "the far corner"),
+                ("spoon", "the right side of the plate"),
+            )
+            for step in (f"Lift the {name}", f"Move the {name} to {where}", f"Set down the {name}")
+        ),
+    ),
+    Task(
         "stack_plates",
         "Stack two dipping plates",
         (Target("plate", "Blue dipping plate", "blue_plate", destination="white_plate"),),
@@ -495,7 +521,7 @@ TASKS = (
 )
 
 
-COUNTER_SERVICE = ("select_apple", "stack_plates", "nest_bowls")
+COUNTER_SERVICE = ("set_place", "basket_tomatoes", "select_apple", "stack_plates", "nest_bowls")
 
 PLANNED: tuple[Task, ...] = ()
 

@@ -7,7 +7,7 @@ import roboassets as ra
 from roboassets.solids import body_frame
 
 from . import DT
-from .finishes import BLUE, WHITE
+from .finishes import BLUE, STEEL, WHITE
 from .layout import worktop
 from .loading import scaled
 from .outcomes import _clear, _first
@@ -42,6 +42,84 @@ def _plate(color=BLUE):
             ),
         ],
     )
+
+
+def _spoon():
+    # Thick-handled ceramic soup spoon. The pinch is on the raised stem.
+    return prop(
+        "soup_spoon",
+        (0.026, 0.159, 0.032),
+        0.062,
+        [
+            ra.Part("grip", (0, 0.021, 0.016), (0.026, 0.116, 0.032), BLUE, bevel=0.011),
+            ra.Part("neck", (0, -0.032, 0.012), (0.016, 0.042, 0.016), WHITE, bevel=0.006),
+            ra.Part(
+                "scoop",
+                (0, -0.056, 0.011),
+                (0.023, 0.022),
+                WHITE,
+                collision=False,
+                profile=(
+                    (0, -0.011),
+                    (0.012, -0.010),
+                    (0.02, -0.004),
+                    (0.023, 0.010),
+                    (0.021, 0.011),
+                    (0.017, 0),
+                    (0.01, -0.006),
+                    (0, -0.007),
+                ),
+            ),
+        ],
+    )
+
+
+def _basket():
+    # Slatted base and wire rails leave the fruit visible to the wrist.
+    parts = [ra.Part("base", (0, 0, 0.002), (0.136, 0.234, 0.004), STEEL, visible=False)]
+    for i in range(13):
+        parts.append(
+            ra.Part(
+                "slat_" + str(i),
+                (0, (i - 6) * 0.018, 0.002),
+                (0.136, 0.004, 0.004),
+                STEEL,
+                collision=False,
+                round_axis="x",
+            )
+        )
+    for j in (-1, 1):
+        for level in (0, 1, 2):
+            z = 0.002 + 0.014 * level
+            parts.append(
+                ra.Part(
+                    f"rail_{j + 1}_{level}",
+                    (j * 0.066, 0, z),
+                    (0.004, 0.234, 0.004),
+                    STEEL,
+                    round_axis="y",
+                )
+            )
+            parts.append(
+                ra.Part(
+                    f"end_{j + 1}_{level}",
+                    (0, j * 0.115, z),
+                    (0.136, 0.004, 0.004),
+                    STEEL,
+                    round_axis="x",
+                )
+            )
+        for i in (-1, 1):
+            parts.append(
+                ra.Part(
+                    f"post_{j + 1}_{i + 1}",
+                    (j * 0.066, i * 0.115, 0.016),
+                    (0.004, 0.004, 0.032),
+                    STEEL,
+                    round_axis="z",
+                )
+            )
+    return ra.Asset("produce_basket", parts)
 
 
 def _fixed(asset):
@@ -121,6 +199,45 @@ class CounterService(TransferPlan):
             )
             self.receiver = self.pad = rest("white_plate", _fixed(_plate(WHITE)), (dest, -y))
             carry(self.item, _plate(), (x, y), (dest, -y, 0.032), 0.016)
+        elif action == "set_place":
+            self.instruction = "Set a place at the counter. Put down the blue plate, then the cup beyond it and the spoon to the right."
+            source = sign * (0.155, 0.120, 0.180)[variant]
+            center = -sign * (0.135, 0.142, 0.109)[variant]
+            carry(self.item, _plate(), (source, y), (center, 0.055), 0.016)
+            carry(
+                "porcelain_demitasse",
+                load("porcelain_demitasse"),
+                (source, -0.096),
+                (center, -0.085),
+                0.036,
+            )
+            carry(
+                "soup_spoon",
+                _spoon(),
+                (source + sign * 0.085, 0.012),
+                (center + 0.094, 0.018),
+                0.016,
+            )
+        elif action == "basket_tomatoes":
+            self.instruction = (
+                "Move the three tomatoes from the wire basket into the bowl, one at a time."
+            )
+            source = sign * (0.117, 0.16, 0.205)[variant]
+            rest("produce_basket", _basket(), (source, 0))
+            self.receiver = ra.Place(
+                "large_bowl", load("bowl", 1.18), tuple(point(dest, 0)), base.yaw
+            )
+            places[self.receiver.name] = self.receiver
+            self.pad = _well(self.receiver)
+            fixed.append(self.pad)
+            for i, slot in enumerate(((-1, 0, 1), (1, 0, -1), (0, -1, 1))[variant]):
+                carry(
+                    f"tomato_{i + 1}",
+                    load("salad_tomato", 0.72),
+                    (source, slot * 0.077, 0.004),
+                    (dest, slot * 0.049, 0.012 * 1.18),
+                    0.021,
+                )
         elif action == "nest_bowls":
             self.instruction = (
                 "Lift the small bowl, align it with the larger bowl and nest it inside."
@@ -225,7 +342,8 @@ class CounterService(TransferPlan):
             approach = _first(lifted & (distance < 0.025), after=lift)
             if approach is None:
                 return result("not_aligned_" + name)
-            ticks.append(approach)
+            if self.action != "basket_tomatoes":
+                ticks.append(approach)
             release = np.flatnonzero(~held[grasp:])
             if not len(release):
                 return result("not_released_" + name)
