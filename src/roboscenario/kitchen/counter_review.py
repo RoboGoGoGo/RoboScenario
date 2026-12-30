@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from roboscenario.kitchen.activities import ACTIVITIES
+from roboscenario.kitchen.activities import ACTIVITIES, CLEANING
 from roboscenario.kitchen.diversity import validate_trio
 from roboscenario.kitchen.jobs import JOBS
 from roboscenario.lerobot_export import CAMERAS, DEPTH_LIMIT_M, DEPTH_MIN_M, HEIGHT, WIDTH
@@ -202,6 +202,10 @@ def check(r):
             evidence = outcome["events"]["process_" + name]
             if evidence["ticks"] != ticks[width * i + 1 : width * (i + 1) - 1]:
                 raise ValueError("Process step times disagree")
+            if activity in CLEANING:
+                from .surface_motion import verify_surface
+
+                verify_surface(r, body[:, :, 3], evidence)
             if activity.site == "sink":
                 from .washing import verify_dip
 

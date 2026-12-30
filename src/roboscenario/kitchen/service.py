@@ -121,6 +121,12 @@ def piece(key, v):
         return _package(key, v)
     if key in a.BRUSHES + a.SPOONS + a.SPONGES + a.TONGS + a.NAPKINS:
         return _tool(key, v)
+    from .surface_jobs import CLOTHS, POLISH, SCRUBS
+
+    if key in CLOTHS + POLISH + SCRUBS:
+        from .surfaces import pad
+
+        return pad(key, v)
     from .assembly import INGREDIENTS, make_food
 
     if key in INGREDIENTS:
@@ -169,6 +175,8 @@ class Area:
         if key not in keys:
             raise ValueError("Unsupported workpiece")
         obj, grip = piece(key, self.v)
+        if self.job.goal in {"work_strip", "cutting_board"}:
+            grip = 0.018
         if self.job.goal == "ice_tub":
             obj, _ = piece(key, CANS.index(key))
             grip = next(p for p in obj.parts if p.collision).center[2]
@@ -196,7 +204,13 @@ class Area:
 
 def arrange_service(st, job, places, base, point, rest, carry, fixed, v, sign):
     area = Area(st, job, places, base, point, rest, carry, fixed, v, sign)
-    if job.site == "meal":
+    from .surface_jobs import CLEANING
+
+    if job in CLEANING:
+        from .surfaces import surface
+
+        surface(area)
+    elif job.site == "meal":
         from .assembly import assemble
 
         assemble(area)

@@ -462,10 +462,13 @@ class CounterService(TransferPlan):
         # In a three-item dining row the last supply sits across the arm.
         # Keep it visible when leaving the second item on the far side.
         opposite = activity and activity.site == "table" and len(loads) == 3
+        # On a long prep board the third ingredient can be hidden by the
+        # forearm as the second is set down. Look along the entire row.
+        side_limit = 0 if activity and activity.site == "meal" else -0.14
         if (
             len(loads) > 1
             and not opposite
-            and (np.asarray(loads[0][0].center) - mid) @ base.root[:3, 0] < -0.14
+            and (np.asarray(loads[0][0].center) - mid) @ base.root[:3, 0] < side_limit
         ):
             sensors = tuple(
                 replace(m, eye_m=(-0.26, *m.eye_m[1:])) if m.name == "onboard" else m
@@ -577,7 +580,10 @@ class CounterService(TransferPlan):
             ticks.append(lift)
             operation = self.processes.get(name)
             if operation:
-                evidence = operation.measure(root, held & ~support, lift)
+                if hasattr(operation, "measure_contact"):
+                    evidence = operation.measure_contact(root, held, data["support_n"][:, i], lift)
+                else:
+                    evidence = operation.measure(root, held & ~support, lift)
                 if evidence is None:
                     return result("incomplete_process_" + name)
                 events["process_" + name] = evidence

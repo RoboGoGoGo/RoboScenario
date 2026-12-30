@@ -2,8 +2,9 @@
 
 from .meal_jobs import MEALS
 from .service_jobs import COOKING, DINING, WASHING
+from .surface_jobs import CLEANING
 
-GROUPS = (DINING, WASHING, COOKING, MEALS)
+GROUPS = (DINING, WASHING, COOKING, MEALS, CLEANING)
 ACTIVITIES = {item.name: item for group in GROUPS for item in group}
 if len(ACTIVITIES) != sum(map(len, GROUPS)):
     raise ValueError("Duplicate kitchen activity identifier")
