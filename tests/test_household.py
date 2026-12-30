@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("roboassets")
 
 from roboscenario import routines, tasks
-from roboscenario.kitchen import action_info, route_checks, trials
+from roboscenario.kitchen import DT, action_info, route_checks, trials
 from roboscenario.kitchen.appliance_jobs import ROUTES
 from roboscenario.kitchen.cameras import covered, route_views
 from roboscenario.kitchen.review import chassis_pose
@@ -86,6 +86,23 @@ def test_one_drive_and_three_bodies_in_the_selected_room(name):
         state = route.world.step({"arm.effort": np.r_[effort, 0, 0, 0]})
         assert not state["arm.effort"][-3:].any()
     assert route.world.state_dict()["warm_start"]["contacts"]
+
+
+def test_retro_refrigerator_shelf_reach_keeps_shoulder_within_speed_limit():
+    seed = 3403
+    recipe = tasks.shuffle(seed, "prepare_breakfast")
+    request = tasks.resolve("retrieve_bottle", "bottle", seed)
+    request.update(room=recipe["scene"], design=recipe["design"])
+    plan = build_station(seed, **request, rolling=True)
+    assert plan.item == "refrigerator_retro.door"
+    for i, loaded in ((14, False), (21, True)):
+        start = plan.moves[i - 1][0]
+        end, ticks, grasp = plan.moves[i]
+        assert grasp is loaded and ticks % 25 == 0
+        path = plan.path[start : end + 1, 3:10]
+        # Bound the piecewise-linear IK path at the quintic's peak rate.
+        peak = 1.875 * (end - start) / (ticks * DT)
+        assert np.all(abs(np.diff(path, axis=0)) * peak < plan.model.speed[3:10])
 
 
 def test_long_dish_transfer_parks_within_reach_of_both_rims():

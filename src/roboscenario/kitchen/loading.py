@@ -159,6 +159,7 @@ class StockSetup:
     grasp_height: float
     seating_m: float = 0.0
     seating_ticks: int = 0
+    rolling_reach_ticks: int = 0
 
 
 STOCK_SETUPS = (
@@ -189,6 +190,9 @@ STOCK_SETUPS = (
         retreat=0.465,
         loaded_approach=0.080,
         grasp_height=0.142,
+        # The shoulder sweeps quickly through the retro refrigerator opening.
+        # Allow 3.6 s to keep both shelf strokes below the arm speed limit.
+        rolling_reach_ticks=900,
     ),
     StockSetup(
         "refrigerator_bottom_freezer",

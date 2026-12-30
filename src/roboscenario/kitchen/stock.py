@@ -108,6 +108,11 @@ class StockStation(HandleStation):
             / self.drive.radius
         )
         moves = plan.moves.copy()
+        shelf_ticks = plan.stock.rolling_reach_ticks if rolling and self.retrieve else 0
+        if shelf_ticks:
+            # A saturated shoulder steers the rolling chassis. Match the
+            # empty reach to the loaded return before reversing the plan.
+            moves[6] = (above, shelf_ticks, True)
         if plan.stock.seating_ticks and not self.retrieve:
             # On the deeper shelves, finish the forward roll while the bottle
             # is supported. Ease the base back as the open hand rises.
@@ -158,7 +163,7 @@ class StockStation(HandleStation):
         i = end + 3 + len(cargo)
         retreat = [
             (i, 150, False),
-            (i + above - across, 450, False),
+            (i + above - across, shelf_ticks or 450, False),
             (i + above - out, 525, False),
             (i + above - raised, 400, False),
         ]
