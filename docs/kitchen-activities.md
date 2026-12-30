@@ -242,3 +242,34 @@ The videos and training files are local to the recording machine. The
 source repository contains the task definitions, validation code and this
 seed index. The [earlier counter tasks](counter-tasks.md) remain available
 separately.
+
+## Evaluate a new recording or an unseen kitchen
+
+Choose one of two ways to split the exported episodes. Each uses whole
+recordings, so different camera views of the same motion stay together.
+
+- **One recording per task** gives three folds. Each uses 200 demonstrations
+  for training and 100 for evaluation, one per task. All 30 kitchen layouts
+  appear on both sides. For each layout, the counts across evaluation folds
+  differ by at most one. Each fold has 60,278 training intervals and 30,139
+  evaluation intervals.
+- **One kitchen layout** gives 30 folds. Each reserves every recording of
+  one layout for evaluation and retains examples of all 100 tasks in training.
+  Objects and finishes also vary. This comparison cannot isolate the effect
+  of layout alone.
+
+Run these commands in the RoboScenario environment. They read only the
+exported metadata, check for distinct trials and start groups, and write
+new index files. The LeRobot dataset keeps its original train split.
+
+```sh
+python -m roboscenario.kitchen.activity_splits runs/kitchen-activities-v3 --by task --output runs/task-holdouts.json
+python -m roboscenario.kitchen.activity_splits runs/kitchen-activities-v3 --by layout --output runs/layout-holdouts.json
+```
+
+Pick a single entry in `splits`. Pass its `training_episode_indices` and
+`evaluation_episode_indices` to the corresponding LeRobot loaders via
+`episodes=`. Check `episode_order` against the trial IDs in
+`meta/roboscenario.json` when changing exports. Fit normalization on the
+training episodes only. The dataset-wide statistics include the held-out
+episodes.

@@ -178,7 +178,7 @@ def _writer(root, repo_id, joints):
             },
         ),
         encoder_threads=2,
-        # Buffer a full kitchen episode (up to 550 pairs). Under CPU contention
+        # The longest recorded kitchen activity has 568 pairs. Under CPU contention
         # the SDK can drop frames when a smaller queue fills.
         encoder_queue_maxsize=576,
         streaming_encoding=True,

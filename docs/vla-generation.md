@@ -202,6 +202,7 @@ All episodes start in the train split. Use `meta/roboscenario.json` to trace
 each episode back to its trial, kitchen, instruction and recorded runtime,
 check per-camera invalid depth counts and recover the joint order.
 When planning a holdout, group recordings with the same start together.
+For the three recordings per activity, use the [task or layout splits](kitchen-activities.md#evaluate-a-new-recording-or-an-unseen-kitchen).
 Use the same repo ID when reading if you supplied `--repo-id` during export.
 
 ## Export checks
