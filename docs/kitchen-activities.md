@@ -56,6 +56,14 @@ and requires at least 4 cm of separation in pickup or landing position and
 in wrist motion. The recorded scenes use RoboAssets `4bb63d7`. Keep each
 recording with its manifest to preserve the exact scene and code revisions.
 
+The three examples of each task have equal duration. To compare their
+paths, the audit samples wrist displacement in the parked robot's frame
+at 101 evenly spaced times. The smallest peak separation was 47.09 mm.
+Parts of a motion can still be similar. For example, the Caprese board
+recordings with seeds 19803 and 19823 have a root mean square separation
+of 14.45 mm. The local `diversity.csv` links both recordings in each of
+the 300 comparisons.
+
 ### Table settings and service
 
 | Task | Steps | Recorded seeds |
@@ -319,6 +327,13 @@ recordings, so different camera views of the same motion stay together.
   one layout for evaluation and retains examples of all 100 tasks in training.
   Objects and finishes also vary. This comparison cannot isolate the effect
   of layout alone.
+
+In the three task folds, 34, 31 and 35 held-out examples respectively
+start with a carry in the opposite direction to both training examples
+of that task. The local `evaluation.csv` identifies these examples.
+Direction and object variant are correlated. For 98 of the 100 tasks
+the example with `seed % 3 == 1` is the only one in its direction.
+Keep seed and trial IDs out of the policy inputs.
 
 Run these commands in the RoboScenario environment. They read only the
 exported metadata, check for distinct trials and start groups, and write
