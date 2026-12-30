@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11,<3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "LICENSE-CONTENT", "NOTICE"]
-dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@0e19970fcd273fde89a565c6ebd7c138f69bc42a"]
+dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@20748c50d83843fab566fc1e761c4d1e442db429"]
 
 [project.optional-dependencies]
 assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@4bb63d70ea9e33639eec5d6d9efbd56028dcb516"]
@@ -21,7 +21,7 @@ asset-camera = [
 ]
 lerobot = ["lerobot[dataset]==0.7.0"]
 physics = []
-physics-cuda = ["robophysics[cuda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@0e19970fcd273fde89a565c6ebd7c138f69bc42a"]
+physics-cuda = ["robophysics[cuda] @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@20748c50d83843fab566fc1e761c4d1e442db429"]
 usd = ["usd-core>=24.11"]
 images = ["Pillow>=10.1", "imageio-ffmpeg>=0.6"]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1", "build>=1.2,<2"]
