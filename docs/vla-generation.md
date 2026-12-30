@@ -108,7 +108,23 @@ Forces are in newtons and torques are in newton metres. A parked wheel can
 have holding torque. Use `active_joints` to identify the commanded joints.
 Straight lid lifts and fixed-torso placements require zero wheel and torso efforts throughout the recording.
 The full 12-channel efforts in `actions/*.npy` remain available for exact replay.
-`base_travel_m` gives the net forward travel over the episode. Lid placements
+Use a single native ZIP from the VLA download to recheck a recording.
+
+```sh
+./roboscenario task replay runs/pairs/prepare_breakfast-3501.zip
+```
+
+This runs the saved 250 Hz commands from reset with the teacher disabled.
+It checks the registered RoboAssets and RoboPhysics commits, kitchen design,
+joint order, active columns, observed joint positions and velocities, task
+outcome and saved milestones. It leaves the ZIP and gallery untouched.
+A different simulation revision requires the original environment for this
+check. The gallery can still play saved images without re-simulation.
+The command verifies physics and joint observations. It does not render or
+compare RGB-D images.
+
+For straight-line episodes, `base_travel_m` gives net forward travel.
+For routes with turns, it gives the distance driven, including reverse travel. Lid placements
 also include `placement_side` and the trivet origin `destination_position_m` in
 world coordinates. These fields describe the recording and stay outside the
 policy observation.

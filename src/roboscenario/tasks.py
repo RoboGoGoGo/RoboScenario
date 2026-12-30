@@ -846,6 +846,10 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(prog="roboscenario task", description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
+    replay = actions.add_parser(
+        "replay", help="Recheck a VLA episode using its saved motor commands"
+    )
+    replay.add_argument("pairs", help="Single native VLA episode ZIP")
     for task in TASKS:
         command = actions.add_parser(task.action, help=task.label, description=task.criteria)
         command.add_argument("object", nargs="?", choices=[t.key for t in task.targets])
@@ -855,13 +859,18 @@ def main(argv=None):
         )
     args = parser.parse_args(argv)
     try:
-        result = run(
-            args.action,
-            args.object or shuffle(args.seed, args.action)["object"],
-            seed=args.seed,
-            control=args.control,
-        )
+        if args.action == "replay":
+            from .kitchen.replay import verify_pairs
+
+            result = verify_pairs(args.pairs)
+        else:
+            result = run(
+                args.action,
+                args.object or shuffle(args.seed, args.action)["object"],
+                seed=args.seed,
+                control=args.control,
+            )
     except (ValueError, OSError) as exc:
-        parser.error(str(exc))
+        (replay if args.action == "replay" else parser).error(str(exc))
     print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if result["outcome"]["passed"] else 1

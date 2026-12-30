@@ -94,9 +94,11 @@ def expected_revisions():
     return expected
 
 
-def pickup_runtime():
-    """Collect provenance before simulation. Reading saved episodes needs no version check."""
+def pickup_runtime(*, include_graphics=True):
+    """Check the packages used by a capture or a physics-only replay."""
     expected = expected_revisions()
+    if not include_graphics:
+        expected = {k: revision for k, revision in expected.items() if k != "robographics"}
     packages = {name: _installed(name, rev) for name, rev in expected.items()}
     scenario = dict(version=__version__)
     if CHECKOUT and (ROOT / ".git").exists():

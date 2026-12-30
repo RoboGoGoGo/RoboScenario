@@ -1,0 +1,117 @@
+"""The source archive stays read-only and command playback bypasses the teacher."""
+
+import io
+import json
+from types import SimpleNamespace
+from zipfile import ZipFile
+
+import numpy as np
+import pytest
+
+pytest.importorskip("roboassets")
+
+from roboscenario import tasks
+from roboscenario.kitchen import action_columns, replay
+
+
+@pytest.fixture
+def episode(tmp_path, monkeypatch):
+    joints = ["left_wheel", "right_wheel", "torso", *[f"joint{i}" for i in range(1, 8)]]
+    joints += ["finger_joint1", "finger_joint2"]
+    robot = SimpleNamespace(model=SimpleNamespace(joint_names=joints))
+    runtime = {key: {"commit": "a" * 40} for key in ("roboassets", "robophysics")}
+    calls = []
+    q = np.arange(51 * 12).reshape(51, 12) * 1e-5
+    commands = q[1:] + 1e-11
+    outcome = dict(passed=True, step_ticks=[10, 35, 48], effects={"dispensed_ml": 115.25})
+
+    def run(station, *, efforts):
+        assert station is robot
+        np.testing.assert_array_equal(efforts, commands)
+        calls.append(len(efforts))
+        return dict(effort=efforts, q=q, v=-q)
+
+    monkeypatch.setattr(replay, "pickup_runtime", lambda *, include_graphics: runtime)
+    monkeypatch.setattr(replay, "build_station", lambda seed, **kwargs: robot)
+    monkeypatch.setattr(replay.trials, "execute", run)
+    monkeypatch.setattr(replay, "score", lambda station, data: outcome)
+
+    def archive(*, drift=False, **updates):
+        meta = dict(
+            **tasks.shuffle(3402, "fill_cup"),
+            format="roboscenario.vla-pairs/1",
+            trial="cup",
+            passed=True,
+            task="fill_cup",
+            instruction="Fill the cup",
+            robot="mobile_panda",
+            action="joint_effort",
+            control_hz=250,
+            joints=joints,
+            cameras=["onboard", "wrist"],
+            runtime=runtime,
+            action_mode="arm_only",
+            active_actions="active_actions.npy",
+            **action_columns("arm_only", joints),
+            pairs=[],
+            step_ticks=outcome["step_ticks"],
+            effects=outcome["effects"],
+        )
+        path = tmp_path / "cup.zip"
+        with ZipFile(path, "w") as z:
+            with z.open(meta["active_actions"], "w") as f:
+                np.save(f, commands[:, 2:])
+            for t in (0, 25):
+                obs = io.BytesIO()
+                np.savez(obs, q=q[t], v=-q[t] + (0.01 if drift and t else 0))
+                z.writestr(f"{t}.npz", obs.getvalue())
+                with z.open(f"{t}.npy", "w") as f:
+                    np.save(f, commands[t : t + 25])
+                meta["pairs"].append(
+                    dict(tick=t, end_tick=t + 25, observation=f"{t}.npz", action=f"{t}.npy")
+                )
+            z.writestr("manifest.json", json.dumps({**meta, **updates}))
+        return path
+
+    return archive, calls
+
+
+def test_replay_preserves_full_precision_and_parked_efforts(episode, capsys):
+    archive, calls = episode
+    path = archive()
+    original = path.read_bytes()
+    assert tasks.main(["replay", str(path)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["control"] == "recorded_efforts" and result["observations_checked"] == 2
+    assert result["control_ticks"] == 50 and calls == [50]
+    assert path.read_bytes() == original
+
+
+def test_replay_refuses_a_different_kitchen_before_actuation(episode):
+    archive, calls = episode
+    for changes, message in [
+        (dict(runtime=None), "roboassets recording revision"),
+        (dict(runtime={"roboassets": {"commit": "a" * 40}}), "robophysics recording revision"),
+        (dict(scene="other"), "saved kitchen"),
+        (dict(active_indices=list(range(12))), "Active command columns"),
+    ]:
+        with pytest.raises(ValueError, match=message):
+            replay.verify_pairs(archive(**changes))
+    assert not calls
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        (dict(drift=True), "observation tick 25"),
+        (dict(effects={"dispensed_ml": 0}), "effects"),
+        (dict(step_ticks=[10, 36, 48]), "step_ticks"),
+        (dict(route=[{"action": "drive"}]), "route"),
+        (dict(base_travel_m=2.4), "base_travel_m"),
+    ],
+)
+def test_replay_rejects_changed_observations_or_outcomes(episode, changes, message):
+    archive, calls = episode
+    with pytest.raises(ValueError, match=message):
+        replay.verify_pairs(archive(**changes))
+    assert calls == [50]

@@ -127,17 +127,24 @@ def _active_commands(archive, meta):
     return active
 
 
-def _frame(archive, meta, i, pair, active=None):
+def _efforts(archive, meta, i, pair, active=None):
+    """Read one continuous native command block without reducing its precision."""
     if (pair["tick"], pair["end_tick"]) != (i * TICKS, (i + 1) * TICKS):
         raise ValueError(f"Nonconsecutive control interval at frame {i}")
     n = len(meta["joints"])
     actions = np.load(io.BytesIO(archive.read(pair["action"])), allow_pickle=False)
-    if actions.shape != (TICKS, n):
+    if actions.shape != (TICKS, n) or actions.dtype.kind not in "fiu":
         raise ValueError(f"Expected {TICKS} efforts per joint at frame {i}")
     if active is not None and not np.array_equal(
         actions[:, meta["active_indices"]], active[pair["tick"] : pair["end_tick"]]
     ):
         raise ValueError(f"Active commands differ from the replay at frame {i}")
+    return actions
+
+
+def _frame(archive, meta, i, pair, active=None):
+    n = len(meta["joints"])
+    actions = _efforts(archive, meta, i, pair, active)
     frame = {"action": actions.astype(np.float32).ravel(), "task": meta["instruction"]}
     with np.load(io.BytesIO(archive.read(pair["observation"])), allow_pickle=False) as obs:
         q, v = obs["q"], obs["v"]
