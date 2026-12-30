@@ -178,9 +178,10 @@ def _writer(root, repo_id, joints):
             },
         ),
         encoder_threads=2,
-        # The longest recorded kitchen activity has 568 pairs. Under CPU contention
-        # the SDK can drop frames when a smaller queue fills.
-        encoder_queue_maxsize=576,
+        # The SDK drops samples when a camera queue fills. Allow one full
+        # five-minute rollout per stream, including travel and wash cycles.
+        # Queues grow on demand and drain at each episode boundary.
+        encoder_queue_maxsize=5 * 60 * FPS,
         streaming_encoding=True,
     )
 
