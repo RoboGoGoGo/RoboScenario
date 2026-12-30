@@ -10,7 +10,25 @@ def directions(job, local, fixtures):
             raise ValueError("The intermediate or final placement does not match the task")
 
     kind = job.goal
-    if kind == "weighed_citrus":
+    if kind in {"cookie_tin", "lunch_exchange", "bread_keeper", "covered_steamer"}:
+        target(0, "trivet")
+        closing = 2 if kind == "bread_keeper" else 3
+        target(closing, kind)
+        if (
+            abs(local[closing, 2] - fixtures[kind][2] - 0.068) > 0.002
+            or abs(local[0, 2] - fixtures["trivet"][2] - 0.014) > 0.002
+        ):
+            raise ValueError("Cover is not supported by the pad or rim")
+        if kind == "bread_keeper":
+            target(1, "bread_plate")
+            target(3, "jam_saucer")
+        elif kind == "lunch_exchange":
+            target(1, "rice_plate")
+            target(2, kind)
+        else:
+            target(1, kind, (0, -0.042))
+            target(2, kind, (0, 0.042))
+    elif kind == "weighed_citrus":
         target(0, "scale")
         target(1, "produce_basket", tolerance=0.05)
     elif kind == "weighed_rolls":

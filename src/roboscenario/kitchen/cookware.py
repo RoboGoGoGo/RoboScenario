@@ -356,13 +356,7 @@ def cook(area):
 
     v, s = area.v, area.sign
     name, kind = area.job.name, area.job.goal
-    # Locate the burner center relative to the parked robot, independent of
-    # the room's world rotation. Only the adjoining worktop is used to prep.
-    oven = area.places["oven"]
-    burner = "front_left" if s > 0 else "front_right"
-    cap = next(p for p in oven.asset.parts if p.name == "cap_" + burner)
-    c = oven.root[:3, :3] @ cap.center + oven.root[:3, 3]
-    x = float((c - area.point(0, 0)) @ area.base.root[:3, 0])
+    x = burner_center(area)
     if area.job.between:
         liquid = FILL[name]
         vessel(area, x, "griddle" if name == "oil_griddle" else kind, liquid)
@@ -426,3 +420,14 @@ def second_cup(area, x, y):
     obj, h = _fixture("egg_cup", area.v)
     area.rest("second_egg_cup", obj, (x, y))
     return h
+
+
+def burner_center(area):
+    s = area.sign
+    # Locate the burner center relative to the parked robot, independent of
+    # the room's world rotation. Only the adjoining worktop is used to prep.
+    oven = area.places["oven"]
+    burner = "front_left" if s > 0 else "front_right"
+    cap = next(p for p in oven.asset.parts if p.name == "cap_" + burner)
+    c = oven.root[:3, :3] @ cap.center + oven.root[:3, 3]
+    return float((c - area.point(0, 0)) @ area.base.root[:3, 0])

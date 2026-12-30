@@ -114,6 +114,7 @@ def check_directions(replay, positions):
 
         fixtures = {name: (p[:, 3] - frame[:, 3]) @ frame[:, :3] for name, p in instances.items()}
         directions(activity, local, fixtures)
+        return
     if activity and activity.site in {"meal", "baking"} and not activity.between:
         fixtures = {
             name: (pose[:, 3] - frame[:, 3]) @ frame[:, :3] for name, pose in instances.items()

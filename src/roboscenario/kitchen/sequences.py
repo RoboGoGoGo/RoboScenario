@@ -51,6 +51,12 @@ def arrange(area):
     kind = area.job.goal
     legs = Transfers(area)
     put, move = legs.put, legs.move
+    from .covered_jobs import COVERED
+
+    if area.job in COVERED:
+        from .covered_service import under_lid
+
+        return under_lid(area, legs)
     if kind in {"weighed_citrus", "weighed_rolls"}:
         h = area.fixture("scale", 0, 0)
         if kind == "weighed_citrus":

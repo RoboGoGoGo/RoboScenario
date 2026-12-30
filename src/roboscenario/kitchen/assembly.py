@@ -332,10 +332,29 @@ def lunchbox(area):
         s = -s
     x = s * (0.148, 0.16, 0.178)[v]
     y = (0.024, -0.009, -0.025)[v]
-    # A two-piece round lunch tin with four rigid sections of sidewall.
+    h = container(area, "lunch_box", x, y)
+    cover = (-s * 0.054, 0)
+    if unpack:
+        area.serve((x, y, h), cover)
+    for i in range(2):
+        dy = 2 * i - 1
+        food = (x, y + dy * 0.042, 0.008)
+        station = (-s * 0.234, dy * 0.078)
+        if unpack:
+            z = area.dish(f"side_dish_{i}", *station, 0.95, color=COLORS[(v + i) % 3])
+            area.serve(food, (*station, z))
+        else:
+            area.serve((*station, 0), food)
+    if not unpack:
+        area.serve(cover, (x, y, h))
+
+
+def container(area, name, x, y, base=0, tint=None):
+    """Round lidded vessel with a real floor and four physical rim contacts."""
+    v = area.v
     r = (0.095, 0.099, 0.102)[v]
     h = 0.068
-    tint = COLORS[v]
+    tint = tint or COLORS[v]
     parts = [
         ra.Part("floor", (0, 0, 0.004), (r, 0.008), tint),
         ra.Part(
@@ -364,20 +383,7 @@ def lunchbox(area):
                     visible=False,
                 )
             )
-    dish = area.rest("lunch_box", ra.Asset("tin", parts), (x, y))
+    dish = area.rest(name, ra.Asset("tin", parts), (x, y, base))
     pad = replace(dish, asset=ra.Asset("tin", tuple(p for p in parts if p.collision)))
     area.wells[dish.name] = pad
-    cover = (-s * 0.054, 0)
-    if unpack:
-        area.serve((x, y, h), cover)
-    for i in range(2):
-        dy = 2 * i - 1
-        food = (x, y + dy * 0.042, 0.008)
-        station = (-s * 0.234, dy * 0.078)
-        if unpack:
-            z = area.dish(f"side_dish_{i}", *station, 0.95, color=COLORS[(v + i) % 3])
-            area.serve(food, (*station, z))
-        else:
-            area.serve((*station, 0), food)
-    if not unpack:
-        area.serve(cover, (x, y, h))
+    return h + base
