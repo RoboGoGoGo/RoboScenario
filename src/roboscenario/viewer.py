@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v90"
+API_REVISION = "roboscenario-workspace-v91"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -197,11 +197,12 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     # installation or substitution from the current kitchen.
                     rows = workspace_runs.history(collection)
                     requested = routines_path[1]
+                    latest = runtime.expected_revisions()["roboassets"]
                     if requested == "gallery":
-                        latest = runtime.expected_revisions()["roboassets"]
                         return self._send(_encode(routines.gallery(rows, latest)))
-                    revision = requested or runtime.expected_revisions()["roboassets"]
-                    return self._send(_encode(routines.available(rows, revision)))
+                    revision = requested or latest
+                    choices = routines.available(rows, revision, archived=revision != latest)
+                    return self._send(_encode(choices))
                 if self.path == "/api/trials" or self.path.startswith("/api/trials/"):
                     from . import workspace_runs
 

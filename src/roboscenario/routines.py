@@ -53,9 +53,26 @@ CONTINUOUS = {
 }
 
 
-def select(rows, action, seed, revision):
-    """Select a valid recording without mixing old and current kitchens."""
-    expected = tasks.shuffle(seed, action)
+def _recorded_setup(row):
+    """Check an archived room against its own recipe, without regenerating it."""
+    design = row.get("design")
+    recipe = design.get("recipe") if isinstance(design, dict) else None
+    if not isinstance(recipe, dict):
+        return False
+    finishes = recipe.get("finishes")
+    return (
+        bool(row.get("object") and row.get("scene"))
+        and recipe.get("robot") == "mobile_panda"
+        and recipe.get("template") == row["scene"]
+        and isinstance(finishes, dict)
+        and bool(finishes)
+        and all(design.get(k) == v for k, v in finishes.items())
+    )
+
+
+def select(rows, action, seed, revision, *, archived=False):
+    """Collection requires today's exact setup. Only playback can use a saved recipe."""
+    expected = None if archived else tasks.shuffle(seed, action)
     return next(
         (
             r
@@ -66,19 +83,23 @@ def select(rows, action, seed, revision):
             and r.get("passed")
             and r.get("covered")
             and ((r.get("runtime") or {}).get("roboassets") or {}).get("commit") == revision
-            and all(r.get(field) == expected[field] for field in ("object", "design", "scene"))
+            and (
+                _recorded_setup(r)
+                if archived
+                else all(r.get(field) == expected[field] for field in ("object", "design", "scene"))
+            )
         ),
         None,
     )
 
 
-def available(rows, revision):
+def available(rows, revision, *, archived=False):
     """Link complete sets in the read-only gallery without starting collection."""
     result = {}
     for name, stages in ROUTINES.items():
         sequence = []
         for action, seed, setup in stages:
-            row = select(rows, action, seed, revision)
+            row = select(rows, action, seed, revision, archived=archived)
             if row is None:
                 break
             sequence.append(dict(id=row["id"], seed=seed, task=action, setup=setup))
@@ -98,7 +119,7 @@ def available(rows, revision):
                 or seed in choices
             ):
                 continue
-            if select((row,), action, seed, revision):
+            if select((row,), action, seed, revision, archived=archived):
                 choices[seed] = dict(id=row["id"], seed=seed, scene=row["scene"])
         if choices:
             selected = choices.get(preferred) or next(iter(choices.values()))
@@ -122,7 +143,7 @@ def gallery(rows, revision):
             order[row["id"]] = i
     best = {}
     for commit, episodes in grouped.items():
-        for name, stages in available(episodes, commit).items():
+        for name, stages in available(episodes, commit, archived=commit != revision).items():
             # A recent capture of an unrelated task must not promote an
             # older recording of this routine above a more recent one.
             rank = -1 if commit == revision else min(order[s["id"]] for s in stages)

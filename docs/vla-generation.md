@@ -397,8 +397,10 @@ The gallery lists routines from the latest kitchens first. Until a routine
 is available on that release, **Earlier routines** links to its most recent
 complete set and shows the asset revision. Choose a specific version in
 **All asset versions** to limit playback to that release. A bookmarked
-routine uses the saved trial’s revision. Stages from two revisions never
-form a set. Collection always uses the current kitchens.
+routine uses the saved trial’s revision. Playback checks each archived
+room and its finishes against its recorded recipe, even if the same seed
+now generates a different layout. Stages from two revisions never form a
+set. Collection always checks the current kitchen recipe.
 
 Use `--seed` with `--continuous` to select another kitchen for the same
 task. For example, `./roboscenario routine make_coffee --continuous --seed 3403`

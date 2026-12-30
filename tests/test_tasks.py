@@ -228,6 +228,9 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(workspace_runs, "history", lambda folder: saved)
         patch.setattr(runtime, "expected_revisions", lambda: {"roboassets": current})
+        # Older recipes may have different finishes for the very same seed.
+        design = saved[0]["design"]
+        design["counter"] = design["recipe"]["finishes"]["counter"] = "earlier stone"
         endpoint = "/api/routines"
         key = "make_coffee_continuous"
         assert json.loads(request("GET", endpoint, 200))[key][0]["id"] == "second"

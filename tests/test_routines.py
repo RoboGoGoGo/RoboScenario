@@ -240,3 +240,31 @@ def test_gallery_keeps_prior_routines_visible_without_combining_different_releas
     assert "make_coffee" not in routines.available(rows, latest)
     assert "prepare_breakfast_continuous" not in routines.available(rows, latest)
     assert routines.gallery([], latest) == []
+
+
+def test_older_kitchens_survive_recipe_changes_only_in_playback(monkeypatch):
+    old, new = "a" * 40, "b" * 40
+    name = "make_coffee"
+    rows = [
+        dict(row(action, seed, old), id=action)
+        for action, seed, _ in (*routines.ROUTINES[name], *routines.CONTINUOUS[name])
+    ]
+    earlier = routines.available(rows, old)
+    assert set(earlier) == {name, name + "_continuous"}
+    original = tasks.shuffle
+
+    def changed(seed, action):
+        result = original(seed, action)
+        result["design"]["new_option"] = True
+        return result
+
+    monkeypatch.setattr(tasks, "shuffle", changed)
+    assert routines.available(rows, old) == {}
+    assert routines.select(rows, name, 3402, old) is None
+    monkeypatch.setattr(tasks, "shuffle", lambda *_: pytest.fail("regenerated an archived recipe"))
+    assert routines.gallery(rows, new) == [dict(current=False, revision=old, routines=earlier)]
+    for bad in ({"scene": "other"}, {"design": {}}, {"object": None}, {"covered": False}):
+        altered = [*rows[:-1], dict(rows[-1], **bad)]
+        assert set(routines.available(altered, old, archived=True)) == {name}
+    rows[0]["design"]["counter"] = "inconsistent"
+    assert set(routines.available(rows, old, archived=True)) == {name + "_continuous"}
