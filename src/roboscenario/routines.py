@@ -224,6 +224,51 @@ def stage(folder, row, setup):
     )
 
 
+def recorded_stages(folder, report):
+    """Resolve a completed report in its original order, even after the sampler changes."""
+    kind = report.get("format") if isinstance(report, dict) else None
+    if kind == "roboscenario.household/1":
+        entries = report.get("episodes")
+        if (
+            report.get("missing") != []
+            or not isinstance(entries, list)
+            or report.get("ready") != len(entries)
+            or report.get("requested") != len(entries)
+        ):
+            raise ValueError("Incomplete household report")
+    elif kind == "roboscenario.routine/1":
+        entries = report.get("stages")
+    else:
+        raise ValueError("Expected a RoboScenario household or routine report")
+
+    revision = report.get("assets_revision")
+    if not isinstance(revision, str) or not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Missing RoboAssets commit in routine report")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("Empty routine report")
+    seen = set()
+    for entry in entries:
+        uid = entry.get("episode") if isinstance(entry, dict) else None
+        if not isinstance(uid, str) or uid in seen:
+            raise ValueError("Missing or duplicate trial in routine report")
+        seen.add(uid)
+        row = workspace_runs.summary(folder, uid)
+        assets = (row.get("runtime") or {}).get("roboassets") or {}
+        if not row["vla"] or assets.get("commit") != revision:
+            raise ValueError(f"Ineligible recording or wrong RoboAssets release for {uid}")
+        saved = stage(folder, row, entry.get("setup"))
+        for key, value in saved.items():
+            if key == "replay_url":
+                continue
+            if entry.get(key) != value:
+                raise ValueError(f"Routine report mismatch for {uid} / {key}")
+    if kind == "roboscenario.routine/1" and report.get("total_steps") != sum(
+        len(entry["steps"]) for entry in entries
+    ):
+        raise ValueError("Incomplete routine report")
+    return entries
+
+
 def _episode(folder, rows, revision, action, seed, setup, collect_missing):
     row = select(rows, action, seed, revision)
     reused = row is not None

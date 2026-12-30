@@ -287,3 +287,44 @@ def test_route_selection_filters_before_export_and_keeps_repeats(tmp_path, monke
     assert exported == ["a", "c", "e"]
     with pytest.raises(SystemExit, match="2"):
         lr.main(["--activities", *args])
+
+
+def test_report_export_uses_exact_trials_in_report_order(tmp_path, monkeypatch):
+    from roboscenario import routines, workspace_runs
+
+    report = tmp_path / "household.json"
+    report.write_text(json.dumps({"assets_revision": "f" * 40}))
+    entries = [
+        dict(episode=uid, task=task, capture_sha256=uid * 64, observation_action_pairs=1)
+        for uid, task in (("b", "fill_cup"), ("a", "prepare_breakfast"), ("c", "fill_cup"))
+    ]
+    monkeypatch.setattr(routines, "recorded_stages", lambda root, doc: entries)
+    monkeypatch.setattr(workspace_runs, "history", lambda _: pytest.fail("Reselected trials"))
+    exported = []
+
+    def archive(root, uid, kind):
+        assert root == tmp_path / "pickups" and kind == "vla"
+        exported.append(uid)
+        buf = io.BytesIO()
+        meta = dict(trial=uid, source_sha256=uid * 64, pairs=[{}])
+        with ZipFile(buf, "w") as z:
+            z.writestr("manifest.json", json.dumps(meta))
+        return buf.getvalue()
+
+    def consume(episodes, *_):
+        return {"episodes": sum(1 for _ in episodes)}
+
+    monkeypatch.setattr(workspace_runs, "export", archive)
+    monkeypatch.setattr(lr, "export", consume)
+    args = ["--workspace", str(tmp_path), "--routine-report", str(report), "--output", "unused"]
+    assert lr.main(args) == 0
+    assert exported == ["b", "a", "c"]
+    exported.clear()
+    assert lr.main([*args, "--task", "fill_cup"]) == 0
+    assert exported == ["b", "c"]
+    for extra in (["--assets-revision", "0" * 40], ["--task", "unknown"], ["--activities"]):
+        with pytest.raises(SystemExit, match="2"):
+            lr.main([*args, *extra])
+    entries[-1]["capture_sha256"] = "a" * 64
+    with pytest.raises(ValueError, match="changed"):
+        list(lr._reported(tmp_path, report, None, ()))

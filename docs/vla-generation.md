@@ -369,6 +369,23 @@ the check and stays intact. Use a fresh path for each report.
 The report keeps each recording as a separate episode. Earlier versions
 remain in the viewer and are excluded from the current set.
 
+To train on exactly those recordings, pass the completed JSON report and
+the same workspace to the LeRobot exporter. This also works for a named
+routine. The exporter checks the original trial IDs, asset commit, capture
+and replay hashes, instructions, seeds and episode lengths. It keeps the
+report order even after collecting more trials or changing the sampler.
+A missing or changed recording stops the export. The command never
+collects replacement data.
+
+```sh
+./roboscenario lerobot --routine-report runs/routines/household.json --output runs/household-v3
+```
+
+Add one or more `--task` options to select a subset from the report. For
+example, `--task clean_after_dinner` keeps the three continuous cleanup
+recordings. All recordings in the report must still be available. Use
+`--pairs` separately for training from archived ZIP files.
+
 ### Continuous coffee service
 
 Choose **Make Coffee · Continuous** in the gallery, or run the following

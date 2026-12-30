@@ -79,7 +79,7 @@ def test_collect_missing_renders_new_and_existing_policy_only_stages(tmp_path, m
     assert calls == [first[0], second[0], third[0]]
 
 
-def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):
+def _saved_cup(tmp_path):
     import json
 
     from roboscenario.room_rgbd_capture import sha256
@@ -98,6 +98,12 @@ def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):
     replay = root / "replay.json"
     replay.write_text("{}")
     r.update(capture_sha256=sha256(manifest), replay_sha256=sha256(replay))
+    return r
+
+
+def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):
+    r = _saved_cup(tmp_path)
+    replay = tmp_path / "episodes" / r["id"] / "replay.json"
     stage = routines.stage(tmp_path, r, "cup")
     assert stage["observation_action_pairs"] == 1
     assert stage["step_ticks"] == [25] and stage["step_targets"] == ["cup"]
@@ -107,6 +113,46 @@ def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):
     replay.write_text("changed")
     with pytest.raises(ValueError, match="Changed recording"):
         routines.stage(tmp_path, r, "cup")
+
+
+def test_saved_reports_require_the_recorded_release_and_complete_trials(tmp_path, monkeypatch):
+    saved = _saved_cup(tmp_path)
+    entry = routines.stage(tmp_path, saved, "cup")
+    monkeypatch.setattr(routines.workspace_runs, "summary", lambda folder, uid: saved)
+    monkeypatch.setattr(tasks, "shuffle", lambda *_: pytest.fail("Resampled the kitchen"))
+    household = dict(
+        format="roboscenario.household/1",
+        assets_revision="d" * 40,
+        requested=1,
+        ready=1,
+        missing=[],
+        episodes=[entry],
+    )
+    named = dict(
+        format="roboscenario.routine/1",
+        assets_revision="d" * 40,
+        total_steps=1,
+        stages=[entry],
+    )
+    for report in (household, named):
+        assert routines.recorded_stages(tmp_path, report) == [entry]
+    for invalid in (
+        dict(household, requested=2),
+        dict(household, missing=[{}]),
+        dict(named, total_steps=2),
+        dict(named, assets_revision="f" * 40),
+        dict(named, stages=[entry, entry], total_steps=2),
+        dict(named, stages=[dict(entry, capture_sha256="0" * 64)]),
+        dict(named, stages=[dict(entry, seed=3500)]),
+        dict(named, stages=[dict(entry, step_ticks=[17])]),
+        dict(named, stages=[dict(entry, step_targets=["door"])]),
+        dict(named, stages=[dict(entry, replay_sha256="1" * 64)]),
+    ):
+        with pytest.raises(ValueError):
+            routines.recorded_stages(tmp_path, invalid)
+    saved["vla"] = False
+    with pytest.raises(ValueError, match="Ineligible"):
+        routines.recorded_stages(tmp_path, named)
 
 
 def test_gallery_links_only_complete_current_routines():

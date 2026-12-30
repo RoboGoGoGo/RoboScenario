@@ -70,6 +70,32 @@ def _workspace(workspace, revision=None, *, activities=False, tasks=()):
                 yield archive
 
 
+def _reported(workspace, path, revision, tasks):
+    from . import routines, workspace_runs
+
+    collection = workspace / "pickups"
+    report = json.loads(path.read_bytes())
+    entries = routines.recorded_stages(collection, report)
+    if revision and revision != report["assets_revision"]:
+        raise ValueError("Routine report does not match --assets-revision")
+    absent = set(tasks) - {entry["task"] for entry in entries}
+    if absent:
+        raise ValueError(f"Tasks missing from routine report: {sorted(absent)}")
+    for entry in entries:
+        if tasks and entry["task"] not in tasks:
+            continue
+        data = workspace_runs.export(collection, entry["episode"], "vla")
+        with ZipFile(io.BytesIO(data)) as archive:
+            meta = json.loads(archive.read("manifest.json"))
+            if (
+                meta["trial"] != entry["episode"]
+                or meta["source_sha256"] != entry["capture_sha256"]
+                or len(meta["pairs"]) != entry["observation_action_pairs"]
+            ):
+                raise ValueError("Recording changed during routine export")
+            yield archive
+
+
 def _contract(meta):
     joints = meta["joints"]
     if (
@@ -310,6 +336,11 @@ def main(argv=None):
         action="store_true",
         help="Only export tasks in the Kitchen activities gallery collection",
     )
+    parser.add_argument(
+        "--routine-report",
+        type=Path,
+        help="Export the exact workspace trials from a complete routine or household JSON report",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--repo-id", default="local/roboscenario-kitchens")
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
@@ -323,21 +354,23 @@ def main(argv=None):
         if args.checkout
         else Path.home() / ".local/share/roboscenario"
     )
-    episodes = (
-        _selected_archives(
-            args.pairs.expanduser(),
+    workspace = (args.workspace or default).expanduser()
+    if args.routine_report:
+        if args.pairs or args.activities:
+            parser.error(
+                "--routine-report uses workspace trials and excludes --pairs and --activities"
+            )
+        episodes = _reported(
+            workspace, args.routine_report.expanduser(), args.assets_revision, args.task
+        )
+    else:
+        select = _selected_archives if args.pairs else _workspace
+        episodes = select(
+            args.pairs.expanduser() if args.pairs else workspace,
             args.assets_revision,
             activities=args.activities,
             tasks=args.task,
         )
-        if args.pairs
-        else _workspace(
-            (args.workspace or default).expanduser(),
-            args.assets_revision,
-            activities=args.activities,
-            tasks=args.task,
-        )
-    )
     output = args.output.expanduser().absolute()
     try:
         counts = export(episodes, output, args.repo_id)
