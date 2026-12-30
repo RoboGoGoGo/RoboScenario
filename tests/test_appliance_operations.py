@@ -7,8 +7,9 @@ pytest.importorskip("roboassets")
 
 from roboscenario import tasks
 from roboscenario.kitchen import trials
-from roboscenario.kitchen.appliance_jobs import HANDLING, OPERATIONS, step_metadata
+from roboscenario.kitchen.appliance_jobs import HANDLING, OPERATIONS
 from roboscenario.kitchen.cameras import covered
+from roboscenario.kitchen.goals import step_metadata
 from roboscenario.kitchen.station import build_station
 
 

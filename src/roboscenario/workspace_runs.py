@@ -13,7 +13,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from .kitchen import action_columns
-from .kitchen.appliance_jobs import step_metadata
+from .kitchen.goals import step_metadata
 from .room_rgbd_capture import sha256
 from .runtime import pickup_runtime
 from .scene_trials import FORMAT, manipulation_control, recording, replay_motion
@@ -172,6 +172,18 @@ def run(workspace, scene, task, control, record):
         spec.update(mount=record.get("mount", "left"), target=record.get("target"))
     elif control == "follow":
         spec.update(mount=record.get("mount", "front"))
+    if kitchen:
+        # Resolve camera and export code alongside the controller. A multi-
+        # station rollout can take long enough for the checkout to change.
+        from .kitchen import action_info
+        from .kitchen.cameras import POLICY_CAMERAS, POLICY_OVERSCAN_PX, covered, save_thumbnail
+        from .lerobot_export import DEPTH_LIMIT_M, DEPTH_MIN_M
+
+        if demo:
+            from .kitchen.review import render
+    elif demo:
+        from .sensor_demo import render
+
     provenance = {"runtime": pickup_runtime()} if kitchen else {}
     episode = recording(spec)
     s, row, actions, outcome = episode
@@ -179,9 +191,6 @@ def run(workspace, scene, task, control, record):
     installed = [] if diagnostic else [m.name for m in s.base.asset.sensors]
     size = (width, width * 5 // 8)
     if kitchen:
-        from .kitchen.cameras import POLICY_CAMERAS, POLICY_OVERSCAN_PX
-        from .lerobot_export import DEPTH_LIMIT_M, DEPTH_MIN_M
-
         installed = list(POLICY_CAMERAS)
         size = (224, 160)
     selected = record.get("sensors", installed)
@@ -236,9 +245,6 @@ def run(workspace, scene, task, control, record):
             capture_sha256=sha256(root / "manifest.json"),
         )
         if kitchen:
-            from .kitchen import action_info
-            from .kitchen.cameras import covered, save_thumbnail
-
             save_thumbnail(root, trial)
 
             summary["task_steps"] = list(task_steps(task))
@@ -303,11 +309,6 @@ def run(workspace, scene, task, control, record):
             summary["player_sha256"] = sha256(root / "player.json")
         _write(root / "summary.json", summary)
         if demo:
-            if kitchen:
-                from .kitchen.review import render
-            else:
-                from .sensor_demo import render
-
             render(root)
         root.rename(destination)
     return uid

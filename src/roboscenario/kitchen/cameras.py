@@ -1,8 +1,8 @@
 """Pickup camera coverage and robot-relative Room framing for replays and cards."""
 
 from ..tasks import COLD_STORAGE
-from .appliance_jobs import step_metadata
 from .covered_jobs import CONCEALED
+from .goals import step_metadata
 
 POLICY_CAMERAS = ("onboard", "wrist")
 POLICY_OVERSCAN_PX = 64

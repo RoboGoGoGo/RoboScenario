@@ -9,7 +9,7 @@ import numpy as np
 from .. import lerobot_export, tasks
 from ..runtime import pickup_runtime
 from . import action_info, trials
-from .appliance_jobs import step_metadata
+from .goals import step_metadata
 from .outcomes import score
 from .station import build_station
 
