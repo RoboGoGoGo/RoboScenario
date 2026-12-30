@@ -74,8 +74,13 @@ class UpperStorage(HandleStation):
         self.cup = ra.Place(
             target.asset, ra.load(target.asset, fidelity="L1"), tuple(point), base.yaw
         )
+        # Sight past the elbow during the final door pull. The cup nearest
+        # the approach edge needs a slightly wider offset.
+        eye = (-0.26, -0.13, 0.82)
+        if retrieve:
+            eye = (-0.45, -0.18, 0.66) if pickup[0] > 0.20 else (-0.42, -0.19, 0.60)
         sensors = tuple(
-            replace(m, eye_m=(-0.26, -0.13, 0.82), target_m=(0.0, -0.71, 0.28), fovy_deg=75)
+            replace(m, eye_m=eye, target_m=(0.0, -0.71, 0.28), fovy_deg=75)
             if m.name == "onboard"
             else m
             for m in base.asset.sensors
