@@ -58,10 +58,14 @@ class LoadDishwasher(DropDoorTransfer):
         self.push_edge = (side * 0.24, *hinge.handle[1:])
         self.guide = np.array(guide)
         base = _park(places, unit, (side * 0.575, -0.96))
+        eye = (side * 0.25, -0.13, 0.79)
+        if unload:
+            # View the loaded rack from the counter side. Shift outward
+            # when the stand sits close to the dishwasher.
+            offset = abs(unit.root[:3, 0] @ (point - unit.center))
+            eye = (-side * 0.29, -0.10, 0.73) if offset < 0.50 else (-side * 0.23, -0.12, 0.71)
         sensors = tuple(
-            replace(
-                m, eye_m=(side * 0.25, -0.13, 0.79), target_m=(side * 0.32, -0.53, 0.0), fovy_deg=78
-            )
+            replace(m, eye_m=eye, target_m=(side * 0.32, -0.53, 0.0), fovy_deg=78)
             if m.name == "onboard"
             else m
             for m in base.asset.sensors
