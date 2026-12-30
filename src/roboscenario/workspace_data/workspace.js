@@ -94,6 +94,10 @@ function describeResult(data) {
   const o = data.outcome;
   if (o.controls) {
     if (o.failure) return pretty(o.failure);
+    if (o.loaded_payload) {
+      const result = o.appliance === "microwave" ? "Breakfast served" : "Quick wash started";
+      return result + " · Placement error " + mm(o.placement_error_m);
+    }
     if (o.served_cup) return "Espresso served · Placement error " + mm(o.placement_error_m);
     return taskLabel(data) + " · " + (data.vla ? "Ready for VLA export" : "Check camera coverage");
   }
@@ -307,6 +311,7 @@ function showTrial(data, requested, tick) {
       e.espresso_ml != null && e.espresso_ml.toFixed(1) + " mL espresso",
       e.setpoint_c != null && e.setpoint_c.toFixed(1) + " °C target",
       e.timer_s != null && e.timer_s.toFixed(1) + " s timer",
+      e.heating_s != null && e.heating_s + " s heating completed",
       e.temperature_c != null && e.temperature_c.toFixed(2) + " °C inside",
       e.program && e.program + " cycle",
       e.spray_angle_rad != null && degrees(e.spray_angle_rad) + " spray rotation",
@@ -316,7 +321,7 @@ function showTrial(data, requested, tick) {
   }
   if (data.handle_position_m) {
     const [x, y, z] = data.handle_position_m;
-    const target = data.controls ? pretty(data.controls[0].split(".").pop()) : data.task === "retrieve_peeler" ? "Drawer pull" : data.payload ? "Door handle" : pretty(data.object);
+    const target = data.controls && !data.outcome.loaded_payload ? pretty(data.controls[0].split(".").pop()) : data.task === "retrieve_peeler" ? "Drawer pull" : data.payload ? "Door handle" : pretty(data.object);
     $("recipe").textContent += " · " + target + " at (" + x.toFixed(2) + ", " + y.toFixed(2) +
       ", " + z.toFixed(2) + ") m";
     if (Number.isFinite(data.initial_angle_rad)) $("recipe").textContent += " · Initial angle " + degrees(data.initial_angle_rad);
@@ -466,7 +471,9 @@ async function seek(index) {
         focus = objects[current < 0 ? objects.length - 1 : Math.floor(current / perObject)];
       }
       if (trial.task === "clear_two_mugs" && tick >= trial.step_ticks[1]) focus = "cortado_mug";
-      if (trial.outcome.served_cup) {
+      if (trial.outcome.step_targets) {
+        focus = trial.outcome.step_targets.at(current);
+      } else if (trial.outcome.served_cup) {
         focus = current === 3 || current === 4 ? trial.controls[0] : trial.payload;
       } else if (trial.payload && current >= 1 && current <= 3) focus = trial.payload;
       [...$("task-steps").children].forEach((li, i) => {
@@ -477,15 +484,20 @@ async function seek(index) {
     const visible = mode === "demo" ? [] :
       Object.values(trial.visibility[index]).map(camera => camera[focus] || 0);
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
-    const trackingCup = trial.outcome.served_cup && focus === trial.payload;
+    const trackingBody = trial.payload && focus === trial.payload;
+    const cycle = trial.outcome.loaded_payload;
     const item = trial.workpiece_ends ? focus : trial.item;
     let motionKey = trial.handle_position_m ? item : item + ".body";
-    if (trial.controls) motionKey = trackingCup ? focus + ".body" : focus;
+    if (trial.controls) motionKey = trackingBody ? focus + ".body" : focus;
     const poses = trial.motion[motionKey];
     const start = poses[0], now = poses[tick];
     let change;
-    if (trackingCup) {
-      change = "Cup height change " + mm(now[11] - start[11]);
+    if (trial.controls && trackingBody) {
+      const label = cycle ? pretty(trial.payload) : "Cup";
+      change = label + " height change " + mm(now[11] - start[11]);
+    } else if (cycle && focus !== trial.item) {
+      const label = focus.endsWith(".rack") ? "Rack" : pretty(focus.split(".").pop());
+      change = label + " travel " + mm(Math.hypot(now[3] - start[3], now[7] - start[7], now[11] - start[11]));
     } else if (trial.controls && Number.isFinite(trial.initial_angle_rad)) {
       const trace = [0, 1, 2, 4, 5, 6, 8, 9, 10].reduce((sum, i) => sum + start[i] * now[i], 0);
       const angle = Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2)));

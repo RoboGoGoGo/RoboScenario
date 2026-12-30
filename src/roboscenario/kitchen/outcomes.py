@@ -150,7 +150,9 @@ def _clear(station, data, *, moving=None, planned_roots=None):
     drive = getattr(station, "drive", None)
     # For a moving approach the arm can sweep through an open door even
     # while its fingertips stay clear. Check in the rotating panel frame.
-    if component and drive:
+    # The multi-link check below already tests every door part and allows
+    # intentional contact at the closing edge of a drop-down door.
+    if component and drive and not check_links:
         panels = [
             p
             for p in component[0].asset.parts
@@ -238,7 +240,7 @@ def _clear(station, data, *, moving=None, planned_roots=None):
                         abs(r[:, 0]) * part.half[0]
                         + np.linalg.norm(r[:, 1:], axis=1) * part.half[1]
                     )
-                if component and drive and transform is None and panels:
+                if component and drive and not check_links and transform is None and panels:
                     local = slide[:3, :3].T @ (center - slide[:3, 3])
                     axes = slide[:3, :3].T @ r
                     delta = local - door_centers

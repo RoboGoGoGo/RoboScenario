@@ -290,6 +290,34 @@ For another kitchen, use `./roboscenario collect --task make_coffee --seed 3403 
 Keep the original staged recordings and the continuous trial as different
 episodes in training.
 
+### Continuous breakfast and dinner appliances
+
+These versions each use one appliance, one movable dish and one simulation.
+The task name in the gallery identifies the part of the household routine
+that the robot performs continuously.
+
+```sh
+./roboscenario routine prepare_breakfast --continuous --collect-missing --output runs/routines/breakfast-continuous.json
+./roboscenario routine clean_after_dinner --continuous --collect-missing --output runs/routines/cleanup-continuous.json
+```
+
+- **Heat Breakfast** (seed 3501) starts with a ramekin on the counter.
+  The robot opens the microwave, loads the ramekin, closes the door,
+  presses +30 and GO, waits through the full 30 seconds and serves the
+  same ramekin on the counter. The controller measures cavity temperature.
+  Food temperature and safe handling are outside this model.
+- **Load And Start Dishwasher** (seed 3401) starts with a rinsed plate in
+  the counter stand. The robot opens the door, extends the lower rack,
+  seats the plate, retracts the rack, closes the door, advances to the
+  panel and presses Quick and Start. The last check requires powered spray
+  arm motion. It does not measure the cleanliness of the plate.
+
+The scorer checks the jaw contacts and key travel before evaluating the
+appliance controller. The gallery follows each step's door, rack, dish or
+button. Refrigerator retrieval, filling a cup, clearing mugs and rinsing
+the plate remain separate episodes below. The robot drives straight within
+each bay and does not navigate between stations.
+
 ### Separate stage recordings
 
 Without `--continuous`, each routine uses a separate simulation reset at

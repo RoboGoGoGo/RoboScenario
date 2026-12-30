@@ -15,6 +15,7 @@ from .wide_close import DropDoorTransfer, raised_bay
 
 class LoadDishwasher(DropDoorTransfer):
     grip_n = 7.0
+    carry_height = 0.104
     destination = "dishwasher_rack"
     instruction = "Open the dishwasher, pull out the lower rack, load the plate from the counter, slide the rack back and close the door."
     secondary_surfaces = {"rack": ("rim_0_0", (0.017, 0.008, 0.008))}
@@ -91,11 +92,13 @@ class LoadDishwasher(DropDoorTransfer):
             self.plate = replace(self.plate, center=tuple(self.landing))
             self.landing = np.array(point)
         self.places = (*places.values(), self.plate)
-        session = self.arm.connect(
+        arm = self.drive.arm if hasattr(self, "drive") else self.arm
+        session = arm.connect(
             [base, unit, counter, self.plate],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
             dt=DT,
             center_column=True,
+            fingertip=getattr(self, "press_keys", False),
         )
         self.world, self.contact_parts = session.world, session.contact_parts
         self.initial = self.world.state_dict()
@@ -129,7 +132,7 @@ class LoadDishwasher(DropDoorTransfer):
             # edge before opening the fingers, with the plate between both rails.
             pick[1] -= 0.001
         self.landing = _point(origin, (-abs(self.guide[0]), self.guide[1] - 0.30, self.guide[2]))
-        self.torso, self.height, self.floor = 0.156, 0.104, 0.0
+        self.torso, self.height, self.floor = 0.156, self.carry_height, 0.0
         self.offset = np.array([0, 0, 0.136])
         TransferPlan._carry(self, _point(origin, pick), base, 0.115)
         carry, moves = self.path, self.moves

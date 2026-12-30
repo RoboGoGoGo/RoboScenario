@@ -37,7 +37,12 @@ def test_each_control_must_be_visible_on_approach():
 
 @pytest.mark.parametrize("action", [*OPERATIONS, *HANDLING])
 def test_measured_appliance_operation(action):
-    seed = {"load_oven": 3601, "organize_refrigerator": 2700}.get(action, 3402)
+    seed = {
+        "load_oven": 3601,
+        "organize_refrigerator": 2700,
+        "heat_breakfast": 3501,
+        "load_and_start_dishwasher": 3401,
+    }.get(action, 3402)
     row = tasks.shuffle(seed, action)
     station = build_station(seed, **tasks.resolve(action, row["object"], seed))
     data = trials.execute(station)
@@ -46,6 +51,44 @@ def test_measured_appliance_operation(action):
     assert len(result["step_ticks"]) == len(tasks.task_steps(action))
     assert np.all(np.diff(result["step_ticks"]) > 0)
     assert not station.score(dict(data, jaw_n=np.zeros_like(data["jaw_n"])))["passed"]
+    if action in ("heat_breakfast", "load_and_start_dishwasher"):
+        ticks = result["step_ticks"]
+        assert station.bodies == (result["loaded_payload"],)
+        assert set(result["step_targets"]) == set(station.items)
+        assert len(result["step_targets"]) == len(ticks)
+        assert result["placement_error_m"] < 0.025
+        if action == "heat_breakfast":
+            assert station.destination == result["destination"] == "counter"
+            assert np.allclose(station.landing, station.bowl.center)
+            assert ticks[7] - ticks[6] == 7500
+            assert result["effects"]["heating_s"] == 30
+            assert result["effects"]["temperature_c"] > 20
+            missing = data["jaw_n"].copy()
+            missing[ticks[7] :, 1] = 0
+            assert not station.score(dict(data, jaw_n=missing))["passed"]
+        else:
+            assert result["effects"]["program"] == "Quick"
+            assert result["effects"]["spray_angle_rad"] > 0.1
+        assert not station.score(dict(data, other_drawers=np.zeros_like(data["other_drawers"])))[
+            "passed"
+        ]
+        # An opened door or a displaced dish during operation invalidates the rollout.
+        start = ticks[-2 if action == "load_and_start_dishwasher" else 6]
+        door = data["travel"].copy()
+        door[start + 1] = 0.1
+        assert not station.score(dict(data, travel=door))["passed"]
+        pos = data["position"].copy()
+        pos[start + 1, 0, 0] += 0.05
+        assert not station.score(dict(data, position=pos))["passed"]
+        other = [j for j in station.component[0].asset.joints if j != station.component[1]]
+        repeated = data["other_drawers"].copy()
+        key = station.links[0]
+        repeated[1, other.index(key)] = key.travel
+        assert not station.score(dict(data, other_drawers=repeated))["passed"]
+        for channel in (-1, -2):
+            missing = data["jaw_n"].copy()
+            missing[:, channel] = 0
+            assert not station.score(dict(data, jaw_n=missing))["passed"]
     if action == "make_coffee":
         assert station.bodies == (result["served_cup"],)
         assert result["effects"]["espresso_ml"] == pytest.approx(40, abs=0.1)
@@ -126,3 +169,26 @@ def test_coffee_requires_cup_and_switch_coverage_in_their_own_phases():
     frames[4]["sensors"]["wrist"]["visible_pixels"][key] = 10
     frames[7]["sensors"]["wrist"]["visible_pixels"][cup] = 0
     assert not covered(trial, key, (key, cup))
+
+
+def test_loaded_appliance_camera_tracks_active_target():
+    door, dish, first, second = items = ["oven.door", "dish", "oven.plus", "oven.go"]
+    targets = [door, dish, door, first, second, door]
+    ticks = [200 * (i + 1) for i in range(len(targets))]
+    frames = [
+        dict(tick=t, sensors={"wrist": dict(visible_pixels={name: 10})})
+        for t, name in zip([0, *ticks], [dish, *targets], strict=True)
+    ]
+    trial = dict(
+        outcome=dict(
+            passed=True,
+            controls=[first, second],
+            loaded_payload=dish,
+            step_targets=targets,
+            step_ticks=ticks,
+        ),
+        frames=frames,
+    )
+    assert covered(trial, door, items)
+    for i in range(len(frames)):
+        assert not covered(dict(trial, frames=frames[:i] + frames[i + 1 :]), door, items)

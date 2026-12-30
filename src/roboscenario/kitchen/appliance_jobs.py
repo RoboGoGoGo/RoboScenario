@@ -63,6 +63,41 @@ OPERATIONS = {
 }
 
 HANDLING = {
+    "heat_breakfast": Operation(
+        "microwave",
+        "ramekin",
+        "Microwave breakfast for 30 seconds and serve the ramekin",
+        (
+            "Open the microwave",
+            "Lift the ramekin from the counter",
+            "Carry it through the opening",
+            "Set it on the turntable",
+            "Close the microwave",
+            "Press +30",
+            "Press GO",
+            "Wait for the heating cycle to finish",
+            "Reopen the microwave",
+            "Lift the same ramekin",
+            "Carry it to the counter",
+            "Set the ramekin down",
+            "Close the door",
+        ),
+    ),
+    "load_and_start_dishwasher": Operation(
+        "dishwasher",
+        "side_plate",
+        "Load the dinner plate and start a quick wash",
+        (
+            "Open the dishwasher",
+            "Pull out the lower rack",
+            "Lift the plate from the counter",
+            "Carry it over the empty slot",
+            "Set the plate between the tines",
+            "Slide the loaded rack back in",
+            "Close the dishwasher",
+            *OPERATIONS["start_dishwasher"].steps,
+        ),
+    ),
     "make_coffee": Operation(
         "espresso_machine",
         "porcelain_demitasse",

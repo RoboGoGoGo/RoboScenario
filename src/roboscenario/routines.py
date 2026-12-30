@@ -34,6 +34,10 @@ ROUTINES = {
 
 # A continuous routine is a single scored rollout with no reset between goals.
 CONTINUOUS = {
+    "prepare_breakfast": (("heat_breakfast", 3501, "Breakfast ramekin on the counter"),),
+    "clean_after_dinner": (
+        ("load_and_start_dishwasher", 3401, "Rinsed plate in the counter stand"),
+    ),
     "make_coffee": (("make_coffee", 3402, "Empty demitasse on the counter"),),
 }
 
@@ -140,7 +144,7 @@ def main(argv=None):
     parser.add_argument(
         "--continuous",
         action="store_true",
-        help="Require one uninterrupted episode (available for make_coffee)",
+        help="Use the single-appliance version in one uninterrupted episode",
     )
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--output", type=Path)

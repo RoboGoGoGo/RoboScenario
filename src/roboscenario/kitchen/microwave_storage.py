@@ -132,6 +132,7 @@ class MicrowaveStorage(HandleStation):
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
             dt=DT,
             center_column=True,
+            fingertip=getattr(self, "press_keys", False),
         )
         self.world, self.contact_parts = session.world, session.contact_parts
         self.initial = self.world.state_dict()
@@ -194,9 +195,14 @@ class MicrowaveStorage(HandleStation):
         if side < 0:
             self.path[:, 3:10:2] *= -1
         self.start = self.path[0]
-        a = len(door) + 2
-        b = a + len(path) + 2
-        self.moves = [
+        self.carry_index = len(door) + 2
+        self.moves = self._moves(self.retrieve)
+        self.steps = sum(n for _, n, _ in self.moves)
+
+    def _moves(self, retrieve):
+        a = self.carry_index
+        b = len(self.path) - (a - 2)
+        moves = [
             (8, 225, False),
             (8, 125, True),
             (48, 1000, True),
@@ -225,8 +231,8 @@ class MicrowaveStorage(HandleStation):
             (b + 48, 100, False),
             (b + 56, 175, False),
         ]
-        if self.retrieve:
-            self.moves[9:18] = [
+        if retrieve:
+            moves[9:18] = [
                 (a + 12, 400, False),
                 (a + 12, 125, True),
                 (a + 24, 225, True),
@@ -237,7 +243,7 @@ class MicrowaveStorage(HandleStation):
                 (a + 72, 125, False),
                 (a + 84, 250, False),
             ]
-        self.steps = sum(n for _, n, _ in self.moves)
+        return moves
 
     def score(self, data):
         from .stock import score_storage

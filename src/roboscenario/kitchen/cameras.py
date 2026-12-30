@@ -33,6 +33,21 @@ def covered(trial, item, items):
     outcome = trial["outcome"]
     if not outcome["passed"]:
         return False
+    if "loaded_payload" in outcome:
+        # The door conceals the load while running. Require the body,
+        # rack, door and individual keys on their respective approaches.
+        targets = outcome["step_targets"]
+        ticks = outcome["step_ticks"]
+        if len(targets) != len(ticks) or set(targets) != set(items):
+            return False
+        return all(
+            any(
+                0 <= tick - f["tick"] <= 150
+                and max(v["visible_pixels"].get(name, 0) for v in f["sensors"].values()) >= 8
+                for f in trial["frames"]
+            )
+            for name, tick in [(outcome["loaded_payload"], 0), *zip(targets, ticks, strict=True)]
+        )
     if "served_cup" in outcome:
         cup = outcome["served_cup"]
         ticks = outcome["step_ticks"]

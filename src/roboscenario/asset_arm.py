@@ -62,12 +62,22 @@ class MountedArm:
             columns = (-2 / 3, 0, 2 / 3) if center_column else (-2 / 3, 2 / 3)
             # Front presses need probes tangent to the leading end of the
             # pad. Retain the original inner-face probes for grasp tasks.
-            rows = (radius / pad.half[2] - 1,) if fingertip else (-2 / 3, 2 / 3)
+            rows = (
+                (radius / pad.half[2] - 1,) if fingertip and not center_column else (-2 / 3, 2 / 3)
+            )
             for y, z in product(columns, rows):
                 local = np.subtract(pad.center, joint.origin) + pad.half * (0, y, z)
                 probes.append(
                     (pad.name, Sphere(index, tuple(local), radius, friction=pad.friction))
                 )
+            if center_column and fingertip:
+                # For a combined carry and press, keep both grasp rows.
+                # A smaller central tip probe meets the end face while
+                # remaining recessed from the loaded grasp surface.
+                tip = 0.5 * radius
+                local = np.subtract(pad.center, joint.origin)
+                local[2] -= pad.half[2] - tip
+                probes.append((pad.name, Sphere(index, tuple(local), tip, friction=pad.friction)))
         return tuple(probes)
 
     def _contacts(self, link_contacts, center_column, fingertip=False):

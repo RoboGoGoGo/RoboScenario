@@ -96,24 +96,26 @@ def test_gallery_links_only_complete_current_routines():
     }
 
 
-def test_continuous_coffee_requires_one_current_episode(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "name,count", [("make_coffee", 9), ("prepare_breakfast", 13), ("clean_after_dinner", 10)]
+)
+def test_continuous_requires_one_current_episode(tmp_path, monkeypatch, name, count):
     revision = "e" * 40
     rows = [
-        dict(row(action, seed, revision), id=action)
-        for action, seed, _ in routines.ROUTINES["make_coffee"]
+        dict(row(action, seed, revision), id=action) for action, seed, _ in routines.ROUTINES[name]
     ]
     monkeypatch.setattr(routines.workspace_runs, "history", lambda _: rows)
+    ((action, seed, _),) = routines.CONTINUOUS[name]
+    rows.append(dict(row(action, seed, "a" * 40), id="older"))
     with pytest.raises(ValueError, match="Missing passing"):
-        routines.build(tmp_path, "make_coffee", revision, continuous=True)
-    with pytest.raises(ValueError, match="No continuous"):
-        routines.build(tmp_path, "prepare_breakfast", revision, continuous=True)
-    rows.append(dict(row("make_coffee", 3402, revision), id="continuous"))
+        routines.build(tmp_path, name, revision, continuous=True)
+    rows.append(dict(row(action, seed, revision), id="continuous"))
     monkeypatch.setattr(
         routines, "stage", lambda _, r, setup: dict(steps=tasks.task_steps(r["task"]))
     )
-    result = routines.build(tmp_path, "make_coffee", revision, continuous=True)
+    result = routines.build(tmp_path, name, revision, continuous=True)
     assert not result["reset_between_stages"] and len(result["stages"]) == 1
-    assert result["total_steps"] == 9
+    assert result["total_steps"] == count
     available = routines.available(rows, revision)
-    assert available["make_coffee_continuous"][0]["id"] == "continuous"
-    assert len(available["make_coffee"]) == 3
+    assert available[name + "_continuous"][0]["id"] == "continuous"
+    assert len(available[name]) == len(routines.ROUTINES[name])
