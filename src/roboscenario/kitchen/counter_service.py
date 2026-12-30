@@ -426,7 +426,14 @@ class CounterService(TransferPlan):
             raise ValueError(action)
         # Sight along the pickup side so that the first transfer does not
         # block the next object when the empty arm comes back across.
-        if len(loads) > 1 and (np.asarray(loads[0][0].center) - mid) @ base.root[:3, 0] < -0.14:
+        # In a three-item dining row the last supply sits across the arm.
+        # Keep it visible when leaving the second item on the far side.
+        opposite = activity and activity.site == "table" and len(loads) == 3
+        if (
+            len(loads) > 1
+            and not opposite
+            and (np.asarray(loads[0][0].center) - mid) @ base.root[:3, 0] < -0.14
+        ):
             sensors = tuple(
                 replace(m, eye_m=(-0.26, *m.eye_m[1:])) if m.name == "onboard" else m
                 for m in base.asset.sensors
