@@ -40,9 +40,9 @@ def covered(trial, item, items):
     if "step_ticks" in trial["outcome"] and item.endswith(".door"):
         ticks = trial["outcome"]["step_ticks"]
         opened, placed = ticks[0], ticks[-2]
-        if trial["outcome"].get("source") == "refrigerator_shelf":
+        if trial["outcome"].get("source") in {"refrigerator_shelf", "oven"}:
             # During repositioning the empty arm can pass in front of the
-            # shelf. Track the door throughout and the bottle from one second
+            # shelf. Track the door throughout and the payload from one second
             # before contact through placement and the final closed pose.
             opened = trial["outcome"]["events"]["grasp"] - 250
             placed = ticks[-1]
@@ -54,7 +54,7 @@ def covered(trial, item, items):
                 return False
     # Retrieval starts with the payload behind an opaque door. Require it
     # during the shelf pickup instead of at reset.
-    if trial["outcome"].get("source") == "refrigerator_shelf":
+    if trial["outcome"].get("source") in {"refrigerator_shelf", "oven"}:
         items = (item,)
     first = trial["frames"][0]
     return all(
@@ -88,6 +88,10 @@ def transfer_view(places, root, items, destination):
         unit = next(p for p in places if p.name == "dishwasher")
         side = 1 if root[:3, 0] @ (unit.center - root[:3, 3]) > 0 else -1
         return side, (side * 0.34, -0.44, 0.79)
+    if "oven.door" in items and "mini_loaf_pan" in items:
+        oven = next(p for p in places if p.name == "oven")
+        side = 1 if root[:3, 0] @ (oven.center - root[:3, 3]) > 0 else -1
+        return side, (side * 0.32, -0.51, 0.87)
     if destination == "microwave":
         unit = next(p for p in places if p.name == "microwave")
         side = unit.asset.joints[0].axis[2]
@@ -185,7 +189,12 @@ def room_view(places, size, *, items=(), destination=None):
             (x * side_of_pull, y, z)
             for x, y, z in ((1.25, 0.86, 1.90), (0.95, 1.04, 2.05), (0.6, 1.0, 2.25))
         ] + eyes
-    if "dishwasher.door" in items and "dishwasher.rack" in items:
+    if "oven.door" in items and "mini_loaf_pan" in items:
+        eyes = [
+            (direction * x, y, z)
+            for x, y, z in ((1.14, 0.66, 1.49), (0.97, 0.72, 1.58), (1.02, 0.5, 1.40))
+        ]
+    elif "dishwasher.door" in items and "dishwasher.rack" in items:
         eyes = [
             (direction * x, y, z)
             for x, y, z in ((1.17, 0.60, 1.74), (1.04, 0.58, 1.85), (0.95, 0.55, 1.63))

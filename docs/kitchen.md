@@ -477,10 +477,18 @@ The base and the door need clear space in the aisle. The scorer requires
 both handle grasps, continuous support after placement, and an upright
 ramekin inside the closed microwave. The appliance stays off.
 
-### Remaining manipulation work
+### Take a loaf pan out of the oven
 
-* **Oven.** The low pull in kitchen 3102 exceeds joint 2's reach during
-  the swing. A raised installation can expose the leading edge for closing.
-  The saucepan's coarse collision envelope spans both the bowl and handle.
-  Removing it by the handle needs separate grasp geometry and clearance
-  checks against the rack and door.
+The five steps in `remove_oven_pan` are opening the oven, lifting the pan
+off the upper rack, withdrawing it through the opening, putting it on the
+adjacent counter and closing the door. The oven is cool and the pan is
+empty. The robot pinches the sides of an 82 × 68 × 46 mm individual loaf
+tin derived from the RoboAssets bread pan. The rack stays in place. The
+robot uses the same raised installation, spring and door edge push as the
+dishwasher task.
+
+The wheels stay parked. The wrist pitches 28° to clear the control panel.
+The scorer checks sustained finger contact through counter support, no
+further contact after release, a stationary upright pan and no dial motion.
+Both policy views together must cover the door throughout and the pan from
+one second before pickup through the final pose.

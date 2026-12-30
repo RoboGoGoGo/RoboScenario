@@ -87,6 +87,7 @@ def main(argv=None):
         "store_cup",
         "load_dishwasher",
         "load_microwave",
+        "remove_oven_pan",
         "retrieve_peeler",
         "clear_two_mugs",
         *tasks.TRANSFERS,

@@ -4,20 +4,16 @@ from dataclasses import replace
 
 import numpy as np
 import roboassets as ra
-from roboassets.dynamics import Spring
 
-from . import DT, cabinet, drawer
-from .handle import HandleStation, solve_path
+from . import DT, drawer
+from .handle import solve_path
 from .loading import _counter, _tines, plate_stand, side_plate
 from .racks import rack_asset
 from .transfers import TransferPlan, _park, _point
-from .wide_close import raised_bay
+from .wide_close import DropDoorTransfer, raised_bay
 
 
-class LoadDishwasher(HandleStation):
-    sample_spacing = 1.0
-    opening = approach = 0.0
-    closing = False
+class LoadDishwasher(DropDoorTransfer):
     grip_n = 7.0
     destination = "dishwasher_rack"
     instruction = "Open the dishwasher, pull out the lower rack, load the plate from the counter, slide the rack back and close the door."
@@ -34,12 +30,7 @@ class LoadDishwasher(HandleStation):
         }
         counter, cap, side = _counter(places, unit)
         counter, point = plate_stand(places, counter, cap, side, seed)
-        # A single preloaded spring throughout. Gravity opens the released
-        # door to 83 degrees, the closer takes over near the end of the push.
-        pull = next(p for p in unit.asset.parts if p.name == "pull")
-        door = replace(
-            hinge, handle=pull.center, spring=Spring(8.6, rest=-0.26), damping=3.0, resistance=0.22
-        )
+        door = self.balanced_hinge(unit, hinge)
         asset = rack_asset(replace(unit.asset, joints=(door,)), lower=True, moving_door=True)
         rack = asset.joints[0]
         rack = replace(rack, handle=(side * abs(rack.handle[0]), *rack.handle[1:]))
@@ -84,22 +75,8 @@ class LoadDishwasher(HandleStation):
         self.initial = self.world.state_dict()
 
     def _plan(self, unit, door, rack, side):
-        # Solve from the left and reflect the arm around the chassis
-        # sagittal plane for a counter on the opposite side.
         base = self.arm.base
-        local = np.linalg.inv(base.root) @ unit.root
-        local[0, 3] = -abs(local[0, 3])
-        origin = replace(unit, center=tuple((base.root @ local)[:3, 3]))
-        opening = cabinet._path(
-            self.arm,
-            origin,
-            door,
-            -1,
-            np.deg2rad(32),
-            0.216,
-            grip_point=(-0.17, *door.handle[1:]),
-            lower=True,
-        )
+        origin, opening, close = self.door_paths(unit, door)
         slide = drawer._path(
             self.arm, _point(origin, (-abs(rack.handle[0]), *rack.handle[1:])), raised_rim=True
         )
@@ -119,7 +96,6 @@ class LoadDishwasher(HandleStation):
             [*np.linspace(mat, retreat, 9)[1:], *np.linspace(retreat, up, 17)[1:]],
         )
         slide = np.vstack((slide, exit_path))
-        close = self._close(local, door)
         pick = unit.root[:3, :3].T @ (np.array(self.plate.center) - unit.center)
         pick[0] = -abs(pick[0])
         self.landing = _point(origin, (-abs(self.guide[0]), self.guide[1] - 0.30, self.guide[2]))
@@ -139,13 +115,7 @@ class LoadDishwasher(HandleStation):
             self.path[:, 3:10:2] *= -1
         self.start = self.path[0]
         self.moves = [
-            (8, 225, False),
-            (8, 125, True),
-            (48, 600, True),
-            (48, 75, True),
-            (48, 15, False),
-            (56, 200, False),
-            (56, 810, False),
+            *self.opening_moves,
             (a + 8, 1100, False),
             (a, 225, False),
             (a, 125, True),
@@ -182,25 +152,6 @@ class LoadDishwasher(HandleStation):
         )
         self.steps = sum(n for _, n, _ in self.moves)
 
-    def _close(self, local, door):
-        def goal(angle, offset):
-            point = (local @ door.transform(np.deg2rad(angle)) @ [-0.24, *self.push_edge[1:], 1])[
-                :3
-            ]
-            return np.column_stack((np.eye(3), point + [0, offset + 0.008, 0.1034]))
-
-        goals = (
-            [goal(82.9, d) for d in np.linspace(0.045, 0, 9)[:-1]]
-            + [goal(q, 0) for q in np.linspace(82.9, 12, 61)]
-            + [goal(12, d) for d in np.linspace(0, 0.09, 9)[1:]]
-        )
-        return solve_path(
-            self.arm,
-            dict(torso=0.0, finger_joint1=-0.024, finger_joint2=0.024),
-            np.array([-1.5, 2.07, 0.0, 0.06, 0.0, 1.99, -1.5]),
-            goals,
-        )
-
     def teacher(self, grip_n, stationary=False):
         limit = min(5.0, grip_n)
         for tick, effort in enumerate(super().teacher(grip_n, stationary)):
@@ -218,11 +169,7 @@ class LoadDishwasher(HandleStation):
         if surface == "rim_0_0" and part.name in {"left_pad", "right_pad"}:
             rim = self.component[0].asset.joints[0]
             return np.all(abs(pos - rim.handle) < (0.02, 0.02, 0.025))
-        if surface == "panel" and (
-            part.name.endswith("_pad") or part.name.startswith("finger_joint")
-        ):
-            return np.all(abs(pos - self.push_edge) < (0.04, 0.04, 0.04))
-        return False
+        return super().finger_contact(part, surface, pos)
 
     def score(self, data):
         from roboassets.solids import body_frame

@@ -121,6 +121,10 @@ function describeResult(data) {
       " · Peak opening " + degrees(o.peak_angle_rad) + " · Rack travel " + mm(o.rack_opening_m) +
       " · Placement error " + mm(o.placement_error_m);
   }
+  if (data.task === "remove_oven_pan") {
+    return (o.failure ? pretty(o.failure) : "Pan on counter · Oven closed") +
+      " · Peak opening " + degrees(o.peak_angle_rad) + " · Placement error " + mm(o.placement_error_m);
+  }
   if (data.task === "load_microwave") {
     return (o.failure ? pretty(o.failure) : "Ramekin placed · Microwave closed") +
       " · Peak opening " + degrees(o.peak_angle_rad) + " · Placement error " + mm(o.placement_error_m);
@@ -252,7 +256,7 @@ function showTrial(data, requested, tick) {
     const surface = data.task === "retrieve_peeler" ? "top drawer" : /^cabinet(?:_\d+)?$/.test(data.station) ? "counter" : pretty(data.station);
     const pickup = ({
       load_dishwasher: "Plate on ", load_microwave: "Ramekin on ",
-      store_cup: "Cup on ", retrieve_peeler: "Peeler in "
+      store_cup: "Cup on ", retrieve_peeler: "Peeler in ", remove_oven_pan: "Pan in "
     })[data.task] || (data.payload ? pretty(data.payload) : "Pickup") + " on ";
     $("recipe").textContent += " · " + pickup + (["store_cup", "load_microwave"].includes(data.task) ? "counter" : surface) +
       " at (" + x.toFixed(2) + ", " + y.toFixed(2) + ") m";

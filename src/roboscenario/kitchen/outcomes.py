@@ -105,6 +105,7 @@ def _clear(station, data, *, moving=None, planned_roots=None):
     if moving is None:
         moving = station.bodies if component else (station.item,)
     secondary = getattr(station, "secondary_surfaces", {})
+    check_links = bool(secondary) or hasattr(station, "push_edge")
     objects = []
     base = station.arm.base
     rig = station.arm.rig
@@ -147,7 +148,7 @@ def _clear(station, data, *, moving=None, planned_roots=None):
         ]
         door_centers = np.array([p.center for p in panels])
         door_extents = np.array([p.half for p in panels])
-    if secondary:
+    if check_links:
         bank, primary = component
         other = [joint for joint in bank.asset.joints if joint != primary]
         surfaces = []
@@ -191,7 +192,7 @@ def _clear(station, data, *, moving=None, planned_roots=None):
             root[:3, 3] = data["position"][i, index]
             root[:3, :3] = data["rotation"][i, index]
             moving_parts.append((body_parts, root @ inverse, station.bodies[index]))
-        if secondary:
+        if check_links:
             # Neither moving fixture belongs in the frozen scenery. Test the
             # arm in each link frame, including the pull after it is released.
             for joint, values, centers_local, extents, part_names in surfaces:

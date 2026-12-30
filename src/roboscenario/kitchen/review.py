@@ -67,6 +67,11 @@ def front_lens(root, world, pose, labels, items, places=(), destination=None):
         else:
             eyes = ((direction * 0.82, -0.24, 1.52), (direction * 0.64, 0.14, 1.38), *eyes)
         fovy = 54
+    if "oven.door" in items and "mini_loaf_pan" in items:
+        # Look into the open cavity from just beyond the robot shoulder.
+        masks = [mask for name, mask in zip(items, masks, strict=True) if name == "oven.door"]
+        eyes = ((direction * 0.62, 0.23, 1.27), (direction * 0.79, 0.27, 1.33), *eyes)
+        side = 0
     if destination == "microwave":
         eyes = ((direction * 0.50, -0.09, 1.51), (direction * 0.62, -0.02, 1.47), *eyes)
         side = 0

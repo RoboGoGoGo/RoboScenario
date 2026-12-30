@@ -42,6 +42,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
         from .stock import StockStation
 
         return StockStation(seed, room, target, design, retrieve=transfer == "retrieve_bottle")
+    if transfer == "remove_oven_pan":
+        from .oven_removal import OvenRemoval
+
+        return OvenRemoval(seed, room, target, design)
     if transfer == "load_microwave":
         from .microwave_storage import MicrowaveStorage
 

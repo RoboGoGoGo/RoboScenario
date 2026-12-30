@@ -337,6 +337,19 @@ TASKS = (
         for action, (key, label) in TABLETOP.items()
     ),
     Task(
+        "remove_oven_pan",
+        "Take a loaf pan out of the oven",
+        (Target("pan", "Mini loaf pan", "mini_loaf_pan", destination="counter"),),
+        "Move the empty pan from a cool oven to the adjacent counter and shut the oven.",
+        (
+            "Open the oven",
+            "Lift the pan off the upper rack",
+            "Pull the pan clear of the oven",
+            "Set it down on the counter",
+            "Close the oven",
+        ),
+    ),
+    Task(
         "load_microwave",
         "Put a ramekin in the microwave",
         (Target("ramekin", "Ceramic ramekin", "ramekin", destination="microwave"),),
@@ -503,6 +516,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
                 "store_cup",
                 "load_dishwasher",
                 "load_microwave",
+                "remove_oven_pan",
                 "retrieve_peeler",
                 "clear_two_mugs",
             ):

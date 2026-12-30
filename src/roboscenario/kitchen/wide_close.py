@@ -105,3 +105,77 @@ class WideCloseStation(HandleStation):
             (0.56, 650, False),
         ]
         self.steps = sum(n for _, n, _ in self.moves)
+
+
+class DropDoorTransfer(HandleStation):
+    """Open on the pull and close at the edge with one counterbalance."""
+
+    sample_spacing = 1.0
+    opening = approach = 0.0
+    closing = False
+    opening_moves = (
+        (8, 225, False),
+        (8, 125, True),
+        (48, 600, True),
+        (48, 75, True),
+        (48, 15, False),
+        (56, 200, False),
+        (56, 810, False),
+    )
+
+    @staticmethod
+    def balanced_hinge(unit, hinge):
+        # A single preloaded spring throughout. Gravity opens the released
+        # door to 83 degrees, the closer takes over near the end of the push.
+        pull = next(p for p in unit.asset.parts if p.name == "pull")
+        door = replace(
+            hinge, handle=pull.center, spring=Spring(8.6, rest=-0.26), damping=3.0, resistance=0.22
+        )
+        return door
+
+    def door_paths(self, unit, door):
+        from . import cabinet
+
+        # Solve from the left and reflect the arm around the chassis
+        # sagittal plane for a counter on the opposite side.
+        base = self.arm.base
+        local = np.linalg.inv(base.root) @ unit.root
+        local[0, 3] = -abs(local[0, 3])
+        origin = replace(unit, center=tuple((base.root @ local)[:3, 3]))
+        opening = cabinet._path(
+            self.arm,
+            origin,
+            door,
+            -1,
+            np.deg2rad(32),
+            0.216,
+            grip_point=(-0.17, *door.handle[1:]),
+            lower=True,
+        )
+        return origin, opening, self._close(local, door)
+
+    def finger_contact(self, part, surface, pos):
+        if surface == "panel" and (
+            part.name.endswith("_pad") or part.name.startswith("finger_joint")
+        ):
+            return np.all(abs(pos - self.push_edge) < (0.04, 0.04, 0.04))
+        return False
+
+    def _close(self, local, door):
+        def goal(angle, offset):
+            point = (local @ door.transform(np.deg2rad(angle)) @ [-0.24, *self.push_edge[1:], 1])[
+                :3
+            ]
+            return np.column_stack((np.eye(3), point + [0, offset + 0.008, 0.1034]))
+
+        goals = (
+            [goal(82.9, d) for d in np.linspace(0.045, 0, 9)[:-1]]
+            + [goal(q, 0) for q in np.linspace(82.9, 12, 61)]
+            + [goal(12, d) for d in np.linspace(0, 0.09, 9)[1:]]
+        )
+        return solve_path(
+            self.arm,
+            dict(torso=0.0, finger_joint1=-0.024, finger_joint2=0.024),
+            np.array([-1.5, 2.07, 0.0, 0.06, 0.0, 1.99, -1.5]),
+            goals,
+        )
