@@ -93,6 +93,42 @@ def test_replay_preserves_full_precision_and_parked_efforts(episode, capsys):
     assert path.read_bytes() == original
 
 
+def test_replay_reconstructs_unsampled_stock_without_changing_new_tasks(episode, monkeypatch):
+    archive, calls = episode
+    before = tasks.shuffle(3402, "fill_cup")["design"]
+    before["recipe"].pop("produce", None)
+    sampled = dict(
+        before,
+        recipe=dict(before["recipe"], produce={"pear": "bartlett"}),
+        ingredients={"tomato": {"key": "roma"}},
+    )
+    current = dict(room=tasks.shuffle(3402, "fill_cup")["scene"], design=sampled)
+    monkeypatch.setattr(tasks, "resolve", lambda *args, **kwargs: current)
+    build = replay.build_station
+    resets = []
+
+    def station(seed, **spec):
+        resets.append(spec["design"])
+        return build(seed, **spec)
+
+    monkeypatch.setattr(replay, "build_station", station)
+    replay.verify_pairs(archive(design=before))
+    replay.verify_pairs(archive(design=sampled))
+    assert resets == [before, sampled]
+    assert calls == [50, 50]
+    assert "produce" in sampled["recipe"] and "ingredients" in sampled
+    for changed in (
+        dict(design=before, placed_produce={}),
+        dict(design=dict(before, recipe=sampled["recipe"])),
+        dict(design=dict(before, ingredients=sampled["ingredients"])),
+        dict(design=dict(before, fronts="other")),
+        dict(design=dict(before, overrides={"specimen": "roma"})),
+    ):
+        with pytest.raises(ValueError, match="saved kitchen"):
+            replay.verify_pairs(archive(**changed))
+    assert len(resets) == 2
+
+
 def test_replay_refuses_a_different_kitchen_before_actuation(episode):
     archive, calls = episode
     for changes, message in [

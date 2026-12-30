@@ -15,15 +15,34 @@ from .outcomes import score
 from .station import build_station
 
 
+def _recorded_spec(meta):
+    design = meta["design"]
+    choices = overrides(design)
+    spec = tasks.resolve(meta["task"], meta["object"], meta["seed"], **choices)
+    if spec["room"] == meta["scene"]:
+        if spec["design"] == design:
+            return spec
+        # Some RoboAssets revisions supported named produce before RoboScenario
+        # began sampling it. Reconstruct the old sampler's complete design from
+        # the seed. Never discard a recorded choice or accept a partial recipe.
+        if not choices and "placed_produce" not in meta:
+            original = dict(spec["design"])
+            recipe = dict(original["recipe"])
+            recipe.pop("produce", None)
+            original["recipe"] = recipe
+            original.pop("ingredients", None)
+            if original == design:
+                return dict(spec, design=original)
+    raise ValueError("The saved kitchen differs from the current task setup")
+
+
 def _read(archive):
     meta = json.loads(archive.read("manifest.json"))
     joints = lerobot_export._contract(meta)
     runtime = pickup_runtime(replay=meta)
     if type(meta["seed"]) is not int or not 0 <= meta["seed"] < 2**32:
         raise ValueError("Expected a recorded kitchen seed")
-    spec = tasks.resolve(meta["task"], meta["object"], meta["seed"], **overrides(meta["design"]))
-    if spec["room"] != meta["scene"] or spec["design"] != meta["design"]:
-        raise ValueError("The saved kitchen differs from the current task setup")
+    spec = _recorded_spec(meta)
 
     active = lerobot_export._active_commands(archive, meta)
     commands, states = [], []
