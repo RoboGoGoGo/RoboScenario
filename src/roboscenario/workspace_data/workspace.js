@@ -94,6 +94,9 @@ function describeResult(data) {
   if (o.workpieces) {
     if (o.failure) return pretty(o.failure);
     const result = {
+      unstack_plates: "Top plate on counter", separate_bowls: "Ramekin out of bowl",
+      rest_spoon: "Spoon on rest · Cup undisturbed", sort_produce: "Tomato on blue · Lime on white",
+      serve_coffee: "Both cups on coasters",
       stack_plates: "Plates stacked", nest_bowls: "Small bowl nested",
       select_apple: "Apple held up · Other fruit undisturbed",
       basket_tomatoes: "Three tomatoes in bowl", set_place: "Place set at counter",
@@ -278,6 +281,8 @@ function showTrial(data, requested, tick) {
       unload_dishwasher: "Plate in ", load_dishwasher: "Plate on ", load_microwave: "Ramekin on ",
       stock_freezer: "Food container on ", retrieve_frozen_food: "Sorbet in ",
       retrieve_cup: "Cup in ", unload_microwave: "Ramekin in ",
+      unstack_plates: "Top plate on ", separate_bowls: "Ramekin in ", rest_spoon: "Spoon on ",
+      sort_produce: "Tomato in ", serve_coffee: "First cup on ",
       store_cup: "Cup on ", retrieve_peeler: "Peeler in ", remove_oven_pan: "Pan in "
     })[data.task] || (data.payload ? pretty(data.payload) : "Pickup") + " on ";
     $("recipe").textContent += " · " + pickup + (["store_cup", "load_microwave"].includes(data.task) ? "counter" : surface) +

@@ -110,7 +110,10 @@ def _clear(station, data, *, moving=None, planned_roots=None):
     base = station.arm.base
     rig = station.arm.rig
     centers, half, names = [], [], []
+    # Check the same open interiors as the solver for multi-dish transfers.
+    wells = getattr(station, "contact_wells", {})
     for p in station.places:
+        p = wells.get(p.name, p)
         if getattr(station, "destination", None) and p.name == station.receiver.name:
             p = station.pad
         if p.name in moving:

@@ -19,6 +19,11 @@ from roboscenario.kitchen.station import build_station
         ("select_apple", 4201),
         ("basket_tomatoes", 4300),
         ("set_place", 4400),
+        ("unstack_plates", 4700),
+        ("separate_bowls", 4800),
+        ("rest_spoon", 4905),
+        ("sort_produce", 5004),
+        ("serve_coffee", 5104),
     ],
 )
 def test_counter_service(action, seed):
@@ -30,15 +35,22 @@ def test_counter_service(action, seed):
     assert len(r["step_ticks"]) == len(tasks.task_steps(action))
     assert np.all(np.diff(r["step_ticks"]) > 0)
     assert station.torso_locked
+    assert len(set(p.name for p in station.places)) == len(station.places)
+    if action in {"sort_produce", "serve_coffee"}:
+        assert len(r["step_ticks"]) == 4
+        assert r["step_ticks"][1] < r["events"]["grasp_" + station.items[1]]
+        edited = d["position"].copy()
+        edited[-1, 1] = edited[-1, 0]
+        assert not station.score({**d, "position": edited})["passed"]
     for i, name in enumerate(station.items):
         edited = d["jaw_n"].copy()
         edited[:, i] = 0
         assert not station.score({**d, "jaw_n": edited})["passed"], name
-    if action == "select_apple":
+    if action in {"select_apple", "rest_spoon"}:
         edited = d["position"].copy()
         edited[-1, 1, 0] += 0.01
         assert not station.score({**d, "position": edited})["passed"]
-    else:
+    if action != "select_apple":
         edited = d["support_n"].copy()
         edited[-1, 0] = 0
         assert not station.score({**d, "support_n": edited})["passed"]

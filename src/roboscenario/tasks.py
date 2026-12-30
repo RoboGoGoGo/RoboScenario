@@ -363,6 +363,46 @@ TASKS = (
         ),
     ),
     Task(
+        "unstack_plates",
+        "Take the top plate off a stack",
+        (Target("plate", "Top dipping plate", "blue_plate", destination="counter"),),
+        "Separate the top plate from the white one and set it on the counter.",
+        ("Lift the top plate", "Move it clear of the stack", "Set it on the counter"),
+    ),
+    Task(
+        "separate_bowls",
+        "Take the ramekin out of a mixing bowl",
+        (Target("ramekin", "Nested ramekin", "small_bowl", destination="counter"),),
+        "Lift the ramekin clear of the rim and leave it upright on the counter.",
+        ("Lift the ramekin out", "Carry it past the rim", "Set it upright on the counter"),
+    ),
+    Task(
+        "rest_spoon",
+        "Put a soup spoon on its rest",
+        (Target("spoon", "Ceramic soup spoon", "soup_spoon", destination="spoon_rest"),),
+        "Center the spoon lengthwise on the rest without disturbing the cup.",
+        ("Lift the spoon", "Align it over the rest", "Release it on the rest"),
+    ),
+    Task(
+        "sort_produce",
+        "Sort a tomato and lime onto separate dishes",
+        (Target("produce", "Tomato and lime", "tomato", destination="dishes"),),
+        "Put the tomato on the blue dish and the lime on the white dish.",
+        ("Lift the tomato", "Place it on blue", "Lift the lime", "Place it on white"),
+    ),
+    Task(
+        "serve_coffee",
+        "Serve two espresso cups on coasters",
+        (Target("cups", "Two demitasses", "cup_one", destination="coasters"),),
+        "Center a cup on each cork coaster and leave both cups upright.",
+        (
+            "Lift the first cup",
+            "Set it on the near coaster",
+            "Lift the second cup",
+            "Set it on the far coaster",
+        ),
+    ),
+    Task(
         "basket_tomatoes",
         "Move three tomatoes from a basket into a bowl",
         (Target("tomatoes", "Three tomatoes", "tomato_1", destination="large_bowl"),),
@@ -548,7 +588,18 @@ TASKS = (
 
 
 FREEZER_TASKS = ("stock_freezer", "retrieve_frozen_food")
-COUNTER_SERVICE = ("set_place", "basket_tomatoes", "select_apple", "stack_plates", "nest_bowls")
+COUNTER_SERVICE = (
+    "unstack_plates",
+    "separate_bowls",
+    "rest_spoon",
+    "sort_produce",
+    "serve_coffee",
+    "set_place",
+    "basket_tomatoes",
+    "select_apple",
+    "stack_plates",
+    "nest_bowls",
+)
 
 PLANNED: tuple[Task, ...] = ()
 

@@ -74,6 +74,65 @@ def _spoon():
     )
 
 
+def _saucer(color):
+    """Shallow sorting dish with a flat well and rolled rim."""
+    return ra.Asset(
+        "saucer",
+        (
+            ra.Part("base", (0, 0, 0.003), (0.051, 0.006), color, visible=False),
+            ra.Part(
+                "glaze",
+                (0, 0, 0.006),
+                (0.061, 0.012),
+                color,
+                collision=False,
+                profile=(
+                    (0, -0.006),
+                    (0.057, -0.006),
+                    (0.061, 0.004),
+                    (0.060, 0.006),
+                    (0.057, 0.006),
+                    (0.051, 0),
+                    (0, 0),
+                ),
+            ),
+        ),
+    )
+
+
+def _spoon_rest(variant):
+    return ra.Asset(
+        "spoon_rest",
+        (
+            ra.Part(
+                "base", (0, 0, 0.004), (0.088 + 0.004 * variant, 0.194, 0.008), WHITE, bevel=0.003
+            ),
+            *(
+                ra.Part(
+                    f"rail_{i + 1}",
+                    (0, i * 0.092, 0.009),
+                    (0.080 + variant * 0.004, 0.005, 0.009),
+                    BLUE,
+                    bevel=0.002,
+                )
+                for i in (-1, 1)
+            ),
+        ),
+    )
+
+
+def _coaster():
+    return ra.Asset(
+        "cork_coaster",
+        (
+            ra.Part("cork", (0, 0, 0.003), (0.053, 0.006), ra.Finish((171, 112, 65))),
+            ra.Part(
+                "inlay", (0, 0, 0.003), (0.0532, 0.002), ra.Finish((100, 60, 33)), collision=False
+            ),
+        ),
+    )
+
+
 def _basket():
     # Slatted base and wire rails leave the fruit visible to the wrist.
     parts = [ra.Part("base", (0, 0, 0.002), (0.136, 0.234, 0.004), STEEL, visible=False)]
@@ -120,6 +179,25 @@ def _basket():
                 )
             )
     return ra.Asset("produce_basket", parts)
+
+
+def _tableware(asset, variant, scale):
+    """Vary the physical size and profile while preserving the grasp axis."""
+    shape = scaled(asset, scale)
+    tint = (BLUE, ra.Finish((59, 134, 113)), ra.Finish((55, 75, 155)))[variant]
+    parts = []
+    for part in shape.parts:
+        if part.name in {"dish", "glaze", "grip"}:
+            part = replace(part, finish=tint)
+        if part.profile:
+            # Narrow the foot on flared designs while retaining the rim diameter.
+            foot = (1.0, 0.92, 0.86)[variant]
+            part = replace(
+                part,
+                profile=tuple((radius * (foot if z < 0 else 1), z) for radius, z in part.profile),
+            )
+        parts.append(part)
+    return replace(shape, parts=tuple(parts))
 
 
 def _fixed(asset):
@@ -180,7 +258,94 @@ class CounterService(TransferPlan):
         dest = -sign * (0.16, 0.11, 0.175)[variant]
         self.receiver = self.pad = counter
         self.distractors = []
-        if action == "select_apple":
+        if action == "unstack_plates":
+            self.instruction = "Lift the top plate off the white plate and set it on the clear counter beside the stack."
+            self.pickup_support = "white_plate"
+            rest(self.pickup_support, _fixed(_plate(WHITE)), (x, y))
+            size = (0.90, 0.95, 1.0)[variant]
+            carry(
+                self.item,
+                _tableware(_plate(), variant, size),
+                (x, y, 0.032),
+                (dest, -y),
+                0.016 * size,
+            )
+        elif action == "separate_bowls":
+            self.instruction = (
+                "Lift the ramekin out of the large bowl and put it upright on the counter."
+            )
+            size = (0.65, 0.68, 0.70)[variant]
+            self.pickup_support = "large_bowl"
+            bowl = ra.Place(self.pickup_support, load("bowl", 0.88), tuple(point(x, y)), base.yaw)
+            places[bowl.name] = self.receiver = bowl
+            self.pad = _well(bowl)
+            fixed.append(self.pad)
+            carry(
+                self.item,
+                _tableware(load("ramekin"), variant, size),
+                (x, y, self.pad.asset.parts[0].size[-1]),
+                (dest, -y),
+                0.034 * size,
+            )
+        elif action == "rest_spoon":
+            self.instruction = "Put the soup spoon lengthwise on its rest. Leave the cup in place."
+            rest("spoon_rest", _spoon_rest(variant), (dest, -y))
+            self.distractors.append(
+                ra.Place(
+                    "cup_by_spoon", load("espresso_cup", 0.94), tuple(point(0, -0.078)), base.yaw
+                )
+            )
+            size = (0.90, 0.96, 1.0)[variant]
+            carry(
+                self.item,
+                _tableware(_spoon(), variant, size),
+                (x, y),
+                (dest, -y, 0.008),
+                0.016 * size,
+            )
+        elif action == "sort_produce":
+            self.instruction = (
+                "Put the tomato on the blue dish, then put the lime on the white dish."
+            )
+            self.pickup_support = "produce_basket"
+            source = sign * (0.117, 0.16, 0.205)[variant]
+            rest(self.pickup_support, _basket(), (source, 0))
+            side = 1 if variant == 1 else -1
+            self.contact_wells = {}
+            for name, color, dy in (("blue_dish", BLUE, side), ("white_dish", WHITE, -side)):
+                dish = ra.Place(name, _saucer(color), tuple(point(dest, dy * 0.075)), base.yaw)
+                places[name] = dish
+                self.contact_wells[name] = _well(dish)
+                fixed.append(self.contact_wells[name])
+            first = -1 if variant == 2 else 1
+            carry(
+                self.item,
+                load("salad_tomato", (0.72, 0.78, 0.86)[variant]),
+                (source, first * 0.052, 0.004),
+                (dest, side * 0.075, 0.006),
+                0.021,
+            )
+            carry(
+                "lime",
+                load("lime", (0.85, 0.91, 0.97)[variant]),
+                (source, -first * 0.052, 0.004),
+                (dest, -side * 0.075, 0.006),
+                0.022,
+            )
+        elif action == "serve_coffee":
+            self.instruction = "Set one espresso cup on the near cork coaster, then put the other on the far coaster."
+            size = (0.90, 0.96, 1.02)[variant]
+            for i, side in enumerate((-1, 1)):
+                dx = side * (0.04, -0.032, 0.012)[variant]
+                rest(("near_coaster", "far_coaster")[i], _coaster(), (dest + dx, side * 0.075))
+                carry(
+                    (self.item, "cup_two")[i],
+                    _tableware(load("espresso_cup"), variant, size),
+                    (x - dx, side * 0.075),
+                    (dest + dx, side * 0.075, 0.006),
+                    0.029 * size,
+                )
+        elif action == "select_apple":
             self.instruction = "Pick the red apple from the mixed fruit and hold it up. Leave the other fruit in place."
             carry(self.item, load("apple", 0.8), (x, y), (dest, 0), 0.031)
             for name, dx, dy in (
@@ -351,7 +516,7 @@ class CounterService(TransferPlan):
             approach = _first(lifted & (distance < 0.025), after=lift)
             if approach is None:
                 return result("not_aligned_" + name)
-            if self.action != "basket_tomatoes":
+            if self.action not in ("basket_tomatoes", "sort_produce", "serve_coffee"):
                 ticks.append(approach)
             release = np.flatnonzero(~held[grasp:])
             if not len(release):
