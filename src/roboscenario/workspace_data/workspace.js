@@ -385,6 +385,14 @@ function showTrial(data, requested, tick) {
   const view = Array.from(views).find(b => !b.hidden && b.dataset.view === preferred);
   setMode(view?.dataset.view || "policy", (Number(tick) || 0) / data.hz, true);
 }
+function trackedObject(data, tick) {
+  if (!data.workpiece_ends) return {id: data.item, label: pretty(data.object)};
+  const visit = data.workpiece_ends.findIndex(end => tick <= end);
+  // After the last release, continue displaying the final object.
+  const id = data.outcome.workpieces.at(visit);
+  return {id, label: pretty(id.replace(/^next_\d+_/, ""))};
+}
+
 function setMode(next, time, opening = false) {
   pause();
   mode = next;
@@ -398,7 +406,10 @@ function setMode(next, time, opening = false) {
     .querySelectorAll("[data-view]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === next));
   frame = times.reduce((best, t, i) => Math.abs(time - t) < Math.abs(time - times[best]) ? i : best, 0);
-  if (opening) stage.load(trial, Math.round(times[frame] * trial.hz));
+  if (opening) {
+    const tick = Math.round(times[frame] * trial.hz);
+    stage.load(trial, tick, trackedObject(trial, tick));
+  }
   setURL();
   seek(frame);
 }
@@ -449,24 +460,22 @@ async function seek(index) {
     if (!playing) setURL();
     const tick = Math.round(times[index] * trial.hz);
     $("frame").textContent = times[index].toFixed(3) + " s";
-    stage.pose(trial.motion, tick);
+    const target = trackedObject(trial, tick);
+    stage.pose(trial.motion, tick, target);
     for (const a of $("alternates").querySelectorAll("a")) {
       const url = new URL(a.href);
       url.searchParams.set("tick", tick);
       a.href = url;
     }
     if (mode === "vla") renderPair(index, tick);
-    let focus = trial.item;
+    let focus = target.id;
     if (trial.step_ticks) {
       const current = trial.step_ticks.findIndex(end => end == null || end > tick);
       if (trial.controls) {
         focus = trial.controls[current < 0 ? trial.controls.length - 1 : Math.min(current, trial.controls.length - 1)];
       }
       const objects = trial.outcome.workpieces;
-      if (trial.workpiece_ends) {
-        const index = trial.workpiece_ends.findIndex(end => tick <= end);
-        focus = objects.at(index);
-      } else if (objects?.length > 1) {
+      if (!trial.workpiece_ends && objects?.length > 1) {
         const perObject = trial.step_ticks.length / objects.length;
         focus = objects[current < 0 ? objects.length - 1 : Math.floor(current / perObject)];
       }
@@ -486,8 +495,7 @@ async function seek(index) {
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
     const trackingBody = trial.payload && focus === trial.payload;
     const cycle = trial.outcome.loaded_payload;
-    const item = trial.workpiece_ends ? focus : trial.item;
-    let motionKey = trial.handle_position_m ? item : item + ".body";
+    let motionKey = trial.handle_position_m ? target.id : target.id + ".body";
     if (trial.controls) motionKey = trackingBody ? focus + ".body" : focus;
     const poses = trial.motion[motionKey];
     const start = poses[0], now = poses[tick];
@@ -518,8 +526,8 @@ async function seek(index) {
       const travel = Math.hypot(base[tick][3] - base[0][3], base[tick][7] - base[0][7]);
       change += " · Base travel " + mm(travel);
     }
-    const label = trial.workpiece_ends ? focus.replace(/^next_\d+_/, "") : trial.appliance || trial.object;
-    $("readout").textContent = pretty(label) + " · " + change + " · Tick " + tick + warning;
+    const label = trial.appliance ? pretty(trial.appliance) : target.label;
+    $("readout").textContent = label + " · " + change + " · Tick " + tick + warning;
     $("readout").title = $("readout").textContent;
     message("");
   } catch {

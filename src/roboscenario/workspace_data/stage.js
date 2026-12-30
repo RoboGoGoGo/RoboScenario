@@ -344,7 +344,7 @@ export class Stage {
       e.preventDefault();
     };
   }
-  load(task, tick) {
+  load(task, tick, target) {
     // Only the orbiting setup view uses a cutaway.
     const items=task.instances.filter(item=>!["ceiling","kitchen_enclosure"].includes(item.name));
     this.points=items.flatMap(item=>corners(item.bounds));
@@ -352,17 +352,17 @@ export class Stage {
       id:item.name+"."+link,parts,pose:item.pose,item
     })));
     this.renderer.load(this.groups);
-    this.task=task;
-    this.updatePoses(task.motion,tick);
+    this.updatePoses(task.motion,tick,target);
     this.reset();
   }
-  updatePoses(motion,index) {
+  updatePoses(motion,index,target) {
     if (!this.groups) return;
+    this.target=target;
     for(const g of this.groups) g.pose=motion[g.id]?.[index] || g.item.pose;
     this.dirty=true;
   }
-  pose(motion,index) {
-    this.updatePoses(motion,index);
+  pose(motion,index,target) {
+    this.updatePoses(motion,index,target);
     this.draw();
   }
   reset(mode="orbit") {
@@ -383,16 +383,15 @@ export class Stage {
       canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
     }
     const cam=camera(this.points,this.yaw,this.pitch,w,h,this.z,this.pan,24);
-    this.renderer.draw(this.groups,cam,this.points,this.dirty,this.task.item+".body");
+    this.renderer.draw(this.groups,cam,this.points,this.dirty,this.target.id+".body");
     this.dirty=false;
     $("zoom").textContent=Math.round(this.z*100)+"%";
     $("markers").replaceChildren();
-    const group=this.groups.find(g=>g.item.name===this.task.item);
+    const group=this.groups.find(g=>g.item.name===this.target.id);
     if(!group) return;
     const p=group.item;
     const top=add(center(p.bounds),sub(translation(group.pose),translation(p.pose)));
     top[2]+=(p.bounds[1][2]-p.bounds[0][2])*.5;
-    const name=this.task.object;
-    label(name[0].toUpperCase()+name.slice(1),cam.project(top));
+    label(this.target.label,cam.project(top));
   }
 }

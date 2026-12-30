@@ -203,7 +203,12 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 #channels.four-views .sensor:not(.vectors) {
   display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); position:relative
 }
+#deck .four-views .sensor { container-type: inline-size }
 #deck .four-views .sensor header { padding:4px 9px; min-height:36px }
+@container (max-width: 244px) {
+  #deck .four-views header:has(.video-link) h2 { flex-basis:100% }
+  #deck .four-views header .video-link { margin-left:0 }
+}
 #deck .four-views .sensor header h2 { font-size:13px }
 #deck .four-views .sensor header button { padding:3px 6px }
 #deck .four-views .sensor footer {
