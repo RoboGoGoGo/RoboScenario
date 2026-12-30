@@ -84,7 +84,7 @@ def high_door(items):
 
 def transfer_view(places, root, items, destination):
     """Aim at both ends of an arm transfer in the parked robot's frame."""
-    if destination == "dishwasher_rack" and "dishwasher.door" in items:
+    if "dishwasher.door" in items and "dishwasher.rack" in items:
         unit = next(p for p in places if p.name == "dishwasher")
         side = 1 if root[:3, 0] @ (unit.center - root[:3, 3]) > 0 else -1
         return side, (side * 0.34, -0.44, 0.79)
@@ -181,7 +181,12 @@ def room_view(places, size, *, items=(), destination=None):
             (x * side_of_pull, y, z)
             for x, y, z in ((1.25, 0.86, 1.90), (0.95, 1.04, 2.05), (0.6, 1.0, 2.25))
         ] + eyes
-    if destination == "upper_cabinet":
+    if "dishwasher.door" in items and "dishwasher.rack" in items:
+        eyes = [
+            (direction * x, y, z)
+            for x, y, z in ((1.17, 0.60, 1.74), (1.04, 0.58, 1.85), (0.95, 0.55, 1.63))
+        ]
+    elif destination == "upper_cabinet":
         eyes = [(-0.88, 0.64, 1.91), (-0.65, 0.84, 1.75), (-0.75, 0.52, 1.84)]
     elif destination == "sink":
         # See over the near rim after the fingers withdraw.
@@ -216,6 +221,8 @@ def room_view(places, size, *, items=(), destination=None):
     if uncovering:
         target = (0, -0.39, 1.055)
     fovy = 39 if center else 36 if uncovering else 50
+    if "dishwasher.door" in items and "dishwasher.rack" in items:
+        fovy = 44
     if center and destination in ("counter", "refrigerator_shelf"):
         fovy = 38 if direction else 46
     camera = Pinhole(*size, eye, center or target, up=(0, 0, 1), fovy=fovy)

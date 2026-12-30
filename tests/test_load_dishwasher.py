@@ -70,3 +70,16 @@ def test_dishwasher_requires_plate_and_rack_when_accessible():
         pixels[name] = 0
         assert not covered(trial, items[0], items)
         pixels[name] = previous
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+def test_review_faces_plate_when_destination_is_missing(side):
+    from types import SimpleNamespace
+
+    from roboscenario.kitchen.cameras import transfer_view
+
+    # Saved trial outcomes may only identify the moving links.
+    unit = SimpleNamespace(name="dishwasher", center=np.array([side * 0.575, -0.96, 0.23]))
+    items = {"dishwasher.door": 0, "side_plate": 62, "dishwasher.rack": 61}
+    direction, target = transfer_view([unit], np.eye(4), items, None)
+    assert direction == side and 0 < side * target[0] < abs(unit.center[0])

@@ -67,6 +67,12 @@ def front_lens(root, world, pose, labels, items, places=(), destination=None):
         else:
             eyes = ((direction * 0.82, -0.24, 1.52), (direction * 0.64, 0.14, 1.38), *eyes)
         fovy = 54
+    if "dishwasher.door" in items and "dishwasher.rack" in items:
+        # The rack starts behind the closed panel. Rank the sightlines
+        # by the visible door and plate on the counter.
+        masks = [mask for name, mask in zip(items, masks, strict=True) if name != "dishwasher.rack"]
+        eyes = ((direction * 0.55, 0.26, 1.76), (direction * 0.74, 0.13, 1.72), *eyes)
+        side = 0
     if "pot_lid" in items and "pot" in items:
         target = (0, -0.53, 1.06)
         eyes = ((-0.32, 0.05, 1.30), (0.32, 0.05, 1.30), *eyes)
