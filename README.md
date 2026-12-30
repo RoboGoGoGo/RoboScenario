@@ -47,13 +47,22 @@ include [drawer retrieval](http://localhost:8766/?task=retrieve_peeler&steps=4),
 In [dishwasher loading](http://localhost:8766/?task=load_dishwasher&steps=7),
 the robot opens the door, pulls out the lower rack, lifts a plate from the
 counter, carries it over an empty slot, sets it between the tines, returns
-the rack and closes the door.
+the rack and closes the door. [Dishwasher unloading](http://localhost:8766/?task=unload_dishwasher&steps=7)
+starts with the plate between the tines and ends with it upright in a drying stand.
+
+To review successive pickups in a single recording, try [moving three tomatoes
+from a basket to a bowl](http://localhost:8766/?task=basket_tomatoes&steps=6)
+or [setting a place at the counter](http://localhost:8766/?task=set_place&steps=9).
+Use [freezer storage](http://localhost:8766/?task=stock_freezer&steps=5) and
+[sorbet retrieval](http://localhost:8766/?task=retrieve_frozen_food&steps=5)
+to compare transfers in opposite directions with the mobile base.
 
 Use `./roboscenario tasks --steps 2` for the same grouping in the terminal.
 
 Filter by the exact number of steps. The gallery currently includes
 [1 step](http://localhost:8766/?steps=1), [2 steps](http://localhost:8766/?steps=2), [3 steps](http://localhost:8766/?steps=3), [4 steps](http://localhost:8766/?steps=4),
-[5 steps](http://localhost:8766/?steps=5) and [7 steps](http://localhost:8766/?steps=7). You can also sort by
+[5 steps](http://localhost:8766/?steps=5), [6 steps](http://localhost:8766/?steps=6),
+[7 steps](http://localhost:8766/?steps=7) and [9 steps](http://localhost:8766/?steps=9). You can also sort by
 **Fewest steps first**. A step is an observable goal. Opening a
 drawer takes one step. Picking up a bottle and placing it on an already
 open refrigerator shelf takes two. Each replay lists the goals in order.

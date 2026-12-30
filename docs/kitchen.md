@@ -414,11 +414,59 @@ upright on the basin floor throughout the second transfer.
 | [Load the dishwasher](http://localhost:8766/?task=load_dishwasher&steps=7) | 3401, 3402, 3403 | 7 | Arm only |
 | [Load the microwave](http://localhost:8766/?task=load_microwave&steps=5) | 3501, 3508, 3528 | 5 | Arm and base |
 | [Remove the loaf pan](http://localhost:8766/?task=remove_oven_pan&steps=5) | 3601, 3602, 3605 | 5 | Arm only |
+| [Unload the dishwasher](http://localhost:8766/?task=unload_dishwasher&steps=7) | 3700, 3702, 3703 | 7 | Arm only |
+| [Retrieve the cup](http://localhost:8766/?task=retrieve_cup&steps=5) | 3801, 3803, 3808 | 5 | Arm and base |
+| [Unload the microwave](http://localhost:8766/?task=unload_microwave&steps=5) | 3903, 3915, 3940 | 5 | Arm and base |
+| [Stack dipping plates](http://localhost:8766/?task=stack_plates&steps=3) | 4000, 4001, 4002 | 3 | Arm only |
+| [Nest bowls](http://localhost:8766/?task=nest_bowls&steps=3) | 4100, 4102, 4105 | 3 | Arm only |
+| [Select the red apple](http://localhost:8766/?task=select_apple&steps=2) | 4200, 4201, 4202 | 2 | Arm only |
+| [Move three tomatoes](http://localhost:8766/?task=basket_tomatoes&steps=6) | 4300, 4301, 4302 | 6 | Arm only |
+| [Set a place](http://localhost:8766/?task=set_place&steps=9) | 4400, 4413, 4417 | 9 | Arm only |
+| [Stock the freezer](http://localhost:8766/?task=stock_freezer&steps=5) | 4500, 4502, 4507 | 5 | Arm and base |
+| [Retrieve sorbet](http://localhost:8766/?task=retrieve_frozen_food&steps=5) | 4601, 4605, 4606 | 5 | Arm and base |
 
 Use each listed seed independently to reproduce a specific layout.
 The two-mug trials start with a demitasse on the front ledge and a cortado
 mug on the side ledge. Seeds 3102 and 3104 vary the first pickup by 105 mm.
 Seed 3103 swaps sides. Both placements are checked against their own targets.
+
+### Select, stack and nest
+
+In `select_apple` the robot must hold the apple at least 80 mm above its
+starting position for the final half second. The lime, pear and apricot must
+each stay within 5 mm of their starting positions throughout the trial.
+
+The 76 mm gripper can span a 68 mm dipping plate. In `stack_plates` the arm
+centers the blue plate on a stationary white one. In `nest_bowls` it seats a
+small ramekin inside a larger bowl. Both tasks check the release height,
+alignment, support and stability after the fingers withdraw.
+
+### Make three successive transfers
+
+In `basket_tomatoes` each tomato contributes a lift and a placement. In
+`set_place` the arm lifts, aligns and places each of a dipping plate, a cup
+and a soup spoon. Each trial runs continuously with the wheels parked.
+The next item must stay in place until pickup. Placed items must stay
+stable through all remaining transfers. The policy cameras must see all
+three objects at the start and cover the current object throughout its turn.
+
+### Unload appliances and retrieve a cup
+
+In `unload_dishwasher` the robot pulls out the loaded lower rack, lifts
+the plate clear of the tines and sets it in a drying stand on the counter.
+It pushes the empty rack back in before shutting the door. The wheels stay
+parked. In `retrieve_cup` and `unload_microwave` the robot uses its base
+to make room to move a cup or ramekin onto the adjacent worktop. Both
+tasks start and end with the door closed.
+
+### Stock and empty a freezer shelf
+
+The single-door upright freezer uses the existing appliance bay. In
+`stock_freezer` a sealed container starts on the kitchen counter. In
+`retrieve_frozen_food` a sorbet tub starts on the middle shelf. Each
+trial checks the opening, pickup, approach, placement and door closure.
+The containers are rigid bodies. The simulation models handling and
+door motion and does not simulate temperature changes.
 
 ### Take a peeler out of a drawer
 
