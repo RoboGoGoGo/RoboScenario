@@ -312,7 +312,11 @@ def check_depth(folder, replay):
                     raise ValueError(f"{camera} depth outside LeRobot range in {path}")
 
 
-def audit(gallery, actions):
+def audit(gallery, actions, *, media=False):
+    """Check the requested trios without rebuilding their recorded scenes."""
+    if media:
+        from .recording_review import check_recording
+
     groups = {key: [] for key in actions}
     for path in (gallery / "episodes").glob("*/summary.json"):
         row = json.loads(path.read_bytes())
@@ -323,6 +327,8 @@ def audit(gallery, actions):
         try:
             replays = []
             for row, folder in rows:
+                if media:
+                    check_recording(folder, row)
                 replay = json.loads((folder / "replay.json").read_bytes())
                 check_depth(folder, replay)
                 replays.append({**row, **replay})
@@ -331,14 +337,31 @@ def audit(gallery, actions):
         except (OSError, KeyError, IndexError, StopIteration, ValueError) as e:
             failures.append(f"{key} {e}")
         else:
-            print(key, *(r["seed"] for r in replays))
+            print(key, *(r["seed"] for r in replays), flush=True)
     if failures:
         raise ValueError("\n".join(failures))
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("gallery", type=Path)
     parser.add_argument("actions", nargs="*")
-    args = parser.parse_args()
-    audit(args.gallery, args.actions or ACTIONS)
+    parser.add_argument(
+        "--activities",
+        action="store_true",
+        help="Check only the multi-step kitchen activity collection",
+    )
+    parser.add_argument(
+        "--media",
+        action="store_true",
+        help="Verify source, motion, sensor, HD frame and video checksums",
+    )
+    args = parser.parse_args(argv)
+    if args.activities and args.actions:
+        parser.error("Choose --activities or individual task names")
+    actions = ACTIVITIES if args.activities else args.actions or ACTIONS
+    audit(args.gallery, actions, media=args.media)
+
+
+if __name__ == "__main__":
+    main()

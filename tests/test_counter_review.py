@@ -55,3 +55,37 @@ def test_positive_but_unexportable_depth_is_rejected(tmp_path, bad):
     np.savez(folder / "000025.npz", onboard_depth_m=frame, wrist_depth_m=wrist)
     with pytest.raises(ValueError, match="wrist depth outside LeRobot range"):
         check_depth(tmp_path, replay)
+
+
+def test_select_activity_collection(tmp_path, monkeypatch):
+    from roboscenario.kitchen import counter_review
+
+    calls = []
+
+    def record(gallery, actions, *, media):
+        calls.append((gallery, tuple(actions), media))
+
+    monkeypatch.setattr(counter_review, "audit", record)
+    counter_review.main([str(tmp_path), "--activities", "--media"])
+    counter_review.main([str(tmp_path), "wash_citrus"])
+    assert calls == [
+        (tmp_path, tuple(counter_review.ACTIVITIES), True),
+        (tmp_path, ("wash_citrus",), False),
+    ]
+    with pytest.raises(SystemExit):
+        counter_review.main([str(tmp_path), "wash_citrus", "--activities"])
+
+
+def test_media_audit_checks_the_stored_replay(tmp_path):
+    import json
+
+    from roboscenario.kitchen.counter_review import audit
+
+    path = tmp_path / "episodes" / "example"
+    path.mkdir(parents=True)
+    (path / "summary.json").write_text(
+        json.dumps({"task": "wash_citrus", "replay_sha256": "0" * 64})
+    )
+    (path / "replay.json").write_bytes(b"{}")
+    with pytest.raises(ValueError, match="wash_citrus Checksum mismatch in replay.json"):
+        audit(tmp_path, ["wash_citrus"], media=True)
