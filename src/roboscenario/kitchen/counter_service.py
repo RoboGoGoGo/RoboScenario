@@ -501,9 +501,11 @@ class CounterService(TransferPlan):
             [base, counter, *fixed, *objects],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
             dt=DT,
-            # Keep a tall, narrow tool at rest through the entire first
-            # operation. Under-resolved friction accumulates visible creep.
-            iterations=32 if getattr(activity, "second", None) else 12,
+            # Keep an idle tool or an assembled waffle at rest through
+            # the next operation. Under-resolved friction accumulates creep.
+            iterations=32
+            if getattr(activity, "second", None) or self.destination == "waffle_pair"
+            else 12,
             center_column=True,
         )
         self.world, self.contact_parts = session.world, session.contact_parts

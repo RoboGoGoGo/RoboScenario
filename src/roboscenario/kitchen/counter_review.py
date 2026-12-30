@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from roboscenario.kitchen.activities import ACTIVITIES, CLEANING
+from roboscenario.kitchen.activities import ACTIVITIES, BANQUET, CLEANING
 from roboscenario.kitchen.diversity import validate_trio
 from roboscenario.kitchen.jobs import JOBS
 from roboscenario.kitchen.procedure_jobs import Procedure
@@ -110,6 +110,12 @@ def check_directions(replay, positions):
     frame = instances["mobile_panda"]
     local = (np.asarray(positions) - frame[:, 3]) @ frame[:, :3]
     activity = ACTIVITIES.get(task)
+    if activity in BANQUET:
+        from .banquet import check_service
+
+        fixtures = {name: (p[:, 3] - frame[:, 3]) @ frame[:, :3] for name, p in instances.items()}
+        check_service(activity, local, fixtures)
+        return
     if isinstance(activity, (Sequence, Procedure)):
         fixtures = {name: (p[:, 3] - frame[:, 3]) @ frame[:, :3] for name, p in instances.items()}
         if isinstance(activity, Sequence):
