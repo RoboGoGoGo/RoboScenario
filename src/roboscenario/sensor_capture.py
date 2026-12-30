@@ -34,15 +34,17 @@ def inventory(asset):
     return {m.name: mount_record(m) for m in sensor_mounts(asset)}
 
 
-def _missing_depth(frame, min_depth_m):
-    """Rendered surfaces with no usable depth, excluding background rays."""
-    return np.count_nonzero(
-        (frame.instance != 0)
-        & (~np.isfinite(frame.depth) | (frame.depth <= 0) | (frame.depth < min_depth_m))
-    )
+def _missing_depth(frame, min_depth_m, max_depth_m):
+    """Count depth gaps and clipping artefacts for an optional sensor range."""
+    invalid = ~np.isfinite(frame.depth) | (frame.depth <= 0) | (frame.depth < min_depth_m)
+    if max_depth_m:
+        # In enclosed rooms raster cracks can be unlabeled background pixels.
+        # Count them too, but leave genuine background unchanged on a tie.
+        return np.count_nonzero(invalid | (frame.depth > max_depth_m))
+    return np.count_nonzero((frame.instance != 0) & invalid)
 
 
-def render_views(renderer, scene, calibrations, overscan_px=0, *, min_depth_m=0):
+def render_views(renderer, scene, calibrations, overscan_px=0, *, min_depth_m=0, max_depth_m=0):
     """Move raster clipping outside the sensor window without changing its rays."""
     if not overscan_px:
         return renderer.render(scene, calibrations)
@@ -71,28 +73,34 @@ def render_views(renderer, scene, calibrations, overscan_px=0, *, min_depth_m=0)
         }
 
     frames = padded(calibrations, overscan_px)
+    bounded = min_depth_m or max_depth_m
     # A clipped triangle can give a small positive distance even for a
     # distant wire. Move the viewport edge, then try odd magnifications
     # whose centre subpixels lie on the original rays. Never clamp depths
     # or combine colour, labels and depth from different passes.
     for name, frame in frames.items():
-        missing = _missing_depth(frame, min_depth_m)
+        missing = _missing_depth(frame, min_depth_m, max_depth_m)
         if not missing:
             continue
         cal = calibrations[name]
-        if min_depth_m and max(cal["width"], cal["height"]) + 2 * (overscan_px + 32) <= 4096:
+        if bounded and max(cal["width"], cal["height"]) + 2 * (overscan_px + 32) <= 4096:
             retry = padded({name: cal}, overscan_px + 32)[name]
-            count = _missing_depth(retry, min_depth_m)
+            count = _missing_depth(retry, min_depth_m, max_depth_m)
             if count < missing:
                 frames[name], missing = retry, count
-        for scale in (3, 5) if min_depth_m else (3,):
+        scales = (3, 5) if bounded else (3,)
+        # Resolve isolated subpixel cracks at policy resolution. Bound the
+        # cost of this final pass for larger lenses and open backgrounds.
+        if max_depth_m and 0 < missing <= 4 and cal["width"] * cal["height"] <= 65536:
+            scales += (11,)
+        for scale in scales:
             size = (scale * cal["width"], scale * cal["height"])
             if not missing or max(size) > 4096:
                 break
             high = renderer.render(scene, {name: resized(cal, size)})[name]
             center = slice(scale // 2, None, scale)
             retry = Frame(*(channel[center, center] for channel in high))
-            count = _missing_depth(retry, min_depth_m)
+            count = _missing_depth(retry, min_depth_m, max_depth_m)
             if count < missing:
                 frames[name], missing = retry, count
     return frames
@@ -268,6 +276,7 @@ class Rig:
             calibrations,
             self.config.get("overscan_px", 0),
             min_depth_m=self.config.get("min_depth_m", 0),
+            max_depth_m=self.config.get("max_depth_m", 0),
         )
         for name, f in frames.items():
             if self.effects_config:
@@ -374,6 +383,7 @@ def capture(
     policy_size=None,
     overscan_px=0,
     min_depth_m=0,
+    max_depth_m=0,
     save_overview=False,
     verify=False,
     _legacy=False,
@@ -408,10 +418,16 @@ def capture(
         config["overscan_px"] = overscan_px
     if type(min_depth_m) not in (int, float) or not 0 <= min_depth_m < np.inf:
         raise ValueError("Expected a nonnegative finite depth threshold")
+    if type(max_depth_m) not in (int, float) or not 0 <= max_depth_m < np.inf:
+        raise ValueError("Expected a nonnegative finite depth limit")
+    if max_depth_m and max_depth_m <= min_depth_m:
+        raise ValueError("The depth limit must exceed the minimum depth")
+    if (min_depth_m or max_depth_m) and not overscan_px:
+        raise ValueError("A depth retry threshold requires overscan")
     if min_depth_m:
-        if not overscan_px:
-            raise ValueError("A depth retry threshold requires overscan")
         config["min_depth_m"] = min_depth_m
+    if max_depth_m:
+        config["max_depth_m"] = max_depth_m
     if not _legacy and (not verify or profile is not None):
         if profile not in (None, "policy"):
             raise ValueError("Expected policy observations")

@@ -202,6 +202,8 @@ def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
     uid = tasks.record(tmp_path, 102)
     manifest = json.loads((tmp_path / "episodes" / uid / "manifest.json").read_bytes())
     assert manifest["config"]["overscan_px"] == 64
+    assert manifest["config"]["min_depth_m"] == 0.01
+    assert manifest["config"]["max_depth_m"] == 10.0
     with Image.open(io.BytesIO(workspace_runs.thumbnail(tmp_path, uid))) as thumbnail:
         assert thumbnail.format == "JPEG" and thumbnail.size == (768, 432)
     with Image.open(io.BytesIO(workspace_runs.preview(tmp_path, uid))) as clip:

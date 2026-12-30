@@ -251,3 +251,55 @@ def test_recover_legacy_cameras(tmp_path, monkeypatch):
     header.write_bytes(header.read_bytes() + b" ")
     with pytest.raises(ValueError, match="different capture"):
         render(dest)
+
+
+@pytest.mark.parametrize(
+    "bad,background,fixable", [(15.5, False, True), (np.nan, True, True), (36.0, False, False)]
+)
+def test_enclosed_depth_range_retries_whole_views_and_keeps_genuine_gaps(bad, background, fixable):
+    rg = pytest.importorskip("robographics")
+    calls = []
+
+    class Raster:
+        def render(self, scene, lenses):
+            calls.append(list(lenses))
+            result = {}
+            for key, lens in lenses.items():
+                shape = (lens["height"], lens["width"])
+                n = len(calls)
+                plane = np.ones(shape)
+                labels = np.full(shape, n)
+                if key == "wrist" and (n == 1 or not fixable):
+                    y, x = (v // 2 for v in shape)
+                    plane[y, x] = bad
+                    if background:
+                        labels[y, x] = 0
+                color = np.full((*shape, 3), n)
+                result[key] = rg.Frame(color, plane, labels, -color)
+            return result
+
+    lens = dict(width=9, height=7, K=[[5, 0, 4], [0, 6, 3], [0, 0, 1]])
+    frames = sensor_capture.render_views(
+        Raster(),
+        None,
+        dict(wrist=lens, onboard=lens),
+        overscan_px=2,
+        min_depth_m=0.01,
+        max_depth_m=10,
+    )
+    assert calls[0] == ["wrist", "onboard"]
+    assert calls[1:] == [["wrist"]] * (1 if fixable else 4)
+    assert (frames["onboard"].rgb == 1).all()
+    wrist = frames["wrist"]
+    assert (wrist.rgb == (2 if fixable else 1)).all()
+    np.testing.assert_array_equal(wrist.normal, -wrist.rgb)
+    np.testing.assert_array_equal(wrist.instance, wrist.rgb[..., 0])
+    assert wrist.depth[3, 4] == (1 if fixable else bad)
+
+
+@pytest.mark.parametrize("limit", [-1, 0.01, np.nan, np.inf, True])
+def test_invalid_depth_range_rejected_before_recording(tmp_path, limit):
+    with pytest.raises(ValueError, match="depth limit"):
+        sensor_capture.capture(
+            tmp_path, tmp_path / "run", overscan_px=64, min_depth_m=0.01, max_depth_m=limit
+        )

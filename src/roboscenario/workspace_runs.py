@@ -179,7 +179,7 @@ def run(workspace, scene, task, control, record):
     size = (width, width * 5 // 8)
     if kitchen:
         from .kitchen.cameras import POLICY_CAMERAS, POLICY_OVERSCAN_PX
-        from .lerobot_export import DEPTH_MIN_M
+        from .lerobot_export import DEPTH_LIMIT_M, DEPTH_MIN_M
 
         installed = list(POLICY_CAMERAS)
         size = (224, 160)
@@ -209,6 +209,7 @@ def run(workspace, scene, task, control, record):
             policy_size=size,
             overscan_px=POLICY_OVERSCAN_PX if kitchen else 0,
             min_depth_m=DEPTH_MIN_M if kitchen else 0,
+            max_depth_m=DEPTH_LIMIT_M if kitchen else 0,
             save_overview=True,
             _episode=episode,
         )

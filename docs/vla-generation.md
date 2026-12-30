@@ -212,6 +212,13 @@ for training, read `episodes[episode_index]["source"]["active_indices"]` in
 25 × 9 for straight lid lifts and fixed-torso placements, 25 × 10 when the torso is active with a
 parked base and 25 × 12 with wheel drive. Earlier exports
 can lack the active columns. Re-export the original recording to add them.
+
+New kitchen captures retry a camera view if it has gaps or readings outside
+0.01–10 m. The renderer keeps the original rays and selects a complete frame
+with fewer invalid samples. Color, instance labels and depth stay together.
+The capture records its retry thresholds so older observations can still be
+reproduced with their original settings.
+
 RGB compression is lossy. Depth uses linear quantization over 0–10 m.
 Nonfinite values and distances outside 0.01–10 m become zero. Mask those
 pixels when using depth.
