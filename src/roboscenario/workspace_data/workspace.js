@@ -1000,8 +1000,9 @@ async function showRoutines(id) {
   const saved = id && recordings.find(row => row.id === id);
   const revision = saved ? fields.assets(saved) : $("assets").value;
   if (revision && !/^[a-f0-9]{40}$/.test(revision)) return;
+  const bookmark = saved ? "/" + saved.id : "";
   const groups = revision
-    ? [{revision, routines: await api("/api/routines/" + revision).catch(() => ({}))}]
+    ? [{revision, routines: await api("/api/routines/" + revision + bookmark).catch(() => ({}))}]
     : await api("/api/routines/gallery").catch(() => []);
   if (request !== routineRequest) return;
   function link(title, key, row, version = revision) {

@@ -268,3 +268,39 @@ def test_older_kitchens_survive_recipe_changes_only_in_playback(monkeypatch):
         assert set(routines.available(altered, old, archived=True)) == {name}
     rows[0]["design"]["counter"] = "inconsistent"
     assert set(routines.available(rows, old, archived=True)) == {name + "_continuous"}
+
+
+def test_gallery_keeps_old_stock_separate_on_the_same_asset_revision():
+    revision = "b" * 40
+    name = "make_coffee"
+    key = name + "_continuous"
+
+    def saved(action, seed, *, sampled):
+        item = row(action, seed, revision)
+        recipe = item["design"]["recipe"]
+        if sampled:
+            recipe.setdefault("produce", {"pear": "bartlett"})
+        else:
+            recipe.pop("produce", None)
+        return dict(item, id=f"{action}-{seed}-{sampled}")
+
+    current = "produce" in tasks.shuffle(3402, name)["design"]["recipe"]
+    old = [saved(name, s, sampled=not current) for s in (3402, 3403)]
+    assert not routines.available(old, revision)
+    (group,) = routines.gallery(old, revision)
+    assert not group["current"] and len(group["routines"][key][0]["kitchens"]) == 2
+    new = saved(name, 3402, sampled=current)
+    rows = [dict(old[0], id="retry"), *old, new]
+    (group,) = routines.gallery(rows, revision)
+    assert group["current"] and group["routines"][key][0]["id"] == new["id"]
+    (earlier,) = routines.gallery(rows, revision, assets=revision, trial=old[0]["id"])
+    assert not earlier["current"]
+    assert {r["id"] for r in earlier["routines"][key][0]["kitchens"]} == {r["id"] for r in old}
+    assert not routines.gallery(rows, revision, assets=revision, trial="missing")
+
+    stages = [
+        saved(action, seed, sampled=i == 0)
+        for i, (action, seed, _) in enumerate(routines.ROUTINES[name])
+    ]
+    assert not routines.gallery(stages, revision)
+    assert not routines.gallery(stages, "c" * 40)

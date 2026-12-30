@@ -130,33 +130,54 @@ def available(rows, revision, *, archived=False):
     return result
 
 
-def gallery(rows, revision):
-    """Prefer the current release, then show any missing routines as archived."""
-    # History is newest first. Group whole episodes before selecting, so even
-    # the staged routines cannot combine kitchens from two releases.
+def gallery(rows, revision, *, assets=None, trial=None):
+    """Prefer current setups, preserving earlier recipes for read-only playback."""
+    # The task sampler can change even when the asset dependency stays fixed.
+    # Do not combine stages with and without named produce on the same release.
+    actions = {
+        action for stages in ROUTINES.values() for action, _, _ in stages
+    } | CONTINUOUS.keys()
     grouped = {}
     order = {}
     for i, row in enumerate(rows):
         commit = ((row.get("runtime") or {}).get("roboassets") or {}).get("commit")
-        if isinstance(commit, str) and re.fullmatch("[0-9a-f]{40}", commit):
-            grouped.setdefault(commit, []).append(row)
-            order[row["id"]] = i
+        seed, action = row.get("seed"), row.get("task")
+        if (
+            (assets and commit != assets)
+            or not isinstance(commit, str)
+            or not re.fullmatch("[0-9a-f]{40}", commit)
+            or action not in actions
+            or type(seed) is not int
+            or not 0 <= seed < 2**32
+            or not (row.get("passed") and row.get("vla") and row.get("covered"))
+            or not _recorded_setup(row)
+        ):
+            continue
+        current = commit == revision and select((row,), action, seed, commit) is not None
+        sampled = "produce" in row["design"]["recipe"]
+        grouped.setdefault((commit, current, sampled), []).append(row)
+        order[row["id"]] = i
     best = {}
-    for commit, episodes in grouped.items():
-        for name, stages in available(episodes, commit, archived=commit != revision).items():
+    for (commit, current, _), episodes in grouped.items():
+        if trial:
+            # A saved link keeps its exact recording, even after a retry on
+            # the same seed. All other seeds retain newest-first ordering.
+            episodes.sort(key=lambda r: r["id"] != trial)
+            if episodes[0]["id"] != trial:
+                continue
+        for name, stages in available(episodes, commit, archived=True).items():
             # A recent capture of an unrelated task must not promote an
             # older recording of this routine above a more recent one.
-            rank = -1 if commit == revision else min(order[s["id"]] for s in stages)
+            rank = -1 if current else min(order[s["id"]] for s in stages)
             if name not in best or rank < best[name][0]:
-                best[name] = rank, commit, stages
+                best[name] = rank, (commit, current), stages
     sections = {}
-    for name, (_, commit, stages) in sorted(best.items(), key=lambda item: item[1][0]):
-        sections.setdefault(commit, {})[name] = stages
-    groups = [
-        dict(revision=commit, current=commit == revision, routines=choices)
-        for commit, choices in sections.items()
+    for name, (_, group, stages) in sorted(best.items(), key=lambda item: item[1][0]):
+        sections.setdefault(group, {})[name] = stages
+    return [
+        dict(revision=commit, current=current, routines=choices)
+        for (commit, current), choices in sections.items()
     ]
-    return groups
 
 
 def stage(folder, row, setup):

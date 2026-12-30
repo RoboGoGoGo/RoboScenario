@@ -81,8 +81,10 @@ Filter by the exact number of steps. The gallery currently includes
 [1 step](http://localhost:8766/?steps=1), [2 steps](http://localhost:8766/?steps=2), [3 steps](http://localhost:8766/?steps=3), [4 steps](http://localhost:8766/?steps=4),
 [5 steps](http://localhost:8766/?steps=5), [6 steps](http://localhost:8766/?steps=6),
 [7 steps](http://localhost:8766/?steps=7), [8 steps](http://localhost:8766/?steps=8),
-[9 steps](http://localhost:8766/?steps=9), [10 steps](http://localhost:8766/?steps=10)
-and [12 steps](http://localhost:8766/?steps=12). You can also sort by
+[9 steps](http://localhost:8766/?steps=9), [10 steps](http://localhost:8766/?steps=10),
+[12 steps](http://localhost:8766/?steps=12), [13 steps](http://localhost:8766/?steps=13),
+[23 steps](http://localhost:8766/?steps=23) and [26 steps](http://localhost:8766/?steps=26).
+You can also sort by
 **Fewest steps first**. A step is an observable goal. Opening a
 drawer takes one step. Picking up a bottle and placing it on an already
 open refrigerator shelf takes two. Each replay lists the goals in order.
@@ -169,7 +171,8 @@ Under **All asset versions**, the gallery gives current kitchens priority.
 If a routine is still missing on the current release, **Earlier routines**
 links to a complete recording set and shows its original asset revision.
 Select a specific version to see only its recordings and complete routines.
-Saved routine links reopen their original kitchen choices.
+Saved routine links reopen the exact trial and its original kitchen choices,
+including after changes to the stock sampled on the same asset version.
 Searching by a short commit also works. Existing recordings keep the images,
 commands and replay they were captured with. To compare a changed kitchen,
 collect the same task and seed into a separate workspace and check its result.

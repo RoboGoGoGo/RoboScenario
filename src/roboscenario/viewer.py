@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v91"
+API_REVISION = "roboscenario-workspace-v92"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -188,7 +188,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     )
             try:
                 routines_path = re.fullmatch(
-                    r"/api/routines(?:/(gallery|[0-9a-f]{40}))?", self.path
+                    r"/api/routines(?:/(gallery)|/([0-9a-f]{40})(?:/([0-9a-f]{32}))?)?", self.path
                 )
                 if routines_path:
                     from . import routines, runtime, workspace_runs
@@ -196,13 +196,16 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     # Read only this revision's existing episodes. No checkout,
                     # installation or substitution from the current kitchen.
                     rows = workspace_runs.history(collection)
-                    requested = routines_path[1]
+                    gallery, requested, trial = routines_path.groups()
                     latest = runtime.expected_revisions()["roboassets"]
-                    if requested == "gallery":
+                    if gallery:
                         return self._send(_encode(routines.gallery(rows, latest)))
-                    revision = requested or latest
-                    choices = routines.available(rows, revision, archived=revision != latest)
-                    return self._send(_encode(choices))
+                    if not requested:
+                        return self._send(_encode(routines.available(rows, latest)))
+                    groups = routines.gallery(rows, latest, assets=requested, trial=trial)
+                    return self._send(
+                        _encode({k: v for g in groups for k, v in g["routines"].items()})
+                    )
                 if self.path == "/api/trials" or self.path.startswith("/api/trials/"):
                     from . import workspace_runs
 

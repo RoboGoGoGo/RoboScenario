@@ -240,6 +240,13 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
         menu = json.loads(request("GET", endpoint + "/gallery", 200))
         assert len(menu) == 1 and menu[0]["current"]
         assert menu[0]["routines"][key][0]["id"] == "second"
+        retry = "d" * 32
+        saved.append(dict(saved[-1], id=retry))
+        bookmarked = json.loads(request("GET", f"{endpoint}/{current}/{retry}", 200))
+        assert bookmarked[key][0]["id"] == retry
+        assert json.loads(request("GET", f"{endpoint}/{archived}/{retry}", 200)) == {}
+        request("GET", f"{endpoint}/gallery/{retry}", 404)
+        saved.pop()
         saved.pop()
         assert json.loads(request("GET", endpoint, 200)) == {}
         assert json.loads(request("GET", endpoint + "/gallery", 200)) == [

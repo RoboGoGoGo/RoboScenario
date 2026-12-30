@@ -399,8 +399,12 @@ complete set and shows the asset revision. Choose a specific version in
 **All asset versions** to limit playback to that release. A bookmarked
 routine uses the saved trial’s revision. Playback checks each archived
 room and its finishes against its recorded recipe, even if the same seed
-now generates a different layout. Stages from two revisions never form a
-set. Collection always checks the current kitchen recipe.
+now generates a different layout. If RoboScenario changes the recipe on
+the same asset revision, the gallery keeps the earlier setup available.
+Opening a saved link selects that exact trial even after another successful
+run on the same seed. Staged sets keep asset revisions separate and never
+mix stock from before and after produce sampling began. Collection always
+checks the current kitchen recipe.
 
 Use `--seed` with `--continuous` to select another kitchen for the same
 task. For example, `./roboscenario routine make_coffee --continuous --seed 3403`
@@ -443,8 +447,9 @@ each goal with the same episode's onboard and wrist images. Every target
 needs a recent camera observation. The Room and Front inspection views
 follow the base and are excluded from the training images. On breakfast
 routes, Front looks over the shoulder on the microwave keypad side. Its
-offset stays fixed through every drive. Each 10 Hz VLA pair retains 25
-commands for all 12 actuators. The three passive chassis
+offset stays fixed through every drive. On cleanup routes it moves to the
+rack side during the final drive, keeping the plate and control panel visible.
+Each 10 Hz VLA pair retains 25 commands for all 12 actuators. The three passive chassis
 coordinates have no policy actions.
 
 The RoboAssets controllers model water flow and collected volume, microwave
