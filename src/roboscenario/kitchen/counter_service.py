@@ -206,6 +206,39 @@ def _fixed(asset):
     return replace(asset, parts=tuple(replace(p, link="fixed", mass=0.0) for p in asset.parts))
 
 
+def _settled_layer(data, layers, i, root, secure, speed, loss):
+    """A topping can briefly jostle the support under it, but cannot move it away.
+
+    Require a half second of quiet support before the next operation and
+    again at the end. Permit an impact only after a carried upper layer
+    actually contacts the stack. Check drift even during that impact.
+    """
+    still = secure & (speed < 0.01)
+    place = _first(still, after=loss, window=125)
+    if place is None or place > loss + 525 or not still[-125:].all():
+        return None
+    if np.linalg.norm(root[place:] - root[place], axis=1).max() > 0.005:
+        return None
+    if not secure[place:].all() or speed[place:].max() > 0.10:
+        return None
+    allowed = still.copy()
+    parent = i
+    for child, base in sorted(layers.items()):
+        if base != parent:
+            continue
+        parent = child
+        loaded = data["support_n"][:, child] > 0.1
+        lifted = _first(~loaded & (data["jaw_n"][:, child] > 0.2).all(axis=1), after=place)
+        if lifted is None:
+            return None
+        impacts = np.flatnonzero(loaded[lifted:])
+        if not len(impacts):
+            return None
+        tick = lifted + int(impacts[0])
+        allowed[tick : tick + 225] = True
+    return place if allowed[place:].all() else None
+
+
 class CounterService(TransferPlan):
     """Carry each body with the same locked base and no intervening reset."""
 
@@ -463,6 +496,9 @@ class CounterService(TransferPlan):
             self.operation = self.processes.get(p.name)
             self.offset = np.array([0, 0, grip])
             self.landing = goal
+            # Lower the workpiece close to the food under it before relaxing
+            # the jaws. Even a millimeter drop can knock a light stack askew.
+            self.floor = -0.0008 if self.items.index(p.name) in getattr(self, "layers", {}) else 0
             self._route(p.center, base)
             begin = sum(map(len, paths))
             if paths:
@@ -557,16 +593,23 @@ class CounterService(TransferPlan):
             loss = grasp + release[0]
             if loss <= approach or abs(delta[loss, 2]) > 0.006 or distance[loss] > 0.012:
                 return result("dropped_" + name)
-            stable = (
+            secure = (
                 support
                 & released
                 & (distance < 0.012)
                 & (abs(delta[:, 2]) < 0.002)
                 & ((rotation @ inv[:3, 2])[:, 2] > 0.98)
-                & (np.linalg.norm(data["velocity"][:, i], axis=1) < 0.01)
             )
-            place = _first(stable, after=loss)
-            if place is None or not stable[place:].all():
+            speed = np.linalg.norm(data["velocity"][:, i], axis=1)
+            layers = getattr(self, "layers", {})
+            if i in layers or i in layers.values():
+                place = _settled_layer(data, layers, i, root, secure, speed, loss)
+            else:
+                stable = secure & (speed < 0.01)
+                place = _first(stable, after=loss)
+                if place is not None and not stable[place:].all():
+                    place = None
+            if place is None:
                 return result("displaced_" + name)
             ticks.append(place)
         if data["contact_n"].max() > 0.1:

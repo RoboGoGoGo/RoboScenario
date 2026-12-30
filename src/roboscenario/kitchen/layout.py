@@ -40,7 +40,16 @@ def _fits(base, places, travel=(0, 0)):
     return True
 
 
-def worktop(design, seed, items, *, margin=0.286, edge_range=(0.109, 0.151), travel=(0, 0)):
+def worktop(
+    design,
+    seed,
+    items,
+    *,
+    margin=0.286,
+    edge_range=(0.109, 0.151),
+    travel=(0, 0),
+    prefer_open=False,
+):
     """Choose a cabinet and align a pair of pick and drop sites with the arm."""
     room = ra.kitchen(**design["recipe"])
     places = room.places
@@ -49,6 +58,23 @@ def worktop(design, seed, items, *, margin=0.286, edge_range=(0.109, 0.151), tra
     candidates = [p for p in places if p.asset.name == "cabinet" and p.asset.bounds[1, 0] >= 0.30]
     rng = Random(f"worktop/{seed}")
     rng.shuffle(candidates)
+    if prefer_open:
+        # Reaching across a long board can bring the elbow under a wall
+        # unit. Prefer a worktop with free space above the whole reach.
+        cabinets = [p for p in places if p.asset.name == "wall_cabinet"]
+
+        def overhead(candidate):
+            inv = candidate.root[:3, :3]
+            half = candidate.asset.bounds[1, 0]
+            for cabinet in cabinets:
+                extent = (cabinet.bounds - candidate.center) @ inv
+                if np.all(extent[:, :2].min(axis=0) < [half, 0.32]) and np.all(
+                    extent[:, :2].max(axis=0) > [-half, -0.32]
+                ):
+                    return True
+            return False
+
+        candidates.sort(key=overhead)
     for counter in candidates:
         cap = next(b for b in counter.asset.parts if b.name == "cap")
         width, depth, _ = cap.half

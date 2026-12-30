@@ -10,7 +10,7 @@ from math import cos, sin, tau
 import numpy as np
 import roboassets as ra
 
-from . import activities as a
+from . import service_jobs as a
 from .finishes import STEEL, WHITE
 from .jobs import BRUSHES, SPONGES, SPOONS, TONGS
 from .outcomes import _first

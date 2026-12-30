@@ -29,6 +29,57 @@ def shape(instance):
     return json.dumps([{k: p.get(k) for k in ("pose", "size", "bevel", "profile")} for p in parts])
 
 
+def _check_meal(goal, local, fixtures):
+    """Compare the actual final workpiece poses with the visible serving ware."""
+
+    def target(i, name, offset=(0, 0), radius=0.014):
+        if np.linalg.norm(local[i, :2] - fixtures[name][:2] - offset) > radius:
+            raise ValueError("Food outside its assigned place")
+
+    def layered(bottom, top):
+        delta = local[top] - local[bottom]
+        if np.linalg.norm(delta[:2]) > 0.012 or not 0.024 < delta[2] < 0.044:
+            raise ValueError("Missing or off-center layer")
+
+    if goal in ("slider_plate", "cookie_plate", "caprese_plate", "toast_plate"):
+        target(0, "serving_plate")
+        layered(0, 1)
+        if goal == "toast_plate":
+            target(2, "spreader_rest")
+            if local[0, 0] - local[2, 0] < 0.1:
+                raise ValueError("Spreader on wrong side")
+        else:
+            layered(1, 2)
+    elif goal in ("open_roll_plates", "hash_plates"):
+        target(0, "plate_0")
+        target(2, "plate_1")
+        layered(0, 1)
+        layered(2, 3)
+        if local[2, 1] - local[0, 1] < 0.11:
+            raise ValueError("Portions out of order")
+    elif goal == "covered_lunch":
+        target(0, "lunch_box", (0, -0.042))
+        target(1, "lunch_box", (0, 0.042))
+        target(2, "lunch_box")
+        height = local[:, 2] - fixtures["lunch_box"][2]
+        if not np.allclose(height, (0.008, 0.008, 0.068), rtol=0, atol=0.002):
+            raise ValueError("Lunch box is not closed")
+    elif goal == "unpacked_lunch":
+        target(1, "side_dish_0")
+        target(2, "side_dish_1")
+        if np.linalg.norm(local[0, :2] - fixtures["lunch_box"][:2]) < 0.195:
+            raise ValueError("Lid overlaps lunch box")
+    elif goal == "tasting_plates":
+        for i in range(3):
+            target(i, f"saucer_{i}")
+        if not local[1, 1] < local[0, 1] < local[2, 1]:
+            raise ValueError("Bun must be between the dumplings")
+    else:
+        step = 0.071 if goal == "shared_fruit_bowl" else 0.096
+        for i, lane in enumerate((0, -1, 1) if goal == "taco_tray" else (-1, 0, 1)):
+            target(i, goal, (0, step * lane))
+
+
 def check_directions(replay, positions):
     """Check final placements from the parked robot looking along local -Y."""
     task = replay["task"]
@@ -36,6 +87,11 @@ def check_directions(replay, positions):
     frame = instances["mobile_panda"]
     local = (np.asarray(positions) - frame[:, 3]) @ frame[:, :3]
     activity = ACTIVITIES.get(task)
+    if activity and activity.site == "meal":
+        fixtures = {
+            name: (pose[:, 3] - frame[:, 3]) @ frame[:, :3] for name, pose in instances.items()
+        }
+        _check_meal(activity.goal, local, fixtures)
     if activity and activity.site == "range":
         center = instances["cooking_vessel"][:, 3]
         if task in {"stack_pancakes", "serve_mushroom_hash"} and (

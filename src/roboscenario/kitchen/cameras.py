@@ -35,7 +35,14 @@ def covered(trial, item, items):
         for frame in trial["frames"]:
             t = frame["tick"]
             index = sum(t > end for end in ticks[per_item - 1 :: per_item])
-            active = names if t == 0 else (names[min(index, len(names) - 1)],)
+            # The two lunch items start underneath an opaque lid. Check
+            # both when the lid has been set aside and each on its carry.
+            boxed = outcome.get("destination") == "unpacked_lunch"
+            active = (names[min(index, len(names) - 1)],)
+            if t == 0 and not boxed:
+                active = names
+            if boxed and ticks[per_item - 1] <= t < ticks[per_item - 1] + 25:
+                active = names
             for name in active:
                 if max(v["visible_pixels"][name] for v in frame["sensors"].values()) < 8:
                     return False

@@ -5,7 +5,7 @@ from math import cos, sin, tau
 
 import roboassets as ra
 
-from . import activities as a
+from . import service_jobs as a
 from .finishes import DARK, STEEL, WHITE
 from .loading import scaled
 from .prep import AMBER, COLORS, CORK, SAGE, WOOD

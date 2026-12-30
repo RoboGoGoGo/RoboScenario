@@ -76,6 +76,9 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
     if edge is not None:
         edge_force = np.zeros(steps + 1)
     support_body = getattr(station, "support_body", None)
+    # Directed support pairs in layered dishes. A contact only counts
+    # on the body above its assigned base and for upward force.
+    layers = getattr(station, "layers", {})
     drive = getattr(station, "drive", None)
     if adaptive:
         index = station.bodies.index(station.item)
@@ -116,6 +119,11 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
                         jaw[tick, channel, hit.sphere // probes_per_pad] += force
             elif hit.body is not None and (hit.fixed is not None or hit.fixture is not None):
                 support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
+            elif layers and hit.body is not None and hit.other is not None:
+                if layers.get(hit.other) == hit.body:
+                    support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)
+                elif layers.get(hit.body) == hit.other:
+                    support[tick, hit.body] += max(0.0, hit.impulse[2] / DT)
             elif support_body is not None and hit.body is not None and hit.other is not None:
                 if hit.body == support_body:
                     support[tick, hit.other] += max(0.0, -hit.impulse[2] / DT)

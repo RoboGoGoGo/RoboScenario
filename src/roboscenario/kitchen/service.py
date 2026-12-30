@@ -4,7 +4,7 @@ from math import cos, sin, tau
 
 import roboassets as ra
 
-from . import activities as a
+from . import service_jobs as a
 from .counter_service import _plate, _saucer, _tableware, _well
 from .finishes import BLUE, STEEL, WHITE
 from .home import _tool
@@ -121,6 +121,10 @@ def piece(key, v):
         return _package(key, v)
     if key in a.BRUSHES + a.SPOONS + a.SPONGES + a.TONGS + a.NAPKINS:
         return _tool(key, v)
+    from .assembly import INGREDIENTS, make_food
+
+    if key in INGREDIENTS:
+        return make_food(key, v)
     from .cookware import kitchen_piece
 
     return kitchen_piece(key, v)
@@ -165,6 +169,12 @@ class Area:
         if key not in keys:
             raise ValueError("Unsupported workpiece")
         obj, grip = piece(key, self.v)
+        if self.job.goal == "ice_tub":
+            obj, _ = piece(key, CANS.index(key))
+            grip = next(p for p in obj.parts if p.collision).center[2]
+        if self.job.goal == "caprese_plate" and i == 2:
+            # Use the smaller slice from the tapered end of the tomato on top.
+            obj = scaled(obj, 0.88)
         if self.job.site == "sink":
             # Keep the produce centered between the pads through each
             # reversal. Larger apples need clearance on both sides.
@@ -186,7 +196,11 @@ class Area:
 
 def arrange_service(st, job, places, base, point, rest, carry, fixed, v, sign):
     area = Area(st, job, places, base, point, rest, carry, fixed, v, sign)
-    if job.site == "range":
+    if job.site == "meal":
+        from .assembly import assemble
+
+        assemble(area)
+    elif job.site == "range":
         from .cookware import cook
 
         cook(area)
