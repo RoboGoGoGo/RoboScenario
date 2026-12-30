@@ -25,7 +25,7 @@ Directions are relative to the robot facing the counter.
 Each seed identifies a recorded scene together with its task and captured
 software versions. A newer RoboAssets version can produce a different scene
 from the same seed. Keep the original trial and its manifest for comparison.
-Of these 150 recordings, 96 use RoboAssets `37052cf` and 54 use `4bb63d7`.
+Of these 150 recordings, 89 use RoboAssets `37052cf` and 61 use `4bb63d7`.
 Filter by asset revision when comparing behavior across versions.
 
 ### Tableware and sorting
@@ -118,6 +118,8 @@ wrist paths in the robot frame. It compares the geometry of each moving
 object across the trio, ignoring names and colors. It checks saved success
 and coverage flags, step order, the command and observation counts, target
 visibility on approach, lift distance, placement error and final stability.
+Both policy cameras must have finite depth in the LeRobot export range of
+0.01 to 10 metres for every frame, including the terminal observation.
 It also checks the spatial instructions for place settings, coffee,
 the lunchbox and the shelf. The publishing script runs the same checks
 before adding a trio.

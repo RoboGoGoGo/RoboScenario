@@ -8,6 +8,7 @@ import numpy as np
 
 from roboscenario.kitchen.diversity import validate_trio
 from roboscenario.kitchen.jobs import JOBS
+from roboscenario.lerobot_export import CAMERAS, DEPTH_LIMIT_M, DEPTH_MIN_M, HEIGHT, WIDTH
 from roboscenario.tasks import task_steps
 
 ACTIONS = ("unstack_plates", "separate_bowls", "rest_spoon", "sort_produce", "serve_coffee", *JOBS)
@@ -110,6 +111,22 @@ def validate_counter(replays):
         raise ValueError("Missing or repeated workpiece geometry")
 
 
+def check_depth(folder, replay):
+    """Check the exporter limits, including the terminal observation."""
+    files = sorted((folder / "observations").rglob("*.npz"))
+    if not files or [int(path.stem) for path in files] != replay["frames"]:
+        raise ValueError("Incomplete depth observations")
+    for path in files:
+        with np.load(path, allow_pickle=False) as observation:
+            for camera in CAMERAS:
+                depth = observation[camera + "_depth_m"]
+                if depth.shape != (HEIGHT, WIDTH) or depth.dtype.kind != "f":
+                    raise ValueError(f"Malformed {camera} depth in {path}")
+                valid = (depth >= DEPTH_MIN_M) & (depth <= DEPTH_LIMIT_M)
+                if not valid.all():
+                    raise ValueError(f"{camera} depth outside LeRobot range in {path}")
+
+
 def audit(gallery, actions):
     groups = {key: [] for key in actions}
     for path in (gallery / "episodes").glob("*/summary.json"):
@@ -122,6 +139,7 @@ def audit(gallery, actions):
             replays = []
             for row, folder in rows:
                 replay = json.loads((folder / "replay.json").read_bytes())
+                check_depth(folder, replay)
                 replays.append({**row, **replay})
             validate_trio(replays)
             validate_counter(replays)

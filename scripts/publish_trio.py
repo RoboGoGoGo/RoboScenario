@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from roboscenario import workspace_runs
-from roboscenario.kitchen.counter_review import ACTIONS, validate_counter
+from roboscenario.kitchen.counter_review import ACTIONS, check_depth, validate_counter
 from roboscenario.kitchen.diversity import validate_trio
 from roboscenario.sensor_review import SensorReview
 
@@ -18,6 +18,8 @@ def publish(staging, gallery, ids, *, hardlink=False):
     validate_trio(replays)
     if replays[0]["task"] in ACTIONS:
         validate_counter(replays)
+        for uid, replay in zip(ids, replays, strict=True):
+            check_depth(staging / "episodes" / uid, replay)
     episodes = gallery / "episodes"
     episodes.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=gallery) as folder:
