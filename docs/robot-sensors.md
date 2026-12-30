@@ -13,7 +13,9 @@ For a recording with timed steps, select a step to jump to its first sample.
 In [kitchen activities](kitchen-activities.md) the height readout, kitchen
 marker and camera visibility warning follow the active object. The handoff
 time comes from the recorded placement. For example, a five-step rinse can
-precede a two-step lid placement.
+precede a two-step lid placement. A frame exactly on a completion tick
+belongs to the step that just finished. The next step begins on the first
+later frame.
 
 | Replay mode | What the timeline shows |
 | --- | --- |
@@ -22,11 +24,20 @@ precede a two-step lid placement.
 | Compare | Each policy camera beside its presentation render at the identical simulation tick. |
 | VLA | An instruction, observation and the exact command sequence up to the next sample. The final observation has no next command. |
 
-**Room** is fixed in the kitchen. **Onboard** follows the robot’s lift
-plate from 0.75 m above it, roughly 1.62 m above the floor during these pickups.
-The lens sits to the left of the arm and looks down at the worktop with a
-54° vertical field of view. The arm enters from the right. Its aim stays
-fixed relative to the torso, independent of the target and grasp pose.
+**Room** is fixed in the kitchen. **Onboard** sits 0.75 m above the lift
+plate and looks down at the worktop with a 54° vertical field of view.
+In the 300 kitchen activity recordings the lens is 1.45 to 1.61 m above
+the floor. The mount offset along the plate's local X axis is +0.26 m
+in 210 episodes and −0.26 m in 90. The chosen mount stays fixed relative
+to the torso throughout the recording. **Wrist** moves with the hand
+and has a 78° vertical field of view.
+
+For geometry, use the calibration stored with each sample in the capture
+manifest. The 3 × 3 matrix `K` describes the saved image. Pixel centers
+use integer coordinates. Depth is in metres along the optical axis.
+The 4 × 4 matrix `camera_to_world_cv` maps points from camera coordinates
+(right, down, forward) into the kitchen's world coordinates.
+
 New pickups use the Mobile Panda’s installed **Onboard** and **Wrist** mounts
 for policy RGB-D. **Front** is fixed in the room facing the worktop. Front and
 Room provide context in Demo. The recorded pair also drives Compare and VLA.

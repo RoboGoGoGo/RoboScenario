@@ -207,9 +207,14 @@ Use the same repo ID when reading if you supplied `--repo-id` during export.
 ## Export checks
 
 A recording needs a [passing task outcome](kitchen.md) and usable RGB observations.
-At reset, each target needs at least eight visible pixels in one
-camera. The target must meet the coverage threshold in at least one camera
-at every policy sample. The two cameras may cover different parts of the motion.
+For [multi-object kitchen activities](kitchen-activities.md), at least
+one camera must show eight or more pixels of the active target at each
+policy sample. The camera providing that view can change. The check covers
+all workpieces at reset, except for closed boxes or bread keepers with
+concealed contents. For those activities it checks all workpieces on the
+first sample at or after the lid has been set aside. The saved placement
+times determine which object to follow through rinses, tool strokes and
+repeated grasps.
 
 Read the observation count from the manifest. For example, a wide opening
 has 60 observations for a microwave and 70 for a bottom-hinged door.
