@@ -55,6 +55,16 @@ def _eligible(summary):
     )
 
 
+def step_metadata(outcome):
+    """Read the measured labels, including targets omitted from older summaries."""
+    result = {k: outcome[k] for k in ("step_ticks", "step_targets") if k in outcome}
+    if "step_targets" in result and len(result["step_targets"]) != len(
+        result.get("step_ticks", [])
+    ):
+        raise ValueError("Each step target must have a measured tick")
+    return result
+
+
 def _summary(root):
     summary = _read(root, "summary.json")
     if summary["id"] != root.name:
@@ -245,17 +255,12 @@ def run(workspace, scene, task, control, record):
             if "expert" in outcome:
                 summary["expert"] = outcome["expert"]
             summary["station"] = getattr(s.bench, "pickup_support", s.bench.support)
-            if "step_ticks" in outcome:
-                summary["step_ticks"] = outcome["step_ticks"]
+            summary.update(step_metadata(outcome))
             if "effects" in outcome:
                 for field in ("appliance", "controls", "effects"):
                     summary[field] = outcome[field]
             if "route" in outcome:
-                summary.update(
-                    route=outcome["route"],
-                    bodies=list(s.bench.bodies),
-                    step_targets=outcome.get("step_targets", []),
-                )
+                summary.update(route=outcome["route"], bodies=list(s.bench.bodies))
             if "step_ticks" in outcome and s.component and s.bench.bodies:
                 (payload,) = s.bench.bodies
                 pickup = next(p for p in s.places if p.name == payload)
@@ -405,6 +410,7 @@ def read(workspace, uid, sensors, *, player=False):
             data = _player(data)
     _file(root, "manifest.json", summary["capture_sha256"])
     outcome = data.get("outcome", {})
+    data.update(step_metadata(outcome))
     if len(outcome.get("workpieces", ())) > 1 and outcome.get("step_ticks"):
         # Some grasps include washes or tool strokes. Use the same release
         # boundaries as camera coverage, even for previously saved episodes.
@@ -444,6 +450,8 @@ def export(workspace, uid, kind):
     frames = trial["frames"]
     if kind not in ("vla", "capture") or (kind == "vla" and not summary["vla"]):
         raise ValueError("A VLA export requires a passing manipulation trial with RGB")
+    if kind == "vla":
+        summary.update(step_metadata(trial["outcome"]))
     output = io.BytesIO()
     with ZipFile(output, "w") as archive:
         if kind == "capture":

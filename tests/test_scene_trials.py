@@ -107,6 +107,57 @@ def test_workspace_record_reopen_export_and_verify(tmp_path, renderer):
         workspace_runs.read(tmp_path, "../escape", review)
 
 
+def test_export_recovers_step_targets_from_original_capture(tmp_path):
+    from roboscenario.room_rgbd_capture import sha256
+
+    uid = "b" * 32
+    root = tmp_path / "episodes" / uid
+    (root / "observations/000").mkdir(parents=True)
+    (root / "source").mkdir()
+    source = root / "source/manifest.json"
+    source.write_text("{}")
+    frames = []
+    for tick in (0, 25):
+        name = f"000/{tick:06}.npz"
+        path = root / "observations" / name
+        np.savez(path, previous_action=np.zeros((tick, 12)), wrist_rgb=np.zeros((2, 2, 3)))
+        frames.append(dict(tick=tick, file=name, observation_sha256=sha256(path)))
+    outcome = dict(
+        passed=True, step_ticks=[8, 16, 24], step_targets=["sink.cold", "cup", "sink.cold"]
+    )
+    trial = dict(
+        action="joint_effort",
+        instruction="Fill the cup",
+        robot="mobile_panda",
+        control_hz=250,
+        start_group="kitchen",
+        frames=frames,
+        outcome=outcome,
+    )
+    capture = root / "manifest.json"
+    capture.write_text(json.dumps(dict(source_sha256=sha256(source), trials=[trial])))
+    summary = dict(
+        id=uid,
+        scene="one_wall",
+        task="fill_cup",
+        control="teacher",
+        passed=True,
+        channels=["wrist_rgb"],
+        step_ticks=outcome["step_ticks"],
+        capture_sha256=sha256(capture),
+    )
+    original = json.dumps(summary)
+    (root / "summary.json").write_text(original)
+    with ZipFile(io.BytesIO(workspace_runs.export(tmp_path, uid, "vla"))) as archive:
+        meta = json.loads(archive.read("manifest.json"))
+        assert meta["step_targets"] == outcome["step_targets"]
+        assert meta["step_ticks"] == outcome["step_ticks"]
+    assert (root / "summary.json").read_text() == original
+    assert sha256(capture) == summary["capture_sha256"]
+    with pytest.raises(ValueError, match="step target"):
+        workspace_runs.step_metadata(dict(outcome, step_targets=["cup"]))
+
+
 def test_diagnostic_has_no_vla(tmp_path, renderer):
     uid = workspace_runs.run(tmp_path, "espresso_bar", "half_glass_door.leaf", 10, {})
     data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))

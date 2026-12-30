@@ -393,7 +393,10 @@ of measured volume. The model omits fluid dynamics and sloshing.
 For the shorter appliance tasks, collect `heat_breakfast` (seed 3501),
 `load_and_start_dishwasher` or `wash_dinner_plate` (seed 3401) directly.
 The first dishwasher task ends at powered spray. The second checks the full
-program. Existing recordings retain their original task, kitchen and episode
+program. Each VLA export includes `step_ticks` and the corresponding
+`step_targets` when the scorer recorded them. Re-exporting a saved episode
+reads these labels from its original capture without changing the source.
+Existing recordings retain their original task, kitchen and episode
 boundary. Use new output paths for the longer routines.
 
 ### Separate stage recordings

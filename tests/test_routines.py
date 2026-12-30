@@ -91,7 +91,8 @@ def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):
     spec = {key: r[key] for key in ("task", "seed", "object", "design", "scene")}
     source = root / "source/manifest.json"
     source.write_text(json.dumps(dict(spec=spec, runtime=r["runtime"])))
-    trial = dict(instruction=r["instruction"], outcome=dict(passed=True), frames=[{}, {}])
+    outcome = dict(passed=True, step_ticks=[25], step_targets=["cup"])
+    trial = dict(instruction=r["instruction"], outcome=outcome, frames=[{}, {}])
     manifest = root / "manifest.json"
     manifest.write_text(json.dumps(dict(source_sha256=sha256(source), trials=[trial])))
     replay = root / "replay.json"
@@ -99,6 +100,7 @@ def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):
     r.update(capture_sha256=sha256(manifest), replay_sha256=sha256(replay))
     stage = routines.stage(tmp_path, r, "cup")
     assert stage["observation_action_pairs"] == 1
+    assert stage["step_ticks"] == [25] and stage["step_targets"] == ["cup"]
     assert stage["replay_url"] == f"/?trial={r['id']}&seed=3402&mode=demo&tick=0"
     with pytest.raises(ValueError, match="source or version"):
         routines.stage(tmp_path, dict(r, seed=999), "cup")

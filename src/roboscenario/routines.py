@@ -118,11 +118,10 @@ def stage(folder, row, setup):
         capture_sha256=row["capture_sha256"],
         replay_sha256=row["replay_sha256"],
         effects=outcome.get("effects", {}),
+        **workspace_runs.step_metadata(outcome),
         **(
             dict(
                 route=outcome["route"],
-                step_ticks=outcome["step_ticks"],
-                step_targets=outcome["step_targets"],
                 base_travel_m=row["base_travel_m"],
             )
             if "route" in outcome
