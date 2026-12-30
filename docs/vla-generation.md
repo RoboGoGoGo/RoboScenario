@@ -56,7 +56,25 @@ Each recording lives in `runs/workspace/pickups/episodes/<id>`. With
 `--output`, each eligible recording also writes `<id>.zip` in the chosen folder.
 Omit that option to export from a replay. Collection renders a four-camera
 1080p demonstration and a looping gallery preview by default. Pass
-`--no-demo` to skip those renders. Both options export the same policy channels.
+`--no-demo` to skip those renders. The Python recorder `tasks.record` has the
+same default and accepts `demo=False` for data-only runs. Both options export
+the same policy channels. **Demo · 1080p** shows Room, Onboard, Front and Wrist.
+In a shared link, `mode=demo` opens these views and `mode=policy` opens the two
+original RGB-D cameras.
+
+To add the four views, MP4s and preview to an existing policy-only recording,
+use the saved trial ID. Run this in the checkout’s asset-camera environment.
+
+```python
+from pathlib import Path
+from roboscenario import workspace_runs
+
+workspace_runs.ensure_kitchen_demo(Path("runs/workspace/pickups"), trial_id)
+```
+
+This uses the saved scene, camera poses and trajectory. The trial ID, policy
+observations, control commands and capture hashes stay unchanged. Refresh the
+viewer after rendering. An existing demo is never overwritten.
 
 The VLA manifest lists the policy `cameras` and, for versioned captures, the
 `runtime` that produced the observations. New samples contain `onboard_rgb`,
@@ -249,8 +267,8 @@ for reproducing the demonstrated kitchen layouts.
 | Oven | `load_oven`, `start_oven`, `remove_oven_pan` | 3601, 3402, 3601 |
 
 ```sh
-./roboscenario collect --task fill_cup --seed 3402 --rounds 1 --no-demo
-./roboscenario collect --task start_dishwasher --seed 3402 --rounds 1 --no-demo
+./roboscenario collect --task fill_cup --seed 3402 --rounds 1
+./roboscenario collect --task start_dishwasher --seed 3402 --rounds 1
 ```
 
 Each control trial starts with a staged load where appropriate. The arm drives
@@ -300,7 +318,7 @@ the pour, control contact and travel, both grasps, upright transport and the
 final release. The liquid level follows the observed cup pose. The cup has
 constant mass in this episode. The simulation omits sloshing and spillage.
 
-For another kitchen, use `./roboscenario collect --task make_coffee --seed 3403 --rounds 1 --no-demo`.
+For another kitchen, use `./roboscenario collect --task make_coffee --seed 3403 --rounds 1`.
 Keep the original staged recordings and the continuous trial as different
 episodes in training.
 
@@ -352,7 +370,10 @@ kitchens, and a completed manifest does not establish continuous execution.
 ./roboscenario routine clean_after_dinner --collect-missing --output runs/routines/cleanup.json
 ```
 
-Omit `--collect-missing` to use existing recordings only. Each stage requires
+With `--collect-missing`, new stages include all four HD views. A selected
+policy-only stage gets a demo from its original trajectory without another
+simulation. Omit the flag to read existing recordings without changing them.
+Each stage requires
 the current RoboAssets revision, the expected seed and kitchen design, a
 successful outcome and policy-camera coverage. The collector stops at a
 failed stage. Rerunning reuses successful recordings. Use `--workspace` to

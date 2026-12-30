@@ -789,7 +789,8 @@ def round_setup(seed):
     return setup(LIFT.action, shuffle(seed)["object"], seed)
 
 
-def record(workspace, seed, demo=False, *, action="lift", object_key=None):
+def record(workspace, seed, demo=True, *, action="lift", object_key=None):
+    """Save the policy capture and four HD views unless explicitly collecting data only."""
     from . import workspace_runs
 
     recipe = shuffle(seed, action)

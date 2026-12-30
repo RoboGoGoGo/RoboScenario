@@ -47,6 +47,37 @@ def test_routine_selects_all_phases_in_order(tmp_path, monkeypatch, name):
         routines.build(tmp_path, name, latest)
 
 
+def test_collect_missing_renders_new_and_existing_policy_only_stages(tmp_path, monkeypatch):
+    revision = "e" * 40
+    first, second, third = routines.ROUTINES["make_coffee"]
+    complete, raw, missing = [
+        dict(row(action, seed, revision), id=action, has_demo=hd)
+        for (action, seed, _), hd in ((first, True), (second, False), (third, True))
+    ]
+    rows = [complete, raw]
+    calls = []
+    monkeypatch.setattr(routines.workspace_runs, "history", lambda _: rows)
+    monkeypatch.setattr(
+        routines, "stage", lambda _, r, setup: dict(steps=tasks.task_steps(r["task"]))
+    )
+    monkeypatch.setattr(
+        routines.workspace_runs, "ensure_kitchen_demo", lambda _, uid: calls.append(uid)
+    )
+
+    def collect(folder, seed, *, demo, action):
+        assert (folder, seed, demo, action) == (tmp_path, third[1], True, third[0])
+        calls.append(action)
+        return action
+
+    monkeypatch.setattr(tasks, "record", collect)
+    monkeypatch.setattr(routines.workspace_runs, "summary", lambda _, uid: missing)
+    with pytest.raises(ValueError, match="Missing passing"):
+        routines.build(tmp_path, "make_coffee", revision)
+    assert not calls
+    routines.build(tmp_path, "make_coffee", revision, collect_missing=True)
+    assert calls == [second[0], third[0]]
+
+
 def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):
     import json
 
@@ -65,7 +96,9 @@ def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):
     replay = root / "replay.json"
     replay.write_text("{}")
     r.update(capture_sha256=sha256(manifest), replay_sha256=sha256(replay))
-    assert routines.stage(tmp_path, r, "cup")["observation_action_pairs"] == 1
+    stage = routines.stage(tmp_path, r, "cup")
+    assert stage["observation_action_pairs"] == 1
+    assert stage["replay_url"] == f"/?trial={r['id']}&seed=3402&mode=demo&tick=0"
     with pytest.raises(ValueError, match="source or version"):
         routines.stage(tmp_path, dict(r, seed=999), "cup")
     replay.write_text("changed")

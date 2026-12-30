@@ -214,7 +214,10 @@ the target, for example `./roboscenario task lift lime --seed 102`.
 Collection shuffles the target by default. Use `--object` to keep the same
 target across different kitchens. Collection needs
 a working RoboGraphics renderer. It prepares four 1080p views and an animated
-preview by default. Use `--no-demo` to collect just the policy data and poster.
+preview by default. This applies to `collect`, Python’s `tasks.record`, and
+`routine --collect-missing`. Use `--no-demo` or `demo=False` to collect just the
+policy data and poster. A replay URL with `mode=policy` opens the policy cameras.
+Choose **Demo · 1080p** or set `mode=demo` to open all four HD views.
 The terminal and browser share `runs/workspace/pickups/episodes/` in a checkout.
 
 To train from saved recordings, run

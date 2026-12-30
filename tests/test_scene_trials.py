@@ -115,11 +115,12 @@ def test_diagnostic_has_no_vla(tmp_path, renderer):
         workspace_runs.export(tmp_path, uid, "vla")
 
 
-def test_workspace_http_replay_saved_pickup(tmp_path, renderer):
+def test_workspace_http_replay_saved_pickup(tmp_path, renderer, monkeypatch):
     from threading import Thread
     from urllib.error import HTTPError
     from urllib.request import Request, urlopen
 
+    from roboscenario.kitchen import review
     from roboscenario.viewer import make_server
 
     def request(path, body=None):
@@ -145,7 +146,7 @@ def test_workspace_http_replay_saved_pickup(tmp_path, renderer):
             with pytest.raises(HTTPError) as error:
                 request("/api/tasks/record", dict(seed=102, demo=False))
             assert error.value.code == 405
-            uid = tasks.record(tmp_path / "pickups", 102)
+            uid = tasks.record(tmp_path / "pickups", 102, demo=False)
             path = "/api/trials/" + uid
             data = request(path)
             assert data["seed"] == 102 and data["object"] == "mug"
@@ -155,7 +156,14 @@ def test_workspace_http_replay_saved_pickup(tmp_path, renderer):
             assert fridge["model"] == "refrigerator_french_door"
             assert {"door", "door_right"} <= fridge["links"].keys()
             (row,) = request("/api/trials")
-            assert row["id"] == uid
+            assert row["id"] == uid and not row["has_demo"] and not row["has_preview"]
+            monkeypatch.setattr(review, "SIZE", (160, 90))
+            assert workspace_runs.ensure_kitchen_demo(tmp_path / "pickups", uid)
+            assert not workspace_runs.ensure_kitchen_demo(tmp_path / "pickups", uid)
+            (restored,) = request("/api/trials")
+            assert restored == dict(row, has_demo=True, has_preview=True)
+            assert request(path)["videos"] == list(review.VIEWS)
+            assert request(path)["sensors"]["trials"][0]["demos"][0]["views"] == list(review.VIEWS)
             assert row["action_mode"] == data["action_mode"] == "arm_only"
             assert request(path)["commands"] == data["commands"]
             with request(path + "/vla.zip") as archive:
@@ -191,7 +199,7 @@ def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
     stack = {"roboassets": {"commit": "d" * 40}}
     monkeypatch.setattr(workspace_runs, "pickup_runtime", lambda: stack)
     pairs = 63
-    uid = tasks.record(tmp_path, 102, demo=True)
+    uid = tasks.record(tmp_path, 102)
     manifest = json.loads((tmp_path / "episodes" / uid / "manifest.json").read_bytes())
     assert manifest["config"]["overscan_px"] == 64
     with Image.open(io.BytesIO(workspace_runs.thumbnail(tmp_path, uid))) as thumbnail:
@@ -259,7 +267,7 @@ def test_kitchen_manipulation(tmp_path, renderer, monkeypatch):
 
 def test_lid_placement_exports_synchronized_wheel_and_arm_commands(tmp_path, renderer, monkeypatch):
     monkeypatch.setattr(workspace_runs, "pickup_runtime", lambda: {})
-    uid = tasks.record(tmp_path, 1907, action="place_lid")
+    uid = tasks.record(tmp_path, 1907, demo=False, action="place_lid")
     row = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
     assert row["vla"] and row["covered"]
     assert row["action_mode"] == "arm_and_base"
@@ -310,7 +318,7 @@ def test_drawer_record_replays_slide_and_exports_robot_actions(
     tmp_path, renderer, monkeypatch, action, seed
 ):
     monkeypatch.setattr(workspace_runs, "pickup_runtime", lambda: {})
-    uid = tasks.record(tmp_path, seed, action=action)
+    uid = tasks.record(tmp_path, seed, demo=False, action=action)
     data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
     assert data["vla"] and data["object"] == "middle_drawer"
     link = data["item"]
@@ -336,7 +344,7 @@ def test_drawer_record_replays_slide_and_exports_robot_actions(
 
 def test_cabinet_export_uses_angles_and_arm_commands(tmp_path, renderer, monkeypatch):
     monkeypatch.setattr(workspace_runs, "pickup_runtime", lambda: {})
-    uid = tasks.record(tmp_path, 1131, action="close_cabinet")
+    uid = tasks.record(tmp_path, 1131, demo=False, action="close_cabinet")
     data = workspace_runs.read(tmp_path, uid, SensorReview(tmp_path))
     assert data["vla"] and data["object"] == "left_hinged_cabinet"
     link = data["station"] + ".door"

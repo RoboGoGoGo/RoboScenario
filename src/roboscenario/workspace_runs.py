@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -141,7 +142,8 @@ def run(workspace, scene, task, control, record):
     rate = record.get("rate", 10)
     width = record.get("width", 160)
     room = record.get("room", False)
-    demo = record.get("demo", False)
+    kitchen = manipulation_control(scene, task) == "teacher"
+    demo = record.get("demo", kitchen)
     if (
         type(width) is not int
         or width not in (160, 320)
@@ -152,7 +154,6 @@ def run(workspace, scene, task, control, record):
     ):
         raise ValueError("Invalid sensor configuration")
     spec = dict(scene=scene, task=task, control=control)
-    kitchen = manipulation_control(scene, task) == "teacher"
     if kitchen:
         if (
             record.keys() - {"seed", "demo", "design", "object", "fixed_object"}
@@ -282,7 +283,7 @@ def run(workspace, scene, task, control, record):
             stride=1,
             motion=replay_motion(s, len(actions)),
             instances=[_instance(p, s.rig if p.name == s.base.name else None) for p in s.places],
-            settings=dict(record, room=room, sensors=selected, rate=rate, width=size[0]),
+            settings=dict(record, demo=demo, room=room, sensors=selected, rate=rate, width=size[0]),
             frames=[f["tick"] for f in frames],
             action=s.action,
             commands=actions.tolist(),
@@ -302,6 +303,38 @@ def run(workspace, scene, task, control, record):
             render(root)
         root.rename(destination)
     return uid
+
+
+def ensure_kitchen_demo(workspace, uid):
+    """Render a missing demo from the saved trajectory, keeping the trial and policy data intact."""
+    from .kitchen.review import VIEWS, render
+
+    root = _path(workspace, uid)
+    row = _summary(root)
+    if row["control"] != "teacher" or not row.get("cooking"):
+        raise ValueError("Expected a saved kitchen recording")
+    capture = _read(root, "manifest.json", row["capture_sha256"])
+    _file(root, "source/manifest.json", capture["source_sha256"])
+    _file(root, "replay.json", row["replay_sha256"])
+    dest = root / "demo/kitchen"
+    if dest.resolve() != dest:
+        raise ValueError("Invalid kitchen demo path")
+    if dest.exists():
+        # Never replace existing media, including a partial or unrelated copy.
+        if set(_videos(root)) != set(VIEWS):
+            raise ValueError("Incomplete kitchen demo")
+        demo = _read(dest, "manifest.json")
+        if demo["capture_sha256"] != row["capture_sha256"]:
+            raise ValueError("Kitchen demo belongs to a different recording")
+        _file(dest, "preview.webp")
+        for name in VIEWS:
+            _file(dest, f"video/{name}.mp4")
+        return False
+    render(root)
+    # Publishing the demo inside an existing trial does not change the
+    # episodes directory timestamp used by a running viewer's list cache.
+    os.utime(root.parent)
+    return True
 
 
 def read(workspace, uid, sensors):
