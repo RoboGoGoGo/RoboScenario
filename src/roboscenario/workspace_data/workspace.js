@@ -323,6 +323,18 @@ function showTrial(data, requested, tick) {
   const demo = data.sensors.trials[0].demos?.[0];
   const hd = !!demo;
   const saved = recordings.find(row => row.id === data.id);
+  const alternates = $("alternates");
+  alternates.replaceChildren();
+  alternates.hidden = !saved?.other_revisions;
+  if (!alternates.hidden) {
+    alternates.append(node("span", "Same setup on other revisions"));
+    for (const [revision, id] of Object.entries(saved.other_revisions)) {
+      const a = node("a", "Assets " + revision.slice(0, 8));
+      a.title = revision;
+      a.href = "/?" + new URLSearchParams({trial: id, seed: saved.seed, mode: "policy", assets: revision});
+      alternates.append(a);
+    }
+  }
   const notice = $("demo-notice");
   notice.hidden = true;
   if (!hd && (saved?.has_demo || saved?.has_preview)) {
@@ -408,6 +420,11 @@ async function seek(index) {
     const tick = Math.round(times[index] * trial.hz);
     $("frame").textContent = times[index].toFixed(3) + " s";
     stage.pose(trial.motion, tick);
+    for (const a of $("alternates").querySelectorAll("a")) {
+      const url = new URL(a.href);
+      url.searchParams.set("tick", tick);
+      a.href = url;
+    }
     if (mode === "vla") renderPair(index, tick);
     let focus = trial.item;
     if (trial.step_ticks) {

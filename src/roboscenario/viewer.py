@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v81"
+API_REVISION = "roboscenario-workspace-v82"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -46,6 +46,28 @@ def _encode(value):
     return json.dumps(value, separators=(",", ":"), allow_nan=False).encode()
 
 
+def _link_revisions(rows):
+    """Offer the newest eligible replay per other asset revision for a given setup."""
+    groups = {}
+    fields = ("task", "seed", "scene", "design", "object", "robot", "control", "hz", "channels")
+    for row in rows:
+        revision = ((row.get("runtime") or {}).get("roboassets") or {}).get("commit")
+        if not isinstance(revision, str) or not re.fullmatch("[0-9a-f]{40}", revision):
+            continue
+        if not row.get("vla") or any(row.get(k) is None for k in fields):
+            continue
+        key = json.dumps([row[k] for k in fields], sort_keys=True)
+        groups.setdefault(key, {}).setdefault(revision, []).append(row)
+
+    for versions in groups.values():
+        if len(versions) < 2:
+            continue
+        for revision, matches in versions.items():
+            peers = {k: v[0]["id"] for k, v in versions.items() if k != revision}
+            for row in matches:
+                row["other_revisions"] = peers
+
+
 def make_server(port, workspace, server_instance=None, checkout=None):
     from .sensor_review import SensorReview
 
@@ -65,6 +87,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         for row in rows:
             if row.get("task") in labels:
                 row["task_label"] = labels[row["task"]]
+        _link_revisions(rows)
         body = _encode(rows)
         return body, f'"{sha256(body).hexdigest()}"'
 

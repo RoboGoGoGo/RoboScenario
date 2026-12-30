@@ -124,6 +124,13 @@ make lerobot ARGS="--output runs/lerobot-v3"
 ```
 
 The default export includes eligible recordings across asset versions.
+Under **Same setup on other revisions**, open a matching recording near
+the current replay tick. The gallery matches the task, seed, scene, design,
+object, robot, control rate, control type and channels across VLA-ready
+recordings. It links the newest match for each other known asset revision.
+Check the recorded software versions and action timing before comparing
+results. A matched setup alone cannot isolate the effect of an asset change.
+
 To isolate one kitchen revision, use the full RoboAssets commit shown by
 `./roboscenario versions` or the recorded `runtime.roboassets.commit`.
 This works for both workspace and ZIP inputs.
