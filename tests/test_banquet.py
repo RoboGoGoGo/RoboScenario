@@ -16,8 +16,9 @@ from roboscenario.kitchen.station import build_station
     [
         *zip(BANQUET, (19302, 19402, 19502, 19605, 19705, 19823, 19908), strict=True),
         (BANQUET[-1], 19915),
+        (BANQUET[-2], 19804),
     ],
-    ids=[*(job.name for job in BANQUET), "dessert_change_opposite"],
+    ids=[*(job.name for job in BANQUET), "dessert_change_opposite", "caprese_from_left"],
 )
 def test_dinner_service(job, seed):
     scene = build_station(seed, **tasks.resolve(job.name, job.objects[seed % 3], seed))
@@ -58,6 +59,9 @@ def test_dinner_service(job, seed):
         local[2, 2] = local[0, 2]
         with pytest.raises(ValueError, match="Topping"):
             check_service(job, local, fixtures)
+    elif job.goal == "caprese_board":
+        lens = next(sensor for sensor in scene.arm.base.asset.sensors if sensor.name == "onboard")
+        assert lens.eye_m[0] > 0
     elif job.goal == "dessert_change":
         # The new dish reuses the place cleared in the first move.
         np.testing.assert_allclose(local[2, :2], fixtures[scene.items[0]][:2], atol=1e-6)

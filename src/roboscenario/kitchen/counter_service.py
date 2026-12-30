@@ -461,10 +461,11 @@ class CounterService(TransferPlan):
         # block the next object when the empty arm comes back across.
         # Keep the standard head mount for dining rows where the last
         # supply sits across the arm. Switching sides can hide the napkin
-        # behind the spoon or the second ingredient behind the brush.
+        # behind the spoon, the second ingredient behind the brush or the
+        # final tomato behind the wrist during the fourth board placement.
         standard_mount = activity and (
             (activity.site == "table" and len(loads) == 3)
-            or activity.goal in {"formal_place", "oiled_breakfast"}
+            or activity.goal in {"formal_place", "oiled_breakfast", "caprese_board"}
         )
         # On a long prep board the third ingredient can be hidden by the
         # forearm as the second is set down. Look along the entire row.
