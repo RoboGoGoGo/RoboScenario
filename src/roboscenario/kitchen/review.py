@@ -43,7 +43,7 @@ def front_lens(root, world, pose, labels, items, places=(), destination=None):
     side = door_view_side(places, items)
     if side:
         target = (0.25 * side, -0.48, 1.08 if high_door(items) else 0.71)
-    best, score = None, -1
+    best, score = None, (-1, -1)
     eyes = (
         (-0.78, -0.03, 1.42),
         (-0.55, -0.17, 1.53),
@@ -101,10 +101,14 @@ def front_lens(root, world, pose, labels, items, places=(), destination=None):
         frame = renderer.render_worlds(world, camera, transforms=pose)
         if np.mean(frame.depth < 0.05) > 0.1:
             continue
-        visible = min(np.isin(frame.instance, ids).sum() for ids in masks)
+        pixels = [np.isin(frame.instance, ids).sum() for ids in masks]
+        # A closed lid can hide every food item from every angle. Break
+        # ties by how many other targets are visible, retaining the first
+        # wide view when a closer one only makes the same objects larger.
+        visible = min(pixels), sum(count >= 8 for count in pixels)
         if visible > score:
             best, score = lens, visible
-        if score >= 8:
+        if score[0] >= 8:
             break
     if best is None:
         raise ValueError("All front camera positions are obstructed")

@@ -45,6 +45,11 @@ Earlier episodes retain **Front** and **Wrist** as their recorded pair, with
 Room and Onboard as context. Changing a review camera leaves those inputs intact.
 The HD frames have their own checksums and share the policy timeline.
 
+To choose a fixed **Front** inspection view, the renderer compares the
+targets visible from each angle at the start of the recording. For example,
+a closed lunch box hides the food from every angle. A clear view of the lid
+still scores higher than a view blocked by a wall.
+
 For short actions without a task-specific camera, **Room** uses the recorded
 wrist poses to frame the entire reach. One fixed angle covers the motion from
 start to finish, including time spent waiting at an appliance. The gallery

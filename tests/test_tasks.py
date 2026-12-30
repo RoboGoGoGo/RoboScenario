@@ -433,6 +433,28 @@ def test_room_and_gallery_share_worktop_closeup(seed, action):
     assert project([x, y, 0])[1] - project([x, y, 1.5])[1] > 180
 
 
+def test_front_camera_avoids_a_wall_when_food_is_hidden_by_a_lid(monkeypatch):
+    from types import SimpleNamespace
+
+    rg = pytest.importorskip("robographics")
+    from roboscenario.kitchen.review import front_lens
+
+    # First two positions see a wall. The remaining positions can see the
+    # lid, but the two foods inside the closed box are never visible at t=0.
+    counts = iter([0, 0, 824, 1389, 0, 652])
+
+    def frame(*args, **kwargs):
+        labels = np.zeros((180, 320), dtype=np.uint32)
+        labels.flat[: next(counts)] = 1
+        return SimpleNamespace(depth=np.ones_like(labels), instance=labels)
+
+    monkeypatch.setattr(rg, "Renderer", lambda *a, **kw: SimpleNamespace(render_worlds=frame))
+    labels = {"lid": 1, "rice_ball": 2, "dumpling": 3}
+    lens = front_lens(np.eye(4), None, None, labels, labels)
+    eye = np.asarray(lens["camera_to_world_cv"])[:3, 3]
+    np.testing.assert_allclose(eye, [0.78, -0.03, 1.42])
+
+
 def test_room_closeup_uses_the_entire_reach_and_keeps_the_same_camera_during_a_dwell():
     from types import SimpleNamespace
 
