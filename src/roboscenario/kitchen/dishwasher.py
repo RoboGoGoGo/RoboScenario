@@ -20,8 +20,9 @@ class LoadDishwasher(DropDoorTransfer):
     instruction = "Open the dishwasher, pull out the lower rack, load the plate from the counter, slide the rack back and close the door."
     secondary_surfaces = {"rack": ("rim_0_0", (0.017, 0.008, 0.008))}
 
-    def __init__(self, seed, room, target, design, *, unload=False):
+    def __init__(self, seed, room, target, design, *, unload=False, rolling=False):
         self.unload = unload
+        self.rolling = rolling
         if unload:
             self.destination = "counter"
             self.instruction = (
@@ -176,15 +177,17 @@ class LoadDishwasher(DropDoorTransfer):
         ]
         self.carry_start = sum(n for _, n, _ in self.moves)
         self.carry_end = self.carry_start + sum(n for _, n, _ in moves)
+        # The parked loading stroke rolls the basket forward by 7.5 mm.
+        # With a mobile base the rim stays near the original extension.
+        # Pinch there so both pads keep contact as the rack reaches its stop.
+        rim = r + (24 if self.unload or self.rolling else 23.25)
         self.moves.extend(
             [
                 *((c + i, t, g) for i, t, g in moves),
                 (r, 1000, False),
                 (r + 16, 475, False),
-                # The rack rolls forward as the plate seats. Regrasp
-                # 7.5 mm beyond the unloaded rim before pushing back.
-                (r + (24 if self.unload else 23.25), 175, False),
-                (r + (24 if self.unload else 23.25), 125, True),
+                (rim, 175, False),
+                (rim, 125, True),
                 (r + 54, 550, True),
                 (r + 54, 100, True),
                 (r + 54, 125, False),

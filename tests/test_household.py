@@ -60,6 +60,14 @@ def test_one_drive_and_three_bodies_in_the_selected_room(name):
         assert rinse.plate.name == wash.plate.name
         assert wash.plate not in route.places
         np.testing.assert_allclose(carry.landing, wash.plate.center)
+        # Extend and reacquire the rack at the same wrist pose. A parked
+        # loading stroke uses a different reach that can catch just one pad.
+        extension = wash.moves[len(wash.opening_moves) + 3][0]
+        end = np.cumsum([ticks for _, ticks, _ in wash.moves])
+        after_carry = np.searchsorted(end, wash.carry_end, side="right")
+        approach, regrasp = wash.moves[after_carry + 2 : after_carry + 4]
+        assert approach[0] == regrasp[0] and not approach[2] and regrasp[2]
+        np.testing.assert_allclose(wash.path[regrasp[0]], wash.path[extension])
         assert set(clear.bodies) | {wash.plate.name} == set(route.bodies)
     else:
         stock, fill, heat = route.stops

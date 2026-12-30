@@ -71,7 +71,7 @@ def build_station(
     if transfer == "wash_dinner_plate":
         from .wash_cycle import DinnerWash
 
-        return DinnerWash(seed, room, target, design)
+        return DinnerWash(seed, room, target, design, rolling=rolling)
     if transfer in ("heat_breakfast", "load_and_start_dishwasher"):
         from .cycles import HotBreakfast, QuickWash
 
