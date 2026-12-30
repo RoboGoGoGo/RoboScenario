@@ -41,6 +41,10 @@ def test_dinner_service(job, seed):
     with pytest.raises(ValueError):
         check_service(job, local + [0.05, 0, 0], fixtures)
 
+    if job.goal not in {"return_tray", "dessert_change"}:
+        for item, goal in zip(scene.items, local, strict=True):
+            assert fixtures[item][1] > goal[1] + 0.17
+
     if job.goal == "waffle_pair":
         assert scene.layers == {2: 0, 3: 1}
         for child, parent in scene.layers.items():

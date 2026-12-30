@@ -81,13 +81,15 @@ def serve(area):
     v, s = area.v, area.sign
     kind = area.job.goal
     go = area.serve
-    y = 0.069
+    # Place the supplies nearest the diner so the next piece remains in
+    # view when the arm releases one on the far side of the setting.
+    y = 0.069 if kind == "dessert_change" else -0.101
     start = s * (0.215, 0.235, 0.272)[v]
     if kind == "formal_place":
         area.dish("dinner_plate", 0, y, 1.39, color=COLORS[v])
         origins = (start, s * 0.072, -s * 0.072, -s * 0.232)
         for x, d in zip(origins, (0.145, -0.145, -0.263, 0.263), strict=True):
-            go((x, -0.132), (d, y))
+            go((x, 0.084), (d, y))
     elif kind == "return_tray":
         d = -s * 0.164
         z = area.tray(kind, d, -0.005, 0.268, 0.337, COLORS[v])
@@ -96,7 +98,9 @@ def serve(area):
             ra.Asset("divider", (ra.Part("bar", (0, 0, 0.013), (0.005, 0.325, 0.016), WOOD),)),
             (d, -0.005),
         )
-        x = s * (0.105, 0.142, 0.172)[v]
+        # Preserve clearance for the open jaws between the utensil
+        # supply and the saucer after its cup has been removed.
+        x = s * (0.105, 0.142, 0.157)[v]
         h = area.dish("used_saucer", x, -0.077, 0.99)
         go((x, -0.077, h), (d + s * 0.063, -0.077, z))
         go((s * 0.281, -0.075), (d - s * 0.063, -0.075, z))
@@ -108,7 +112,7 @@ def serve(area):
             zip((-start, start, -s * 0.078, s * 0.078), (0.082, -0.082, 0.237, -0.237), strict=True)
         ):
             h = area.dish(f"setting_{i}", d, y, 1.04, color=COLORS[v] if i < 2 else WHITE)
-            go((x, -0.096), (d, y, h))
+            go((x, 0.104), (d, y, h))
     elif kind == "dip_flight":
         for i, (x, d) in enumerate(
             zip(
@@ -120,18 +124,18 @@ def serve(area):
             h = area.dish(
                 f"tasting_{i}", d, y, 0.91 if i < 3 else 1.14, color=COLORS[v] if i == 3 else WHITE
             )
-            go((x, -0.088), (d, y, h))
+            go((x, 0.104), (d, y, h))
     elif kind == "waffle_pair":
         area.station.layers = {2: 0, 3: 1}
         tops = []
         for i, sign in enumerate((1, -1)):
             d = sign * (0.131, 0.168, 0.137)[v]
             h = area.dish(f"waffle_plate_{i}", d, y, 1.42, color=COLORS[(i + v) % 3])
-            go((-sign * start, -0.095), (d, y, h))
+            go((-sign * start, 0.104), (d, y, h))
             waffle, _ = snack(WAFFLES[v], v)
             tops.append((d, y, h + waffle.parts[0].size[-1]))
-        go((-s * 0.068, -0.082), tops[0])
-        go((s * 0.068, -0.082), tops[1])
+        go((-s * 0.068, 0.093), tops[0])
+        go((s * 0.068, 0.093), tops[1])
     elif kind == "caprese_board":
         h = area.tray(kind, 0, y, 0.565, 0.158, WOOD, 0.007)
         for x, d in zip(
@@ -139,7 +143,7 @@ def serve(area):
             (0, 0.115, 0.228, -0.115, -0.228),
             strict=True,
         ):
-            go((x, -0.085), (d, y, h))
+            go((x, 0.097), (d, y, h))
     elif kind == "dessert_change":
         # Leave a full open gripper between the spreader and the tray rim.
         d = s * (0.268, 0.265, 0.28)[v]

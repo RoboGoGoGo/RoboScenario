@@ -459,12 +459,12 @@ class CounterService(TransferPlan):
             raise ValueError(action)
         # Sight along the pickup side so that the first transfer does not
         # block the next object when the empty arm comes back across.
-        # In a three-item dining row the last supply sits across the arm.
-        # Keep it visible when leaving the second item on the far side.
-        # The griddle brush is tall enough to hide the second topping
-        # if viewed from the left as the arm leaves the range.
-        opposite = activity and (
-            (activity.site == "table" and len(loads) == 3) or activity.goal == "oiled_breakfast"
+        # Keep the standard head mount for dining rows where the last
+        # supply sits across the arm. Switching sides can hide the napkin
+        # behind the spoon or the second ingredient behind the brush.
+        standard_mount = activity and (
+            (activity.site == "table" and len(loads) == 3)
+            or activity.goal in {"formal_place", "oiled_breakfast"}
         )
         # On a long prep board the third ingredient can be hidden by the
         # forearm as the second is set down. Look along the entire row.
@@ -482,7 +482,7 @@ class CounterService(TransferPlan):
             # The near plate sits between the wrist and the far roll
             # as the egg is parked. Look in from the roll side.
             side = -side
-        if len(loads) > 1 and not opposite and side < side_limit:
+        if len(loads) > 1 and not standard_mount and side < side_limit:
             sensors = tuple(
                 replace(m, eye_m=(-0.26, *m.eye_m[1:])) if m.name == "onboard" else m
                 for m in base.asset.sensors
