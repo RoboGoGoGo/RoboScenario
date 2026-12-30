@@ -4,7 +4,6 @@ import numpy as np
 
 from .. import tasks
 from .appliance_jobs import ROUTES
-from .clear_sink import ClearSink
 from .controls import filled_cup
 from .rinse import Rinse, StagePlate
 from .route import Route
@@ -39,9 +38,7 @@ class Household(Route):
             # Each station uses the same furnished room, including its finishes
             # and dimensions, regardless of the single-task recipe defaults.
             request.update(room=room, design=design)
-            if name == "clear_two_mugs":
-                return ClearSink(seed, room, request["target"], design, rolling=True)
-            return build_station(seed, **request)
+            return build_station(seed, **request, rolling=True)
 
         if action == "prepare_breakfast":
             stock, fill, heat = (

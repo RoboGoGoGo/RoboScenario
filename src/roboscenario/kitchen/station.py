@@ -38,7 +38,9 @@ def _adjust(rig, pose, offset, forward=0.0):
     raise ValueError("Object outside wrist adjustment range")
 
 
-def build_station(seed, room, target, design, *, cooking=True, closing=False, transfer=None):
+def build_station(
+    seed, room, target, design, *, cooking=True, closing=False, transfer=None, rolling=False
+):
     if transfer in ("stock_refrigerator", "retrieve_bottle", *FREEZER_TASKS):
         from .stock import StockStation
 
@@ -48,6 +50,7 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
             target,
             design,
             retrieve=transfer in ("retrieve_bottle", "retrieve_frozen_food"),
+            rolling=rolling,
         )
     if transfer in COUNTER_SERVICE:
         from .counter_service import CounterService
@@ -72,8 +75,9 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
     if transfer in ("heat_breakfast", "load_and_start_dishwasher"):
         from .cycles import HotBreakfast, QuickWash
 
-        station = HotBreakfast if transfer == "heat_breakfast" else QuickWash
-        return station(seed, room, target, design)
+        if transfer == "heat_breakfast":
+            return HotBreakfast(seed, room, target, design, rolling=rolling)
+        return QuickWash(seed, room, target, design)
     if transfer == "make_coffee":
         from .coffee import CoffeeStation
 
@@ -101,7 +105,7 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
     if transfer == "clear_two_mugs":
         from .clear_sink import ClearSink
 
-        return ClearSink(seed, room, target, design)
+        return ClearSink(seed, room, target, design, rolling=rolling)
     if transfer:
         from .transfers import TransferStation
 

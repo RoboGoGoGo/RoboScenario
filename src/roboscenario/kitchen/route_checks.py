@@ -82,8 +82,8 @@ def _matches_reset(route, data):
     return np.allclose(data["fixture_q"][0], initial, atol=1e-7, rtol=0)
 
 
-def _undisturbed(route, data, plan, frame):
-    """Check unattended articles and controls throughout each segment."""
+def _undisturbed(route, data, plan, frame, last_used):
+    """Bound motion since release, even across several intervening stops."""
     driving = isinstance(plan, Crossing)
     active = () if driving else plan.bodies
     targets = () if driving else plan.items
@@ -93,8 +93,10 @@ def _undisturbed(route, data, plan, frame):
         if name not in targets and np.any(data["jaw_n"][frame, i] > 0.1):
             return "unexpected_contact_" + name
     for i, name in enumerate(route.fixtures):
-        values = data["fixture_q"][frame, i]
-        if name not in targets and np.ptp(values) > 0.001:
+        if name in targets:
+            continue
+        values = data["fixture_q"][:, i]
+        if np.max(abs(values[frame] - values[last_used.get(name, 0)])) > 0.001:
             return "unexpected_motion_" + name
     for i, name in enumerate(route.bodies):
         if name in active:
@@ -105,11 +107,12 @@ def _undisturbed(route, data, plan, frame):
         inverse = np.linalg.inv(body_frame(place.asset)[0])
         rotation = data["rotation"][frame, i]
         positions = data["position"][frame, i] + rotation @ inverse[:3, 3]
+        anchor = last_used.get(name, 0)
+        origin = data["position"][anchor, i] + data["rotation"][anchor, i] @ inverse[:3, 3]
         up = rotation @ inverse[:3, 2]
         supported = data["support_n"][frame, i]
         if (
-            np.linalg.norm(positions - positions[0], axis=1).max() > 0.035
-            or (abs(positions[:, 2] - positions[0, 2]) > 0.003).any()
+            np.linalg.norm(positions - origin, axis=1).max() > 0.003
             or (supported[1:] < 0.1).any()
             or (up[:, 2] < 0.98).any()
         ):
@@ -152,11 +155,12 @@ def evaluate(route, data):
         return fail(error)
     if not _matches_reset(route, data):
         return fail("wrong_kitchen_reset")
+    last_used = {}
     for index, segment in enumerate(route.segments):
         start, action, _ = segment
         end = start + action.steps
         frame = slice(start, end + 1)
-        error = _undisturbed(route, data, action, frame)
+        error = _undisturbed(route, data, action, frame, last_used)
         if error:
             return fail(error)
         local = route.local_data(data, segment)
@@ -208,6 +212,8 @@ def evaluate(route, data):
         controls.extend(result.get("controls", ()))
         effects.update(result.get("effects", {}))
         stages.append(dict(action=name, start=start, end=end))
+        for key in (*action.items, *action.bodies):
+            last_used[key] = end
     if (
         len(targets) != len(ticks)
         or len(ticks) != len(ROUTES[route.action].steps)

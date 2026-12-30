@@ -113,6 +113,7 @@ class MountedArm:
         self_contacts=(),
         center_column=False,
         fingertip=False,
+        warm_start=False,
     ):
         """Replace the rest assembly with a dynamic arm and selected collision shapes."""
         places = tuple(places)
@@ -132,6 +133,8 @@ class MountedArm:
                 "frictionloss": model.frictionloss,
             }
         options["spheres"] = spheres
+        if warm_start:
+            options["warm_start"] = True
         if self_contacts:
             indices = {}
             for i, name in enumerate(names):

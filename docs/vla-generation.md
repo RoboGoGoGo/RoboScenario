@@ -359,8 +359,12 @@ belongs to the same 250 Hz trajectory.
 The teacher plans turns and straight drives between known parking poses.
 The wheel motors move the chassis under a differential-drive rolling
 constraint. The scorer compares measured axle motion against both wheels,
-checks parking, tests clearance against the room and watches the articles
-left at earlier stations. Layouts need a clear aisle and reachable worktops.
+checks parking and tests clearance against the room. Contacts reuse the
+previous tick's impulses so objects can rest on a surface for several
+minutes. Unattended objects must stay supported and upright within 3 mm
+of their initial position or their position when the robot finished
+handling them. Driving to another station never resets this check.
+Layouts need a clear aisle and reachable worktops.
 The cleanup transfer also requires the sink and stand to face the same aisle.
 These demonstrations use known geometry. They do not test a learned navigator.
 

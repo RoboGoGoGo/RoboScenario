@@ -142,6 +142,9 @@ class Route(HandleStation):
             dt=DT,
             center_column=True,
             fingertip=True,
+            # Retain the solver's support impulses between ticks. Otherwise
+            # tiny sliding errors accumulate while the robot works elsewhere.
+            warm_start=True,
         )
         self.world, self.contact_parts = session.world, session.contact_parts
         self.initial = self.world.state_dict()

@@ -64,12 +64,40 @@ def test_one_drive_and_three_bodies_in_the_selected_room(name):
     else:
         stock, fill, heat = route.stops
         assert route.bodies == (stock.bottle.name, fill.load.name, heat.bowl.name)
+        # Empty reach and loaded withdrawal must distribute the wrist
+        # correction over the stroke rather than jerk the wheels at one end.
+        for i in (12, 23):
+            start, end = stock.moves[i - 1][0], stock.moves[i][0]
+            wheels = stock.path[start : end + 1, :2]
+            assert np.linalg.norm(wheels[-1] - wheels[0]) > 0.1
+            np.testing.assert_allclose(wheels, np.linspace(wheels[0], wheels[-1], len(wheels)))
     control = route.teacher(route.grip_n)
     for _ in range(3):
         effort = next(control)
         assert effort.shape == (12,) and (abs(effort) <= route.model.effort).all()
         state = route.world.step({"arm.effort": np.r_[effort, 0, 0, 0]})
         assert not state["arm.effort"][-3:].any()
+    assert route.world.state_dict()["warm_start"]["contacts"]
+
+
+def test_corner_microwave_leaves_wrist_clearance_on_both_passes():
+    seed = 3503
+    recipe = tasks.shuffle(seed, "prepare_breakfast")
+    piece = tasks.shuffle(seed, "heat_breakfast")
+    request = tasks.resolve("heat_breakfast", piece["object"], seed)
+    request.update(room=recipe["scene"], design=recipe["design"])
+
+    def landing(rolling):
+        plan = build_station(seed, **request, rolling=rolling)
+        unit, _ = plan.component
+        return np.linalg.solve(unit.root, [*plan.turntable, 1])[:3]
+
+    # The alternate kitchen used a deeper landing. Preserve the isolated
+    # task and allow more space for the wrist when driving between stations.
+    parked, rolling = landing(False), landing(True)
+    np.testing.assert_allclose(parked[[0, 2]], rolling[[0, 2]])
+    assert parked[1] == pytest.approx(-0.080)
+    assert rolling[1] == pytest.approx(-0.097)
 
 
 def test_continuity_uses_measured_commands_and_objects():
@@ -126,9 +154,21 @@ def test_crossing_rejects_a_disturbed_load_key_or_finger_contact():
     )
 
     def failure(**updates):
-        return route_checks._undisturbed(route, dict(trace, **updates), crossing, slice(0, 10))
+        return route_checks._undisturbed(route, dict(trace, **updates), crossing, slice(0, 10), {})
 
     assert failure() is None
+    # Checking just the latest crossing would miss a slow enough slide.
+    # A deliberate placement establishes a new origin for later crossings.
+    sliding = trace["position"].copy()
+    sliding[:, 0, 0] = np.arange(10) * 0.0005
+    slipped = dict(trace, position=sliding)
+    check = route_checks._undisturbed
+    assert check(route, slipped, crossing, slice(0, 6), {}) is None
+    assert check(route, slipped, crossing, slice(5, 10), {}) == "displaced_plate"
+    assert check(route, slipped, crossing, slice(5, 10), {"plate": 5}) is None
+    creeping = dict(trace, fixture_q=np.arange(10)[:, None] * 0.00015)
+    assert check(route, creeping, crossing, slice(0, 6), {}) is None
+    assert check(route, creeping, crossing, slice(5, 10), {}) == "unexpected_motion_sink.tap"
     for field, index, value, reason in [
         ("fixture_q", (3, 0), 0.05, "unexpected_motion_sink.tap"),
         ("jaw_n", (4, 0, 1), 1.0, "unexpected_contact_plate"),
@@ -161,7 +201,7 @@ def test_upright_cup_and_water_follow_the_vessel_not_the_inertia_axes():
         rotation=(rotations @ frame[:3, :3])[:, None],
     )
     crossing = object.__new__(Crossing)
-    assert route_checks._undisturbed(route, data, crossing, slice(0, 3)) is None
+    assert route_checks._undisturbed(route, data, crossing, slice(0, 3), {}) is None
     _, surface, axes = filled_cup(
         data,
         0,

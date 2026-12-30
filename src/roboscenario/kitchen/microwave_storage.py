@@ -76,7 +76,7 @@ class MicrowaveStorage(HandleStation):
     destination = "microwave"
     instruction = "Open the microwave, pick up the ramekin from the counter, carry it to the opening, set it inside and close the door."
 
-    def __init__(self, seed, room, target, design, *, retrieve=False):
+    def __init__(self, seed, room, target, design, *, retrieve=False, rolling=False):
         self.retrieve = retrieve
         self.fixture = self.destination
         if retrieve:
@@ -88,6 +88,10 @@ class MicrowaveStorage(HandleStation):
             ((0.429, -0.142), (-0.065, -0.086)),
             ((0.391, -0.078), (0.012, -0.08)),
         )[seed % 3]
+        if rolling:
+            # Leave wrist clearance at the upper trim for both passes
+            # with a steering base, keeping the bowl on the turntable.
+            land = (land[0], min(land[1], -0.097))
         kitchen = ra.cooking_setup(ra.kitchen(**design["recipe"]).places)
         places, base, unit, counter, side, point = _bay(kitchen, pickup)
         self.support, self.pickup_support = unit.name, counter.name

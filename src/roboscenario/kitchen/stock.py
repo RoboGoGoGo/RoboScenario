@@ -21,7 +21,7 @@ class StockStation(HandleStation):
         "refrigerator, place the bottle on the shelf and close the door."
     )
 
-    def __init__(self, seed, room, target, design, *, retrieve=False):
+    def __init__(self, seed, room, target, design, *, retrieve=False, rolling=False):
         self.retrieve = retrieve
         self.seed, self.room, self.design = seed, room, design
         plan = TransferPlan(
@@ -59,7 +59,7 @@ class StockStation(HandleStation):
         )
         door[:, self.jaws] = 0
         self.start = door[0]
-        self._sequence(door, plan, advance)
+        self._sequence(door, plan, advance, rolling=rolling)
         if retrieve:
             self.instruction = (
                 "Open the refrigerator, take the bottle off the shelf, back out, "
@@ -89,7 +89,7 @@ class StockStation(HandleStation):
         self.world, self.contact_parts = session.world, session.contact_parts
         self.initial = self.world.state_dict()
 
-    def _sequence(self, door, plan, advance):
+    def _sequence(self, door, plan, advance, *, rolling):
         # Back clear of the door before rotating to the counter. Retrace
         # the elevated carry after release, skipping both vertical descents.
         cargo = plan.path.copy()
@@ -124,6 +124,12 @@ class StockStation(HandleStation):
         if self.retrieve:
             # Allow for the forward tilt of the loaded wrist.
             cargo[: raised + 1, :2] -= (0.025 if self.seed % 3 == 1 else 0.015) / self.drive.radius
+            if rolling:
+                # Blend the offset over the whole reach in both directions.
+                # A step at the lift point saturates the drive and steers it.
+                cargo[raised : out + 1, :2] = np.linspace(
+                    cargo[raised, :2], cargo[out, :2], out - raised + 1
+                )
         self.path = np.vstack(
             (
                 door,
