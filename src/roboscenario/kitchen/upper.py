@@ -47,7 +47,12 @@ class UpperStorage(HandleStation):
     destination = "upper_cabinet"
     instruction = "Open the upper cabinet, pick up the cup from the counter, lift it to the bottom shelf, place it inside and close the door."
 
-    def __init__(self, seed, room, target, design):
+    def __init__(self, seed, room, target, design, *, retrieve=False):
+        self.retrieve = retrieve
+        self.fixture = self.destination
+        if retrieve:
+            self.destination = "counter"
+            self.instruction = "Open the upper cabinet, take the cup off the bottom shelf, set it on the counter and close the cabinet."
         self.seed, self.room, self.design = seed, room, design
         places = {p.name: p for p in ra.cooking_setup(ra.kitchen(**design["recipe"]).places)}
         base, unit, counter, joint = _bay(places)
@@ -86,10 +91,14 @@ class UpperStorage(HandleStation):
                 and -0.4 < local[2] < 0.3
             ):
                 del places[name]
-        self.places = (*places.values(), self.cup)
         self._mount(base)
         self.drive = StraightDrive(self.arm)
         self._route(base, unit, joint)
+        if retrieve:
+            self.pickup_support = unit.name
+            self.cup = replace(self.cup, center=tuple(self.landing))
+            self.landing = np.array(point)
+        self.places = (*places.values(), self.cup)
         session = self.drive.arm.connect(
             [base, unit, counter, self.cup],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
@@ -131,7 +140,10 @@ class UpperStorage(HandleStation):
         first = side(self.cup.center)
         land = side(self.landing)
         # Seat the foot against the shelf before releasing the loaded fingers.
-        land[2, 3] -= 0.0018
+        if self.retrieve:
+            first[2, 3] -= 0.0018
+        else:
+            land[2, 3] -= 0.0018
         pre = first.copy()
         pre[1, 3] += 0.10
         up = first.copy()
@@ -140,7 +152,10 @@ class UpperStorage(HandleStation):
         inside[2, 3] += 0.04
         back = land.copy()
         back[1, 3] = up[1, 3]
-        milestones = [pre, first, up, inside, land, back, pre]
+        if self.retrieve:
+            milestones = [pre, back, land, inside, up, first, pre]
+        else:
+            milestones = [pre, first, up, inside, land, back, pre]
         goals = [pre]
         for start, end in zip(milestones, milestones[1:]):
             goals.extend(np.linspace(start, end, 25)[1:])
@@ -186,9 +201,20 @@ class UpperStorage(HandleStation):
             (b + 48, 125, False),
             (b + 56, 225, False),
         ]
+        if self.retrieve:
+            self.moves[9:17] = [
+                (a + 24, 675, False),
+                (a + 48, 450, False),
+                (a + 48, 125, True),
+                (a + 72, 300, True),
+                (a + 96, 525, True),
+                (a + 120, 825, True),
+                (a + 120, 125, False),
+                (a + 144, 350, False),
+            ]
         self.steps = sum(n for _, n, _ in self.moves)
 
     def score(self, data):
         from .stock import score_storage
 
-        return score_storage(self, data, self.cup)
+        return score_storage(self, data, self.cup, retrieve=self.retrieve)

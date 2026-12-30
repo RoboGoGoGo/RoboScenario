@@ -19,7 +19,14 @@ class LoadDishwasher(DropDoorTransfer):
     instruction = "Open the dishwasher, pull out the lower rack, load the plate from the counter, slide the rack back and close the door."
     secondary_surfaces = {"rack": ("rim_0_0", (0.017, 0.008, 0.008))}
 
-    def __init__(self, seed, room, target, design):
+    def __init__(self, seed, room, target, design, *, unload=False):
+        self.unload = unload
+        if unload:
+            self.destination = "counter"
+            self.instruction = (
+                "Open the dishwasher, pull out the lower rack, transfer the plate to the "
+                "drying stand on the counter, return the rack and close the door."
+            )
         self.seed, self.room, self.design = seed, room, design
         room_places = ra.cooking_setup(ra.kitchen(**design["recipe"]).places)
         room_places, unit, hinge = raised_bay(room_places, "dishwasher")
@@ -62,9 +69,13 @@ class LoadDishwasher(DropDoorTransfer):
         base = replace(base, asset=replace(base.asset, sensors=sensors))
         places[base.name] = base
         self.plate = ra.Place(target.asset, side_plate(), tuple(point), base.yaw)
-        self.places = (*places.values(), self.plate)
         self._mount(base)
         self._plan(unit, door, rack, side)
+        if unload:
+            self.pickup_support = unit.name
+            self.plate = replace(self.plate, center=tuple(self.landing))
+            self.landing = np.array(point)
+        self.places = (*places.values(), self.plate)
         session = self.arm.connect(
             [base, unit, counter, self.plate],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
@@ -98,11 +109,30 @@ class LoadDishwasher(DropDoorTransfer):
         slide = np.vstack((slide, exit_path))
         pick = unit.root[:3, :3].T @ (np.array(self.plate.center) - unit.center)
         pick[0] = -abs(pick[0])
+        if self.unload:
+            # Compensate the tilt picked up during extraction. Seat the bottom
+            # edge before opening the fingers, with the plate between both rails.
+            pick[1] -= 0.001
         self.landing = _point(origin, (-abs(self.guide[0]), self.guide[1] - 0.30, self.guide[2]))
         self.torso, self.height, self.floor = 0.156, 0.104, 0.0
         self.offset = np.array([0, 0, 0.136])
         TransferPlan._carry(self, _point(origin, pick), base, 0.115)
         carry, moves = self.path, self.moves
+        if self.unload:
+            # Start above the extended basket. Approach from above the tines
+            # and lower the plate gently onto the counter between the rails.
+            carry = carry[::-1]
+            moves = [
+                (24, 625, False),
+                (24, 125, True),
+                (48, 650, True),
+                (72, 550, True),
+                (96, 475, True),
+                (96, 200, True),
+                (96, 125, False),
+                (120, 350, False),
+                (144, 225, False),
+            ]
         self.landing = _point(unit, self.guide)
         turn = np.vstack((slide[8], close[0]))
         turn[:, 2] += 0.14
@@ -135,8 +165,8 @@ class LoadDishwasher(DropDoorTransfer):
                 (r + 16, 475, False),
                 # The rack rolls forward as the plate seats. Regrasp
                 # 7.5 mm beyond the unloaded rim before pushing back.
-                (r + 23.25, 175, False),
-                (r + 23.25, 125, True),
+                (r + (24 if self.unload else 23.25), 175, False),
+                (r + (24 if self.unload else 23.25), 125, True),
                 (r + 54, 550, True),
                 (r + 54, 100, True),
                 (r + 54, 125, False),
@@ -190,6 +220,10 @@ class LoadDishwasher(DropDoorTransfer):
         delta[:, 1] += rack
         error = np.linalg.norm(delta, axis=1)
         upright = rotation[:, 2, 2] > np.cos(np.deg2rad(6))
+        if self.unload:
+            in_rack = (error < 0.014) & upright
+            delta = root - self.landing
+            error = np.linalg.norm(delta, axis=1)
         seated = (error < 0.014) & upright & supported
         wide = door >= np.deg2rad(80)
         extended = rack > 0.28
@@ -205,11 +239,12 @@ class LoadDishwasher(DropDoorTransfer):
             ("open", wide & released[:, 0], 25),
             ("grasp_rack", rim & retracted, 25),
             ("extend", rim & extended, 25),
+            *([("grasp", plate & in_rack & supported, 1)] if self.unload else []),
             ("lift", plate & raised & ~supported, 25),
             ("approach", plate & raised & over, 25),
             ("land", plate & seated, 1),
             ("place", released[:, 1] & seated, 25),
-            ("grasp_loaded_rack", rim & extended, 25),
+            ("regrasp_rack", rim & extended, 25),
             ("push_rack", rim & (rack < 0.05), 10),
             ("retract", released[:, 2] & retracted, 25),
             ("edge", edge & wide, 5),
@@ -229,15 +264,17 @@ class LoadDishwasher(DropDoorTransfer):
             failure = "unassisted_opening"
         elif (
             not wide[events["open"] : events["edge"]].all()
-            or not extended[events["extend"] : events["grasp_loaded_rack"]].all()
+            or not extended[events["extend"] : events["regrasp_rack"]].all()
         ):
             failure = "premature_closure"
         elif (
             not rim[events["grasp_rack"] : events["extend"]].all()
-            or not rim[events["grasp_loaded_rack"] : events["push_rack"]].all()
+            or not rim[events["regrasp_rack"] : events["push_rack"]].all()
         ):
             failure = "lost_rack"
-        elif not plate[events["lift"] : events["land"]].all():
+        elif self.unload and not in_rack[: events["grasp"]].all():
+            failure = "dislodged_from_rack"
+        elif not plate[events.get("grasp", events["lift"]) : events["land"]].all():
             failure = "lost_plate"
         elif not seated[events["place"] :].all() or not released[events["place"] :, 1].all():
             failure = "plate_displaced"
@@ -260,6 +297,7 @@ class LoadDishwasher(DropDoorTransfer):
                 events[k]
                 for k in ("open", "extend", "lift", "approach", "place", "retract", "close")
             ],
+            source="dishwasher_rack" if self.unload else "counter",
             peak_angle_rad=float(door.max()),
             door_angle_rad=float(door[-1]),
             rack_opening_m=float(rack.max()),

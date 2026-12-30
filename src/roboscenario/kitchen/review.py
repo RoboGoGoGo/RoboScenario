@@ -72,13 +72,17 @@ def front_lens(root, world, pose, labels, items, places=(), destination=None):
         masks = [mask for name, mask in zip(items, masks, strict=True) if name == "oven.door"]
         eyes = ((direction * 0.62, 0.23, 1.27), (direction * 0.79, 0.27, 1.33), *eyes)
         side = 0
-    if destination == "microwave":
+    if destination == "counter" and ("ramekin" in items or "porcelain_demitasse" in items):
+        masks = masks[:1]
+    if destination == "microwave" or ("microwave.door" in items and "ramekin" in items):
         eyes = ((direction * 0.50, -0.09, 1.51), (direction * 0.62, -0.02, 1.47), *eyes)
         side = 0
     if "dishwasher.door" in items and "dishwasher.rack" in items:
         # The rack starts behind the closed panel. Rank the sightlines
         # by the visible door and plate on the counter.
         masks = [mask for name, mask in zip(items, masks, strict=True) if name != "dishwasher.rack"]
+        if destination == "counter":
+            masks = masks[:1]  # The plate is still inside the closed machine.
         eyes = ((direction * 0.55, 0.26, 1.76), (direction * 0.74, 0.13, 1.72), *eyes)
         side = 0
     if "pot_lid" in items and "pot" in items:

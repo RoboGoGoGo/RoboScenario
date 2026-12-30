@@ -216,8 +216,9 @@ def score_storage(station, data, payload, *, retrieve=False):
 
     angle = data["travel"]
     shut = abs(angle) < np.deg2rad(1)
-    overhead = station.destination in {"upper_cabinet", "microwave"}
-    wide = angle >= np.deg2rad(80 if station.destination == "microwave" else 50)
+    fixture = getattr(station, "fixture", station.destination)
+    overhead = fixture in {"upper_cabinet", "microwave"}
+    wide = angle >= np.deg2rad(80 if fixture == "microwave" else 50)
     handle, cargo = data["jaw_n"].transpose(1, 0, 2)
     grasp = (handle > 0.2).all(axis=1)
     free = (handle < 0.05).all(axis=1)
@@ -244,7 +245,7 @@ def score_storage(station, data, payload, *, retrieve=False):
             events=events,
             step_ticks=[events.get(k) for k in ("open", "lift", "approach", "place", "close")],
             destination=station.destination,
-            source="refrigerator_shelf" if retrieve else "counter",
+            source=getattr(station, "fixture", "refrigerator_shelf") if retrieve else "counter",
             peak_rise_m=float(rise.max()),
             placement_error_m=float(distance[-1]),
             door_angle_rad=float(angle[-1]),
@@ -270,8 +271,9 @@ def score_storage(station, data, payload, *, retrieve=False):
         or not released[: events["open"]].all()
     ):
         return result("invalid_opening_grasp")
+    lift = 0.02 if overhead and retrieve else 0.08
     if not event("grasp", held & supported) or not event(
-        "lift", held & ~supported & (rise >= 0.08)
+        "lift", held & ~supported & (rise >= lift)
     ):
         return result("no_shelf_pickup" if retrieve else "no_counter_pickup")
     if np.linalg.norm(root[events["grasp"]] - root[0]) > 0.01:
@@ -317,7 +319,7 @@ def score_storage(station, data, payload, *, retrieve=False):
     if not settled[events["place"] :].all():
         return result(
             {"upper_cabinet": "cup_displaced", "microwave": "ramekin_displaced"}.get(
-                station.destination, "bottle_displaced"
+                fixture, "bottle_displaced"
             )
         )
     if overhead and np.ptp(wheels[events["place"] : events["push"]]) < 0.35:

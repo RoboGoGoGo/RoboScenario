@@ -21,7 +21,10 @@ def covered(trial, item, items):
         # The opaque door conceals the rack until opening, and the plate
         # disappears inside the bay as the rack retracts.
         opened, _, _, _, placed, retracted, _ = trial["outcome"]["step_ticks"]
-        for name, start, end in ((items[1], 0, placed), (items[2], opened, retracted)):
+        plate_window = (0, placed)
+        if trial["outcome"].get("source") == "dishwasher_rack":
+            plate_window = (trial["outcome"]["step_ticks"][1], trial["frames"][-1]["tick"])
+        for name, start, end in ((items[1], *plate_window), (items[2], opened, retracted)):
             for frame in trial["frames"]:
                 if (
                     start <= frame["tick"] <= end
@@ -37,10 +40,16 @@ def covered(trial, item, items):
             for frame in trial["frames"]
             if frame["tick"] >= opened
         )
+    retrieval = trial["outcome"].get("source") in {
+        "refrigerator_shelf",
+        "oven",
+        "upper_cabinet",
+        "microwave",
+    }
     if "step_ticks" in trial["outcome"] and item.endswith(".door"):
         ticks = trial["outcome"]["step_ticks"]
         opened, placed = ticks[0], ticks[-2]
-        if trial["outcome"].get("source") in {"refrigerator_shelf", "oven"}:
+        if retrieval:
             # During repositioning the empty arm can pass in front of the
             # shelf. Track the door throughout and the payload from one second
             # before contact through placement and the final closed pose.
@@ -54,7 +63,7 @@ def covered(trial, item, items):
                 return False
     # Retrieval starts with the payload behind an opaque door. Require it
     # during the shelf pickup instead of at reset.
-    if trial["outcome"].get("source") in {"refrigerator_shelf", "oven"}:
+    if retrieval:
         items = (item,)
     first = trial["frames"][0]
     return all(
@@ -92,11 +101,13 @@ def transfer_view(places, root, items, destination):
         oven = next(p for p in places if p.name == "oven")
         side = 1 if root[:3, 0] @ (oven.center - root[:3, 3]) > 0 else -1
         return side, (side * 0.32, -0.51, 0.87)
-    if destination == "microwave":
+    if destination == "microwave" or ("microwave.door" in items and "ramekin" in items):
         unit = next(p for p in places if p.name == "microwave")
         side = unit.asset.joints[0].axis[2]
         return side, (side * 0.04, -0.69, 1.04)
-    if destination == "upper_cabinet":
+    if destination == "upper_cabinet" or (
+        "porcelain_demitasse" in items and any(n.endswith(".door") for n in items)
+    ):
         return -1, (-0.05, -0.57, 1.28)
     if destination == "counter" and any(".drawer_" in name for name in items):
         item = next(p for p in places if p.name in items)
@@ -199,12 +210,14 @@ def room_view(places, size, *, items=(), destination=None):
             (direction * x, y, z)
             for x, y, z in ((1.17, 0.60, 1.74), (1.04, 0.58, 1.85), (0.95, 0.55, 1.63))
         ]
-    elif destination == "microwave":
+    elif destination == "microwave" or ("microwave.door" in items and "ramekin" in items):
         eyes = [
             (direction * x, y, z)
             for x, y, z in ((0.97, 0.37, 1.69), (1.05, 0.45, 1.63), (0.8, 0.52, 1.85))
         ]
-    elif destination == "upper_cabinet":
+    elif destination == "upper_cabinet" or (
+        "porcelain_demitasse" in items and any(n.endswith(".door") for n in items)
+    ):
         eyes = [(-0.88, 0.64, 1.91), (-0.65, 0.84, 1.75), (-0.75, 0.52, 1.84)]
     elif destination == "sink":
         # See over the near rim after the fingers withdraw.

@@ -69,7 +69,12 @@ class MicrowaveStorage(HandleStation):
     destination = "microwave"
     instruction = "Open the microwave, pick up the ramekin from the counter, carry it to the opening, set it inside and close the door."
 
-    def __init__(self, seed, room, target, design):
+    def __init__(self, seed, room, target, design, *, retrieve=False):
+        self.retrieve = retrieve
+        self.fixture = self.destination
+        if retrieve:
+            self.destination = "counter"
+            self.instruction = "Open the microwave, take out the ramekin, place it on the adjacent counter and close the door."
         self.seed, self.room, self.design = seed, room, design
         pickup, land = (
             ((0.37, -0.126), (-0.01, -0.097)),
@@ -100,7 +105,6 @@ class MicrowaveStorage(HandleStation):
         )
         base = replace(base, asset=replace(base.asset, sensors=sensors))
         places[base.name] = base
-        self.places = (*places.values(), self.bowl)
         self._mount(base)
         self.drive = StraightDrive(self.arm)
         try:
@@ -108,6 +112,11 @@ class MicrowaveStorage(HandleStation):
         except ValueError as exc:
             raise NoWorktopError("Microwave carry outside joint limits") from exc
         support = replace(counter, asset=_frozen(counter.asset, {}))
+        if retrieve:
+            self.pickup_support = unit.name
+            self.bowl = replace(self.bowl, center=tuple(self.landing))
+            self.landing = np.array(point)
+        self.places = (*places.values(), self.bowl)
         session = self.drive.arm.connect(
             [base, unit, support, self.bowl],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
@@ -165,6 +174,9 @@ class MicrowaveStorage(HandleStation):
             ),
             goals,
         )
+        # Solve from the known counter branch of the IK, even on retrieval.
+        if self.retrieve:
+            path = path[::-1]
         # Turn the elbow in the aisle, away from the opened panel.
         t = np.vstack((door[-1], path[0], path[-1], door[-1]))
         t[:, :2] = -0.36 / self.drive.radius
@@ -203,9 +215,21 @@ class MicrowaveStorage(HandleStation):
             (b + 48, 100, False),
             (b + 56, 175, False),
         ]
+        if self.retrieve:
+            self.moves[9:18] = [
+                (a + 12, 400, False),
+                (a + 12, 125, True),
+                (a + 24, 225, True),
+                (a + 36, 400, True),
+                (a + 48, 600, True),
+                (a + 60, 375, True),
+                (a + 72, 275, True),
+                (a + 72, 125, False),
+                (a + 84, 250, False),
+            ]
         self.steps = sum(n for _, n, _ in self.moves)
 
     def score(self, data):
         from .stock import score_storage
 
-        return score_storage(self, data, self.bowl)
+        return score_storage(self, data, self.bowl, retrieve=self.retrieve)

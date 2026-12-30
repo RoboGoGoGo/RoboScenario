@@ -46,18 +46,18 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
         from .oven_removal import OvenRemoval
 
         return OvenRemoval(seed, room, target, design)
-    if transfer == "load_microwave":
+    if transfer in ("load_microwave", "unload_microwave"):
         from .microwave_storage import MicrowaveStorage
 
-        return MicrowaveStorage(seed, room, target, design)
-    if transfer == "load_dishwasher":
+        return MicrowaveStorage(seed, room, target, design, retrieve=transfer == "unload_microwave")
+    if transfer in ("load_dishwasher", "unload_dishwasher"):
         from .dishwasher import LoadDishwasher
 
-        return LoadDishwasher(seed, room, target, design)
-    if transfer == "store_cup":
+        return LoadDishwasher(seed, room, target, design, unload=transfer == "unload_dishwasher")
+    if transfer in ("store_cup", "retrieve_cup"):
         from .upper import UpperStorage
 
-        return UpperStorage(seed, room, target, design)
+        return UpperStorage(seed, room, target, design, retrieve=transfer == "retrieve_cup")
     if transfer == "retrieve_peeler":
         from .retrieval import DrawerRetrieval
 
