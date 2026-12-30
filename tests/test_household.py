@@ -80,6 +80,21 @@ def test_one_drive_and_three_bodies_in_the_selected_room(name):
     assert route.world.state_dict()["warm_start"]["contacts"]
 
 
+def test_long_dish_transfer_parks_within_reach_of_both_rims():
+    # The prep island stand sits more than 1.2 m from the faucet. A
+    # halfway parking point puts joint4 outside its physical limits.
+    seed, name = 3403, "clean_after_dinner"
+    row = tasks.shuffle(seed, name)
+    route = build_station(seed, **tasks.resolve(name, row["object"], seed))
+    rinse, carry, _, wash = route.stops
+    a, b = np.asarray(rinse.plate.center)[:2], np.asarray(wash.plate.center)[:2]
+    base = np.asarray(carry.arm.base.center)[:2]
+    assert np.linalg.norm(a - b) > 1.2
+    assert np.linalg.norm(a - base) == pytest.approx(np.linalg.norm(b - base))
+    assert np.all(carry.path >= carry.model.limits[:, 0])
+    assert np.all(carry.path <= carry.model.limits[:, 1])
+
+
 def test_corner_microwave_leaves_wrist_clearance_on_both_passes():
     seed = 3503
     recipe = tasks.shuffle(seed, "prepare_breakfast")

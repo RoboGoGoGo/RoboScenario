@@ -133,6 +133,22 @@ class Rinse(ControlStation):
         return result
 
 
+def _plate_parking(sink, pickup, landing):
+    """Prefer a centered approach, then equalize the two horizontal reaches."""
+    y = -0.61
+    axes = sink.root[:3, :2].T
+    a, b = axes @ (pickup - sink.center), axes @ (landing - sink.center)
+    midpoint = (a[0] + b[0]) / 2
+    yield midpoint, y
+    # The plate is deeper in the basin than on its stand. For long spans
+    # the midpoint can put it out of reach. Intersect the perpendicular
+    # bisector of the two targets with the same parking line.
+    if abs(b[0] - a[0]) > 1e-6:
+        offset = ((b[1] - y) ** 2 - (a[1] - y) ** 2) / (2 * (b[0] - a[0]))
+        if abs(offset) < abs(b[0] - midpoint):
+            yield midpoint + offset, y
+
+
 class StagePlate(TransferPlan):
     grip_n = 5.0
     torso_locked = False
@@ -149,18 +165,24 @@ class StagePlate(TransferPlan):
         layout[sink.name] = sink
         layout[self.item] = self.plate
         self.landing = np.array(wash.plate.center)
-        x = sink.root[:3, 0] @ (self.landing - sink.center)
-        base = _park(layout, sink, (x / 2, -0.61))
-        self.places = tuple(layout.values())
-        self._mount(base)
         self.torso, self.height, self.floor = 0.15, 0.12, 0.0
         self.offset = np.array([0, 0, 0.136])
-        if not np.allclose(base.root[:3, :3], wash.plate.root[:3, :3]):
-            raise NoWorktopError("The sink and plate stand must face the same aisle")
-        try:
-            self._carry(self.plate.center, base, 0.105)
-        except ValueError as exc:
-            raise NoWorktopError("No reachable transfer from basin to plate stand") from exc
+        for xy in _plate_parking(sink, np.asarray(self.plate.center), self.landing):
+            try:
+                base = _park(layout, sink, xy)
+            except NoWorktopError:
+                continue
+            if not np.allclose(base.root[:3, :3], wash.plate.root[:3, :3]):
+                raise NoWorktopError("The sink and plate stand must face the same aisle")
+            self._mount(base)
+            try:
+                self._carry(self.plate.center, base, 0.105)
+            except ValueError:
+                continue
+            break
+        else:
+            raise NoWorktopError("No reachable transfer from basin to plate stand")
+        self.places = tuple(layout.values())
         # Lift the torso along the two vertical strokes so that the bottom
         # edge of the plate travels above the raised dishwasher.
         self.path[:, 2] += np.interp(
