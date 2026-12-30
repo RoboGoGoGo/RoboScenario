@@ -9,7 +9,7 @@ from robophysics.arm import dynamics
 from ..asset_arm import mount_tree
 from ..asset_inputs import load_layout
 from ..shuffle import finishes
-from ..tasks import COLD_STORAGE, COUNTER_SERVICE, CUPS, TABLETOP
+from ..tasks import COLD_STORAGE, COUNTER_SERVICE, CUPS, FREEZER_TASKS, TABLETOP
 from . import DT
 
 
@@ -38,10 +38,16 @@ def _adjust(rig, pose, offset, forward=0.0):
 
 
 def build_station(seed, room, target, design, *, cooking=True, closing=False, transfer=None):
-    if transfer in ("stock_refrigerator", "retrieve_bottle"):
+    if transfer in ("stock_refrigerator", "retrieve_bottle", *FREEZER_TASKS):
         from .stock import StockStation
 
-        return StockStation(seed, room, target, design, retrieve=transfer == "retrieve_bottle")
+        return StockStation(
+            seed,
+            room,
+            target,
+            design,
+            retrieve=transfer in ("retrieve_bottle", "retrieve_frozen_food"),
+        )
     if transfer in COUNTER_SERVICE:
         from .counter_service import CounterService
 

@@ -95,6 +95,7 @@ def main(argv=None):
         "clear_two_mugs",
         *tasks.TRANSFERS,
         *tasks.COUNTER_SERVICE,
+        *tasks.FREEZER_TASKS,
     )
     attempts = args.rounds * len(tasks.KITCHENS) if limited else args.rounds
     collected = 0

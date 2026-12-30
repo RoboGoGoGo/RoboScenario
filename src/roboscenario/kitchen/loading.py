@@ -245,6 +245,10 @@ def refrigerator(st, places, *, articulated=False):
             ("refrigerator_retro", 2, 0.125, 0.110, 0.112, 0.070, 0.425, -0.840),
         )[st.seed % 4]
     unit = refrigerators.build(model, right_hinge=bool(side < 0))
+    if st.freezer:
+        from .freezer import upright
+
+        unit = upright(unit, level)
     bay = replace(old, asset=unit, name=unit.name)
     omit = f"shelf_{level + 1}"
     if articulated:
@@ -276,7 +280,8 @@ def refrigerator(st, places, *, articulated=False):
     st.floor = 0.0
     st.landing = _point(fridge, goal)
     # A smaller bottle with the same proportions fits between the open fingers.
-    st.asset = scaled(st.asset, 0.78)
+    if not st.freezer:
+        st.asset = scaled(st.asset, 0.78)
     st.offset[2] = st.stock.grasp_height if articulated else 0.142
     st.height = 0.105
     st.torso = 0.195

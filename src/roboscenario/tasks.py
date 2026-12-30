@@ -491,6 +491,32 @@ TASKS = (
         ),
     ),
     Task(
+        "stock_freezer",
+        "Put a sealed food container in the freezer",
+        (Target("container", "Sealed food container", "freezer_pot", destination="freezer_shelf"),),
+        "Store the food container upright on the middle shelf, then close the freezer.",
+        (
+            "Open the freezer",
+            "Pick up the container",
+            "Approach the freezer shelf",
+            "Set the container inside",
+            "Close the freezer",
+        ),
+    ),
+    Task(
+        "retrieve_frozen_food",
+        "Take sorbet out of the freezer",
+        (Target("sorbet", "Sorbet tub", "sorbet_tub", destination="counter"),),
+        "Take the sorbet tub from the freezer to the adjacent counter and shut the door.",
+        (
+            "Open the freezer",
+            "Lift the sorbet tub",
+            "Carry it to the counter",
+            "Set the tub down",
+            "Close the freezer",
+        ),
+    ),
+    Task(
         "retrieve_bottle",
         "Take a bottle out and close the refrigerator",
         (Target("bottle", "Bottle", "bottle", destination="counter"),),
@@ -521,6 +547,7 @@ TASKS = (
 )
 
 
+FREEZER_TASKS = ("stock_freezer", "retrieve_frozen_food")
 COUNTER_SERVICE = ("set_place", "basket_tomatoes", "select_apple", "stack_plates", "nest_bowls")
 
 PLANNED: tuple[Task, ...] = ()
@@ -551,6 +578,7 @@ def shuffled_targets(action):
 def kitchen_sizes(action):
     # These plans provide a 960 mm bay for a full-width side-by-side unit.
     if _task(action).targets[0].asset == COLD_STORAGE or action in (
+        *FREEZER_TASKS,
         "put_bottle_in_fridge",
         "retrieve_bottle",
         "stock_refrigerator",
@@ -570,7 +598,7 @@ def shuffle(seed, action="lift", *, legacy=False):
         from roboassets import kitchen_recipe
 
         template = choose(seed, "template", KITCHENS)
-        if action in ("stock_refrigerator", "retrieve_bottle") and seed % 3 == 0:
+        if action in ("stock_refrigerator", "retrieve_bottle", *FREEZER_TASKS) and seed % 3 == 0:
             # Reserve one run in each trio for the opposite carry direction.
             template = choose(seed // 3, "counter_left", LEFT_COUNTERS)
         recipe = kitchen_recipe(
@@ -604,6 +632,7 @@ def resolve(action, object_key, seed=100, *, legacy=False):
                 "stock_refrigerator",
                 "retrieve_bottle",
                 *COUNTER_SERVICE,
+                *FREEZER_TASKS,
                 "store_cup",
                 "retrieve_cup",
                 "unload_microwave",

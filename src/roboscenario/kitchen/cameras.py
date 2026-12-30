@@ -61,6 +61,7 @@ def covered(trial, item, items):
         )
     retrieval = trial["outcome"].get("source") in {
         "refrigerator_shelf",
+        "freezer_shelf",
         "oven",
         "upper_cabinet",
         "microwave",
@@ -132,7 +133,7 @@ def transfer_view(places, root, items, destination):
         item = next(p for p in places if p.name in items)
         side = 1 if root[:3, 0] @ (item.center - root[:3, 3]) > 0 else -1
         return side, (side * 0.38, -0.38, 0.86)
-    if destination in ("counter", "refrigerator_shelf") and any(
+    if destination in ("counter", "refrigerator_shelf", "freezer_shelf") and any(
         name.endswith(".door") for name in items
     ):
         # Mirror both fixed views when the bottle starts across the aisle
@@ -243,7 +244,11 @@ def room_view(places, size, *, items=(), destination=None):
     elif destination == "sink":
         # See over the near rim after the fingers withdraw.
         eyes = [(sign * 0.51, -0.26, 1.96) for sign in (side, -side)]
-    elif center and destination in ("counter", "refrigerator_shelf") and not direction:
+    elif (
+        center
+        and destination in ("counter", "refrigerator_shelf", "freezer_shelf")
+        and not direction
+    ):
         direction_sign = np.sign(center[0])
         eyes = [(direction_sign * 0.15, 1.12, 1.94), (-direction_sign * 0.21, 0.92, 1.92)]
         if "refrigerator_bottom_freezer.door" in items:
@@ -275,7 +280,7 @@ def room_view(places, size, *, items=(), destination=None):
     fovy = 39 if center else 36 if uncovering else 50
     if "dishwasher.door" in items and "dishwasher.rack" in items:
         fovy = 44
-    if center and destination in ("counter", "refrigerator_shelf"):
+    if center and destination in ("counter", "refrigerator_shelf", "freezer_shelf"):
         fovy = 38 if direction else 46
     camera = Pinhole(*size, eye, center or target, up=(0, 0, 1), fovy=fovy)
     lens = camera.calibration(base.root)

@@ -72,6 +72,14 @@ class StockStation(HandleStation):
             self.bottle = replace(original, center=tuple(self.landing))
             self.landing = np.asarray(original.center)
             self.places = tuple(self.bottle if p is original else p for p in self.places)
+        if plan.freezer:
+            self.fixture = "freezer_shelf"
+            self.destination = "counter" if retrieve else "freezer_shelf"
+            self.instruction = (
+                "Open the freezer, lift out the sorbet tub, put it on the counter and shut the freezer."
+                if retrieve
+                else "Open the freezer, pick up the sealed food container, put it on the middle shelf and close the freezer."
+            )
         session = self.drive.arm.connect(
             [base, fridge, counter, self.bottle],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
@@ -319,7 +327,7 @@ def score_storage(station, data, payload, *, retrieve=False):
     if not settled[events["place"] :].all():
         return result(
             {"upper_cabinet": "cup_displaced", "microwave": "ramekin_displaced"}.get(
-                fixture, "bottle_displaced"
+                fixture, "container_displaced" if fixture == "freezer_shelf" else "bottle_displaced"
             )
         )
     if overhead and np.ptp(wheels[events["place"] : events["push"]]) < 0.35:
