@@ -200,8 +200,15 @@ class StagePlate(TransferPlan):
         low = crossing[-1].copy()
         low[2] = 0.11
         forward = low.copy()
-        forward[:2] = 0
-        self.path = np.vstack([self.path[:73], crossing, low, forward, self.path[97:]])
+        # The held plate pitches forward as the base brakes. Stop 10 mm
+        # short to land the bottom edge inside the stand's crossbars.
+        # Complete the approach while withdrawing the open hand.
+        forward[:2] = -0.010 / self.drive.radius
+        lower = self.path[97:121].copy()
+        lower[:, :2] = forward[:2]
+        withdraw = self.path[121:].copy()
+        withdraw[:, :2] = np.linspace(forward[:2], withdraw[-1, :2], len(withdraw) + 1)[1:]
+        self.path = np.vstack([self.path[:73], crossing, low, forward, lower, withdraw])
         self.moves = [
             (24, 650, False),
             (48, 800, False),
@@ -228,7 +235,12 @@ class StagePlate(TransferPlan):
         grasp = _first(held & supported)
         lifted = _first(held & ~supported & (root[:, 2] > self.landing[2] + 0.05))
         land = _first(held & supported & (distance < 0.012), window=1)
-        stable = supported & free & (distance < 0.012) & (rotation[:, 2, 2] > 0.98)
+        # A rim perched on one crossbar can be supported and still
+        # slide. Require a level plate with its foot on the worktop.
+        seated = (abs(root[:, 2] - self.landing[2]) < 0.001) & (
+            rotation[:, 2, 2] > np.cos(np.deg2rad(1))
+        )
+        stable = supported & free & seated & (distance < 0.003)
         place = _first(stable, after=land or 0)
         if (
             None in (grasp, lifted, land, place)

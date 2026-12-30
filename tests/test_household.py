@@ -95,6 +95,34 @@ def test_long_dish_transfer_parks_within_reach_of_both_rims():
     assert np.all(carry.path <= carry.model.limits[:, 1])
 
 
+def test_plate_must_settle_between_the_stand_crossbars(monkeypatch):
+    from roboscenario.kitchen import rinse
+
+    plate = SimpleNamespace(center=np.array([1.1, 0.2, 0.71]))
+    station = SimpleNamespace(plate=plate, landing=np.array([0.0, 0.0, 0.9144]))
+    root = np.tile(station.landing, (160, 1))
+    root[:40] = plate.center
+    root[40:80, 2] += 0.12
+    rotation = np.tile(np.eye(3), (160, 1, 1))
+    jaw = np.zeros((160, 1, 2))
+    jaw[:100] = 4
+    support = np.ones((160, 1))
+    support[40:80] = 0
+    data = dict(jaw_n=jaw, support_n=support, contact_n=np.zeros(160))
+    monkeypatch.setattr(rinse, "plate_roots", lambda *_: (root, rotation))
+    monkeypatch.setattr(rinse, "_clear", lambda *_: True)
+    assert rinse.StagePlate.score(station, data)["passed"]
+    # A 6 mm crossbar lifts the centre by about 3 mm when one edge
+    # catches on it. The plate may settle correctly and then tip.
+    root[145:, 2] += 0.0028
+    assert not rinse.StagePlate.score(station, data)["passed"]
+    root[145:, 2] = station.landing[2]
+    angle = np.deg2rad(2)
+    c, s = np.cos(angle), np.sin(angle)
+    rotation[145:] = [[1, 0, 0], [0, c, -s], [0, s, c]]
+    assert not rinse.StagePlate.score(station, data)["passed"]
+
+
 def test_corner_microwave_leaves_wrist_clearance_on_both_passes():
     seed = 3503
     recipe = tasks.shuffle(seed, "prepare_breakfast")
