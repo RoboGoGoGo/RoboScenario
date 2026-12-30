@@ -177,20 +177,6 @@ def room_view(places, size, *, items=(), destination=None):
     elif side_of_pull:
         focus[2:] = [[0.2 * side_of_pull, -0.61, 0.71], [0.36 * side_of_pull, -0.26, 0.71]]
     direction, center = transfer_view(places, base.root, items, destination)
-    if center:
-        focus = np.array([center]) + [[x, 0, z] for x in (-0.17, 0.17) for z in (-0.12, 0.12)]
-    elif uncovering:
-        focus = np.array([[x, -0.53, z] for x in (-0.20, 0.20) for z in (0.98, 1.24)])
-    focus = focus @ base.root[:3, :3].T + base.center
-    obstacles = []
-    for place in places:
-        if place.name == base.name or (uncovering and place.name in items):
-            continue
-        if place.name in {"kitchen_shell", "kitchen_enclosure", "ceiling"}:
-            for part in place.asset.parts:
-                mid = (place.root @ [*part.center, 1])[:3]
-                half = abs(place.root[:3, :3]) @ part.half
-                obstacles.append((mid - half, mid + half))
     from .activities import ACTIVITIES
 
     # Work either side of a real table, sink or cooktop. Destination names
@@ -205,6 +191,20 @@ def room_view(places, size, *, items=(), destination=None):
     )
     if site:
         center = (0, -0.52, 0.852 if site == "table" else 0.998)
+    if center:
+        focus = np.array([center]) + [[x, 0, z] for x in (-0.17, 0.17) for z in (-0.12, 0.12)]
+    elif uncovering:
+        focus = np.array([[x, -0.53, z] for x in (-0.20, 0.20) for z in (0.98, 1.24)])
+    focus = focus @ base.root[:3, :3].T + base.center
+    obstacles = []
+    for place in places:
+        if place.name == base.name or (uncovering and place.name in items):
+            continue
+        if place.name in {"kitchen_shell", "kitchen_enclosure", "ceiling"}:
+            for part in place.asset.parts:
+                mid = (place.root @ [*part.center, 1])[:3]
+                half = abs(place.root[:3, :3]) @ part.half
+                obstacles.append((mid - half, mid + half))
         elif place.bounds[1, 2] > 1.0:
             obstacles.append(place.bounds)
 
@@ -283,6 +283,17 @@ def room_view(places, size, *, items=(), destination=None):
             for x, y, z in ((0.91, 0.48, 1.68), (1.05, 0.30, 1.87))
             for sign in (side, -side)
         ]
+    if site:
+        # Keep the camera inside even a small breakfast nook, and high
+        # enough to see past the arm and over a washing basin or skillet.
+        item = next((p for p in places if p.name in items), None)
+        if item is not None:
+            side = 1 if base.root[:3, 0] @ (item.center - base.root[:3, 3]) > 0 else -1
+        eyes = [
+            (sign * x, y, center[2] + height)
+            for x, y, height in ((0.54, -0.045, 0.805), (0.40, -0.20, 0.93), (0.22, -0.28, 1.02))
+            for sign in (side, -side)
+        ]
     eye = min(eyes, key=blocked)
     target = (-np.copysign(0.12, eye[0]), -0.24, 0.77)
     if drawer:
@@ -297,17 +308,6 @@ def room_view(places, size, *, items=(), destination=None):
     if center and destination in ("counter", "refrigerator_shelf", "freezer_shelf"):
         fovy = 38 if direction else 46
     camera = Pinhole(*size, eye, center or target, up=(0, 0, 1), fovy=fovy)
-    if site:
-        # Keep the camera inside even a small breakfast nook, and high
-        # enough to see past the arm and over a washing basin or skillet.
-        item = next((p for p in places if p.name in items), None)
-        if item is not None:
-            side = 1 if base.root[:3, 0] @ (item.center - base.root[:3, 3]) > 0 else -1
-        eyes = [
-            (sign * x, y, center[2] + height)
-            for x, y, height in ((0.54, -0.045, 0.805), (0.40, -0.20, 0.93), (0.22, -0.28, 1.02))
-            for sign in (side, -side)
-        ]
     lens = camera.calibration(base.root)
     lens["far_clip_m"] = 100.0
     return lens
