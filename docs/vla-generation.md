@@ -325,6 +325,12 @@ that the robot performs continuously.
   seats the plate, retracts the rack, closes the door, advances to the
   panel and presses Quick and Start. The last check requires powered spray
   arm motion. It does not measure the cleanliness of the plate.
+- **Wash Dinner Plate** (`wash_dinner_plate`, seed 3401) continues through
+  the accelerated 30-second Quick program. The same plate must stay seated,
+  the rack in and the door closed through wash, rinse, dry and power-off.
+  The spray angle comes from the RoboAssets controller. Wash and rinse
+  exposure and residual wetness are rack averages for a loaded dish.
+  They do not establish real-world cleanliness or sanitization.
 
 The scorer checks the jaw contacts and key travel before evaluating the
 appliance controller. The gallery follows each step's door, rack, dish or

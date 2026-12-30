@@ -95,7 +95,8 @@ function describeResult(data) {
   if (o.controls) {
     if (o.failure) return pretty(o.failure);
     if (o.loaded_payload) {
-      const result = o.appliance === "microwave" ? "Breakfast served" : "Quick wash started";
+      const result = o.appliance === "microwave" ? "Breakfast served" :
+        o.effects?.cycle_s ? "Wash, rinse and dry complete" : "Quick wash started";
       return result + " · Placement error " + mm(o.placement_error_m);
     }
     if (o.served_cup) return "Espresso served · Placement error " + mm(o.placement_error_m);
@@ -316,7 +317,12 @@ function showTrial(data, requested, tick) {
       e.temperature_c != null && e.temperature_c.toFixed(2) + " °C inside",
       e.program && e.program + " cycle",
       e.spray_angle_rad != null && degrees(e.spray_angle_rad) + " spray rotation",
-      e.current_a != null && e.current_a.toFixed(2) + " A"
+      e.cycle_s != null && e.cycle_s + " s accelerated program",
+      e.washed != null && Math.round(100 * e.washed) + "% wash exposure",
+      e.rinsed != null && Math.round(100 * e.rinsed) + "% rinse exposure",
+      e.wet != null && Math.round(100 * e.wet) + "% residual wetness",
+      e.final_current_a != null && e.final_current_a.toFixed(2) + " A at finish",
+      e.current_a != null && e.current_a.toFixed(2) + " A at startup"
     ];
     effects.textContent = "Recorded result · " + measurements.filter(Boolean).join(" · ");
   }

@@ -42,6 +42,7 @@ def test_measured_appliance_operation(action):
         "organize_refrigerator": 2700,
         "heat_breakfast": 3501,
         "load_and_start_dishwasher": 3401,
+        "wash_dinner_plate": 3401,
     }.get(action, 3402)
     row = tasks.shuffle(seed, action)
     station = build_station(seed, **tasks.resolve(action, row["object"], seed))
@@ -51,7 +52,7 @@ def test_measured_appliance_operation(action):
     assert len(result["step_ticks"]) == len(tasks.task_steps(action))
     assert np.all(np.diff(result["step_ticks"]) > 0)
     assert not station.score(dict(data, jaw_n=np.zeros_like(data["jaw_n"])))["passed"]
-    if action in ("heat_breakfast", "load_and_start_dishwasher"):
+    if action in ("heat_breakfast", "load_and_start_dishwasher", "wash_dinner_plate"):
         ticks = result["step_ticks"]
         assert station.bodies == (result["loaded_payload"],)
         assert set(result["step_targets"]) == set(station.items)
@@ -73,7 +74,22 @@ def test_measured_appliance_operation(action):
             "passed"
         ]
         # An opened door or a displaced dish during operation invalidates the rollout.
-        start = ticks[-2 if action == "load_and_start_dishwasher" else 6]
+        start = ticks[6 if action == "heat_breakfast" else 8]
+        if action == "wash_dinner_plate":
+            assert ticks[-1] - start == 7500
+            assert result["effects"]["cycle_s"] == 30
+            assert result["effects"]["washed"] == pytest.approx(1)
+            assert result["effects"]["rinsed"] == pytest.approx(1)
+            assert result["effects"]["wet"] == pytest.approx(0)
+            assert result["effects"]["final_current_a"] == 0
+            for key in ("travel", "other_drawers"):
+                interrupted = data[key].copy()
+                if key == "travel":
+                    interrupted[ticks[10] + 1] = 0.025
+                else:
+                    interrupted[ticks[11] + 1, 0] = 0.004
+                assert not station.score({**data, key: interrupted})["passed"]
+            assert not station.score({k: v[: ticks[-1] - 1] for k, v in data.items()})["passed"]
         door = data["travel"].copy()
         door[start + 1] = 0.1
         assert not station.score(dict(data, travel=door))["passed"]

@@ -62,6 +62,17 @@ OPERATIONS = {
     ),
 }
 
+DISHWASHER_STEPS = (
+    "Open the dishwasher",
+    "Pull out the lower rack",
+    "Lift the plate from the counter",
+    "Carry it over the empty slot",
+    "Set the plate between the tines",
+    "Slide the loaded rack back in",
+    "Close the dishwasher",
+    *OPERATIONS["start_dishwasher"].steps,
+)
+
 HANDLING = {
     "heat_breakfast": Operation(
         "microwave",
@@ -87,15 +98,17 @@ HANDLING = {
         "dishwasher",
         "side_plate",
         "Load the dinner plate and start a quick wash",
+        DISHWASHER_STEPS,
+    ),
+    "wash_dinner_plate": Operation(
+        "dishwasher",
+        "side_plate",
+        "Load the plate and complete a quick wash, rinse and dry cycle",
         (
-            "Open the dishwasher",
-            "Pull out the lower rack",
-            "Lift the plate from the counter",
-            "Carry it over the empty slot",
-            "Set the plate between the tines",
-            "Slide the loaded rack back in",
-            "Close the dishwasher",
-            *OPERATIONS["start_dishwasher"].steps,
+            *DISHWASHER_STEPS,
+            "Finish washing the plate",
+            "Finish rinsing the plate",
+            "Wait until the plate is dry and the cycle stops",
         ),
     ),
     "make_coffee": Operation(

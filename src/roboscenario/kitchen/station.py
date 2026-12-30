@@ -61,6 +61,10 @@ def build_station(seed, room, target, design, *, cooking=True, closing=False, tr
         from .oven_removal import OvenRemoval
 
         return OvenRemoval(seed, room, target, design, load=transfer == "load_oven")
+    if transfer == "wash_dinner_plate":
+        from .wash_cycle import DinnerWash
+
+        return DinnerWash(seed, room, target, design)
     if transfer in ("heat_breakfast", "load_and_start_dishwasher"):
         from .cycles import HotBreakfast, QuickWash
 
