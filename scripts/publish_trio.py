@@ -7,8 +7,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from roboscenario import workspace_runs
+from roboscenario.kitchen.activities import ACTIVITIES
 from roboscenario.kitchen.counter_review import ACTIONS, check_depth, validate_counter
 from roboscenario.kitchen.diversity import validate_trio
+from roboscenario.kitchen.recording_review import check_recording
 from roboscenario.sensor_review import SensorReview
 
 
@@ -29,8 +31,11 @@ def publish(staging, gallery, ids, *, hardlink=False):
             if set(replay["videos"]) != {"room", "front", "onboard", "wrist"}:
                 raise ValueError("Expected all four camera videos")
             workspace_runs.preview(staging, uid)
-            for name in replay["videos"]:
-                workspace_runs.video(staging, uid, name)
+            if replay["task"] in ACTIVITIES:
+                check_recording(staging / "episodes" / uid, replay)
+            else:
+                for name in replay["videos"]:
+                    workspace_runs.video(staging, uid, name)
             shutil.copytree(
                 staging / "episodes" / uid,
                 Path(folder) / uid,
