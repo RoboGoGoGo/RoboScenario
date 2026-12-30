@@ -226,6 +226,13 @@ view showed 465 or more target pixels at every sample. During handoffs or
 release the target can be much smaller. At 407 timestamps both views showed
 fewer than 64 target pixels. Retain both camera streams for training.
 
+Replaying all 300 recordings with their saved simulator revisions reproduced
+32,939,856 body poses, every step time and every outcome exactly. The
+LeRobot copy retained all states and actions at float32 precision. Across
+both policy cameras, the mean absolute RGB error was 2.36 on a 0–255 scale
+and the largest depth difference was 1.222 mm. All depths passed the
+0.01–10 m validity check.
+
 Run the audit in a RoboScenario environment with the saved recordings.
 Use a task ID to check a single trio. The full media check verifies
 checksums for the source, replay, camera frames and videos, including
@@ -265,19 +272,35 @@ RoboScenario package and the exported metadata.
 
 ```python
 import json
+from bisect import bisect_left
 from pathlib import Path
 from roboscenario.kitchen.activity_language import describe
 
 root = Path("runs/kitchen-activities-v3")
-episodes = json.loads((root / "meta/roboscenario.json").read_text())["episodes"]
-source = episodes[0]["source"]
-caption = describe(source)
-instruction = caption.get("instruction", source["instruction"])
-steps = caption.get("steps", source["task_steps"])
+meta = json.loads((root / "meta/roboscenario.json").read_text())
+sources = [ep["source"] for ep in meta["episodes"]]
+captions = [describe(src) for src in sources]
+
+
+def activity_labels(sample):
+    i = int(sample["episode_index"])
+    source, caption = sources[i], captions[i]
+    instruction = caption.get("instruction", source["instruction"])
+    steps = caption.get("steps", source["task_steps"])
+    tick = int(sample["frame_index"]) * meta["action_shape"][0]
+    current = bisect_left(source["step_ticks"], tick)
+    return instruction, steps[current] if current < len(steps) else None
 ```
 
-For a different episode, use the sample's `episode_index` in place of zero.
-The helper returns an empty dictionary if the task, variant, original
+Call `activity_labels(dataset[0])` on a [LeRobot sample](vla-generation.md#export-a-lerobot-v3-dataset)
+to get its instruction and the goal at the start of the interval. Use the
+sample's episode and frame numbers even when loading a subset. A sample
+exactly on a completion tick still belongs to that step. For this batch,
+85,000 intervals start during a goal. The remaining 5,417 start after the
+final goal, when the arm withdraws or the objects settle. These return
+`None` for the goal and keep the original actions.
+
+`describe` returns an empty dictionary if the task, variant, original
 instruction or step list does not match the supported activity. Display
 labels describe the simulation's object variants. Some variants share a
 base mesh and differ in scale or finish.
