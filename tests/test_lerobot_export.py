@@ -237,3 +237,53 @@ def test_activity_selection_uses_task_ids_and_respects_asset_revision(tmp_path, 
     monkeypatch.setattr(workspace_runs, "export", export)
     assert trials(lr._workspace(tmp_path, "0" * 40, activities=True)) == ["a"]
     assert exported == ["a"]
+
+
+def test_route_selection_filters_before_export_and_keeps_repeats(tmp_path, monkeypatch):
+    from roboscenario import workspace_runs
+
+    rows = []
+    for trial, task, revision in (
+        ("a", "prepare_breakfast", "0"),
+        ("b", "heat_breakfast", "0"),
+        ("c", "clean_after_dinner", "0"),
+        ("d", "prepare_breakfast", "1"),
+        ("e", "prepare_breakfast", "0"),
+        ("f", None, "0"),
+    ):
+        meta = {"trial": trial, "task": task, "runtime": {"roboassets": {"commit": revision * 40}}}
+        rows.append(dict(meta, id=trial, vla=True))
+        with ZipFile(tmp_path / f"{trial}.zip", "w") as z:
+            z.writestr("manifest.json", json.dumps(meta))
+
+    selected = []
+    exported = []
+
+    def export(root, uid, kind):
+        exported.append(uid)
+        return (tmp_path / f"{uid}.zip").read_bytes()
+
+    def collect(episodes, output, repo_id):
+        selected.extend(json.loads(z.read("manifest.json"))["trial"] for z in episodes)
+        return {"episodes": len(selected)}
+
+    monkeypatch.setattr(workspace_runs, "history", lambda _: rows[::-1])
+    monkeypatch.setattr(workspace_runs, "export", export)
+    monkeypatch.setattr(lr, "export", collect)
+    args = [
+        "--task",
+        "prepare_breakfast",
+        "--task",
+        "clean_after_dinner",
+        "--assets-revision",
+        "0" * 40,
+        "--output",
+        str(tmp_path / "unused"),
+    ]
+    for option in ("--pairs", "--workspace"):
+        selected.clear()
+        assert lr.main([option, str(tmp_path), *args]) == 0
+        assert selected == ["a", "c", "e"]
+    assert exported == ["a", "c", "e"]
+    with pytest.raises(SystemExit, match="2"):
+        lr.main(["--activities", *args])

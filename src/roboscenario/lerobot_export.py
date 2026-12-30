@@ -37,7 +37,9 @@ def _archives(path):
                         yield episode
 
 
-def _matches(row, revision, activities):
+def _matches(row, revision, activities, tasks):
+    if tasks and row.get("task") not in tasks:
+        return False
     if activities:
         from .kitchen.activities import ACTIVITIES
 
@@ -45,24 +47,24 @@ def _matches(row, revision, activities):
             return False
     if revision is None:
         return True
-    actual = row.get("runtime", {}).get("roboassets", {}).get("commit")
+    actual = ((row.get("runtime") or {}).get("roboassets") or {}).get("commit")
     return actual == revision if actual else revision == "unknown"
 
 
-def _selected_archives(path, revision, *, activities=False):
+def _selected_archives(path, revision, *, activities=False, tasks=()):
     for archive in _archives(path):
-        if (revision is None and not activities) or _matches(
-            json.loads(archive.read("manifest.json")), revision, activities
+        if (revision is None and not activities and not tasks) or _matches(
+            json.loads(archive.read("manifest.json")), revision, activities, tasks
         ):
             yield archive
 
 
-def _workspace(workspace, revision=None, *, activities=False):
+def _workspace(workspace, revision=None, *, activities=False, tasks=()):
     from . import workspace_runs
 
     collection = workspace / "pickups"
     for row in reversed(workspace_runs.history(collection)):
-        if row["vla"] and _matches(row, revision, activities):
+        if row["vla"] and _matches(row, revision, activities, tasks):
             data = workspace_runs.export(collection, row["id"], "vla")
             with ZipFile(io.BytesIO(data)) as archive:
                 yield archive
@@ -289,7 +291,14 @@ def main(argv=None):
     parser.add_argument(
         "--assets-revision", help="Only export episodes from this full RoboAssets commit or unknown"
     )
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument(
+        "--task",
+        action="append",
+        default=[],
+        help="Only export this exact task ID. Repeat to include several tasks.",
+    )
+    selection.add_argument(
         "--activities",
         action="store_true",
         help="Only export tasks in the Kitchen activities gallery collection",
@@ -309,13 +318,17 @@ def main(argv=None):
     )
     episodes = (
         _selected_archives(
-            args.pairs.expanduser(), args.assets_revision, activities=args.activities
+            args.pairs.expanduser(),
+            args.assets_revision,
+            activities=args.activities,
+            tasks=args.task,
         )
         if args.pairs
         else _workspace(
             (args.workspace or default).expanduser(),
             args.assets_revision,
             activities=args.activities,
+            tasks=args.task,
         )
     )
     output = args.output.expanduser().absolute()

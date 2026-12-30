@@ -165,6 +165,17 @@ This works for both workspace and ZIP inputs.
 ./roboscenario lerobot --assets-revision 4bb63d70ea9e33639eec5d6d9efbd56028dcb516 --output runs/kitchens-4bb63d7
 ```
 
+To train on whole kitchen routes, select the two task IDs explicitly.
+Each `--task` adds one exact ID. This leaves separately recorded appliance
+steps and earlier kitchens in place. Add `--task make_coffee` to include
+the single-station coffee routine. The same filters work on ZIP inputs.
+
+```sh
+./roboscenario lerobot --task prepare_breakfast --task clean_after_dinner \
+    --assets-revision 4bb63d70ea9e33639eec5d6d9efbd56028dcb516 \
+    --output runs/household-training
+```
+
 Use `--assets-revision unknown` for recordings without revision metadata.
 LeRobot preserves the source metadata in `meta/roboscenario.json`. Keep each
 original recording for replay. If you collect the same task and seed with
