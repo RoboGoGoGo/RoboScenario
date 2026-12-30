@@ -71,3 +71,26 @@ def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):
     replay.write_text("changed")
     with pytest.raises(ValueError, match="Changed recording"):
         routines.stage(tmp_path, r, "cup")
+
+
+def test_gallery_links_only_complete_current_routines():
+    revision = "a" * 40
+    stages = routines.ROUTINES["make_coffee"]
+    rows = [
+        dict(row(action, seed, revision), id=str(i)) for i, (action, seed, _) in enumerate(stages)
+    ]
+    incomplete = [
+        {},
+        dict(rows[0], runtime=None),
+        dict(rows[0], covered=False),
+        dict(rows[0], design={}),
+        *rows[1:],
+    ]
+    assert not routines.available(incomplete, revision)
+    assert not routines.available(rows, "b" * 40)
+    assert routines.available(rows[::-1], revision) == {
+        "make_coffee": [
+            dict(task=action, seed=seed, setup=setup, id=str(i))
+            for i, (action, seed, setup) in enumerate(stages)
+        ]
+    }

@@ -86,11 +86,17 @@ def _installed(name, expected):
     return dict(version=dist.version, commit=commit)
 
 
-def pickup_runtime():
-    """Collect provenance before simulation. Reading saved episodes needs no version check."""
+def expected_revisions():
+    """Resolve the local kitchen upgrade without importing a simulator."""
     expected = pins(_requirements())
     if CHECKOUT:
         expected["roboassets"] = kitchen_revision(ROOT, expected["roboassets"])
+    return expected
+
+
+def pickup_runtime():
+    """Collect provenance before simulation. Reading saved episodes needs no version check."""
+    expected = expected_revisions()
     packages = {name: _installed(name, rev) for name, rev in expected.items()}
     scenario = dict(version=__version__)
     if CHECKOUT and (ROOT / ".git").exists():

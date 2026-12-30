@@ -34,6 +34,7 @@
         <input type="search" id="q" placeholder="Search objects, seeds or instructions" aria-label="Search recordings">
       </label>
     </div>
+    <nav id="routines" class="routine-links" aria-label="Household routines" hidden></nav>
     <div id="filters" role="group" aria-label="Filter recordings" hidden>
       <select id="steps" aria-label="Task step count">
         <option value="">All steps</option>
@@ -117,8 +118,10 @@
         </div>
       </div>
       <div id="setup">
+        <nav id="sequence" class="routine-links" aria-label="Routine stages" hidden></nav>
         <h2 id="instruction"></h2>
         <ol id="task-steps" aria-label="Task steps"></ol>
+        <p id="effects" hidden></p>
         <p id="recipe"></p>
         <p id="robot-action"></p>
         <p id="policy-pair"></p>

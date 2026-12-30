@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v80"
+API_REVISION = "roboscenario-workspace-v81"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -159,6 +159,12 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                         404, "Sensor frame unavailable. Refresh the list or verify the recording."
                     )
             try:
+                if self.path == "/api/routines":
+                    from . import routines, runtime, workspace_runs
+
+                    revision = runtime.expected_revisions()["roboassets"]
+                    rows = workspace_runs.history(collection)
+                    return self._send(_encode(routines.available(rows, revision)))
                 if self.path == "/api/trials" or self.path.startswith("/api/trials/"):
                     from . import workspace_runs
 

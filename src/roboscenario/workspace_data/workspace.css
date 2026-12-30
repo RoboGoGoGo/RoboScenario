@@ -347,3 +347,13 @@ article.plan strong { color:var(--muted) }
   #back [data-icon] { display:none }
   .card-title { flex-wrap:wrap }
 }
+
+.routine-links:not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 18px;
+  font-size:14px; margin:12px 0 18px;
+}
+.routine-links a { color:var(--accent); font-weight:550 }
+.routine-links a:hover, .routine-links [aria-current] { text-decoration:underline; text-underline-offset:3px }
+#sequence strong, #sequence span { width:100% }
+#sequence span { color:var(--muted); font-size:13px }
+#effects { font-size:14px; font-weight:550; margin-block:8px }

@@ -253,6 +253,12 @@ summary or exported VLA manifest. The following limitations matter for training.
 
 ## Run a household routine
 
+The Recordings page links each complete routine for the current RoboAssets
+revision. Choose a stage to see its starting setup and replay its cameras.
+For appliance controls, **Recorded result** shows the final measurements
+for that recording, even when the playhead is at the start. The motion
+readout follows the playhead. Reload the gallery after collecting a new set.
+
 Each routine orders validated skills, with a separate simulation reset at
 each stage. The output lists the starting setup, kitchen, replay link,
 recording hashes and measured effects for each stage. Keep episode boundaries

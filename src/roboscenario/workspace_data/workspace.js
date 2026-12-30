@@ -83,6 +83,7 @@ function message(text, error = false) {
 function replayURL(row, view, tick) {
   const params = new URLSearchParams({seed: row.seed, trial: row.id, mode: view, tick});
   for (const [key, value] of filters) params.set(key, value);
+  if (activeRoutine) params.set("routine", activeRoutine);
   return "/?" + params;
 }
 function setURL() {
@@ -91,6 +92,10 @@ function setURL() {
 
 function describeResult(data) {
   const o = data.outcome;
+  if (o.controls) {
+    if (o.failure) return pretty(o.failure);
+    return taskLabel(data) + " · " + (data.vla ? "Ready for VLA export" : "Check camera coverage");
+  }
   if (o.workpieces) {
     if (o.failure) return pretty(o.failure);
     const result = {
@@ -134,8 +139,9 @@ function describeResult(data) {
       " · Peak opening " + degrees(o.peak_angle_rad) + " · Rack travel " + mm(o.rack_opening_m) +
       " · Placement error " + mm(o.placement_error_m);
   }
-  if (data.task === "remove_oven_pan") {
-    return (o.failure ? pretty(o.failure) : "Pan on counter · Oven closed") +
+  if (["remove_oven_pan", "load_oven"].includes(data.task)) {
+    const location = data.task === "load_oven" ? "Pan on oven rack" : "Pan on counter";
+    return (o.failure ? pretty(o.failure) : location + " · Oven closed") +
       " · Peak opening " + degrees(o.peak_angle_rad) + " · Placement error " + mm(o.placement_error_m);
   }
   if (["unload_microwave", "retrieve_cup"].includes(data.task)) {
@@ -266,9 +272,26 @@ function showTrial(data, requested, tick) {
   $("instruction").textContent = data.instruction;
   $("task-steps").replaceChildren(...(data.task_steps || []).map(step => node("li", step)));
   $("recipe").textContent = counterDetails(data);
+  const effects = $("effects");
+  effects.hidden = !data.effects;
+  if (data.effects) {
+    const e = data.effects;
+    const measurements = [
+      e.dispensed_ml != null && e.dispensed_ml.toFixed(1) + " mL dispensed",
+      e.final_flow_ml_s != null && (e.final_flow_ml_s < .001 ? "Flow off" : e.final_flow_ml_s.toFixed(1) + " mL/s final flow"),
+      e.espresso_ml != null && e.espresso_ml.toFixed(1) + " mL espresso",
+      e.setpoint_c != null && e.setpoint_c.toFixed(1) + " °C target",
+      e.timer_s != null && e.timer_s.toFixed(1) + " s timer",
+      e.temperature_c != null && e.temperature_c.toFixed(2) + " °C inside",
+      e.program && e.program + " cycle",
+      e.spray_angle_rad != null && degrees(e.spray_angle_rad) + " spray rotation",
+      e.current_a != null && e.current_a.toFixed(2) + " A"
+    ];
+    effects.textContent = "Recorded result · " + measurements.filter(Boolean).join(" · ");
+  }
   if (data.handle_position_m) {
     const [x, y, z] = data.handle_position_m;
-    const target = data.task === "retrieve_peeler" ? "Drawer pull" : data.payload ? "Door handle" : pretty(data.object);
+    const target = data.controls ? pretty(data.controls[0].split(".").pop()) : data.task === "retrieve_peeler" ? "Drawer pull" : data.payload ? "Door handle" : pretty(data.object);
     $("recipe").textContent += " · " + target + " at (" + x.toFixed(2) + ", " + y.toFixed(2) +
       ", " + z.toFixed(2) + ") m";
     if (Number.isFinite(data.initial_angle_rad)) $("recipe").textContent += " · Initial angle " + degrees(data.initial_angle_rad);
@@ -389,6 +412,9 @@ async function seek(index) {
     let focus = trial.item;
     if (trial.step_ticks) {
       const current = trial.step_ticks.findIndex(end => end == null || end > tick);
+      if (trial.controls) {
+        focus = trial.controls[current < 0 ? trial.controls.length - 1 : Math.min(current, trial.controls.length - 1)];
+      }
       const objects = trial.outcome.workpieces;
       if (objects?.length > 1) {
         const perObject = trial.step_ticks.length / objects.length;
@@ -404,10 +430,15 @@ async function seek(index) {
     const visible = mode === "demo" ? [] :
       Object.values(trial.visibility[index]).map(camera => camera[focus] || 0);
     const warning = visible.length && Math.max(...visible) < 8 ? " · Target occluded or too small" : "";
-    const poses = trial.motion[trial.handle_position_m ? trial.item : trial.item + ".body"];
+    const poses = trial.motion[trial.controls ? focus : trial.handle_position_m ? trial.item : trial.item + ".body"];
     const start = poses[0], now = poses[tick];
     let change;
-    if (Number.isFinite(trial.initial_angle_rad)) {
+    if (trial.controls && Number.isFinite(trial.initial_angle_rad)) {
+      const trace = [0, 1, 2, 4, 5, 6, 8, 9, 10].reduce((sum, i) => sum + start[i] * now[i], 0);
+      const angle = Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2)));
+      const label = trial.appliance === "sink" ? "Valve" : pretty(focus.split(".").pop());
+      change = label + " angle " + degrees(Math.abs(trial.initial_angle_rad - angle));
+    } else if (Number.isFinite(trial.initial_angle_rad)) {
       // The local Y axis rotates with both vertical and horizontal hinges.
       const cosine = start[1] * now[1] + start[5] * now[5] + start[9] * now[9];
       const travel = Math.acos(Math.max(-1, Math.min(1, cosine)));
@@ -422,7 +453,7 @@ async function seek(index) {
       const travel = Math.hypot(base[tick][3] - base[0][3], base[tick][7] - base[0][7]);
       change += " · Base travel " + mm(travel);
     }
-    $("readout").textContent = pretty(trial.object) + " · " + change + " · Tick " + tick + warning;
+    $("readout").textContent = pretty(trial.appliance || trial.object) + " · " + change + " · Tick " + tick + warning;
     $("readout").title = $("readout").textContent;
     message("");
   } catch {
@@ -761,6 +792,33 @@ async function openTaskLibrary() {
   renderPlans();
 }
 
+let activeRoutine = "";
+async function showRoutines(id) {
+  const sets = await api("/api/routines").catch(() => ({}));
+  const name = params.get("routine");
+  const stages = Object.hasOwn(sets, name) ? sets[name] : [];
+  const nav = $(id ? "sequence" : "routines");
+  function link(title, key, row) {
+    const a = node("a", title);
+    a.href = "/?" + new URLSearchParams({routine: key, trial: row.id, seed: row.seed});
+    if (row.id === id) a.setAttribute("aria-current", "step");
+    nav.append(a);
+  }
+  if (!id) {
+    if (!Object.keys(sets).length) return;
+    nav.append(node("strong", "Routines"));
+    for (const [key, rows] of Object.entries(sets)) link(pretty(key), key, rows[0]);
+  } else {
+    const index = stages.findIndex(row => row.id === id);
+    if (index < 0) return;
+    activeRoutine = name;
+    nav.append(node("strong", pretty(name) + " · Separate recordings"));
+    stages.forEach((row, i) => link((i + 1) + ". " + pretty(row.task), name, row));
+    nav.append(node("span", "Starting setup · " + stages[index].setup));
+  }
+  nav.hidden = false;
+}
+
 async function openWorkspace() {
   const replay = params.has("trial") || params.has("seed");
   $("gallery").hidden = replay;
@@ -772,6 +830,7 @@ async function openWorkspace() {
     if ($(key).selectedIndex === -1) $(key).selectedIndex = 0;
   }
   if (!replay) {
+    showRoutines();
     watchGallery();
     for (const key of controls) $(key).oninput = showCards;
     $("previews").onclick = () => {
@@ -800,7 +859,8 @@ async function openWorkspace() {
     message("Recording unavailable. Return to Recordings to choose another.");
     return;
   }
-  $("shuffle").hidden = matches.length < 2;
+  if (params.has("routine")) await showRoutines(saved.id);
+  $("shuffle").hidden = Boolean(activeRoutine) || matches.length < 2;
   $("shuffle").onclick = () => {
     const others = matches.filter(row => row.id !== trial?.id);
     const different = others.filter(row => row.scene !== trial?.scene && row.object !== trial?.object);

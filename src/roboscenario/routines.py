@@ -39,16 +39,31 @@ def select(rows, action, seed, revision):
         (
             r
             for r in rows
-            if r["task"] == action
-            and r["seed"] == seed
-            and r["vla"]
-            and r["passed"]
-            and r["covered"]
-            and r.get("runtime", {}).get("roboassets", {}).get("commit") == revision
+            if r.get("task") == action
+            and r.get("seed") == seed
+            and r.get("vla")
+            and r.get("passed")
+            and r.get("covered")
+            and ((r.get("runtime") or {}).get("roboassets") or {}).get("commit") == revision
             and all(r.get(field) == expected[field] for field in ("object", "design", "scene"))
         ),
         None,
     )
+
+
+def available(rows, revision):
+    """Link complete sets in the read-only gallery without starting collection."""
+    result = {}
+    for name, stages in ROUTINES.items():
+        sequence = []
+        for action, seed, setup in stages:
+            row = select(rows, action, seed, revision)
+            if row is None:
+                break
+            sequence.append(dict(id=row["id"], seed=seed, task=action, setup=setup))
+        else:
+            result[name] = sequence
+    return result
 
 
 def stage(folder, row, setup):
