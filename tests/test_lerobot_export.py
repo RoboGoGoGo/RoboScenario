@@ -161,3 +161,46 @@ def test_sdk_reads_multi_episode_export(tmp_path):
     assert ds[2]["observation.depth.onboard"][0, 100, 100].item() == pytest.approx(3, abs=0.0013)
     with pytest.raises(ValueError, match="9 video frames for 10 training rows"):
         lr._check_video_lengths(out, 10)
+
+
+def test_select_recorded_asset_revision_without_relabelling_old_data(tmp_path):
+    for i, revision in enumerate([None, "a" * 40, "b" * 40]):
+        with ZipFile(tmp_path / f"{i}.zip", "w") as archive:
+            meta = {"trial": i}
+            if revision:
+                meta["runtime"] = {"roboassets": {"commit": revision}}
+            archive.writestr("manifest.json", json.dumps(meta))
+
+    def ids(revision):
+        return [
+            json.loads(z.read("manifest.json"))["trial"]
+            for z in lr._selected_archives(tmp_path, revision)
+        ]
+
+    assert ids(None) == [0, 1, 2]
+    assert ids("unknown") == [0]
+    assert ids("b" * 40) == [2]
+    assert not ids("c" * 40)
+
+
+def test_workspace_revision_filter_skips_other_exports(monkeypatch, tmp_path):
+    from roboscenario import workspace_runs
+
+    rows = [
+        {"id": name, "vla": True, "runtime": {"roboassets": {"commit": name * 40}}}
+        for name in ("a", "b")
+    ]
+    rows.append({"id": "old", "vla": True})
+    monkeypatch.setattr(workspace_runs, "history", lambda _: rows)
+    exported = []
+
+    def export(root, uid, kind):
+        exported.append(uid)
+        data = io.BytesIO()
+        with ZipFile(data, "w") as archive:
+            archive.writestr("manifest.json", json.dumps({"trial": uid}))
+        return data.getvalue()
+
+    monkeypatch.setattr(workspace_runs, "export", export)
+    assert len(list(lr._workspace(tmp_path, "a" * 40))) == 1
+    assert exported == ["a"]

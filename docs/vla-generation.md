@@ -123,6 +123,21 @@ make lerobot ARGS="--output runs/lerobot-v3"
 ./roboscenario lerobot --pairs runs/pairs --output runs/from-pairs
 ```
 
+The default export includes eligible recordings across asset versions.
+To isolate one kitchen revision, use the full RoboAssets commit shown by
+`./roboscenario versions` or the recorded `runtime.roboassets.commit`.
+This works for both workspace and ZIP inputs.
+
+```sh
+./roboscenario lerobot --assets-revision 4bb63d70ea9e33639eec5d6d9efbd56028dcb516 --output runs/kitchens-4bb63d7
+```
+
+Use `--assets-revision unknown` for recordings without revision metadata.
+LeRobot preserves the source metadata in `meta/roboscenario.json`. Keep each
+original recording for replay. If you collect the same task and seed with
+new geometry, give it its own episode and check contacts, task success and
+camera coverage again before using it for training.
+
 The default checkout input is `runs/workspace`. The `--pairs` option also accepts
 a single episode ZIP or a collection ZIP. Use passing Mobile Panda recordings
 with onboard and wrist cameras and a consistent joint order. Duplicate trial

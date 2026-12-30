@@ -3,6 +3,7 @@
 import argparse
 import io
 import json
+import re
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -36,12 +37,27 @@ def _archives(path):
                         yield episode
 
 
-def _workspace(workspace):
+def _matches_revision(row, revision):
+    if revision is None:
+        return True
+    actual = row.get("runtime", {}).get("roboassets", {}).get("commit")
+    return actual == revision if actual else revision == "unknown"
+
+
+def _selected_archives(path, revision):
+    for archive in _archives(path):
+        if revision is None or _matches_revision(
+            json.loads(archive.read("manifest.json")), revision
+        ):
+            yield archive
+
+
+def _workspace(workspace, revision=None):
     from . import workspace_runs
 
     collection = workspace / "pickups"
     for row in reversed(workspace_runs.history(collection)):
-        if row["vla"]:
+        if row["vla"] and _matches_revision(row, revision):
             data = workspace_runs.export(collection, row["id"], "vla")
             with ZipFile(io.BytesIO(data)) as archive:
                 yield archive
@@ -264,19 +280,26 @@ def main(argv=None):
     source.add_argument(
         "--pairs", type=Path, help="Native VLA episode ZIP, collection ZIP or ZIP directory"
     )
+    parser.add_argument(
+        "--assets-revision", help="Only export episodes from this full RoboAssets commit or unknown"
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--repo-id", default="local/roboscenario-kitchens")
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.assets_revision is not None and not re.fullmatch(
+        r"[0-9a-f]{40}|unknown", args.assets_revision
+    ):
+        parser.error("--assets-revision requires a full 40-character commit or unknown")
     default = (
         args.checkout / "runs/workspace"
         if args.checkout
         else Path.home() / ".local/share/roboscenario"
     )
     episodes = (
-        _archives(args.pairs.expanduser())
+        _selected_archives(args.pairs.expanduser(), args.assets_revision)
         if args.pairs
-        else _workspace((args.workspace or default).expanduser())
+        else _workspace((args.workspace or default).expanduser(), args.assets_revision)
     )
     output = args.output.expanduser().absolute()
     try:

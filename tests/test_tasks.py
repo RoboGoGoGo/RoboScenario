@@ -193,6 +193,7 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
 
     page = request("GET", "/?seed=106&mode=policy&tick=0", 200)
     assert b"VLA recordings" in page and b"Whole kitchen" in page
+    assert b'id="assets"' in page
     assert b'id="cameras"' in page and b'id="versions"' in page
     assert page.index(b'id="steps"') < page.index(b'id="task"')
     for name in ("kitchen", "object", "destination", "fronts", "counter"):

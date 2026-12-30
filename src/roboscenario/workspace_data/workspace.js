@@ -511,6 +511,7 @@ const fields = {
   steps: row => row.step_count ? String(row.step_count) : "",
   action_mode: actionMode,
   cameras: policyCameras,
+  assets: row => row.runtime?.roboassets?.commit || "unknown",
   status: row => row.vla ? "ready" : row.passed ? "review" : "failed",
 };
 // Keep old exact-match links usable and show their constraints until cleared.
@@ -545,7 +546,7 @@ function selection() {
     }
     if (!terms) return true;
     const text = [row.instruction, refrigeratorName(row), ...(row.task_steps || []), row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
-      actionMode(row), actionDetail(row), row.placement_side,
+      actionMode(row), actionDetail(row), row.placement_side, fields.assets(row),
       row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" ").toLowerCase();
     const searchable = text + " " + text.replaceAll("_", " ");
     return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
@@ -652,8 +653,15 @@ async function loadRecordings() {
     for (const row of recordings) {
       const value = field(row);
       if (value) values.set(value, key === "task" ? taskLabel(row) :
+        key === "assets" ? (value === "unknown" ? "Version unknown" : "Assets " + value.slice(0, 8)) :
         key === "steps" ? stepLabel(row.step_count) :
         key === "action_mode" ? actionLabel(row) : pretty(value));
+    }
+    // A bookmarked revision can predate the first recording on this machine.
+    if (key === "assets") {
+      const revision = current || params.get(key);
+      if (/^[a-f0-9]{40}$/.test(revision) && !values.has(revision))
+        values.set(revision, "Assets " + revision.slice(0, 8));
     }
     // An exact step count with no recordings should produce an empty result.
     if (key === "steps") {
