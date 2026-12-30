@@ -10,6 +10,7 @@ from .. import lerobot_export, tasks
 from ..runtime import pickup_runtime
 from . import action_info, trials
 from .goals import step_metadata
+from .ingredients import overrides, placed_produce
 from .outcomes import score
 from .station import build_station
 
@@ -20,7 +21,7 @@ def _read(archive):
     runtime = pickup_runtime(replay=meta)
     if type(meta["seed"]) is not int or not 0 <= meta["seed"] < 2**32:
         raise ValueError("Expected a recorded kitchen seed")
-    spec = tasks.resolve(meta["task"], meta["object"], meta["seed"])
+    spec = tasks.resolve(meta["task"], meta["object"], meta["seed"], **overrides(meta["design"]))
     if spec["room"] != meta["scene"] or spec["design"] != meta["design"]:
         raise ValueError("The saved kitchen differs from the current task setup")
 
@@ -44,6 +45,11 @@ def verify_pairs(path):
     except (BadZipFile, EOFError, KeyError, TypeError, AttributeError, IndexError) as exc:
         raise ValueError(f"Invalid kitchen VLA episode: {exc}") from exc
     station = build_station(meta["seed"], **spec)
+    if (
+        "placed_produce" in meta
+        and placed_produce(station.places, meta["design"]) != meta["placed_produce"]
+    ):
+        raise ValueError("The recorded produce placements differ from the kitchen reset")
     if list(station.model.joint_names) != meta["joints"]:
         raise ValueError("The recording uses a different joint order")
     data = trials.execute(station, efforts=commands)

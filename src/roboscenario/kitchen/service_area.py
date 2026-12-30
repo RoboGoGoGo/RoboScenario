@@ -70,20 +70,24 @@ def service_area(activity, design, seed, item):
             places.pop(name, None)
         _park(places, sink, (0, -0.62))
         return places, sink, _point(sink, (0, -0.09, 0.9))
-    # The long meal board has to clear the counter lip and the arm needs
-    # space under the upper units when reaching for the farthest item.
-    edge = (
-        (0.153, 0.158)
-        if activity and activity.site in {"meal", "surface", "baking", "sequence"}
-        else (0.16, 0.19)
+    # A reach across a board or produce basket can sweep the elbow into
+    # upper units. Favor open counters and keep the work near the front lip.
+    across = bool(
+        (activity and activity.site in {"meal", "surface", "baking", "sequence"})
+        or (not activity and design.get("ingredients"))
     )
+    edge = (0.153, 0.158) if across else (0.16, 0.19)
+    if item == "tomato_1" and design.get("ingredients"):
+        # The far tomato sits 77 mm behind the basket center. Leave at
+        # least 17 mm between its 234 mm rails and the countertop edge.
+        edge = (0.134, 0.139)
     scene = worktop(
         design,
         seed,
         (item,),
         margin=0.30,
         edge_range=edge,
-        prefer_open=bool(activity and activity.site in {"meal", "surface", "baking", "sequence"}),
+        prefer_open=across,
     )
     places = {p.name: p for p in ra.cooking_setup(scene)}
     base = places["mobile_panda"]

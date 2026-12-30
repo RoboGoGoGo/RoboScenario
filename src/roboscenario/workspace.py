@@ -25,7 +25,17 @@ def _parts(place, rig=None):
     # As in RoboAssets.Visuals, draw angled skins and rounded shapes while keeping the
     # original collision model for simulation. Group by moving link, including arm links.
     panels = casings(place.asset.name)
-    surfaces = shells(place.asset)
+    specimen = getattr(place.asset, "specimen", None)
+    if specimen:
+        from roboassets.fruit_surface import surface
+
+        surfaces = {
+            part.name: surface(specimen, part, coarse=True)
+            for part in place.asset.parts
+            if part.visible
+        }
+    else:
+        surfaces = shells(place.asset)
     owners = {m: j.name for j in rig.joints for m in j.members} if rig else {}
     for part in place.asset.parts:
         if not part.visible:
@@ -36,7 +46,7 @@ def _parts(place, rig=None):
         panel = skin(part, panels.get(part.name))
         mesh = {}
         if part.name in surfaces:
-            vertices, faces, normals, _ = surfaces[part.name]
+            vertices, faces, normals, uv = surfaces[part.name][:4]
             if normals is None:
                 triangles = vertices[faces]
                 a, b, c = triangles.transpose(1, 0, 2)
@@ -50,6 +60,14 @@ def _parts(place, rig=None):
                 normals=normals.round(5).tolist(),
                 faces=faces.tolist(),
             )
+            if specimen:
+                # The setup viewer uses vertex colors. Sample the same skin as
+                # the recorded cameras, including its markings and stem scar.
+                image = surfaces[part.name][4][0]
+                rows, cols = image.shape[:2]
+                x = np.floor(uv[:, 0] * cols).astype(int) % cols
+                y = np.clip(((1 - uv[:, 1]) * rows).astype(int), 0, rows - 1)
+                mesh["colors"] = image[y, x].tolist()
         elif panel:
             size = panel.primitive()[1] if panel.kind == "cylinder" else panel.size
             bevel = panel.edge
@@ -81,6 +99,7 @@ def _instance(place, rig=None):
     return {
         "name": place.name,
         "model": place.asset.name,
+        **({"specimen": place.asset.specimen} if getattr(place.asset, "specimen", None) else {}),
         "pose": _matrix(place.root),
         "bounds": place.bounds.tolist(),
         "links": dict(links),

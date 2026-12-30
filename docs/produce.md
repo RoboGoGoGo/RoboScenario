@@ -1,0 +1,73 @@
+# Changing produce in a kitchen task
+
+In [RoboAssets Studio](http://localhost:3019/kitchens/produce/?specimen=roma), compare tomatoes at the same scale. In the [recording browser](http://localhost:8766/?q=fresh+produce), search for a specimen such as `Roma` or a shape such as `ribbed`. The setup lists estimated dimensions and mass. The recording browser only reads saved episodes.
+
+## Reproduce one choice
+
+This seed gives the robot a Roma tomato. A separate placement named `tomato` holds a cherry tomato. Changing this placement leaves the robot's target alone.
+
+```sh
+./roboscenario task lift tomato --seed 302 --specimen roma --produce tomato=cherry
+./roboscenario collect --task lift --object tomato --seed 302 --rounds 1 \
+  --specimen roma --produce tomato=cherry --workspace runs/roma --output runs/roma/pairs
+```
+
+`task` checks the motion. `collect` records the four 1080p views, the onboard and wrist observations and the motor commands. The optional output directory receives a native ZIP for each eligible episode.
+
+To draw a different kitchen, size and compatible tomato in each of three trials, leave the selections open.
+
+```sh
+./roboscenario collect --task lift --object tomato --seed 302 --rounds 3 --workspace runs/tomatoes
+```
+
+The collector tracks the available varieties for each target as it skips duplicate rooms and sizes. Each accepted seed stands alone. A batch can start in the middle of a shuffle. The exact choices are retained for every episode.
+
+## Use a kitchen from Studio
+
+Open [the furnished townhouse](http://localhost:3019/kitchens/?seed=706812&template=townhouse_bar&size=standard&household=87&placement=19&stock=breakfast&density=tidy&pick.tomato=roma). Select **Fresh produce** → **Fits this space**, then **Save recipe**. Pass the saved JSON file to the task or collector.
+
+```sh
+./roboscenario task lift tomato --seed 302 --kitchen kitchen.json --specimen fluted
+./roboscenario collect --task lift --object tomato --seed 302 --kitchen kitchen.json \
+  --produce tomato_2=honey --workspace runs/townhouse
+```
+
+The kitchen file fixes the room, stock and materials across the three trials. The task seed still varies the work area and target. The second command changes one background placement and leaves the original file untouched. A room without a robot gets a Mobile Panda. A saved room must accommodate the task, including its appliances and a clear approach.
+
+## See which choices fit
+
+```python
+import roboassets as ra
+from roboscenario import tasks
+from roboscenario.kitchen.ingredients import target_specimens
+
+row = tasks.shuffle(302, "lift", object_key="tomato")
+design = row["design"]
+print(design["recipe"]["produce"])             # Kitchen placement IDs and specimen keys
+print(design["ingredients"]["salad_tomato"])    # The robot's target
+print([f.key for f in target_specimens("lift", "salad_tomato")])
+print(ra.specimen_info("roma").metadata())
+```
+
+RoboAssets checks the available space and the actual ingredient in each placement. A slot called `apple` may already hold a plum in the selected stock. Use `--produce` once for each background placement. A pin must fit the selected kitchens and their stock. Robot setup clears loose objects from the work surface. The worktop planner tries to keep explicitly pinned stock on another counter. A pin that would disappear causes setup to fail.
+
+RoboScenario also checks the intended operation. A cherry tomato fits this board but the fingers would hit the counter while closing on it. Conversely a large beefsteak exceeds the gripper opening. An incompatible pin raises an error before capture.
+
+| Task | What may change |
+| --- | --- |
+| `lift`, `put` | Eight tomatoes. Three limes and three plums for lifts, two of each for bowl placement. |
+| `wash_tomato` | The Roma, salad and vine targets use Roma, Campari and vine specimens respectively, with a grip calibrated for the rinse. |
+| `put_tomato_in_bowl` | Four short tomatoes that clear the bowl during a straight descent. |
+| `basket_tomatoes` | Three different cocktail tomatoes. The first tomato is the primary target. |
+| `sort_produce` | One of three tomatoes and one of two limes with room for the fingers above the dishes. |
+| `select_apple` | One of two red apples beside a non-red pear and a lime. |
+
+The robot uses the specimen's own shape, mass and grasp height. Dry friction, a rigid convex contact surface and hand-estimated dimensions are approximations. The fingers do not deform the fruit, individual stems are visual, and the rinse does not model changing friction. [RoboAssets reference photos and size guidance](https://github.com/RoboGoGoGo/RoboAssets/blob/92d4d45570fe41da2f3fa68392a8238a2becfd92/docs/fresh.md) document those estimates. Other tasks keep their original workpieces.
+
+## Replaying a recorded choice
+
+The native ZIP stores the complete design under `manifest.json`. LeRobot v3 preserves it at `episodes[i].source.design` in `meta/roboscenario.json`. Read `recipe.produce` for kitchen selections, `ingredients` for the specimen metadata of loose task objects and `overrides` for any explicit requests. For a list of the actual produce **after** task setup, read `placed_produce` beside `design` in the native manifest or LeRobot source. It maps instance names to the specimen metadata, role (`task` or `stock`), initial placement origin in metres and yaw in radians. It includes items behind closed doors. Camera labels and visibility tell you which ones can be seen.
+
+Stock, geometry and mass are tied to the recorded RoboAssets revision.
+
+Use `./roboscenario task replay PATH_TO_EPISODE.zip` on the matching revisions. Replay resolves the original requests against the seed, checks the design and executes the saved efforts. A previously saved video or training example keeps its original models and camera streams when the catalog changes.

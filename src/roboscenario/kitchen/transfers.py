@@ -73,7 +73,9 @@ class TransferPlan(HandleStation):
 
             self.asset = tub(self.item, seed)
         else:
-            self.asset = ra.load(self.item, fidelity="L1")
+            from .ingredients import load
+
+            self.asset = load(design, self.item)
         if self.destination == "bowl":
             layout = worktop(design, seed, self.items)
         else:
@@ -128,7 +130,13 @@ class TransferPlan(HandleStation):
         self.receiver, self.pad, self.floor = landing("bowl", mug, base, x)
         places[self.receiver.name] = self.receiver
         self.landing = self.receiver.center
-        self.offset[2] = 0.02106
+        if record := self.design.get("ingredients", {}).get(self.item):
+            from .ingredients import pinch_force
+
+            self.offset[2] = record["grip_height_mm"] / 1000
+            self.grip_n = pinch_force(record)
+        else:
+            self.offset[2] = 0.02106
         return next(
             p
             for p in places.values()

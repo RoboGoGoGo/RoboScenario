@@ -75,6 +75,7 @@ def worktop(
             return False
 
         candidates.sort(key=overhead)
+    pinned = design.get("overrides", {}).get("produce", {})
     for counter in candidates:
         cap = next(b for b in counter.asset.parts if b.name == "cap")
         width, depth, _ = cap.half
@@ -103,6 +104,9 @@ def worktop(
             if abs(x) <= width and abs(y) <= depth and top - 1e-5 <= z < top + 0.22:
                 continue
             layout[p.name] = p
+        if pinned and not pinned.keys() <= layout.keys():
+            # Try another counter before clearing a specifically requested item.
+            continue
         layout[base.name] = base
         anchor = replace(mug, center=mid[:3] - base.root[:3, 0] * 0.16, yaw=yaw)
         layout[anchor.name] = anchor

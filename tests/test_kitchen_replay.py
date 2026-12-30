@@ -19,7 +19,7 @@ from roboscenario.kitchen import action_columns, replay
 def episode(tmp_path, monkeypatch):
     joints = ["left_wheel", "right_wheel", "torso", *[f"joint{i}" for i in range(1, 8)]]
     joints += ["finger_joint1", "finger_joint2"]
-    robot = SimpleNamespace(model=SimpleNamespace(joint_names=joints))
+    robot = SimpleNamespace(model=SimpleNamespace(joint_names=joints), places=())
     runtime = {key: {"commit": "a" * 40} for key in ("roboassets", "robophysics")}
     calls = []
     q = np.arange(51 * 12).reshape(51, 12) * 1e-5
@@ -103,6 +103,7 @@ def test_replay_refuses_a_different_kitchen_before_actuation(episode):
             "Wrong installed roboassets",
         ),
         (dict(scene="other"), "saved kitchen"),
+        (dict(placed_produce={"tomato": {"key": "roma"}}), "produce placements"),
         (dict(active_indices=list(range(12))), "Active command columns"),
     ]:
         with pytest.raises(ValueError, match=message):

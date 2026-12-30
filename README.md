@@ -186,6 +186,10 @@ Revalidate the motion if contacts, joints or dynamics changed.
 
 ## Prepare recordings offline
 
+[Choose a tomato or shuffle compatible produce](docs/produce.md) independently
+for the robot and the surrounding kitchen. The recording preserves each
+choice, including its estimated size, mass and grip height.
+
 Collection defaults to **three recordings per task**. Use `--rounds 1` to
 review one example before a batch. Check the target, contact and visible
 result in the camera views. Automatic checks cover task success

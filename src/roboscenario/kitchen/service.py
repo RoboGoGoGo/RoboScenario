@@ -196,7 +196,14 @@ class Area:
         key = self.item if i == 0 else keys[self.v]
         if key not in keys:
             raise ValueError("Unsupported workpiece")
-        obj, grip = piece(key, self.v)
+        if self.station.action == "wash_tomato" and key in self.station.design.get(
+            "ingredients", {}
+        ):
+            from .ingredients import rinsing
+
+            obj, grip = rinsing(self.station, key)
+        else:
+            obj, grip = piece(key, self.v)
         if self.job.goal in {"work_strip", "cutting_board"}:
             grip = 0.018
         if self.job.goal == "ice_tub":

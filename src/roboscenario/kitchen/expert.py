@@ -79,7 +79,9 @@ def candidates(station):
     direction = rng.choice((-1, 1))
     # The low-profile peeler and tall bottle have narrow stable contact bands.
     delicate = station.destination in ("drawer", "refrigerator_shelf", "sink", "dishwasher_rack")
-    if not delicate:
+    # Start at the actual equator of a whole fruit to avoid tipping on release.
+    whole = (getattr(station, "design", None) or {}).get("ingredients", {}).get(station.item)
+    if not delicate and not (whole and station.destination):
         yield (
             direction * 0.002,
             rng.uniform(0.008, 0.023),

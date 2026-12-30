@@ -262,13 +262,27 @@ class CounterService(TransferPlan):
         def point(x, y, z=0):
             return mid + base.root[:3, :3] @ [x, y, z]
 
+        ingredients = design.get("ingredients", {})
+
         def carry(name, asset, source, goal, grip):
+            if not activity and name in ingredients:
+                from .ingredients import pinch_force
+
+                grip = ingredients[name]["grip_height_mm"] / 1000
+                self.grip_n = max(pinch_force(ingredients[name]), self.grip_n if loads else 0.0)
+                if action == "sort_produce" and ingredients[name]["key"] == "orchard_lime":
+                    # The long lime balances just above its maximum diameter.
+                    grip += 0.0006
             places.pop(name, None)
             loads.append(
                 (ra.Place(name, asset, tuple(point(*source)), base.yaw), point(*goal), grip)
             )
 
-        def load(name, scale=1):
+        def load(name, scale=1, *, slot=None):
+            if (slot or name) in ingredients:
+                from .ingredients import load as whole
+
+                return whole(design, name, slot=slot)
             a = ra.load(name, fidelity="L1")
             return scaled(a, scale) if scale != 1 else a
 
@@ -363,7 +377,7 @@ class CounterService(TransferPlan):
             first = -1 if variant == 2 else 1
             carry(
                 self.item,
-                load("salad_tomato", (0.72, 0.78, 0.86)[variant]),
+                load("salad_tomato", (0.72, 0.78, 0.86)[variant], slot=self.item),
                 (source, first * 0.052, 0.004),
                 (dest, side * 0.075, 0.006),
                 0.021,
@@ -440,7 +454,7 @@ class CounterService(TransferPlan):
             for i, slot in enumerate(((-1, 0, 1), (1, 0, -1), (0, -1, 1))[variant]):
                 carry(
                     f"tomato_{i + 1}",
-                    load("salad_tomato", 0.72),
+                    load("salad_tomato", 0.72, slot=f"tomato_{i + 1}"),
                     (source, slot * 0.077, 0.004),
                     (dest, slot * 0.049, 0.012 * 1.18),
                     0.021,

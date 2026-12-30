@@ -45,15 +45,15 @@ function meshes(groups) {
       const {pose,size,bevel,metal,pattern}=part;
       const rgb=part.rgb.map(c=>c/255);
       const wood=pattern==="oak"?1:pattern==="oak_cross"?2:0;
-      const vertex=(p,n)=>{
+      const vertex=(p,n,color=rgb)=>{
         const i=vertices.length/11;
-        vertices.push(...point(pose,p),...turn(pose,n),...rgb,metal,wood);
+        vertices.push(...point(pose,p),...turn(pose,n),...color,metal,wood);
         return i;
       };
       const quad=(a,b,c,d)=>indices.push(a,b,c,a,c,d);
       if (part.vertices) {
         const start=vertices.length/11;
-        part.vertices.forEach((p,i)=>vertex(p,part.normals[i]));
+        part.vertices.forEach((p,i)=>vertex(p,part.normals[i],part.colors?.[i].map(c=>c/255)));
         for (const [a,b,c] of part.faces) indices.push(start+a,start+b,start+c);
       } else if (part.ellipsoid) {
         // Scale the unit sphere in local coordinates. Normals use the

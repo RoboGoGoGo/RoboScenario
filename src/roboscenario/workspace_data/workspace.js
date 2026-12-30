@@ -279,6 +279,18 @@ function refrigeratorName(row) {
   }[row.item] || "";
 }
 
+function fruitDetails(row) {
+  const ingredients = row.design?.ingredients;
+  if (!ingredients) return "";
+  if (row.task === "sort_produce" || row.task === "basket_tomatoes") {
+    return Object.values(ingredients).map(f => f.label + " " + f.grip_width_mm + " mm").join(" · ");
+  }
+  const selected = ingredients[row.item];
+  if (!selected) return "";
+  const [width, , height] = selected.size_mm;
+  return selected.label + " · Ø " + width + " × " + height + " mm · " + selected.mass_g + " g (est.)";
+}
+
 function counterDetails(row, showModel = true) {
   const finishes = pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter";
   const fridge = refrigeratorName(row);
@@ -317,7 +329,7 @@ function showTrial(data, requested, tick) {
     line.append(jump);
     return line;
   }));
-  $("recipe").textContent = counterDetails(data);
+  $("recipe").textContent = [fruitDetails(data), counterDetails(data)].filter(Boolean).join(" · ");
   const effects = $("effects");
   effects.hidden = !data.effects;
   if (data.effects) {
@@ -733,7 +745,9 @@ function selection() {
     }
     if (!terms.length) return true;
     const text = searchText([row.instruction, row.episode_instruction, refrigeratorName(row), ...(row.task_steps || []), row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
-      actionMode(row), actionDetail(row), row.placement_side, fields.assets(row),
+      actionMode(row), actionDetail(row), row.placement_side, fields.assets(row), fruitDetails(row),
+      row.design?.ingredients?.[row.item] && "fresh produce",
+      ...Object.values(row.design?.ingredients || {}).flatMap(f => [f.food, f.key, f.shape, f.color, f.label]),
       row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" "));
     const searchable = text + " " + text.replaceAll("_", " ");
     return terms.every(term => searchable.includes(term) || row.id.startsWith(term));
@@ -774,7 +788,7 @@ function card(row) {
   const count = row.step_count ? stepLabel(row.step_count) + " · " : "";
   info.append(heading, node("p", count + pretty(row.scene) + " · Seed " + row.seed),
     node("p", actionDetail(row)),
-    node("p", counterDetails(row, false)),
+    node("p", fruitDetails(row) || counterDetails(row, false)),
     ...(demo ? [node("p", "Demo · Room, Onboard, Front, Wrist")] : []),
     node("p", "Policy · " + pretty(policyCameras(row))));
   link.append(preview, info);

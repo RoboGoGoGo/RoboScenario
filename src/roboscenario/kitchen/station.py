@@ -41,6 +41,23 @@ def _adjust(rig, pose, offset, forward=0.0):
 def build_station(
     seed, room, target, design, *, cooking=True, closing=False, transfer=None, rolling=False
 ):
+    from .ingredients import check_pins
+
+    station = _build_station(
+        seed,
+        room,
+        target,
+        design,
+        cooking=cooking,
+        closing=closing,
+        transfer=transfer,
+        rolling=rolling,
+    )
+    check_pins(station.places, design)
+    return station
+
+
+def _build_station(seed, room, target, design, *, cooking, closing, transfer, rolling):
     if transfer in ("stock_refrigerator", "retrieve_bottle", *FREEZER_TASKS):
         from .stock import StockStation
 
@@ -150,6 +167,7 @@ class Station:
     def __init__(self, seed, room, target, design, *, cooking=True):
         self.seed, self.room, self.design = seed, room, design
         self.item = target.asset
+        self.specimen = design.get("ingredients", {}).get(self.item)
         self.instruction = f"Lift the {target.label.lower()} and keep it raised."
         food = target.companions != CUPS
         self.destination = target.destination
@@ -197,13 +215,19 @@ class Station:
             if name in layout and name == CUPS[0]:
                 layout[name] = replace(mug, center=tuple(point))
             else:
-                layout[name] = ra.Place(name, ra.load(name, fidelity="L1"), point, mug.yaw)
+                from .ingredients import load
+
+                layout[name] = ra.Place(name, load(design, name), point, mug.yaw)
         if self.destination:
             from .placement import landing
 
             self.receiver, self.pad, self.floor = landing(self.destination, mug, base, x)
             layout[self.receiver.name] = self.receiver
         item = layout[self.item]
+        if self.specimen and self.destination:
+            from .ingredients import pinch_force
+
+            self.grip_n = pinch_force(self.specimen)
         self.places = tuple(layout.values())
         (support,) = [
             p
@@ -255,7 +279,11 @@ class Station:
         if self.destination:
             goal = float((self.receiver.root[:3, 3] - base.root[:3, 3]) @ base.root[:3, 0])
             low, high = self._poses(item, goal)
-            low["torso"] += self.receiver.asset.bounds[1, 2] + 0.009
+            # Release small fruit near the support instead of dropping it
+            # from rim height. The path check treats the rim as an obstacle.
+            low["torso"] += (
+                self.floor + 0.001 if self.specimen else self.receiver.asset.bounds[1, 2] + 0.009
+            )
             move(high, 325, True)
             move(low, 200, True)
             move(low, 75, False)
@@ -324,5 +352,10 @@ def track(station, ref, rate, grip_n):
         if drive:
             effort = drive.torques(effort)
     if grip_n is not None:
-        effort[station.jaws] = [-grip_n, grip_n]
+        center = 0.0
+        if getattr(station, "specimen", None) and station.destination:
+            # Regulate the midpoint as well as the squeeze. Free drift of
+            # both fingers pushes a round object sideways when they reopen.
+            center = np.clip(effort[station.jaws].mean(), -grip_n / 2, grip_n / 2)
+        effort[station.jaws] = [center - grip_n, center + grip_n]
     return np.clip(effort, -station.model.effort, station.model.effort)

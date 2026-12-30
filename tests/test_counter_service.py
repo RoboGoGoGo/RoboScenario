@@ -18,6 +18,8 @@ from roboscenario.kitchen.station import build_station
         ("nest_bowls", 4100),
         ("select_apple", 4201),
         ("basket_tomatoes", 4300),
+        # The far pick on this L-shaped run passes beneath a wall cabinet.
+        ("basket_tomatoes", 34507),
         ("set_place", 4400),
         ("unstack_plates", 4700),
         ("separate_bowls", 4800),

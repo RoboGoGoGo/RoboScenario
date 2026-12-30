@@ -362,7 +362,12 @@ def execute(
         if control != "teacher" or mount is not None or target is not None:
             raise ValueError("Invalid pickup controller")
         legacy = scene in LEGACY_KITCHENS
-        expected = shuffle(seed, task, legacy=legacy)
+        from .kitchen.ingredients import overrides
+
+        choices = overrides(design)
+        expected = shuffle(
+            seed, task, legacy=legacy, object_key=object if fixed_object else None, **choices
+        )
         # The original opening manifests predate level selection. Their
         # explicit top target remains valid even if the shuffle now picks middle.
         # Explicit targets are checked by resolve below. The seed must still
@@ -371,7 +376,9 @@ def execute(
             expected["object"] = object
         if expected != dict(seed=seed, scene=scene, object=object, design=design):
             raise ValueError("Pickup settings disagree with the seed")
-        station = build_station(seed, **resolve(task, object, seed, legacy=legacy), cooking=cooking)
+        station = build_station(
+            seed, **resolve(task, object, seed, legacy=legacy, **choices), cooking=cooking
+        )
         data = simulate(station)
         outcome = score(station, data)
         return KitchenArm(station, data), station.instruction, data["effort"], outcome
