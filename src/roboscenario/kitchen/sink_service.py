@@ -14,24 +14,23 @@ from .washing import SURFACE, Rinse, bridge, water
 
 def accessory(key, v):
     if key in PARERS:
-        # A small sheathed paring knife. Hold the broad handle while
-        # carrying it with the point facing away from the robot.
+        # Center the jaws over the balanced part of the handle. A grasp
+        # behind the balance point lets the parer pitch over in transit.
+        # The covered blade points away from the robot.
         size = (0.89, 0.947, 1.0)[v]
         material = (WOOD, DARK, COLORS[v])[v]
         parts = [
-            ra.Part("grip", (0, 0.019, 0.015), (0.026, 0.106, 0.03), material, bevel=0.008),
-            ra.Part("ferrule", (0, -0.034, 0.014), (0.026, 0.006, 0.026), STEEL, bevel=0.002),
-            ra.Part("guard", (0, -0.079, 0.005), (0.026, 0.088, 0.010), STEEL, bevel=0.004),
-            ra.Part("edge", (-0.012, -0.079, 0.010), (0.002, 0.082, 0.002), WHITE),
-            ra.Part("tip", (0.002, -0.122, 0.005), (0.010, 0.009), STEEL),
+            ra.Part("grip", (0, 0.040, 0.015), (0.026, 0.122, 0.03), material, bevel=0.008),
+            ra.Part("ferrule", (0, -0.024, 0.014), (0.026, 0.006, 0.026), STEEL, bevel=0.002),
+            ra.Part("guard", (0, -0.061, 0.005), (0.026, 0.068, 0.010), STEEL, bevel=0.004),
+            ra.Part("edge", (-0.012, -0.061, 0.010), (0.002, 0.063, 0.002), WHITE),
+            ra.Part("tip", (0.002, -0.094, 0.005), (0.007, 0.009), STEEL),
         ]
         for i in (-1, 1):
             parts.append(
-                ra.Part(f"rivet_{i + 1}", (0, 0.019 + i * 0.027, 0.03), (0.003, 0.001), STEEL)
+                ra.Part(f"rivet_{i + 1}", (0, 0.040 + i * 0.033, 0.03), (0.003, 0.001), STEEL)
             )
-        return scaled(
-            prop(key, (0.026, 0.203, 0.03), 0.065, parts, center=(0, -0.03, 0.015)), size
-        ), 0.016 * size
+        return scaled(prop(key, (0.026, 0.203, 0.03), 0.065, parts), size), 0.016 * size
     # An upright travel-size pump bottle with a short spout and intake collar.
     height = (0.059, 0.062, 0.067)[v]
     r = (0.027, 0.029, 0.025)[v]
