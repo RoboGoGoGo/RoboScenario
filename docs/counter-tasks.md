@@ -4,8 +4,9 @@ This collection adds 50 tasks to the [local gallery](http://localhost:8766/).
 Each task has three simulated demonstrations on different kitchen layouts.
 Together they span all 30 layouts and contribute 16,887 training examples.
 Five tasks have two steps, 38 have three and seven have four.
-The original 214 recordings remain available. The full gallery contains
-100 recorded tasks and 364 recordings.
+These 150 recordings and the original 214 together account for the first
+100 recorded tasks. The [next 100 kitchen activities](kitchen-activities.md)
+add longer tasks with four to twelve steps.
 
 ## Review a recording
 
@@ -105,8 +106,9 @@ Filter by asset revision when comparing behavior across versions.
 
 ## Recheck the saved recordings
 
-Run these commands from the module with RoboScenario installed. Pass a
-task name after the gallery path to check just that trio.
+Run these commands from the module with RoboScenario installed. The first
+checks all counter and kitchen activity tasks. Pass a task name after the
+gallery path to check just that trio.
 
 ```bash
 python -m roboscenario.kitchen.counter_review runs/workspace/pickups

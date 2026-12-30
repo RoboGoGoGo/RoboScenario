@@ -9,6 +9,12 @@ robot setup and lift result. Use **Expand** to give the recording the full
 width, then **Show setup** to bring the kitchen back. On small screens
 the kitchen appears below the player.
 
+For a recording with timed steps, select a step to jump to its first sample.
+In [kitchen activities](kitchen-activities.md) the height readout, kitchen
+marker and camera visibility warning follow the active object. The handoff
+time comes from the recorded placement. For example, a five-step rinse can
+precede a two-step lid placement.
+
 | Replay mode | What the timeline shows |
 | --- | --- |
 | Demo | Room, Onboard, Front and Wrist at 1920 × 1080 and 10 Hz. This is the default when available. |

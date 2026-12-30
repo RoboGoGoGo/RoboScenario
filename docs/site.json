@@ -18,6 +18,13 @@
       "source": "docs/kitchen.md"
     },
     {
+      "slug": "roboscenario/kitchen-activities",
+      "title": "Kitchen activities",
+      "description": "Browse 100 multi-step tasks, review three demonstrations per task and export the training data.",
+      "group": "roboscenario",
+      "source": "docs/kitchen-activities.md"
+    },
+    {
       "slug": "roboscenario/robot-sensors",
       "title": "Record and replay sensor data",
       "description": "Inspect policy observations, verify action timing and choose between a full recording and VLA pairs.",

@@ -123,6 +123,14 @@ make lerobot ARGS="--output runs/lerobot-v3"
 ./roboscenario lerobot --pairs runs/pairs --output runs/from-pairs
 ```
 
+To export just the [100 kitchen activities](kitchen-activities.md),
+add `--activities` to either a workspace or ZIP export. It selects by task
+ID, so the other recordings in a shared workspace stay out of this dataset.
+
+```sh
+make lerobot ARGS="--activities --output runs/kitchen-activities-v3"
+```
+
 The default export includes eligible recordings across asset versions.
 Under **Same setup on other revisions**, open a matching recording near
 the current replay tick. The gallery matches the task, seed, scene, design,

@@ -1,5 +1,10 @@
 # Shuffled kitchen tasks
 
+The [kitchen activity index](kitchen-activities.md) covers 100 tasks with
+four to twelve steps. It includes table service, washing and draining,
+cooking, cleaning, baking and food assembly. The robot can manipulate a
+tool, put it down, then handle another object in the same simulation.
+
 The [counter task index](counter-tasks.md) lists three seeds for each of
 50 recorded tasks and explains how to audit their saved replays.
 

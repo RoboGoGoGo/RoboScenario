@@ -1,5 +1,15 @@
 # RoboScenario
 
+[Browse 300 kitchen recordings](http://localhost:8766/?collection=kitchen_activities)
+or [see the 100 tasks by step count](http://localhost:8766/?view=tasks&collection=kitchen_activities).
+Watch the robot [set a dinner place](http://localhost:8766/?task=set_dinner_place),
+[stir and cover soup](http://localhost:8766/?task=stir_and_cover_soup)
+or [wash and pack vegetables](http://localhost:8766/?task=pack_rinsed_vegetables).
+Each task has three demonstrations in different kitchens. Select a numbered
+step in a replay to jump to its first sample.
+The [task index](docs/kitchen-activities.md) lists all recorded seeds, what
+the simulation measures and how to export this collection to LeRobot v3.
+
 Browse saved Mobile Panda recordings of
 [lifting and holding an object](http://localhost:8766/?task=lift_and_hold),
 [picking up and placing an object](http://localhost:8766/?task=pick_and_place),
@@ -62,7 +72,9 @@ Use `./roboscenario tasks --steps 2` for the same grouping in the terminal.
 Filter by the exact number of steps. The gallery currently includes
 [1 step](http://localhost:8766/?steps=1), [2 steps](http://localhost:8766/?steps=2), [3 steps](http://localhost:8766/?steps=3), [4 steps](http://localhost:8766/?steps=4),
 [5 steps](http://localhost:8766/?steps=5), [6 steps](http://localhost:8766/?steps=6),
-[7 steps](http://localhost:8766/?steps=7) and [9 steps](http://localhost:8766/?steps=9). You can also sort by
+[7 steps](http://localhost:8766/?steps=7), [8 steps](http://localhost:8766/?steps=8),
+[9 steps](http://localhost:8766/?steps=9), [10 steps](http://localhost:8766/?steps=10)
+and [12 steps](http://localhost:8766/?steps=12). You can also sort by
 **Fewest steps first**. A step is an observable goal. Opening a
 drawer takes one step. Picking up a bottle and placing it on an already
 open refrigerator shelf takes two. Each replay lists the goals in order.
@@ -79,8 +91,9 @@ keep their original observations. Filter by camera pair before exporting a datas
 
 The interactive setup uses a cutaway. Recordings keep the walls, hall and ceiling.
 The Front camera stays fixed during the task. If the usual spot is obstructed,
-the renderer checks alternate positions at reset. Neither policy mount moves
-to improve visibility.
+the renderer checks alternate positions at reset. In multi-object activities the
+onboard mount can be on either side of the head at reset. Each policy
+camera stays fixed to its robot link throughout the recording.
 
 Run `./roboscenario python scripts/audit_kitchen_cameras.py` to check all
 30 layouts at five sizes, or append `--seeds 306 310 543` for specific pickups. Add `--task open` or `--task close` to check drawer views.
