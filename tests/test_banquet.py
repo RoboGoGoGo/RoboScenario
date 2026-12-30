@@ -13,8 +13,11 @@ from roboscenario.kitchen.station import build_station
 
 @pytest.mark.parametrize(
     "job,seed",
-    list(zip(BANQUET, (19302, 19402, 19502, 19605, 19705, 19823, 19908), strict=True)),
-    ids=[job.name for job in BANQUET],
+    [
+        *zip(BANQUET, (19302, 19402, 19502, 19605, 19705, 19823, 19908), strict=True),
+        (BANQUET[-1], 19915),
+    ],
+    ids=[*(job.name for job in BANQUET), "dessert_change_opposite"],
 )
 def test_dinner_service(job, seed):
     scene = build_station(seed, **tasks.resolve(job.name, job.objects[seed % 3], seed))
@@ -59,3 +62,5 @@ def test_dinner_service(job, seed):
         # The new dish reuses the place cleared in the first move.
         np.testing.assert_allclose(local[2, :2], fixtures[scene.items[0]][:2], atol=1e-6)
         assert abs(fixtures[scene.items[1]][0] - fixtures["returns"][0]) > 0.125
+        lens = next(sensor for sensor in scene.arm.base.asset.sensors if sensor.name == "onboard")
+        assert lens.eye_m[0] * fixtures[scene.items[2]][0] > 0

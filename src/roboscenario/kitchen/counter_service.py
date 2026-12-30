@@ -475,6 +475,10 @@ class CounterService(TransferPlan):
         )
         first = (np.asarray(loads[0][0].center) - mid) @ base.root[:3, :3]
         side = first[0]
+        if activity and activity.goal == "dessert_change":
+            # The first pickup is centered. Look from the dessert side
+            # when the spreader is placed on the opposite return tray.
+            side = (np.asarray(loads[2][0].center) - mid) @ base.root[:3, 0]
         if activity and activity.goal in {"cookie_tin", "covered_steamer"}:
             # Look across the supply board as the first grip opens over the parked lid.
             side = -side
