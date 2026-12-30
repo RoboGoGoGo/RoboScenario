@@ -1,8 +1,12 @@
 """Measure effort, displacement, jaw forces and counter contact at 250 Hz."""
 
+from collections import namedtuple
+
 import numpy as np
 
 from . import DT, expert
+
+_Surface = namedtuple("_Surface", "joint key extent channel bank edge")
 
 
 def _fixture_surfaces(station):
@@ -16,7 +20,7 @@ def _fixture_surfaces(station):
 
 def _add_surfaces(surfaces, route, station):
     bank, primary = station.component
-    for joint in bank.asset.joints:
+    for index, joint in enumerate(bank.asset.joints):
         name = f"{bank.name}.{joint.name}"
         if name not in station.items:
             continue
@@ -30,9 +34,12 @@ def _add_surfaces(surfaces, route, station):
         handle = next(p for p in bank.asset.parts if p.link == joint.name and p.name in names)
         extent = np.minimum(handle.half + 0.002, limit)
         key = route.world.key(name, "q")
-        index = int(key.split(".")[1])
+        # A single fixture bank is connected in native joint order. A route
+        # connects several banks in the order of the shared fixture list.
+        if hasattr(route, "fixtures"):
+            index = route.fixtures.index(name)
         edge = getattr(station, "push_edge", None) if joint == primary else None
-        surfaces[index] = bank, joint, key, extent, route.items.index(name), edge
+        surfaces[index] = _Surface(joint, key, extent, route.items.index(name), bank, edge)
     return surfaces
 
 
@@ -77,7 +84,7 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
     # Parallel jaws are sampled left pad first, with equal probe counts.
     probes_per_pad = len(station.contact_parts) // 2
     contact = np.zeros(steps + 1)
-    has_edge = any(s[-1] is not None for s in surfaces.values())
+    has_edge = any(s.edge is not None for s in surfaces.values())
     if has_edge:
         edge_force = np.zeros(steps + 1)
     support_body = getattr(station, "support_body", None)
@@ -101,7 +108,7 @@ def execute(station, *, efforts=None, grip_n=None, stationary=False):
             force = abs(hit.impulse @ hit.normal) / DT
             if hit.sphere is not None:
                 if hit.fixture in surfaces:
-                    bank, link, key, extent, channel, edge = surfaces[hit.fixture]
+                    link, key, extent, channel, bank, edge = surfaces[hit.fixture]
                     frame = bank.root @ link.transform(states[-1][key])
                     local = frame[:3, :3].T @ (hit.point - frame[:3, 3]) - link.handle
                     if (abs(local) <= extent).all():

@@ -45,7 +45,12 @@ def test_one_drive_and_three_bodies_in_the_selected_room(name):
         bad[index] += 0.01
         assert not route_checks._matches_reset(route, dict(reset, **{field: bad}))
     surfaces = trials._fixture_surfaces(route)
-    assert {route.items[s[4]] for s in surfaces.values()} == set(route.items) - set(route.bodies)
+    assert {route.items[s.channel] for s in surfaces.values()} == set(route.items) - set(
+        route.bodies
+    )
+    for index, surface in surfaces.items():
+        assert route.fixtures[index] == route.items[surface.channel]
+        assert surface.key == f"fixture.{index}.q"
     ticks, wheels = 0, route.start[:2]
     for i, (start, plan, origin) in enumerate(route.segments):
         assert start == ticks and start % 25 == 0
