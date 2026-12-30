@@ -469,11 +469,13 @@ class CounterService(TransferPlan):
             if activity and (activity.site in {"meal", "sequence"} or activity.goal == "bonbon_box")
             else -0.14
         )
-        if (
-            len(loads) > 1
-            and not opposite
-            and (np.asarray(loads[0][0].center) - mid) @ base.root[:3, 0] < side_limit
-        ):
+        first = (np.asarray(loads[0][0].center) - mid) @ base.root[:3, :3]
+        side = first[0]
+        if activity and activity.goal == "breakfast_swap" and first[1] > 0.035:
+            # The near plate sits between the wrist and the far roll
+            # as the egg is parked. Look in from the roll side.
+            side = -side
+        if len(loads) > 1 and not opposite and side < side_limit:
             sensors = tuple(
                 replace(m, eye_m=(-0.26, *m.eye_m[1:])) if m.name == "onboard" else m
                 for m in base.asset.sensors

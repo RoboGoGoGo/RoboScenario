@@ -35,6 +35,11 @@ def test_sequence_uses_actual_prior_placement(name, seed):
     scene = build_station(seed, **tasks.resolve(name, job.objects[seed % 3], seed))
     assert len(scene.items) == len(set(job.order))
     assert scene.torso_locked
+    if name == "swap_breakfast_plates":
+        # With the egg in front, face the working area from the roll
+        # side to keep the next target visible during the two handoffs.
+        view = next(s for s in scene.arm.base.asset.sensors if s.name == "onboard")
+        assert view.eye_m[0] < 0
     positions = {p.name: p for p in scene.places}
     loads = [
         (positions[n], target, 0.03) for n, target in zip(scene.items, scene.goals, strict=True)
