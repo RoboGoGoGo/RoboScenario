@@ -7,11 +7,12 @@ import roboassets as ra
 from roboassets.solids import body_frame
 
 from . import DT
+from .activities import ACTIVITIES
 from .finishes import BLUE, STEEL, WHITE
 from .jobs import JOBS
-from .layout import worktop
 from .loading import scaled
 from .outcomes import _clear, _first
+from .service_area import service_area
 from .tabletop import prop
 from .transfers import TransferPlan
 
@@ -216,19 +217,11 @@ class CounterService(TransferPlan):
     def __init__(self, seed, room, target, design, action):
         self.seed, self.room, self.design, self.action = seed, room, design, action
         self.item, self.destination = target.asset, target.destination
-        scene = worktop(design, seed, (self.item,), margin=0.30, edge_range=(0.16, 0.19))
-        places = {p.name: p for p in ra.cooking_setup(scene)}
+        activity = ACTIVITIES.get(action)
+        places, counter, mid = service_area(activity, design, seed, self.item)
         base = places["mobile_panda"]
-        anchor = places.pop("cortado_mug")
-        mid = np.array(anchor.center) + base.root[:3, 0] * 0.16
-        counter = next(
-            p
-            for p in places.values()
-            if p.asset.name == "cabinet"
-            and np.all(p.bounds[0, :2] < mid[:2])
-            and np.all(p.bounds[1, :2] > mid[:2])
-            and abs(p.bounds[1, 2] - mid[2]) < 0.001
-        )
+        if activity and activity.site == "table":
+            self.torso = 0.17 + mid[2] - 0.9144
         self.support = counter.name
         loads = []
         fixed = []
@@ -260,7 +253,13 @@ class CounterService(TransferPlan):
         self.receiver = self.pad = counter
         self.distractors = []
         self.hold = action == "select_apple"
-        if action in JOBS:
+        if activity:
+            from .service import arrange_service
+
+            self.instruction = activity.label + "."
+            self.pickup_support = counter.name
+            arrange_service(self, activity, places, base, point, rest, carry, fixed, variant, sign)
+        elif action in JOBS:
             from .prep import arrange
 
             job = JOBS[action]
@@ -488,7 +487,7 @@ class CounterService(TransferPlan):
                         "result_label": "Held clear" if self.hold else "Placed on target",
                         "object_variant": self.seed % 3,
                     }
-                    if self.action in JOBS
+                    if self.action in JOBS or self.action in ACTIVITIES
                     else {}
                 ),
             )

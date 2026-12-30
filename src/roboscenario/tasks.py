@@ -5,9 +5,11 @@ from dataclasses import dataclass
 from roboassets.kitchen_design import SIZES, VARIATIONS
 
 from .kitchen import DT
+from .kitchen.activities import ACTIVITIES
 from .kitchen.jobs import JOBS
 from .shuffle import COUNTERS, FRONTS, KITCHENS, LEGACY_KITCHENS, choose
 
+RECIPES = JOBS | ACTIVITIES
 LIFT_M = 0.08
 HOLD_TICKS = 25
 MAX_SHIFT_M = 0.005
@@ -277,7 +279,7 @@ TASKS = (
             job.label + ".",
             job.steps,
         )
-        for job in JOBS.values()
+        for job in RECIPES.values()
     ),
     LIFT,
     PUT,
@@ -608,7 +610,7 @@ TASKS = (
 
 FREEZER_TASKS = ("stock_freezer", "retrieve_frozen_food")
 COUNTER_SERVICE = (
-    *JOBS,
+    *RECIPES,
     "unstack_plates",
     "separate_bowls",
     "rest_spoon",
@@ -668,7 +670,12 @@ def shuffle(seed, action="lift", *, legacy=False):
     if not legacy:
         from roboassets import kitchen_recipe
 
-        template = choose(seed, "template", KITCHENS)
+        templates = KITCHENS
+        if action in ACTIVITIES and ACTIVITIES[action].site == "table":
+            from roboassets.kitchen_plans import PLANS
+
+            templates = tuple(k for k in KITCHENS if PLANS[k].annex in {"dining", "nook"})
+        template = choose(seed, "template", templates)
         if action in ("stock_refrigerator", "retrieve_bottle", *FREEZER_TASKS) and seed % 3 == 0:
             # Reserve one run in each trio for the opposite carry direction.
             template = choose(seed // 3, "counter_left", LEFT_COUNTERS)
@@ -682,8 +689,8 @@ def shuffle(seed, action="lift", *, legacy=False):
             seed=seed,
             scene=recipe["template"],
             object=(
-                JOBS[action].objects[seed % len(JOBS[action].objects)]
-                if action in JOBS
+                RECIPES[action].objects[seed % len(RECIPES[action].objects)]
+                if action in RECIPES
                 else choose(seed, "object", shuffled_targets(action)).key
             ),
             design=dict(**recipe["finishes"], recipe=recipe),

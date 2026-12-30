@@ -6,12 +6,21 @@ from pathlib import Path
 
 import numpy as np
 
+from roboscenario.kitchen.activities import ACTIVITIES
 from roboscenario.kitchen.diversity import validate_trio
 from roboscenario.kitchen.jobs import JOBS
 from roboscenario.lerobot_export import CAMERAS, DEPTH_LIMIT_M, DEPTH_MIN_M, HEIGHT, WIDTH
 from roboscenario.tasks import task_steps
 
-ACTIONS = ("unstack_plates", "separate_bowls", "rest_spoon", "sort_produce", "serve_coffee", *JOBS)
+ACTIONS = (
+    "unstack_plates",
+    "separate_bowls",
+    "rest_spoon",
+    "sort_produce",
+    "serve_coffee",
+    *JOBS,
+    *ACTIVITIES,
+)
 
 
 def shape(instance):
@@ -31,10 +40,31 @@ def check_directions(replay, positions):
         right = reference[0] - local[0, 0]
         if (right if task == "lay_spoon" else -right) < 0.10:
             raise ValueError("Wrong side of place setting")
-    if task in {"serve_coffee", "pack_lunch"}:
+    if task in {"set_cutlery", "lay_soup_place", "set_lunch_place"}:
+        dish = (instances["place_dish"][:, 3] - frame[:, 3]) @ frame[:, :3]
+        if not local[0, 0] > dish[0] + 0.1 > dish[0] - 0.1 > local[1, 0]:
+            raise ValueError("Expected objects on opposite sides of the diner's plate")
+    if task in {"set_brunch", "dress_espresso", "assemble_condiments", "serve_pastry_selection"}:
+        if min(local[0, 0] - local[1, 0], local[2, 0] - local[0, 0]) < 0.12:
+            raise ValueError("Incorrect order across table")
+    if task in {"serve_coffee", "pack_lunch", "pouring_set", "set_salt_pepper"}:
         if local[1, 1] - local[0, 1] < 0.08:
             raise ValueError("Expected the far position before the near one")
-    if task in {"order_tins", "tea_for_one"} and local[0, 0] - local[1, 0] < 0.08:
+    if (
+        task
+        in {
+            "order_tins",
+            "tea_for_one",
+            "clear_flatware",
+            "clear_coffee",
+            "serve_muffin",
+            "serve_fruit_course",
+            "serve_bread",
+            "set_breakfast",
+            "share_preserves",
+        }
+        and local[0, 0] - local[1, 0] < 0.08
+    ):
         raise ValueError("Second object must be on the right")
     if task == "order_tins":
 
