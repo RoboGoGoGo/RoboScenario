@@ -241,6 +241,7 @@ def render(folder):
         SIZE,
         items=trial["frames_without_coverage"],
         destination=trial["outcome"].get("destination"),
+        frames=trial["frames"],
     )
     renderer = DemoRenderer(SIZE, SAMPLES)
     track = dict(inspection=[k for k in VIEWS if k not in names], frames=[])

@@ -45,6 +45,12 @@ Earlier episodes retain **Front** and **Wrist** as their recorded pair, with
 Room and Onboard as context. Changing a review camera leaves those inputs intact.
 The HD frames have their own checksums and share the policy timeline.
 
+For short actions without a task-specific camera, **Room** uses the recorded
+wrist poses to frame the entire reach. One fixed angle covers the motion from
+start to finish, including time spent waiting at an appliance. The gallery
+poster and animated preview share that angle. A longer reach keeps the wider
+view so both ends remain visible.
+
 **MP4** in each camera header downloads that view as a silent H.264 video.
 The viewer uses the indexed frames for exact scrubbing. Each video is encoded
 from the same frames and stored in `demo/kitchen/video/` under its episode.

@@ -433,6 +433,42 @@ def test_room_and_gallery_share_worktop_closeup(seed, action):
     assert project([x, y, 0])[1] - project([x, y, 1.5])[1] > 180
 
 
+def test_room_closeup_uses_the_entire_reach_and_keeps_the_same_camera_during_a_dwell():
+    from types import SimpleNamespace
+
+    from roboscenario.kitchen.cameras import room_view
+
+    # A rotated base with a wrist lens looking down at the counter.
+    root = np.array([[0, -1, 0, 3], [1, 0, 0, 2], [0, 0, 1, 0], [0, 0, 0, 1]], dtype=float)
+    sensor = SimpleNamespace(name="wrist", target_m=(0, 0, -0.12), eye_m=(0, 0, 0))
+    asset = SimpleNamespace(name="mobile_panda", sensors=(sensor,))
+    base = SimpleNamespace(name=asset.name, asset=asset, root=root, center=root[:3, 3])
+
+    def sample(x, z):
+        camera = np.diag([1.0, -1.0, -1.0, 1.0])
+        camera[:3, 3] = (x, -0.65, z + 0.12)
+        return {"sensors": {"wrist": {"calibration": {"camera_to_world_cv": root @ camera}}}}
+
+    def lens(frames, size=(1920, 1080)):
+        return room_view([base], size, items=["espresso_machine.control"], frames=frames)
+
+    start, end = sample(-0.12, 0.91), sample(-0.40, 1.23)
+    demo = lens([start, end])
+    poster = lens([start, end, end, end], (768, 432))
+    np.testing.assert_allclose(demo["camera_to_world_cv"], poster["camera_to_world_cv"])
+    camera = np.linalg.inv(demo["camera_to_world_cv"])
+    for point in ((-0.12, -0.65, 0.91), (-0.40, -0.65, 1.23)):
+        x, y, depth = np.asarray(demo["K"]) @ (camera @ root @ [*point, 1])[:3]
+        assert depth > 0
+        assert 0.15 < x / depth / 1920 < 0.85 and 0.15 < y / depth / 1080 < 0.85
+
+    wide = lens([])
+    assert demo["K"][0][0] > wide["K"][0][0]
+    assert lens([start, sample(0.95, 1.1)]) == wide
+    asset.sensors = ()
+    assert lens([start, end]) == wide
+
+
 def test_room_camera_clears_split_level_fridge():
     from roboscenario.kitchen.cameras import room_view
     from roboscenario.kitchen.station import Station

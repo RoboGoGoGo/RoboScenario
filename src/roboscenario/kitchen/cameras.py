@@ -238,7 +238,45 @@ def transfer_view(places, root, items, destination):
     return side, (side * 0.44, -0.39, 0.81)
 
 
-def room_view(places, size, *, items=(), destination=None):
+def _working_view(base, frames, items):
+    """Find a fixed close-up that includes the entire recorded reach."""
+    import numpy as np
+
+    # Recover the recorded wrist camera's focus point at each tick. Use
+    # the span of the path so a long dwell cannot shift the framing.
+    mount = next((s for s in base.asset.sensors if s.name == "wrist"), None)
+    if mount is None:
+        return None, None
+    distance = np.linalg.norm(np.subtract(mount.target_m, mount.eye_m))
+    poses = np.asarray([f["sensors"]["wrist"]["calibration"]["camera_to_world_cv"] for f in frames])
+    focus = poses[:, :3, 3] + distance * poses[:, :3, 2]
+    reach = (focus - base.center) @ base.root[:3, :3]
+    low, high = reach.min(axis=0), reach.max(axis=0)
+    if np.linalg.norm(high - low) > 0.75:
+        # Leave a long transfer in the wider inspection view.
+        return None, None
+    center = (low + high) / 2
+    side = 1 if center[0] > 0 else -1
+    offsets = ((0.74, 0.67, 0.45), (0.62, 0.58, 0.68), (0.42, 0.72, 0.65))
+    if high_door(items):
+        # Look through the opening from the side opposite the door swing.
+        side = -side
+        offsets = ((0.57, 0.74, 0.90), (0.67, 0.69, 0.63), (0.50, 0.82, 0.54))
+    elif any(item.startswith("sink.") for item in items):
+        # Include the basin, cup and stream below the faucet handle.
+        side = -1
+        center += (0, 0.12, -0.09)
+        offsets = ((0.67, 0.28, 0.54), (0.52, 0.39, 0.72), (0.42, 0.24, 0.82))
+    elif any(item.endswith((".rack", ".shelf")) for item in items):
+        offsets = ((0.60, 0.78, 0.58), (0.44, 0.69, 0.74))
+    elif "bottle" in items and low[2] > 1.0:
+        # Look through the open door, parallel to the shelf.
+        offsets = ((0.26, 0.77, 0.29), (0.17, 0.63, 0.41))
+    eyes = [tuple(center + (sign * x, y, z)) for x, y, z in offsets for sign in (side, -side)]
+    return tuple(center), eyes
+
+
+def room_view(places, size, *, items=(), destination=None, frames=()):
     """Frame the robot and the worktop together, independent of the room size."""
     import numpy as np
     from robophysics.camera import Pinhole
@@ -271,6 +309,9 @@ def room_view(places, size, *, items=(), destination=None):
     )
     if site:
         center = (0, -0.52, 0.852 if site == "table" else 0.998)
+    closeup = None
+    if frames and items and not center and not uncovering:
+        center, closeup = _working_view(base, frames, items)
     if center:
         focus = np.array([center]) + [[x, 0, z] for x in (-0.17, 0.17) for z in (-0.12, 0.12)]
     elif uncovering:
@@ -316,7 +357,9 @@ def room_view(places, size, *, items=(), destination=None):
             (x * side_of_pull, y, z)
             for x, y, z in ((1.25, 0.86, 1.90), (0.95, 1.04, 2.05), (0.6, 1.0, 2.25))
         ] + eyes
-    if "oven.door" in items and "mini_loaf_pan" in items:
+    if closeup:
+        eyes = closeup
+    elif "oven.door" in items and "mini_loaf_pan" in items:
         eyes = [
             (direction * x, y, z)
             for x, y, z in ((1.14, 0.66, 1.49), (0.97, 0.72, 1.58), (1.02, 0.5, 1.40))
@@ -383,6 +426,8 @@ def room_view(places, size, *, items=(), destination=None):
     if uncovering:
         target = (0, -0.39, 1.055)
     fovy = 39 if center else 36 if uncovering else 50
+    if closeup and side_of_pull:
+        fovy = 45
     if "dishwasher.door" in items and "dishwasher.rack" in items:
         fovy = 44
     if center and destination in ("counter", "refrigerator_shelf", "freezer_shelf"):
@@ -415,6 +460,7 @@ def save_thumbnail(root, trial):
         size,
         items=trial["frames_without_coverage"],
         destination=trial["outcome"].get("destination"),
+        frames=trial["frames"],
     )
     image = room_frame(DemoRenderer(size, samples=1), world, motion["initial"], lens)
     image.resize((768, 432), Image.Resampling.LANCZOS).save(root / "kitchen.jpg", quality=89)
