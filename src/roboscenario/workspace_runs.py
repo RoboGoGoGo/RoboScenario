@@ -317,9 +317,38 @@ def run(workspace, scene, task, control, record):
     return uid
 
 
+def _check_kitchen_demo(root, row, capture):
+    from PIL import Image
+
+    from .kitchen.review import SIZE, VIEWS
+
+    dest = root / "demo/kitchen"
+    videos = _videos(root)
+    if set(videos) != set(VIEWS) or not all(videos.values()):
+        raise ValueError("Incomplete kitchen demo")
+    demo = _read(dest, "manifest.json")
+    if demo["capture_sha256"] != row["capture_sha256"]:
+        raise ValueError("Kitchen demo belongs to a different recording")
+    track = demo["trials"]["0"]
+    cameras = track["cameras"]
+    if (
+        tuple(cameras) != VIEWS
+        or any((c["width"], c["height"]) != SIZE for c in cameras.values())
+        or demo["rate"] != capture["config"]["rate"]
+        or [f["tick"] for f in track["frames"]]
+        != [f["tick"] for f in capture["trials"][0]["frames"]]
+    ):
+        raise ValueError("Expected four synchronized HD cameras")
+    with Image.open(_file(dest, "preview.webp"), formats=["WEBP"]) as image:
+        image.seek(image.n_frames - 1)
+        image.load()
+    for name in VIEWS:
+        _file(dest, f"video/{name}.mp4", videos[name])
+
+
 def ensure_kitchen_demo(workspace, uid):
     """Render a missing demo from the saved trajectory, keeping the trial and policy data intact."""
-    from .kitchen.review import VIEWS, render
+    from .kitchen.review import render
 
     root = _path(workspace, uid)
     row = _summary(root)
@@ -333,14 +362,10 @@ def ensure_kitchen_demo(workspace, uid):
         raise ValueError("Invalid kitchen demo path")
     if dest.exists():
         # Never replace existing media, including a partial or unrelated copy.
-        if set(_videos(root)) != set(VIEWS):
-            raise ValueError("Incomplete kitchen demo")
-        demo = _read(dest, "manifest.json")
-        if demo["capture_sha256"] != row["capture_sha256"]:
-            raise ValueError("Kitchen demo belongs to a different recording")
-        _file(dest, "preview.webp")
-        for name in VIEWS:
-            _file(dest, f"video/{name}.mp4")
+        try:
+            _check_kitchen_demo(root, row, capture)
+        except (KeyError, IndexError, TypeError, OSError, EOFError, ValueError) as exc:
+            raise ValueError(f"Invalid kitchen demo for {uid} ({exc})") from exc
         return False
     render(root)
     # Publishing the demo inside an existing trial does not change the

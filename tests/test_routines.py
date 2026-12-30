@@ -75,7 +75,8 @@ def test_collect_missing_renders_new_and_existing_policy_only_stages(tmp_path, m
         routines.build(tmp_path, "make_coffee", revision)
     assert not calls
     routines.build(tmp_path, "make_coffee", revision, collect_missing=True)
-    assert calls == [second[0], third[0]]
+    # A manifest alone cannot establish that all four MP4s and the preview survived.
+    assert calls == [first[0], second[0], third[0]]
 
 
 def test_routine_does_not_accept_changed_or_relabeled_sources(tmp_path):

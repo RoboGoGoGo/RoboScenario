@@ -171,6 +171,17 @@ def test_workspace_http_replay_saved_pickup(tmp_path, renderer, monkeypatch):
                 assert "active_actions.npy" in archive.namelist()
             with request(path + "/capture.zip") as archive:
                 assert archive.testzip() is None and "source/manifest.json" in archive.namelist()
+
+            track = tmp_path / "pickups" / "episodes" / uid / "demo/kitchen"
+            for name in ("video/wrist.mp4", "preview.webp"):
+                media = track / name
+                original = media.read_bytes()
+                damaged = b"truncated"
+                media.write_bytes(damaged)
+                with pytest.raises(ValueError, match=uid):
+                    workspace_runs.ensure_kitchen_demo(tmp_path / "pickups", uid)
+                assert media.read_bytes() == damaged
+                media.write_bytes(original)
         finally:
             server.shutdown()
             thread.join()

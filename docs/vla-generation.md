@@ -401,9 +401,12 @@ kitchens, and a completed manifest does not establish continuous execution.
 
 With `--collect-missing`, new stages include all four HD views. A selected
 policy-only stage gets a demo from its original trajectory without another
-simulation. Omit the flag to read existing recordings without changing them.
-Each stage requires
-the current RoboAssets revision, the expected seed and kitchen design, a
+simulation. For stages with existing demos, the collector checks camera
+resolution, frame timing, MP4 checksums and preview availability. It stops if
+these checks fail and leaves the saved files intact. Omit the flag to read
+existing recordings without changing them.
+
+Each stage requires the current RoboAssets revision, the expected seed and kitchen design, a
 successful outcome and policy-camera coverage. The collector stops at a
 failed stage. Rerunning reuses successful recordings. Use `--workspace` to
 select another recording library. Without `--output` the manifest goes to

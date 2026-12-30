@@ -139,6 +139,7 @@ def build(folder, name, revision, *, collect_missing=False, continuous=False):
     stages = []
     for action, seed, setup in plan:
         row = select(rows, action, seed, revision)
+        reused = row is not None
         if row is None and collect_missing:
             uid = tasks.record(folder, seed, demo=True, action=action)
             row = select([workspace_runs.summary(folder, uid)], action, seed, revision)
@@ -147,7 +148,7 @@ def build(folder, name, revision, *, collect_missing=False, continuous=False):
                 f"Missing passing {action} seed {seed} at {revision[:8]}. Check camera coverage or use --collect-missing."
             )
         stages.append(stage(folder, row, setup))
-        if collect_missing and row.get("has_demo") is False:
+        if collect_missing and reused:
             workspace_runs.ensure_kitchen_demo(folder, row["id"])
     return dict(
         format="roboscenario.routine/1",
