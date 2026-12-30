@@ -409,6 +409,11 @@ upright on the basin floor throughout the second transfer.
 | `retrieve_bottle` | 2900, 2901, 2902 | 5 | Arm and base |
 | `uncover_to_trivet` | 3001, 3005, 3021 | 3 | Arm only |
 | `clear_two_mugs` | 3102, 3103, 3104 | 4 | Arm only |
+| [Retrieve the peeler](http://localhost:8766/?task=retrieve_peeler&steps=4) | 3200, 3201, 3205 | 4 | Arm only |
+| [Store the cup](http://localhost:8766/?task=store_cup&steps=5) | 3300, 3301, 3305 | 5 | Arm and base |
+| [Load the dishwasher](http://localhost:8766/?task=load_dishwasher&steps=7) | 3401, 3402, 3403 | 7 | Arm only |
+| [Load the microwave](http://localhost:8766/?task=load_microwave&steps=5) | 3501, 3508, 3528 | 5 | Arm and base |
+| [Remove the loaf pan](http://localhost:8766/?task=remove_oven_pan&steps=5) | 3601, 3602, 3605 | 5 | Arm only |
 
 Use each listed seed independently to reproduce a specific layout.
 The two-mug trials start with a demitasse on the front ledge and a cortado

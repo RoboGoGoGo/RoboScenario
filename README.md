@@ -39,11 +39,21 @@ the shelf, places the bottle and closes the door. The steps share one physics
 simulation. [How each step is checked](docs/kitchen.md#store-a-bottle-and-close-the-refrigerator).
 The [retrieval task](http://localhost:8766/?task=retrieve_bottle) starts with the bottle inside and ends with it on the counter.
 
+The [composite recording sets](docs/kitchen.md#composite-recording-sets)
+include [drawer retrieval](http://localhost:8766/?task=retrieve_peeler&steps=4),
+[upper-cabinet storage](http://localhost:8766/?task=store_cup&steps=5),
+[microwave loading](http://localhost:8766/?task=load_microwave&steps=5) and
+[oven pan removal](http://localhost:8766/?task=remove_oven_pan&steps=5).
+In [dishwasher loading](http://localhost:8766/?task=load_dishwasher&steps=7),
+the robot opens the door, pulls out the lower rack, lifts a plate from the
+counter, carries it over an empty slot, sets it between the tines, returns
+the rack and closes the door.
+
 Use `./roboscenario tasks --steps 2` for the same grouping in the terminal.
 
 Filter by the exact number of steps. The gallery currently includes
-[1 step](http://localhost:8766/?steps=1), [2 steps](http://localhost:8766/?steps=2), [3 steps](http://localhost:8766/?steps=3), [4 steps](http://localhost:8766/?steps=4)
-and [5 steps](http://localhost:8766/?steps=5). You can also sort by
+[1 step](http://localhost:8766/?steps=1), [2 steps](http://localhost:8766/?steps=2), [3 steps](http://localhost:8766/?steps=3), [4 steps](http://localhost:8766/?steps=4),
+[5 steps](http://localhost:8766/?steps=5) and [7 steps](http://localhost:8766/?steps=7). You can also sort by
 **Fewest steps first**. A step is an observable goal. Opening a
 drawer takes one step. Picking up a bottle and placing it on an already
 open refrigerator shelf takes two. Each replay lists the goals in order.
