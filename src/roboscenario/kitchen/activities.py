@@ -2,7 +2,20 @@
 
 from dataclasses import dataclass
 
-from .jobs import BAKES, BOTTLES, BRUSHES, CITRUS, CUPS, EGGS, FRUIT, SPONGES, SPOONS, SWEET, TONGS
+from .jobs import (
+    BAKES,
+    BOTTLES,
+    BRUSHES,
+    CITRUS,
+    CUPS,
+    DESSERT,
+    EGGS,
+    FRUIT,
+    SPONGES,
+    SPOONS,
+    SWEET,
+    TONGS,
+)
 
 FORKS = ("salad_fork", "dinner_fork", "dessert_fork")
 KNIVES = ("butter_knife", "jam_spreader", "cheese_knife")
@@ -251,4 +264,148 @@ WASHING = (
         (PEARS, "Pick the second fruit", "Lower it into the near end"),
     ),
 )
-ACTIVITIES = {item.name: item for item in (*DINING, *WASHING)}
+PADDLES = ("bamboo_paddle", "maple_paddle", "silicone_paddle")
+WHISKS = ("balloon_whisk", "coil_whisk", "sauce_whisk")
+MASHERS = ("potato_masher", "bean_masher", "pulp_masher")
+BASTERS = ("oil_brush", "silicone_baster", "basting_mop")
+SPATULAS = ("flex_scraper", "sauce_spatula", "silicone_scraper")
+SPOON_STICKS = ("soup_stirrer", "wooden_stirrer", "stew_paddle")
+MUSHROOMS = ("button_mushroom", "chestnut_mushroom", "cremini")
+BUNS = ("bao", "steamed_bun", "milk_bun")
+DUMPLINGS = ("chive_dumpling", "shrimp_dumpling", "cabbage_dumpling")
+MEDALLIONS = ("sausage_round", "veggie_medallion", "turkey_patty")
+HASH = ("potato_cake", "hash_brown", "rosti")
+PEPPERS = ("yellow_pepper", "green_pepper", "red_pepper")
+PANCAKES = ("oat_pancake", "buttermilk_pancake", "buckwheat_pancake")
+
+
+def operate(name, label, tools, dish, verb):
+    return Activity(
+        name,
+        label,
+        "range",
+        "tool_rest",
+        ((tools, "Lift the tool from the stand", "Park it on the tool rest"),),
+        (f"Lower the tip into the {dish}", verb, "Withdraw above the pan"),
+    )
+
+
+def hob(name, label, goal, *moves):
+    return Activity(name, label, "range", goal, moves)
+
+
+COOKING = (
+    operate(
+        "stir_soup",
+        "Stir the soup in two complete circles and rest the spoon",
+        SPOON_STICKS,
+        "soup",
+        "Stir twice around the pot",
+    ),
+    operate(
+        "whisk_custard",
+        "Whisk the custard in a figure eight and put the whisk aside",
+        WHISKS,
+        "custard",
+        "Whisk through both lobes twice",
+    ),
+    operate(
+        "mash_potatoes",
+        "Mash the potatoes at three points in the saucepan and set the masher down",
+        MASHERS,
+        "potatoes",
+        "Press at three separate points",
+    ),
+    operate(
+        "oil_griddle",
+        "Use the basting brush to spread oil along three lanes of the griddle",
+        BASTERS,
+        "oil",
+        "Brush three parallel runs",
+    ),
+    operate(
+        "scrape_sauce",
+        "Sweep the edges of the sauce pan with a scraper and return it to the rest",
+        SPATULAS,
+        "sauce",
+        "Trace the inside perimeter",
+    ),
+    operate(
+        "fold_polenta",
+        "Fold the polenta in from both sides with the paddle",
+        PADDLES,
+        "polenta",
+        "Draw both edges into the center",
+    ),
+    hob(
+        "load_steamer",
+        "Arrange a dumpling and a bun in separate halves of the steamer",
+        "steam_basket",
+        (DUMPLINGS, "Lift the dumpling", "Place at the far side of the steamer"),
+        (BUNS, "Lift the bun", "Place on the near side"),
+    ),
+    hob(
+        "start_egg_pot",
+        "Lower two eggs from their holders into the egg pot one at a time",
+        "egg_pot",
+        (EGGS, "Lift the first egg", "Place it at the far end"),
+        (EGGS, "Lift the second egg", "Set it beside the first"),
+    ),
+    hob(
+        "start_water_bath",
+        "Set two dessert ramekins in the shallow water bath on the stove",
+        "bain_marie",
+        (DESSERT, "Pick up the first ramekin", "Set it into the bath"),
+        (DESSERT, "Pick up the other ramekin", "Lower it beside the first"),
+    ),
+    hob(
+        "saute_peppers",
+        "Start a vegetable sauté with pepper and mushroom in the skillet",
+        "saute_pan",
+        (PEPPERS, "Lift the pepper piece", "Place it in the skillet"),
+        (MUSHROOMS, "Pick up the mushroom", "Set it next to the pepper"),
+    ),
+    hob(
+        "load_breakfast_griddle",
+        "Put a potato cake and a breakfast patty on opposite halves of the griddle",
+        "breakfast_griddle",
+        (HASH, "Lift the potato cake", "Put it on the far side"),
+        (MEDALLIONS, "Pick up the patty", "Set on the near side"),
+    ),
+    hob(
+        "unload_dim_sum",
+        "Move the steamed dumpling and bun to separate serving dishes",
+        "dim_sum_plates",
+        (DUMPLINGS, "Retrieve the steamed dumpling", "Plate the dumpling"),
+        (BUNS, "Retrieve the bun", "Serve it on the second plate"),
+    ),
+    hob(
+        "plate_savory_breakfast",
+        "Serve the cooked patty with a griddled tomato on the same platter",
+        "breakfast_platter",
+        (MEDALLIONS, "Lift the breakfast patty from the griddle", "Set it on the platter"),
+        (TOMATOES, "Take the tomato", "Plate beside the patty"),
+    ),
+    hob(
+        "stack_pancakes",
+        "Build a two-high stack of pancakes from the griddle on the breakfast plate",
+        "pancake_stack",
+        (PANCAKES, "Lift the first pancake", "Center on the plate"),
+        (PANCAKES, "Lift the second pancake", "Stack on top of the first"),
+    ),
+    hob(
+        "serve_soft_eggs",
+        "Take two soft-boiled eggs from the pot and stand them upright in egg cups",
+        "egg_cups",
+        (EGGS, "Pick up the first egg", "Seat it in its cup"),
+        (EGGS, "Take the remaining egg", "Stand it in the other cup"),
+    ),
+    hob(
+        "serve_mushroom_hash",
+        "Serve the potato cake from the skillet and top it with the mushroom",
+        "mushroom_hash",
+        (HASH, "Lift the potato cake from the pan", "Place it on the plate"),
+        (MUSHROOMS, "Retrieve the mushroom", "Set it on the potato cake"),
+    ),
+)
+ACTIVITIES = {item.name: item for item in (*DINING, *WASHING, *COOKING)}

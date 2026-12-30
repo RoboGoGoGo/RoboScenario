@@ -35,6 +35,29 @@ def check_directions(replay, positions):
     instances = {p["name"]: np.asarray(p["pose"]).reshape(3, 4) for p in replay["instances"]}
     frame = instances["mobile_panda"]
     local = (np.asarray(positions) - frame[:, 3]) @ frame[:, :3]
+    activity = ACTIVITIES.get(task)
+    if activity and activity.site == "range":
+        center = instances["cooking_vessel"][:, 3]
+        if task in {"stack_pancakes", "serve_mushroom_hash"} and (
+            np.linalg.norm(local[1, :2] - local[0, :2]) > 0.012
+            or not 0.025 < local[1, 2] - local[0, 2] < 0.042
+        ):
+            raise ValueError("The topping is not centered on the base")
+        if not activity.between:
+            before = np.array([instances[n][:, 3] for n in replay["outcome"]["workpieces"]])
+            inside = np.linalg.norm((before - center)[:, :2], axis=1)
+            after = np.linalg.norm((np.asarray(positions) - center)[:, :2], axis=1)
+            if activity.goal in {
+                "steam_basket",
+                "saute_pan",
+                "breakfast_griddle",
+                "egg_pot",
+                "bain_marie",
+            }:
+                if inside.min() < 0.20 or after.max() > 0.075 or local[1, 1] - local[0, 1] < 0.070:
+                    raise ValueError("Pan not loaded in the correct order")
+            elif inside.max() > 0.075 or after.min() < 0.20:
+                raise ValueError("Both foods must leave the pan")
     if task in {"lay_spoon", "lay_napkin"}:
         reference = (instances["place_dish"][:, 3] - frame[:, 3]) @ frame[:, :3]
         right = reference[0] - local[0, 0]
@@ -127,6 +150,10 @@ def check(r):
                 from .washing import verify_dip
 
                 verify_dip(r, body[:, :, 3], evidence)
+            if activity.site == "range":
+                from .hob_motion import verify_hob
+
+                verify_hob(r, body[:, :, 3], evidence)
         for camera in ("onboard", "wrist"):
             seen = [
                 sample[camera][name]

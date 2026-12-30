@@ -52,6 +52,8 @@ def dining_area(design, seed):
 def service_area(activity, design, seed, item):
     if activity and activity.site == "table":
         return dining_area(design, seed)
+    if activity and activity.site == "range":
+        return stove_area(design, seed, bool(activity.between) and activity.name != "mash_potatoes")
     if activity and activity.site == "sink":
         from .loading import open_hinge
         from .transfers import _park, _point
@@ -78,3 +80,47 @@ def service_area(activity, design, seed, item):
         and abs(p.bounds[1, 2] - mid[2]) < 0.001
     )
     return places, counter, mid
+
+
+def stove_area(design, seed, lit):
+    """Park between one front burner and its neighboring built-in countertop."""
+    from .transfers import _frozen, _park, _point
+
+    room = ra.kitchen(**design["recipe"])
+    places = {p.name: p for p in ra.cooking_setup(room.places)}
+    oven = places["oven"]
+    sign = 1 if seed % 2 else -1
+    shift = (0.347, 0.391, 0.414)[seed % 3]
+    burner = "front_left" if sign > 0 else "front_right"
+    seat = oven.interaction_points()["pan_" + burner]
+    y = (seat - oven.center) @ oven.root[:3, 1]
+    mid = _point(oven, (-sign * shift, y, 0.900))
+    base = _park(places, oven, (-sign * shift, y - 0.53))
+    # Clear only the range and the adjoining prep area. Leave the other
+    # stations, counters and appliances in their furnished positions.
+    for name, p in tuple(places.items()):
+        q = (p.bounds - oven.center) @ oven.root[:3, :3]
+        near = np.minimum(q[0], q[1])
+        far = np.maximum(q[0], q[1])
+        plan = np.sort(-sign * q[:, 0])
+        if (
+            plan[0] < 0.83
+            and plan[1] > -0.38
+            and 0.899 <= near[2] < 1.10
+            and near[1] < 0.285
+            and far[1] > -0.31
+        ):
+            del places[name]
+    probe = mid + base.root[:3, 0] * sign * 0.18
+    if not any(
+        p.asset.name in {"drawers", "cabinet"}
+        and np.all(p.bounds[0, :2] < probe[:2])
+        and np.all(p.bounds[1, :2] > probe[:2])
+        and abs(p.bounds[1, 2] - mid[2]) < 0.001
+        for p in places.values()
+    ):
+        raise NoWorktopError("No flush counter beside the front burner")
+    valve = next(j for j in oven.asset.joints if j.name == burner)
+    oven = replace(oven, asset=_frozen(oven.asset, {burner: 0.41 * valve.travel if lit else 0}))
+    places[oven.name] = oven
+    return places, oven, mid

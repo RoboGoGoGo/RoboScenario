@@ -119,7 +119,11 @@ def piece(key, v):
         return _package("salt", v)
     if key in a.CREAM + a.SUGAR + a.PEPPER + CUPS + BOTTLES + CANS + SPICES + SWEET + SAUCES + TINS:
         return _package(key, v)
-    return _tool(key, v)
+    if key in a.BRUSHES + a.SPOONS + a.SPONGES + a.TONGS + a.NAPKINS:
+        return _tool(key, v)
+    from .cookware import kitchen_piece
+
+    return kitchen_piece(key, v)
 
 
 class Area:
@@ -128,6 +132,7 @@ class Area:
         self.point, self.rest, self.carry = point, rest, carry
         self.fixed, self.v, self.sign = fixed, v, sign
         self.wells = st.contact_wells = {}
+        self.station = st
         self.item = st.item
         self.processes = st.processes = {}
         self.x = sign * (0.122, 0.158, 0.196)[v]
@@ -174,7 +179,11 @@ class Area:
 
 def arrange_service(st, job, places, base, point, rest, carry, fixed, v, sign):
     area = Area(st, job, places, base, point, rest, carry, fixed, v, sign)
-    if job.site == "sink":
+    if job.site == "range":
+        from .cookware import cook
+
+        cook(area)
+    elif job.site == "sink":
         from .washing import wash
 
         wash(area)

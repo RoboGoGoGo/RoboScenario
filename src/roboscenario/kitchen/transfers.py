@@ -271,7 +271,10 @@ class TransferPlan(HandleStation):
                     u = np.arange(1, 25) / 24
                     segment[:, 1, 3] += bend * (4 * u * (1 - u)) ** 2
                 goals.extend(segment)
-            self.moves.append((len(goals) - 1, time, grasp))
+            # A zero-duration point is an interior knot of one continuous
+            # pass (e.g. stirring). Keep its IK samples without stopping.
+            if time:
+                self.moves.append((len(goals) - 1, time, grasp))
         self.path = solve_path(
             self.arm,
             {"torso": self.torso},
