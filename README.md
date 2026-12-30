@@ -155,6 +155,10 @@ new tasks use that committed revision in a separate cached environment.
 An absent, older or unrelated checkout falls back to the declared pin.
 This check works offline and ignores uncommitted edits. Pull or update the
 sibling checkout to pick up changes from other machines.
+Run `make run` again after an update. When the installed environment changes,
+the launcher refreshes its managed viewer so the gallery checks the same
+kitchen recipes as new tasks. Foreground viewers and ongoing recordings
+continue independently.
 
 RoboPhysics and RoboGraphics stay pinned. Collection checks all three imports
 before simulation and rejects mismatched or shadowed packages. If RoboAssets

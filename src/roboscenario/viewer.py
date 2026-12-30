@@ -4,6 +4,7 @@ import http.client
 import json
 import os
 import re
+import sys
 import webbrowser
 from functools import lru_cache
 from hashlib import sha256
@@ -11,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 
-API_REVISION = "roboscenario-workspace-v92"
+API_REVISION = "roboscenario-workspace-v93"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -21,6 +22,15 @@ _STATIC = {
     "/workspace.js": ("workspace.js", "text/javascript"),
     "/stage.js": ("stage.js", "text/javascript"),
 }
+
+
+def managed_environment():
+    """Identify the installed launch environment without importing a simulator."""
+    try:
+        signature = (Path(sys.prefix) / ".roboscenario-installed").read_text().strip()
+    except (OSError, UnicodeError):
+        return None
+    return signature if re.fullmatch("[a-f0-9]{64}", signature) else None
 
 
 def app_url(port):
@@ -268,6 +278,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
         {
             "product": "roboscenario",
             "api_revision": API_REVISION,
+            "environment": managed_environment(),
             "workspace": str(workspace),
             "server_pid": os.getpid(),
             "server_instance": server_instance,

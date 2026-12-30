@@ -10,17 +10,23 @@ import sys
 import time
 from uuid import uuid4
 
-from .viewer import API_REVISION, app_url, running_app
+from .viewer import API_REVISION, app_url, managed_environment, running_app
 
 
 def _matches(app, workspace):
     return app is not None and app.get("workspace") == str(workspace)
 
 
+def _outdated(app):
+    return (
+        app.get("api_revision") != API_REVISION or app.get("environment") != managed_environment()
+    )
+
+
 def _show_app(app, url, workspace, log, *, started, no_browser):
-    if app.get("api_revision") != API_REVISION:
+    if _outdated(app):
         raise ValueError(
-            "RoboScenario is running an older backend. Stop that server and run this command again."
+            "RoboScenario is running a different backend. Stop that server and run this command again."
         )
     label = (
         "RoboScenario started in the background" if started else "RoboScenario is already running"
@@ -60,12 +66,8 @@ def start_background(*, port, workspace, checkout=None, no_browser=False, timeou
         fcntl.flock(lock, fcntl.LOCK_EX)
         app = running_app(port)
         started = False
-        if (
-            _matches(app, workspace)
-            and app.get("server_instance")
-            and app.get("api_revision") != API_REVISION
-        ):
-            # A checkout update can leave the previous process serving its old UI.
+        if _matches(app, workspace) and app.get("server_instance") and _outdated(app):
+            # An asset upgrade can change the recipe sampler without changing the UI.
             # Only replace that particular managed process, never a foreground viewer.
             previous = app
             stop_background(port=port, workspace=workspace, expected=previous)
