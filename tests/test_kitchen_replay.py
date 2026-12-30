@@ -10,6 +10,7 @@ import pytest
 
 pytest.importorskip("roboassets")
 
+from roboscenario import runtime as environment
 from roboscenario import tasks
 from roboscenario.kitchen import action_columns, replay
 
@@ -31,7 +32,12 @@ def episode(tmp_path, monkeypatch):
         calls.append(len(efforts))
         return dict(effort=efforts, q=q, v=-q)
 
-    monkeypatch.setattr(replay, "pickup_runtime", lambda *, include_graphics: runtime)
+    def installed(package, expected):
+        if runtime[package]["commit"] != expected:
+            raise ValueError(f"Wrong installed {package}")
+        return runtime[package]
+
+    monkeypatch.setattr(environment, "_installed", installed)
     monkeypatch.setattr(replay, "build_station", lambda seed, **kwargs: robot)
     monkeypatch.setattr(replay.trials, "execute", run)
     monkeypatch.setattr(replay, "score", lambda station, data: outcome)
@@ -92,6 +98,10 @@ def test_replay_refuses_a_different_kitchen_before_actuation(episode):
     for changes, message in [
         (dict(runtime=None), "roboassets recording revision"),
         (dict(runtime={"roboassets": {"commit": "a" * 40}}), "robophysics recording revision"),
+        (
+            dict(runtime={"roboassets": {"commit": "b" * 40}, "robophysics": {"commit": "a" * 40}}),
+            "Wrong installed roboassets",
+        ),
         (dict(scene="other"), "saved kitchen"),
         (dict(active_indices=list(range(12))), "Active command columns"),
     ]:

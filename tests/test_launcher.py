@@ -307,3 +307,50 @@ def test_kitchen_upgrade_follows_commits_and_preserves_previous_environment(tmp_
     assert second != first and Path(first).is_file()
     assert launch["interpreter"](root, "versions") == second
     assert installed == [b"first", b"second"]
+
+
+def test_replay_finds_both_original_packages_in_one_managed_environment(tmp_path):
+    import runpy
+    from pathlib import Path
+    from zipfile import ZipFile
+
+    select = runpy.run_path(str(Path(__file__).parents[1] / "scripts/launch.py"))[
+        "replay_interpreter"
+    ]
+    cache = tmp_path / "runs/launcher"
+    physics = "1" * 40
+    assets = "2" * 40
+
+    def recording(path, revision):
+        packages = {"roboassets": {"commit": revision}, "robophysics": {"commit": physics}}
+        with ZipFile(path, "w") as z:
+            z.writestr("manifest.json", json.dumps({"runtime": packages}))
+        return path
+
+    def environment(folder, a, p):
+        env = cache / folder
+        exe = env / "bin/python"
+        exe.parent.mkdir(parents=True)
+        exe.touch()
+        (env / ".roboscenario-installed").write_text("a" * 64)
+        site = env / "lib/python3.12/site-packages"
+        for package, revision in (("roboassets", a), ("robophysics", p)):
+            dist = site / f"{package}-1.0.dist-info"
+            dist.mkdir(parents=True)
+            (dist / "direct_url.json").write_text(
+                json.dumps({"url": f"file:///tmp/{package}-{revision}.tar.gz", "archive_info": {}})
+            )
+        return exe
+
+    path = recording(tmp_path / "trial.zip", assets)
+    assert select(tmp_path, path) is None and not cache.exists()
+    environment("assets", assets, "3" * 40)
+    environment("asset-camera", "4" * 40, physics)
+    environment("assets-unmanaged", assets, physics)
+    assert select(tmp_path, path) is None
+    matching = environment("asset-camera-123456abcdef", assets, physics)
+    assert select(tmp_path, path) == str(matching)
+    assert select(tmp_path, recording(tmp_path / "bad.zip", str(matching))) is None
+    assert select(tmp_path, tmp_path / "missing.zip") is None
+    (matching.parents[1] / ".roboscenario-installed").unlink()
+    assert select(tmp_path, path) is None

@@ -118,8 +118,13 @@ This runs the saved 250 Hz commands from reset with the teacher disabled.
 It checks the registered RoboAssets and RoboPhysics commits, kitchen design,
 joint order, active columns, observed joint positions and velocities, task
 outcome and saved milestones. It leaves the ZIP and gallery untouched.
-A different simulation revision requires the original environment for this
-check. The gallery can still play saved images without re-simulation.
+For older recordings the checkout launcher looks for a previously installed
+environment with both the recorded RoboAssets and RoboPhysics commits.
+Replay uses the current task code and verifies the results. If neither the
+cache nor the current stack matches, set `PYTHON` to an environment with those
+original packages. The launcher never installs code named in an episode ZIP.
+New recordings keep using the current stack. The gallery can still play
+saved images without re-simulation.
 The command verifies physics and joint observations. It does not render or
 compare RGB-D images.
 

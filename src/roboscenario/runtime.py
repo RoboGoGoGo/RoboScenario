@@ -59,6 +59,29 @@ def kitchen_revision(root, pinned):
     return head if ancestry.returncode == 0 else pinned
 
 
+def recorded_physics(meta):
+    """Require both simulator packages before replaying an archived kitchen."""
+    recorded = meta.get("runtime") or {}
+    pins = {}
+    for name in ("roboassets", "robophysics"):
+        revision = (recorded.get(name) or {}).get("commit")
+        if not isinstance(revision, str) or not re.fullmatch("[a-f0-9]{40}", revision):
+            raise ValueError(f"Missing exact {name} recording revision")
+        pins[name] = revision
+    return pins
+
+
+def package_commit(name, origin):
+    """Read the direct URL provenance for a managed local or Git install."""
+    url = urlparse(origin.get("url", ""))
+    commit = origin.get("vcs_info", {}).get("commit_id")
+    # scripts/launch.py exports git archive at this exact commit for local installs.
+    if url.scheme == "file" and "archive_info" in origin:
+        archive = re.fullmatch(rf"{name}-([a-f0-9]{{40}})\.tar\.gz", Path(url.path).name)
+        commit = archive[1] if archive else None
+    return commit
+
+
 def _installed(name, expected):
     try:
         dist = metadata.distribution(name)
@@ -71,13 +94,7 @@ def _installed(name, expected):
         or Path(spec.origin).resolve() != dist.locate_file(f"{name}/__init__.py").resolve()
     ):
         raise ValueError(f"{name} is shadowed. Check PYTHONPATH and PYTHON before collection.")
-    origin = json.loads(dist.read_text("direct_url.json") or "{}")
-    url = urlparse(origin.get("url", ""))
-    commit = origin.get("vcs_info", {}).get("commit_id")
-    # scripts/launch.py exports git archive at this exact commit for local installs.
-    if url.scheme == "file" and "archive_info" in origin:
-        archive = re.fullmatch(rf"{name}-([a-f0-9]{{40}})\.tar\.gz", Path(url.path).name)
-        commit = archive[1] if archive else None
+    commit = package_commit(name, json.loads(dist.read_text("direct_url.json") or "{}"))
     if commit != expected:
         raise ValueError(
             f"{name} requires {expected}, found {commit or 'unknown revision'}. "
@@ -94,11 +111,9 @@ def expected_revisions():
     return expected
 
 
-def pickup_runtime(*, include_graphics=True):
-    """Check the packages used by a capture or a physics-only replay."""
-    expected = expected_revisions()
-    if not include_graphics:
-        expected = {k: revision for k, revision in expected.items() if k != "robographics"}
+def pickup_runtime(*, replay=None):
+    """Use the current stack for recording and verify the original stack for physics replay."""
+    expected = expected_revisions() if replay is None else recorded_physics(replay)
     packages = {name: _installed(name, rev) for name, rev in expected.items()}
     scenario = dict(version=__version__)
     if CHECKOUT and (ROOT / ".git").exists():

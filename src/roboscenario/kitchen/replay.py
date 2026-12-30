@@ -13,18 +13,10 @@ from .outcomes import score
 from .station import build_station
 
 
-def _read(archive, runtime):
+def _read(archive):
     meta = json.loads(archive.read("manifest.json"))
     joints = lerobot_export._contract(meta)
-    source = meta.get("runtime") or {}
-    for package in ("roboassets", "robophysics"):
-        recorded = (source.get(package) or {}).get("commit")
-        installed = runtime[package]["commit"]
-        if not recorded or recorded != installed:
-            raise ValueError(
-                f"{package} recording revision {recorded or 'unknown'} differs from "
-                f"{installed}. Use the original recording environment for physics replay."
-            )
+    runtime = pickup_runtime(replay=meta)
     if type(meta["seed"]) is not int or not 0 <= meta["seed"] < 2**32:
         raise ValueError("Expected a recorded kitchen seed")
     spec = tasks.resolve(meta["task"], meta["object"], meta["seed"])
@@ -40,15 +32,14 @@ def _read(archive, runtime):
             if state.shape != (2, len(joints)) or not np.isfinite(state).all():
                 raise ValueError(f"Invalid joint observation at frame {i}")
             states.append(state)
-    return meta, spec, np.concatenate(commands), np.stack(states)
+    return runtime, meta, spec, np.concatenate(commands), np.stack(states)
 
 
 def verify_pairs(path):
     """Re-simulate native efforts without using the teacher or changing the archive."""
-    runtime = pickup_runtime(include_graphics=False)
     try:
         with ZipFile(path) as archive:
-            meta, spec, commands, states = _read(archive, runtime)
+            runtime, meta, spec, commands, states = _read(archive)
     except (BadZipFile, EOFError, KeyError, TypeError, AttributeError, IndexError) as exc:
         raise ValueError(f"Invalid kitchen VLA episode: {exc}") from exc
     station = build_station(meta["seed"], **spec)

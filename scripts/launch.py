@@ -10,6 +10,7 @@ import sys
 import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZipFile
 
 
 def local_requirements(root, extra, work, log, *, assets_revision=None):
@@ -155,6 +156,38 @@ def interpreter(root, command):
     return str(python)
 
 
+def replay_interpreter(root, pairs):
+    """Reuse a managed environment with the two recorded simulation packages."""
+    from roboscenario.runtime import package_commit, recorded_physics
+
+    try:
+        with ZipFile(pairs) as archive:
+            expected = recorded_physics(json.loads(archive.read("manifest.json")))
+    except (BadZipFile, OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None  # The CLI reports malformed or unversioned recordings.
+
+    # Only inspect environments already installed by this checkout. No path,
+    # program or package source from the ZIP is executed or installed.
+    cache = root / "runs/launcher"
+    for env in sorted(cache.glob("asset*")):
+        if env.is_symlink() or not re.fullmatch("asset(?:s|-camera)(?:-[0-9a-f]{12})?", env.name):
+            continue
+        python = env / "bin/python"
+        if not python.is_file() or not (env / ".roboscenario-installed").is_file():
+            continue
+        try:
+            for name, revision in expected.items():
+                files = env.glob(f"lib/python*/site-packages/{name}-*.dist-info/direct_url.json")
+                (origin,) = files
+                if package_commit(name, json.loads(origin.read_bytes())) != revision:
+                    break
+            else:
+                return str(python)
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+    return None
+
+
 def sensor_profile(args):
     """Keep CPU-only scanning independent of the optional graphics build."""
     if args[:1] == ["list"]:
@@ -185,7 +218,11 @@ def main():
     if command == "sensors":
         command = sensor_profile(args[1:])
     launching = not command or command.startswith("-")
-    python = os.environ.get("PYTHON") or interpreter(root, "workspace" if launching else command)
+    python = os.environ.get("PYTHON")
+    if not python and args[:2] == ["task", "replay"] and len(args) == 3:
+        python = replay_interpreter(root, args[2])
+    if not python:
+        python = interpreter(root, "workspace" if launching else command)
     if command == "python":
         os.execvp(python, [python, *args[1:]])
     if command in ("test", "lint"):
