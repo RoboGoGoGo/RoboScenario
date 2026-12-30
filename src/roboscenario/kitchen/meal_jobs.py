@@ -120,7 +120,7 @@ MEALS = (
         "shared_fruit_bowl",
         (PEARS, "Pick up the orchard fruit", "Put it in the bowl"),
         (CITRUS, "Pick up the citrus fruit", "Add it to the bowl"),
-        (("plum", "apricot", "apple"), "Pick up the last fruit", "Nestle it at the front"),
+        (("plum", "apricot", "apple"), "Pick up the last fruit", "Nestle it at the back"),
     ),
     meal(
         "serve_dim_sum_flight",

@@ -96,7 +96,7 @@ def _check_meal(goal, local, fixtures):
             raise ValueError("Bun must be between the dumplings")
     else:
         step = 0.071 if goal == "shared_fruit_bowl" else 0.096
-        lanes = {"taco_tray": (0, -1, 1), "ice_tub": (1, 0, -1)}
+        lanes = {"taco_tray": (0, -1, 1), "ice_tub": (1, 0, -1), "shared_fruit_bowl": (1, 0, -1)}
         for i, lane in enumerate(lanes.get(goal, (-1, 0, 1))):
             target(i, goal, (0, step * lane))
 

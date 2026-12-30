@@ -87,8 +87,9 @@ def test_tray_order_comes_from_positions_not_the_instruction():
         _check_meal("taco_tray", actual[::-1], fixtures)
 
 
-def test_tall_cans_fill_near_to_far_to_clear_the_wrist_camera():
-    targets = np.array([[0, 0.096, 0.006], [0, 0, 0.006], [0, -0.096, 0.006]])
-    _check_meal("ice_tub", targets, {"ice_tub": np.zeros(3)})
+@pytest.mark.parametrize(("goal", "step"), [("ice_tub", 0.096), ("shared_fruit_bowl", 0.071)])
+def test_tall_items_fill_near_to_far_to_clear_the_wrist_camera(goal, step):
+    targets = np.array([[0, step, 0.006], [0, 0, 0.006], [0, -step, 0.006]])
+    _check_meal(goal, targets, {goal: np.zeros(3)})
     with pytest.raises(ValueError, match="assigned"):
-        _check_meal("ice_tub", targets[::-1], {"ice_tub": np.zeros(3)})
+        _check_meal(goal, targets[::-1], {goal: np.zeros(3)})
