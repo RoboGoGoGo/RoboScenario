@@ -276,12 +276,16 @@ def arrange_pantry(st, job, places, base, point, rest, carry, fixed, v, sign):
         keys = CANS if cue == "row" else SPICES
         for i in (-1, 1):
             j = (v + i) % 3
-            obj = _package(keys[j], j)[0]
+            # The wrist lens sits 84 mm behind the pinch point. Stagger
+            # the two smaller containers along a diagonal through the slot
+            # so neither lid is directly below the lens during insertion.
+            obj = scaled(_package(keys[j], j)[0], 0.70)
+            center = x if cue == "from_row" else dest
             rest(
                 "neighbor_" + str(i + 1),
                 _fixed(obj),
                 (
-                    x if cue == "from_row" else dest,
+                    center + i * 0.047,
                     i * {"row": 0.086, "to_row": 0.092, "from_row": 0.08}[cue],
                     0.006,
                 ),
