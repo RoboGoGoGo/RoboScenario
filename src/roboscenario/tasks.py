@@ -416,9 +416,9 @@ TASKS = (
         "Center a cup on each cork coaster and leave both cups upright.",
         (
             "Lift the first cup",
-            "Set it on the near coaster",
-            "Lift the second cup",
             "Set it on the far coaster",
+            "Lift the second cup",
+            "Set it on the near coaster",
         ),
     ),
     Task(

@@ -24,6 +24,16 @@ def test_job_targets_and_steps(action):
 @pytest.mark.parametrize(
     "action,seed",
     [
+        ("lay_spoon", 8205),
+        ("prepare_peeler", 8502),
+        ("store_sponge", 8805),
+        ("lay_napkin", 9015),
+        ("return_soap", 9120),
+        ("tea_for_one", 9201),
+        ("prepare_dip", 9348),
+        ("pack_lunch", 9405),
+        ("clear_prep_board", 9522),
+        ("order_tins", 9609),
         ("cup_on_saucer", 6702),
         ("fetch_spice", 7302),
         ("chill_can", 7803),
@@ -40,6 +50,7 @@ def test_prep_geometry(action, seed):
         seed, **tasks.resolve(action, tasks.shuffle(seed, action)["object"], seed)
     )
     assert station.item == station.items[0]
+    assert len(station.items) == (2 if len(tasks.task_steps(action)) == 4 else 1)
     assert station.pickup_support in {p.name for p in station.places}
     assert len(station.places) == len(set(p.name for p in station.places))
     assert station.torso_locked

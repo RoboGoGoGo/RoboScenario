@@ -14,6 +14,8 @@ class Job:
 
     @property
     def steps(self):
+        if self.cue in PAIR_STEPS:
+            return PAIR_STEPS[self.cue]
         if self.goal == "hold":
             return ("Grasp the requested item", "Lift and hold it clear")
         return (
@@ -241,4 +243,147 @@ PANTRY = (
     ),
 )
 
-JOBS = {job.name: job for job in (*PREP, *PANTRY)}
+SPOONS = ("soup_spoon", "tasting_spoon", "dessert_spoon")
+SPONGES = ("scrubber", "cellulose_sponge", "foam_sponge")
+TONGS = ("salad_tongs", "toast_tongs", "sugar_tongs")
+BRUSHES = ("dish_brush", "bottle_brush", "vegetable_brush")
+HOME = (
+    Job(
+        "lay_spoon",
+        "Lay a spoon to the right of the soup bowl",
+        SPOONS,
+        "cutlery_tray",
+        "counter",
+        "bowl",
+    ),
+    Job(
+        "clear_spoon",
+        "Put the used spoon from beside the plate into the cutlery tray",
+        SPOONS,
+        "counter",
+        "cutlery_tray",
+        "plate",
+    ),
+    Job(
+        "fetch_tongs",
+        "Move tongs from the utensil bin to the serving board",
+        TONGS,
+        "utensil_bin",
+        "serving_board",
+    ),
+    Job(
+        "prepare_peeler",
+        "Put a peeler beside the produce on the prep board",
+        ("y_peeler", "swivel_peeler", "wide_peeler"),
+        "counter",
+        "prep_board",
+    ),
+    Job(
+        "park_pastry_brush",
+        "Move the pastry brush from the baking sheet to its drip tray",
+        ("glaze_brush", "butter_brush", "basting_brush"),
+        "baking_sheet",
+        "drip_tray",
+    ),
+    Job(
+        "dry_brush",
+        "Put the dish brush from the wash tray on the drying rack",
+        BRUSHES,
+        "wash_tray",
+        "drying_rack",
+    ),
+    Job(
+        "store_sponge",
+        "Put a sponge into the empty side of the sink caddy",
+        SPONGES,
+        "counter",
+        "sink_caddy",
+    ),
+    Job(
+        "drain_sponge",
+        "Take the sponge from the caddy to the drain board",
+        SPONGES,
+        "sink_caddy",
+        "drain_board",
+    ),
+    Job(
+        "lay_napkin",
+        "Lay a folded napkin to the left of the place setting",
+        ("linen_napkin", "cotton_napkin", "striped_napkin"),
+        "napkin_holder",
+        "counter",
+        "setting",
+    ),
+    Job(
+        "return_soap",
+        "Center the bar of soap on the ridged soap dish",
+        ("lavender_soap", "citrus_soap", "mint_soap"),
+        "counter",
+        "soap_dish",
+    ),
+    Job(
+        "tea_for_one",
+        "Set a cup on a saucer and lay a spoon beside it",
+        CUPS,
+        "counter",
+        "tea_setting",
+        "tea",
+    ),
+    Job(
+        "prepare_dip",
+        "Put a dipping dish and seasoning jar on a serving tray",
+        ("dip_dish", "dressing_dish", "salsa_dish"),
+        "counter",
+        "dip_tray",
+        "dip",
+    ),
+    Job(
+        "pack_lunch",
+        "Pack fruit and a muffin in separate lunchbox compartments",
+        FRUIT,
+        "counter",
+        "lunchbox",
+        "lunch",
+    ),
+    Job(
+        "clear_prep_board",
+        "Clear the board by moving fruit to the bowl and garlic to the dish",
+        FRUIT,
+        "cutting_board",
+        "bowl_and_dish",
+        "clear",
+    ),
+    Job(
+        "order_tins",
+        "Arrange two pantry tins from short to tall on the shelf",
+        TINS,
+        "counter",
+        "counter_shelf",
+        "order",
+    ),
+)
+
+PAIR_STEPS = {
+    "tea": ("Lift the cup", "Set it on the saucer", "Lift the spoon", "Lay it to the right"),
+    "dip": (
+        "Lift the dish",
+        "Set it on the tray",
+        "Lift the seasoning jar",
+        "Stand it beside the dish",
+    ),
+    "lunch": (
+        "Lift the fruit",
+        "Fill the far compartment",
+        "Lift the muffin",
+        "Fill the near compartment",
+    ),
+    "clear": ("Lift the fruit", "Set it in the bowl", "Lift the garlic", "Set it on the dish"),
+    "order": (
+        "Lift the shorter tin",
+        "Place it on the left",
+        "Lift the taller tin",
+        "Place it on the right",
+    ),
+}
+
+JOBS = {job.name: job for job in (*PREP, *PANTRY, *HOME)}

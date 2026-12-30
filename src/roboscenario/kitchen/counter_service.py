@@ -343,11 +343,11 @@ class CounterService(TransferPlan):
                 0.022,
             )
         elif action == "serve_coffee":
-            self.instruction = "Set one espresso cup on the near cork coaster, then put the other on the far coaster."
+            self.instruction = "Set one espresso cup on the far cork coaster, then put the other on the near coaster."
             size = (0.90, 0.96, 1.02)[variant]
             for i, side in enumerate((-1, 1)):
                 dx = side * (0.04, -0.032, 0.012)[variant]
-                rest(("near_coaster", "far_coaster")[i], _coaster(), (dest + dx, side * 0.075))
+                rest(("far_coaster", "near_coaster")[i], _coaster(), (dest + dx, side * 0.075))
                 carry(
                     (self.item, "cup_two")[i],
                     _tableware(load("espresso_cup"), variant, size),
@@ -534,7 +534,7 @@ class CounterService(TransferPlan):
             approach = _first(lifted & (distance < 0.025), after=lift)
             if approach is None:
                 return result("not_aligned_" + name)
-            if self.action not in ("basket_tomatoes", "sort_produce", "serve_coffee"):
+            if len(self.items) == 1 or self.action == "set_place":
                 ticks.append(approach)
             release = np.flatnonzero(~held[grasp:])
             if not len(release):
