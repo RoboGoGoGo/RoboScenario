@@ -118,7 +118,11 @@ Use a single native ZIP from the VLA download to recheck a recording.
 This runs the saved 250 Hz commands from reset with the teacher disabled.
 It checks the registered RoboAssets and RoboPhysics commits, kitchen design,
 joint order, active columns, observed joint positions and velocities, task
-outcome and saved milestones. It leaves the ZIP and gallery untouched.
+outcome and saved milestones. It also checks the saved pickup and destination
+coordinates against the reset before applying the first command. For the
+first sponge and tea recordings, the recorded RoboScenario revision selects
+the original caddy or spoon position. New tasks use the revised fixtures.
+Replay leaves the ZIP and gallery untouched.
 For older recordings the checkout launcher looks for a previously installed
 environment with both the recorded RoboAssets and RoboPhysics commits.
 Replay uses the current task code and verifies the results. If neither the

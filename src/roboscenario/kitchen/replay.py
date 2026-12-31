@@ -56,6 +56,25 @@ def _read(archive):
     return runtime, meta, spec, np.concatenate(commands), np.stack(states)
 
 
+def _check_positions(station, meta):
+    """An unchanged room recipe can still contain a revised task fixture."""
+    if "pickup_position_m" in meta:
+        name = station.bodies[0] if station.component and station.bodies else station.item
+        pickup = next((p for p in station.places if p.name == name), None)
+        if (
+            pickup is None
+            or meta.get("payload", name) != name
+            or list(pickup.center) != meta["pickup_position_m"]
+        ):
+            raise ValueError("Recorded pickup position differs from the kitchen reset")
+    if "destination_position_m" in meta:
+        landing = getattr(station, "landing", None)
+        if landing is None and getattr(station, "receiver", None) is not None:
+            landing = station.receiver.center
+        if landing is None or list(landing) != meta["destination_position_m"]:
+            raise ValueError("Recorded destination position differs from the kitchen reset")
+
+
 def verify_pairs(path):
     """Re-simulate native efforts without using the teacher or changing the archive."""
     try:
@@ -63,7 +82,11 @@ def verify_pairs(path):
             runtime, meta, spec, commands, states = _read(archive)
     except (BadZipFile, EOFError, KeyError, TypeError, AttributeError, IndexError) as exc:
         raise ValueError(f"Invalid kitchen VLA episode: {exc}") from exc
-    station = build_station(meta["seed"], **spec)
+    recorded = meta["runtime"].get("roboscenario") or {}
+    if not isinstance(recorded, dict):
+        raise ValueError("Invalid recorded RoboScenario version")
+    station = build_station(meta["seed"], **spec, recorded_revision=recorded.get("commit"))
+    _check_positions(station, meta)
     if (
         "placed_produce" in meta
         and placed_produce(station.places, meta["design"]) != meta["placed_produce"]

@@ -19,7 +19,9 @@ from roboscenario.kitchen import action_columns, replay
 def episode(tmp_path, monkeypatch):
     joints = ["left_wheel", "right_wheel", "torso", *[f"joint{i}" for i in range(1, 8)]]
     joints += ["finger_joint1", "finger_joint2"]
-    robot = SimpleNamespace(model=SimpleNamespace(joint_names=joints), places=())
+    robot = SimpleNamespace(
+        model=SimpleNamespace(joint_names=joints), places=(), component=None, item="cup"
+    )
     runtime = {key: {"commit": "a" * 40} for key in ("roboassets", "robophysics")}
     calls = []
     q = np.arange(51 * 12).reshape(51, 12) * 1e-5
@@ -142,6 +144,8 @@ def test_replay_refuses_a_different_kitchen_before_actuation(episode):
         (dict(placed_produce={"tomato": {"key": "roma"}}), "produce placements"),
         (dict(placed_swaps={"apple": {"model": "plum"}}), "stock replacements"),
         (dict(active_indices=list(range(12))), "Active command columns"),
+        (dict(pickup_position_m=[1, 2, 3]), "pickup position"),
+        (dict(destination_position_m=[1, 2, 3]), "destination position"),
     ]:
         with pytest.raises(ValueError, match=message):
             replay.verify_pairs(archive(**changes))
@@ -163,3 +167,50 @@ def test_replay_rejects_changed_observations_or_outcomes(episode, changes, messa
     with pytest.raises(ValueError, match=message):
         replay.verify_pairs(archive(**changes))
     assert calls == [50]
+
+
+@pytest.mark.parametrize("action, seed", [("store_sponge", 8800), ("drain_sponge", 8918)])
+def test_original_caddy_matches_the_recorded_pickup_and_goal(action, seed):
+    from roboscenario.kitchen.home import _FIRST_COUNTER, _WIDE_CADDY
+
+    spec = tasks.resolve(action, tasks.shuffle(seed, action)["object"], seed)
+    old = replay.build_station(seed, **spec, recorded_revision=_FIRST_COUNTER)
+    new = replay.build_station(seed, **spec)
+    earlier = replay.build_station(seed, **spec, recorded_revision=_WIDE_CADDY)
+
+    def positions(station):
+        item = next(p for p in station.places if p.name == station.item)
+        return dict(
+            pickup_position_m=list(item.center), destination_position_m=list(station.landing)
+        )
+
+    def depth(station):
+        caddy = next(p for p in station.places if p.name == "sink_caddy")
+        return caddy.asset.bounds[1, 1] - caddy.asset.bounds[0, 1]
+
+    assert depth(old) == pytest.approx(0.23)
+    assert depth(new) == pytest.approx(0.264)
+    original = positions(old)
+    current = positions(new)
+    assert positions(earlier) == current
+    shifted = "pickup_position_m" if action == "drain_sponge" else "destination_position_m"
+    for key in original:
+        error = np.linalg.norm(np.subtract(original[key], current[key]))
+        assert error == pytest.approx(0.006 if key == shifted else 0)
+    replay._check_positions(old, original)
+    replay._check_positions(new, current)
+    with pytest.raises(ValueError, match="position"):
+        replay._check_positions(new, original)
+
+
+def test_old_tea_setting_restores_the_original_spoon_side():
+    from roboscenario.kitchen.home import _WIDE_CADDY
+
+    seed, action = 9201, "tea_for_one"
+    spec = tasks.resolve(action, tasks.shuffle(seed, action)["object"], seed)
+
+    def spoon(revision):
+        station = replay.build_station(seed, **spec, recorded_revision=revision)
+        return next(p.center for p in station.places if p.name == "spoon")
+
+    assert np.linalg.norm(np.subtract(spoon(None), spoon(_WIDE_CADDY))) == pytest.approx(0.222)

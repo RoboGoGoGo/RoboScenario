@@ -39,7 +39,16 @@ def _adjust(rig, pose, offset, forward=0.0):
 
 
 def build_station(
-    seed, room, target, design, *, cooking=True, closing=False, transfer=None, rolling=False
+    seed,
+    room,
+    target,
+    design,
+    *,
+    cooking=True,
+    closing=False,
+    transfer=None,
+    rolling=False,
+    recorded_revision=None,
 ):
     from .goals import stage_targets
     from .ingredients import check_pins
@@ -53,6 +62,7 @@ def build_station(
         closing=closing,
         transfer=transfer,
         rolling=rolling,
+        recorded_revision=recorded_revision,
     )
     check_pins(station.places, design, target=getattr(station, "item", None))
     if targets := stage_targets(transfer, station):
@@ -60,7 +70,9 @@ def build_station(
     return station
 
 
-def _build_station(seed, room, target, design, *, cooking, closing, transfer, rolling):
+def _build_station(
+    seed, room, target, design, *, cooking, closing, transfer, rolling, recorded_revision
+):
     if transfer in ("stock_refrigerator", "retrieve_bottle", *FREEZER_TASKS):
         from .stock import StockStation
 
@@ -75,7 +87,9 @@ def _build_station(seed, room, target, design, *, cooking, closing, transfer, ro
     if transfer in COUNTER_SERVICE:
         from .counter_service import CounterService
 
-        return CounterService(seed, room, target, design, transfer)
+        return CounterService(
+            seed, room, target, design, transfer, recorded_revision=recorded_revision
+        )
     if transfer in OPERATIONS:
         from .controls import ControlStation
 

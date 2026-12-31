@@ -12,6 +12,11 @@ from .pantry import _package
 from .prep import COLORS, CORK, SAGE, WOOD, _fixture, _food, _tray
 from .tabletop import prop
 
+# The first counter release used a shallower caddy. The following release
+# widened it before the spoon pickup changed sides in the next commit.
+_FIRST_COUNTER = "646b1cd9e8d26e6aae676464500397952f16aa88"
+_WIDE_CADDY = "6d244a8dbe071187fd5b16224e9ed2070ba7e555"
+
 
 def _tool(key, v):
     """Pinch a broad handle or a compact object across its narrow axis."""
@@ -125,6 +130,8 @@ def _drainer(name, v):
 
 def arrange_home(st, job, places, base, point, rest, carry, fixed, v, sign):
     st.contact_wells = {}
+    narrow = st.recorded_revision == _FIRST_COUNTER
+    slot = 0.055 if narrow else 0.061
     x = sign * (0.127, 0.166, 0.18)[v]
     dest = -sign * (0.134, 0.157, 0.15)[v]
     y = (0.034, -0.034, 0.005)[v]
@@ -150,8 +157,9 @@ def arrange_home(st, job, places, base, point, rest, carry, fixed, v, sign):
         if name in {"cutlery_tray", "utensil_bin"}:
             tray = _tray(name, 0.158, 0.222, STEEL if name == "cutlery_tray" else WOOD, 0.021)
         elif name == "sink_caddy":
-            tray = _tray(name, 0.168, 0.264, COLORS[v], 0.026)
-            rest("scrub_pad", _fixed(_tool("foam_sponge", 1)[0]), (ax, ay + 0.065, 0.006))
+            tray = _tray(name, 0.168, 0.230 if narrow else 0.264, COLORS[v], 0.026)
+            pad = 0.055 if narrow else 0.065
+            rest("scrub_pad", _fixed(_tool("foam_sponge", 1)[0]), (ax, ay + pad, 0.006))
         elif name == "napkin_holder":
             tray = _tray(name, 0.14, 0.163, WOOD, 0.018)
         else:
@@ -183,9 +191,9 @@ def arrange_home(st, job, places, base, point, rest, carry, fixed, v, sign):
     z = surface(job.source, x, y)
     h = surface(job.goal, dest, dy)
     if job.source == "sink_caddy":
-        y = -0.061
+        y = -slot
     if job.goal == "sink_caddy":
-        dy = -0.061
+        dy = -slot
     if job.goal == "prep_board":
         rest(
             "ingredient",
@@ -206,7 +214,8 @@ def _pair(st, job, rest, carry, well, surface, x, dest, v):
         two, g2 = _tool(SPOONS[v], v)
         carry(first, one, (x, 0.055), (dest + 0.033, 0, h), g1)
         # Leave clearance between the open jaw and the edge of the saucer.
-        spoon_x = x + 0.111 if v == 0 else x - 0.111
+        early = st.recorded_revision in (_FIRST_COUNTER, _WIDE_CADDY)
+        spoon_x = x + 0.111 if v == 0 and not early else x - 0.111
         carry("spoon", two, (spoon_x, -0.021), (dest - 0.122, 0), g2)
     elif cue == "clear":
         z = surface("cutting_board", x, 0)

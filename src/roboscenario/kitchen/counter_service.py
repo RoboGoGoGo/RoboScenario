@@ -247,7 +247,8 @@ class CounterService(TransferPlan):
     height = 0.128
     floor = 0.0
 
-    def __init__(self, seed, room, target, design, action):
+    def __init__(self, seed, room, target, design, action, *, recorded_revision=None):
+        self.recorded_revision = recorded_revision
         self.seed, self.room, self.design, self.action = seed, room, design, action
         self.item, self.destination = target.asset, target.destination
         activity = ACTIVITIES.get(action)
