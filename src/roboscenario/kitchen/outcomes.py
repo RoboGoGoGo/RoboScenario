@@ -117,7 +117,7 @@ def _boxes_overlap(delta, first, half, second, other):
     return np.all(abs(projections @ delta) < extent - 0.001)
 
 
-def _clear(station, data, *, moving=None, planned_roots=None):
+def _clear(station, data, *, moving=None, planned_roots=None, stride=10):
     """Conservative 25 Hz box screen for overlaps with frozen room geometry.
 
     Test projections on the room and moving box axes with a 1 mm tolerance.
@@ -206,7 +206,8 @@ def _clear(station, data, *, moving=None, planned_roots=None):
                 )
             )
     # Plans already contain sampled configurations. Execution traces run at 250 Hz.
-    stride = 1 if planned_roots is not None else 10
+    if planned_roots is not None:
+        stride = 1
     for i in range(0, len(data["q"]), stride):
         q = np.clip(data["q"][i], *station.model.limits.T)
         poses = rig.transforms(dict(zip(station.model.joint_names, q, strict=True)))

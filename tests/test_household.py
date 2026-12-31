@@ -94,6 +94,33 @@ def test_one_drive_and_three_bodies_in_the_selected_room(name):
     assert route.world.state_dict()["warm_start"]["contacts"]
 
 
+def test_wrist_clears_the_raised_dishwasher_on_the_return_to_the_sink():
+    from roboscenario.kitchen.outcomes import _clear
+
+    seed, action = 3406, "clean_after_dinner"
+    row = tasks.shuffle(seed, action)
+    route = build_station(seed, **tasks.resolve(action, row["object"], seed))
+    _, leg, _ = route.segments[3]
+    assert isinstance(leg, Crossing)
+    start = route.stops[1].arm.base.root
+    retreat, fold = (leg.path[i] for i, _, _ in leg.moves[:2])
+    distance = -retreat[0] * route.drive.radius
+    assert retreat[0] == pytest.approx(retreat[1])
+    assert 0.32 < distance <= 0.44
+
+    def clear(d):
+        root = start.copy()
+        root[:3, 3] += d * start[:3, 1]
+        q = np.linspace(retreat, fold, 129)
+        trace = dict(q=q, base_root=np.broadcast_to(root, (len(q), 4, 4)))
+        return _clear(route, trace, moving=(), stride=1)
+
+    # Both end poses fit. A fingertip clips the top edge partway through
+    # the fold at the regular setback in this U-shaped kitchen.
+    assert not clear(0.32)
+    assert clear(distance)
+
+
 @pytest.mark.parametrize("extension", [0.297, 0.3103, 0.3136])
 def test_basket_grasp_uses_measured_extension_after_loading(extension):
     from roboscenario.kitchen.dishwasher import LoadDishwasher

@@ -9,12 +9,27 @@ import roboassets as ra
 from . import DT
 from .handle import HandleStation
 from .layout import NoWorktopError
+from .outcomes import _clear
 from .rolling import RollingDrive
 from .transfers import _frozen
 
 
 def _wrap(yaw):
     return (yaw + np.pi) % (2 * np.pi) - np.pi
+
+
+def _fold_distance(room, base, extended, carry):
+    """Find room to swing the wrist past the worktop while folding or unfolding."""
+    # Sample the arm segment in joint space. Only the chassis offset changes
+    # between attempts. Back up a little farther if the hand sweeps a rim.
+    q = np.linspace(extended, carry, 65)
+    for distance in (0.32, 0.36, 0.40, 0.44):
+        root = base.root.copy()
+        root[:3, 3] += base.root[:3, 1] * distance
+        roots = np.broadcast_to(root, (len(q), 4, 4))
+        if _clear(room, dict(q=q, base_root=roots), moving=(), stride=1):
+            return distance
+    raise NoWorktopError("Insufficient aisle clearance to fold the arm")
 
 
 class Crossing(HandleStation):
@@ -60,10 +75,15 @@ class Crossing(HandleStation):
             pose[:2] = path[-1][:2]
             move(pose)
 
-        retreat, approach = 0.32, 0.32
-        roll(-retreat, 0)
         carry = self.arm.coordinates("carry")
         carry[self.jaws] = 0
+        # Use fixed scenery for planning. Check actual loads and the measured
+        # path, including turns and straight drives, separately in the scorer.
+        room = copy(route)
+        room.places = tuple(p for p in route.places if p.name not in route.bodies)
+        retreat = _fold_distance(room, previous, self.start, carry)
+        approach = _fold_distance(room, following, finish, carry)
+        roll(-retreat, 0)
         fold(carry)
         a = previous.root @ [*drive.axle, 1]
         b = following.root @ [*drive.axle, 1]

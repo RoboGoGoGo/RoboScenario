@@ -477,6 +477,12 @@ with insufficient clearance produces an error and the seed stays unchanged.
   the accelerated 30-second wash, rinse and dry program, until power-off.
 
 The teacher plans turns and straight drives between known parking poses.
+Before each drive, it checks the wrist and arm sweep while folding at the
+departure station and unfolding at the destination. It samples both motions
+against fixed kitchen geometry at offsets of 32, 36, 40 and 44 cm, choosing
+the first clear offset at each end. A missed obstruction can still fail the
+executed route. This check cannot find a detour around a blocked aisle.
+
 The wheel motors move the chassis under a differential-drive rolling
 constraint. The scorer compares measured axle motion against both wheels,
 checks parking and tests clearance against the room. Contacts reuse the
