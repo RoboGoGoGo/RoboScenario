@@ -134,7 +134,7 @@ class Rinse(ControlStation):
 
 
 def _plate_parking(sink, pickup, landing):
-    """Prefer a centered approach, then equalize the two horizontal reaches."""
+    """Try the midpoint, balanced reaches, then a closer approach to the basin."""
     y = -0.61
     axes = sink.root[:3, :2].T
     a, b = axes @ (pickup - sink.center), axes @ (landing - sink.center)
@@ -146,7 +146,13 @@ def _plate_parking(sink, pickup, landing):
     if abs(b[0] - a[0]) > 1e-6:
         offset = ((b[1] - y) ** 2 - (a[1] - y) ** 2) / (2 * (b[0] - a[0]))
         if abs(offset) < abs(b[0] - midpoint):
-            yield midpoint + offset, y
+            balanced = midpoint + offset
+            yield balanced, y
+            # A wide span can put the elbow over the raised appliance even
+            # at the balanced pose. Edge towards the basin while shortening
+            # the forward reach to both work surfaces.
+            if abs(balanced - a[0]) > 0.015:
+                yield balanced + np.copysign(0.015, a[0] - balanced), y + 0.030
 
 
 class StagePlate(TransferPlan):
@@ -167,6 +173,7 @@ class StagePlate(TransferPlan):
         self.landing = np.array(wash.plate.center)
         self.torso, self.height, self.floor = 0.15, 0.12, 0.0
         self.offset = np.array([0, 0, 0.136])
+        self.places = (wash.component[0],)
         for xy in _plate_parking(sink, np.asarray(self.plate.center), self.landing):
             try:
                 base = _park(layout, sink, xy)
@@ -179,17 +186,20 @@ class StagePlate(TransferPlan):
                 self._carry(self.plate.center, base, 0.105)
             except ValueError:
                 continue
-            break
+            # Lift the torso along the two vertical strokes so that the
+            # bottom edge of the plate travels above the raised dishwasher.
+            self.path[:, 2] += np.interp(
+                np.arange(len(self.path)),
+                [0, 24, 48, 72, 96, 120, 144],
+                [0.14, 0.14, 0, 0.14, 0.14, 0, -0.04],
+            )
+            # A reachable wrist can put the elbow through the dishwasher
+            # top during pickup. Screen the whole stroke before driving.
+            if _clear(self, {"q": self.path[:73]}, moving=(), stride=1):
+                break
         else:
-            raise NoWorktopError("No reachable transfer from basin to plate stand")
+            raise NoWorktopError("No clear, reachable transfer from basin to plate stand")
         self.places = tuple(layout.values())
-        # Lift the torso along the two vertical strokes so that the bottom
-        # edge of the plate travels above the raised dishwasher.
-        self.path[:, 2] += np.interp(
-            np.arange(len(self.path)),
-            [0, 24, 48, 72, 96, 120, 144],
-            [0.14, 0.14, 0, 0.14, 0.14, 0, -0.04],
-        )
         self.start = self.path[0]
         # Back out of the wall cabinet's footprint before crossing. Lower
         # the loaded wrist below the cabinet before approaching the stand.

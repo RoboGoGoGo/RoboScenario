@@ -94,12 +94,50 @@ def test_one_drive_and_three_bodies_in_the_selected_room(name):
     assert route.world.state_dict()["warm_start"]["contacts"]
 
 
-def test_wrist_clears_the_raised_dishwasher_on_the_return_to_the_sink():
+def _cleanup_route(seed):
+    action = "clean_after_dinner"
+    row = tasks.shuffle(seed, action)
+    return build_station(seed, **tasks.resolve(action, row["object"], seed))
+
+
+@pytest.fixture(scope="module")
+def u_shaped_cleanup():
+    return _cleanup_route(3406)
+
+
+@pytest.mark.parametrize("seed, blocked", [(3404, 0), (3406, 1)])
+def test_basin_reach_keeps_the_elbow_above_the_dishwasher(seed, blocked, u_shaped_cleanup):
+    from copy import copy
+
+    from roboscenario.kitchen.outcomes import _clear
+    from roboscenario.kitchen.rinse import _plate_parking
+    from roboscenario.kitchen.transfers import _park
+
+    route = u_shaped_cleanup if seed == 3406 else _cleanup_route(seed)
+    rinse, carry, _, wash = route.stops
+    sink = rinse.component[0]
+    poses = list(_plate_parking(sink, np.array(carry.plate.center), carry.landing))
+    parked = np.linalg.inv(sink.root) @ [*carry.arm.base.center, 1]
+    np.testing.assert_allclose(parked[:2], poses[blocked + 1])
+
+    # The loft midpoint and the U-shaped room's balanced reach both solve
+    # wrist IK. Each puts an arm link through the raised top at the grasp.
+    probe = copy(carry)
+    probe.drive = None
+    probe.places = (wash.component[0],)
+    lift = carry.moves[3][0]
+    assert _clear(probe, dict(q=carry.path[: lift + 1]), moving=(), stride=1)
+    base = _park({p.name: p for p in carry.places}, sink, poses[blocked])
+    probe._mount(base)
+    probe._carry(carry.plate.center, base, 0.105)
+    grasp = probe.moves[1][0]
+    assert not _clear(probe, dict(q=probe.path[[grasp]]), moving=(), stride=1)
+
+
+def test_wrist_clears_the_raised_dishwasher_on_the_return_to_the_sink(u_shaped_cleanup):
     from roboscenario.kitchen.outcomes import _clear
 
-    seed, action = 3406, "clean_after_dinner"
-    row = tasks.shuffle(seed, action)
-    route = build_station(seed, **tasks.resolve(action, row["object"], seed))
+    route = u_shaped_cleanup
     _, leg, _ = route.segments[3]
     assert isinstance(leg, Crossing)
     start = route.stops[1].arm.base.root
