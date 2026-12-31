@@ -198,7 +198,10 @@ Revalidate the motion if contacts, joints or dynamics changed.
 
 [Choose a tomato or shuffle compatible produce](docs/produce.md) independently
 for the robot and the surrounding kitchen. The recording preserves each
-choice, including its estimated size, mass and grip height.
+choice, including its estimated size, mass and grip height. Expand **Produce
+and swaps** in a [recording](http://localhost:8766/?q=fresh+produce) to
+inspect the objects, download the base kitchen JSON or open it in local
+RoboAssets Studio.
 
 Collection defaults to **three recordings per task**. Use `--rounds 1` to
 review one example before a batch. Check the target, contact and visible

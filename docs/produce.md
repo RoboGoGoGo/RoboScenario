@@ -2,6 +2,13 @@
 
 In [RoboAssets Studio](http://localhost:3019/kitchens/produce/?specimen=roma), compare tomatoes at the same scale. In the [recording browser](http://localhost:8766/?q=fresh+produce), search for a specimen such as `Roma` or a shape such as `ribbed`. The setup lists estimated dimensions and mass. The recording browser only reads saved episodes.
 
+## Inspect a recorded kitchen
+
+Open a [produce recording](http://localhost:8766/?q=fresh+produce) and expand **Produce and swaps** in the setup panel. Each row shows a placement ID, the installed specimen or model, the dimensions in millimetres and the estimated mass. **Task** covers the robot's workpieces and nearby comparison objects. **Kitchen** covers stock that remained in the room at reset, including objects inside closed drawers. A swapped plum with a pinned variety appears once.
+
+* **Kitchen JSON** downloads the saved base recipe for `--kitchen`. It includes the selected finishes, placement, stock and produce pins. Task objects, cleared work surfaces and the robot's approach are separate.
+* **Open in RoboAssets** opens that base recipe in [local Studio](http://localhost:3019/kitchens/). Start Studio on port 3019. Use **Find item** or **Find in kitchen** to check the placement, make changes, then choose **Save recipe**. The recording stays unchanged. Studio uses its installed models. To reproduce a recording, match the asset revision under **Recording versions**.
+
 ## Reproduce one choice
 
 This seed gives the robot a Roma tomato. A separate placement named `tomato` holds a cherry tomato. Changing this placement leaves the robot's target alone.

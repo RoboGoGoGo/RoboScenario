@@ -311,7 +311,57 @@ function counterDetails(row, showModel = true) {
   return showModel ? fridge + " · " + distance : distance + " · " + pretty(row.design.fronts) + " cabinets";
 }
 
+function kitchenURL(recipe) {
+  const url = new URL("/kitchens/", location.origin);
+  url.port = "3019";
+  for (const key of ["seed", "template", "size", "stock", "placement", "household", "density", "robot"]) {
+    if (recipe[key] != null) url.searchParams.set(key, recipe[key]);
+  }
+  for (const [prefix, values] of [["", recipe.finishes], ["swap.", recipe.swaps], ["pick.", recipe.produce]]) {
+    for (const [key, value] of Object.entries(values || {})) url.searchParams.set(prefix + key, value);
+  }
+  return url;
+}
+
+function showObjects(data) {
+  const section = $("objects");
+  const stock = data.placed_swaps || {};
+  const produce = data.placed_produce || {};
+  // A stock swap may itself have a pinned specimen. Show the actual object once.
+  const slots = Object.keys({ ...stock, ...produce });
+  section.open = false;
+  section.hidden = !slots.length;
+  if (section.hidden) return;
+  section.querySelector("summary").textContent = "Produce and swaps (" + slots.length + ")";
+  const list = section.querySelector("dl");
+  list.replaceChildren();
+  const task = slot => produce[slot]?.role === "task";
+  for (const slot of slots.sort((a, b) => task(b) - task(a))) {
+    const fruit = produce[slot];
+    const object = fruit || stock[slot];
+    const label = fruit ? fruit.label + (fruit.label.toLowerCase().includes(fruit.food) ? "" : " " + fruit.food)
+      : pretty(object.model.replace(/^pbr_/, ""));
+    const entry = node("dt", label);
+    entry.append(node("span", task(slot) ? "Task" : "Kitchen"));
+    const info = node("dd");
+    const size = object.size_mm.join(" × ") + " mm";
+    const location = stock[slot]?.support?.map(pretty).join(" · ");
+    const form = fruit ? [pretty(fruit.color), pretty(fruit.shape)] : object.materials.map(pretty);
+    info.append(node("div", [size, object.mass_g + " g (est.)"].join(" · ")),
+      node("div", form.join(" · ")), node("code", slot + " → " + (fruit?.key || object.model)));
+    if (location) info.append(node("div", location));
+    list.append(entry, info);
+  }
+  const recipe = data.design.recipe;
+  section.querySelector("nav").hidden = !recipe;
+  if (!recipe) return;
+  $("kitchen-json").download = "kitchen-" + recipe.seed + ".json";
+  $("kitchen-json").href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(recipe, null, 2) + "\n");
+  $("kitchen-url").href = kitchenURL(recipe);
+}
+
 function showTrial(data, requested, tick) {
+  showObjects(data);
   showVersions(data);
   trial = data;
   trial.stride ??= 1;
