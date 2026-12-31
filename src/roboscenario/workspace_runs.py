@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -104,23 +105,56 @@ def video(workspace, uid, view):
     return _file(root, f"demo/kitchen/video/{view}.mp4", digest).read_bytes()
 
 
-def history(workspace):
+def _history_row(root):
+    try:
+        return dict(
+            _summary(root),
+            has_demo=(root / "demo/kitchen/manifest.json").is_file(),
+            has_preview=(root / "demo/kitchen/preview.webp").is_file(),
+        )
+    except (ValueError, KeyError, TypeError, OSError):
+        return None
+
+
+def history(workspace, *, cache=None):
+    """List published episodes. A viewer can reuse summaries of complete, immutable runs."""
     folder = Path(workspace).resolve() / "episodes"
-    result = []
-    if folder.is_dir() and not folder.is_symlink():
-        for child in folder.iterdir():
-            try:
-                root = _path(workspace, child.name)
-                result.append(
-                    dict(
-                        _summary(root),
-                        has_demo=(root / "demo/kitchen/manifest.json").is_file(),
-                        has_preview=(root / "demo/kitchen/preview.webp").is_file(),
-                    )
-                )
-            except (ValueError, KeyError, TypeError, OSError):
+    if folder.is_symlink() or not folder.is_dir():
+        if cache is not None:
+            cache.clear()
+        return []
+    past = cache or {}
+    ready, missing = {}, []
+    with os.scandir(folder) as children:
+        for child in children:
+            if not re.fullmatch("[0-9a-f]{32}", child.name):
                 continue
-    return sorted(result, key=lambda t: t["created"], reverse=True)
+            try:
+                if not child.is_dir(follow_symlinks=False):
+                    continue
+                key = (folder / child.name, child.inode())
+            except OSError:
+                continue  # removed between listing and stat
+            if key in past:
+                ready[key] = past[key]
+            else:
+                missing.append(key)
+    paths = [key[0] for key in missing]
+    if cache is not None and len(paths) >= 32:
+        # The first visit can otherwise serialize thousands of cold disk reads.
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            rows = list(pool.map(_history_row, paths))
+    else:
+        rows = list(map(_history_row, paths))
+    ready.update(zip(missing, rows, strict=True))
+    if cache is not None:
+        # A trainer can finish recording before its HD views are ready. Recheck
+        # those IDs on every publication, including ensure_kitchen_demo().
+        cache.clear()
+        cache.update(
+            (k, row) for k, row in ready.items() if row and row["has_demo"] and row["has_preview"]
+        )
+    return sorted((r for r in ready.values() if r), key=lambda r: r["created"], reverse=True)
 
 
 def run(workspace, scene, task, control, record):

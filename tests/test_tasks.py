@@ -226,7 +226,7 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
         for version, uid in ((archived, "first"), (current, "second"))
     ]
     with monkeypatch.context() as patch:
-        patch.setattr(workspace_runs, "history", lambda folder: saved)
+        patch.setattr(workspace_runs, "history", lambda folder, **kwargs: saved)
         patch.setattr(runtime, "expected_revisions", lambda: {"roboassets": current})
         # Older recipes may have different finishes for the very same seed.
         design = saved[0]["design"]
@@ -297,7 +297,7 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     monkeypatch.setattr(
         workspace_runs,
         "history",
-        lambda root: [
+        lambda root, **kwargs: [
             {"id": uid, "task": "open"},
             {"id": "b" * 32, "task": "set_cutlery"},
             dict(saved),

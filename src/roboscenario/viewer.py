@@ -11,8 +11,9 @@ from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
+from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v93"
+API_REVISION = "roboscenario-workspace-v94"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -86,15 +87,33 @@ def make_server(port, workspace, server_instance=None, checkout=None):
     collection = workspace / "pickups"
     sensors = SensorReview(workspace, checkout, collection=collection)
 
+    listing_lock = Lock()
+    complete = {}
+
+    def listing(read):
+        # Concurrent visits to recordings and routines share one disk scan.
+        with listing_lock:
+            revision = None
+            if not sensors.episodes.is_symlink() and sensors.episodes.is_dir():
+                stat = sensors.episodes.stat()
+                revision = (stat.st_ino, stat.st_mtime_ns)
+            else:
+                complete.clear()
+            return read(revision)
+
     @lru_cache(maxsize=1)
-    def trial_list(revision):
-        # Episodes are immutable and published by atomic rename. New and
-        # removed trials both change the parent directory timestamp.
-        from .tasks import TASKS
+    def saved_trials(revision):
         from .workspace_runs import history
 
+        return history(collection, cache=complete)
+
+    @lru_cache(maxsize=1)
+    def trial_list(revision):
+        from .tasks import TASKS
+
         tasks = {t.action: t for t in TASKS}
-        rows = history(collection) if revision else []
+        # Derived display labels and links must disappear with their peers.
+        rows = [dict(r) for r in saved_trials(revision)] if revision else []
         for row in rows:
             if task := tasks.get(row.get("task")):
                 row["task_label"] = task.label
@@ -201,11 +220,11 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     r"/api/routines(?:/(gallery)|/([0-9a-f]{40})(?:/([0-9a-f]{32}))?)?", self.path
                 )
                 if routines_path:
-                    from . import routines, runtime, workspace_runs
+                    from . import routines, runtime
 
                     # Read only this revision's existing episodes. No checkout,
                     # installation or substitution from the current kitchen.
-                    rows = workspace_runs.history(collection)
+                    rows = listing(saved_trials)
                     gallery, requested, trial = routines_path.groups()
                     latest = runtime.expected_revisions()["roboassets"]
                     if gallery:
@@ -220,11 +239,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                     from . import workspace_runs
 
                     if self.path == "/api/trials":
-                        revision = None
-                        if not sensors.episodes.is_symlink() and sensors.episodes.is_dir():
-                            stat = sensors.episodes.stat()
-                            revision = (stat.st_ino, stat.st_mtime_ns)
-                        body, etag = trial_list(revision)
+                        body, etag = listing(trial_list)
                         if self.headers.get("If-None-Match") == etag:
                             self.send_response(304)
                             self.send_header("ETag", etag)
