@@ -183,6 +183,12 @@ recordings. It links the newest match for each other known asset revision.
 Check the recorded software versions and action timing before comparing
 results. A matched setup alone cannot isolate the effect of an asset change.
 
+A separate **Same seed** link pairs a recording made before produce
+sampling with one that uses named produce. Every other recipe field and
+task ingredient must match. The viewer prefers the same RoboAssets release
+and otherwise links the newest eligible recording. The link opens the
+other trial near the current tick. It leaves both VLA files unchanged.
+
 To isolate one kitchen revision, use the full RoboAssets commit shown by
 `./roboscenario versions` or the recorded `runtime.roboassets.commit`.
 This works for both workspace and ZIP inputs.

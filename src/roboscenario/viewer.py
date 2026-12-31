@@ -14,7 +14,7 @@ from importlib.resources import files
 from pathlib import Path
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v95"
+API_REVISION = "roboscenario-workspace-v96"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -84,8 +84,8 @@ def _kitchen_status(row):
 
 
 def _link_revisions(rows):
-    """Offer the newest eligible replay per other asset revision for a given setup."""
-    groups = {}
+    """Keep exact kitchen matches separate from a change in produce sampling."""
+    groups, stock = {}, {}
     fields = ("task", "seed", "scene", "design", "object", "robot", "control", "hz", "channels")
     for row in rows:
         revision = ((row.get("runtime") or {}).get("roboassets") or {}).get("commit")
@@ -96,6 +96,22 @@ def _link_revisions(rows):
         key = json.dumps([row[k] for k in fields], sort_keys=True)
         groups.setdefault(key, {}).setdefault(revision, []).append(row)
 
+        design = row["design"]
+        recipe = design.get("recipe") if isinstance(design, dict) else None
+        if not isinstance(recipe, dict) or recipe.get("template") != row["scene"]:
+            continue
+        # Only pair the original fixed stock with a named set. Never drop
+        # explicit swaps, task ingredients or any other design choices.
+        base = recipe.copy()
+        sampled = "produce" in base
+        if sampled:
+            choices = base.pop("produce")
+            if not isinstance(choices, dict) or not choices:
+                continue
+        setup = [row[k] for k in fields if k != "design"]
+        key = json.dumps([*setup, dict(design, recipe=base)], sort_keys=True)
+        stock.setdefault(key, {}).setdefault(sampled, []).append((revision, row))
+
     for versions in groups.values():
         if len(versions) < 2:
             continue
@@ -103,6 +119,22 @@ def _link_revisions(rows):
             peers = {k: v[0]["id"] for k, v in versions.items() if k != revision}
             for row in matches:
                 row["other_revisions"] = peers
+
+    for variants in stock.values():
+        if len(variants) != 2:
+            continue
+        for sampled, matches in variants.items():
+            # Prefer the same release when it spans the sampler change.
+            # History is newest first, including retries of the same seed.
+            others = variants[not sampled]
+            preferred = {}
+            for commit, peer in others:
+                preferred.setdefault(commit, peer)
+            for revision, row in matches:
+                commit = revision if revision in preferred else others[0][0]
+                row["produce_variant"] = dict(
+                    id=preferred[commit]["id"], assets=commit, sampled=not sampled
+                )
 
 
 def make_server(port, workspace, server_instance=None, checkout=None):

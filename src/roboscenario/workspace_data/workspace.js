@@ -477,15 +477,23 @@ function showTrial(data, requested, tick) {
   const saved = recordings.find(row => row.id === data.id);
   const alternates = $("alternates");
   alternates.replaceChildren();
-  alternates.hidden = !saved?.other_revisions;
-  if (!alternates.hidden) {
-    alternates.append(node("span", "Same setup on other revisions"));
-    for (const [revision, id] of Object.entries(saved.other_revisions)) {
+  const variant = saved?.produce_variant;
+  alternates.hidden = !saved?.other_revisions && !variant;
+  function addMatches(label, versions) {
+    const group = node("div", "", "routine-group");
+    group.append(node("span", label));
+    for (const [revision, id] of Object.entries(versions)) {
       const a = node("a", "Assets " + revision.slice(0, 8));
       a.title = revision;
       a.href = "/?" + new URLSearchParams({trial: id, seed: saved.seed, mode: "policy", assets: revision});
-      alternates.append(a);
+      group.append(a);
     }
+    alternates.append(group);
+  }
+  if (saved?.other_revisions) addMatches("Same setup on other revisions", saved.other_revisions);
+  if (variant) {
+    const label = variant.sampled ? "Same seed with sampled produce" : "Same seed before produce sampling";
+    addMatches(label, {[variant.assets]: variant.id});
   }
   const notice = $("demo-notice");
   notice.hidden = true;
