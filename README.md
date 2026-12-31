@@ -187,6 +187,13 @@ collect the same task and seed into a separate workspace and check its result.
 ./roboscenario collect --seed 102 --workspace runs/upgrade-check --output runs/upgrade-check/pairs
 ```
 
+Open **Saved kitchen** in a recording to compare its setup with the
+current task generator. The comparison keeps the original target, seed
+and explicit choices. **Saved recipe JSON** downloads the recorded base
+kitchen even for earlier recordings without produce labels. **Preview in
+RoboAssets** uses Studio’s installed models, so its appearance may differ
+from the saved cameras. Neither action changes the recording.
+
 Use `./roboscenario recordings --output runs/kitchen-comparison.json` for a
 read-only comparison across the workspace. It keeps each saved task, seed,
 target and explicit choices when resolving the new kitchen. The report

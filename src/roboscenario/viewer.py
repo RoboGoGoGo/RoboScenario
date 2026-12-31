@@ -4,6 +4,7 @@ import http.client
 import json
 import os
 import re
+import subprocess
 import sys
 import webbrowser
 from functools import lru_cache
@@ -13,7 +14,7 @@ from importlib.resources import files
 from pathlib import Path
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v94"
+API_REVISION = "roboscenario-workspace-v95"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -55,6 +56,31 @@ def running_app(port):
 
 def _encode(value):
     return json.dumps(value, separators=(",", ":"), allow_nan=False).encode()
+
+
+def _kitchen_status(row):
+    """Compare only the opened trial. Playback must also work with missing packages."""
+    try:
+        from . import recordings
+
+        revision = recordings.pickup_runtime()["roboassets"]["commit"]
+        result = recordings._comparison(row, revision)
+    except (
+        ImportError,
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        subprocess.SubprocessError,
+    ):
+        return {"status": "unavailable"}
+    return dict(
+        status=result["status"],
+        assets_revision=revision,
+        recipe_fields=result.get("changed_recipe_fields", []),
+        design_fields=result.get("changed_design_fields", []),
+    )
 
 
 def _link_revisions(rows):
@@ -275,6 +301,8 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                         data = workspace_runs.read(collection, uid, sensors, player=True)
                     else:
                         data = workspace_runs.read(collection, uid, sensors)
+                    if (data.get("design") or {}).get("recipe"):
+                        data["kitchen_status"] = _kitchen_status(data)
                     if caption := describe(data):
                         data["activity_caption"] = caption
                     return self._send(_encode(data))

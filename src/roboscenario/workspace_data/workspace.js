@@ -324,6 +324,34 @@ function kitchenURL(recipe) {
   return url;
 }
 
+function showRecipe(data, section) {
+  const recipe = data.design?.recipe;
+  section.querySelector("nav").hidden = !recipe;
+  const summary = section.querySelector("summary");
+  summary.textContent = "Saved kitchen";
+  if (!recipe) return;
+  const saved = data.runtime?.roboassets?.commit;
+  const {status, assets_revision: current, recipe_fields = [], design_fields = []} = data.kitchen_status || {};
+  const labels = {
+    current: "Current setup", different_assets: "Different assets", unversioned: "Version unknown",
+    changed_setup: "Different setup", unavailable: "Comparison unavailable"
+  };
+  if (labels[status]) summary.textContent += " · " + labels[status];
+  const description = [saved ? "Recorded with RoboAssets " + saved.slice(0, 8) + "." : "No asset revision was recorded."];
+  if (current && current !== saved) description.push("New tasks use " + current.slice(0, 8) + ".");
+  if (status === "changed_setup") {
+    const changes = [...new Set([...recipe_fields, ...design_fields.filter(k => k !== "recipe")])];
+    const fields = changes.map(k => k === "ingredients" ? "task ingredients" : k.replaceAll("_", " "));
+    description.push(fields.length ? "The settings differ for " + new Intl.ListFormat("en").format(fields) + "." :
+      "The same task and seed now select a different kitchen.");
+  }
+  if (status === "different_assets") description.push("The recipe still matches.");
+  $("kitchen-status").textContent = description.join(" ");
+  $("kitchen-json").download = "kitchen-" + recipe.seed + ".json";
+  $("kitchen-json").href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(recipe, null, 2) + "\n");
+  $("kitchen-url").href = kitchenURL(recipe);
+}
+
 function showObjects(data) {
   const section = $("objects");
   const stock = data.placed_swaps || {};
@@ -331,9 +359,11 @@ function showObjects(data) {
   // A stock swap may itself have a pinned specimen. Show the actual object once.
   const slots = Object.keys({ ...stock, ...produce });
   section.open = false;
-  section.hidden = !slots.length;
+  section.hidden = !slots.length && !data.design?.recipe;
   if (section.hidden) return;
-  section.querySelector("summary").textContent = "Produce and swaps (" + slots.length + ")";
+  showRecipe(data, section);
+  $("kitchen-items").hidden = !slots.length;
+  $("kitchen-items").textContent = "Produce and swaps (" + slots.length + ")";
   const list = section.querySelector("dl");
   list.replaceChildren();
   const task = slot => produce[slot]?.role === "task";
@@ -353,12 +383,6 @@ function showObjects(data) {
     if (location) info.append(node("div", location));
     list.append(entry, info);
   }
-  const recipe = data.design.recipe;
-  section.querySelector("nav").hidden = !recipe;
-  if (!recipe) return;
-  $("kitchen-json").download = "kitchen-" + recipe.seed + ".json";
-  $("kitchen-json").href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(recipe, null, 2) + "\n");
-  $("kitchen-url").href = kitchenURL(recipe);
 }
 
 function showTrial(data, requested, tick) {

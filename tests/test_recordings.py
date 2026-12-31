@@ -94,6 +94,30 @@ def installed(monkeypatch):
     monkeypatch.setattr(recordings, "pickup_runtime", lambda: {"roboassets": {"commit": CURRENT}})
 
 
+def test_opening_a_trial_compares_the_recipe_without_changing_it(installed, monkeypatch):
+    from roboscenario.viewer import _kitchen_status
+
+    row = _row()
+    assert _kitchen_status(row)["status"] == "current"
+    row["runtime"]["roboassets"]["commit"] = EARLIER
+    assert _kitchen_status(row)["status"] == "different_assets"
+    row["design"]["recipe"].pop("produce")
+    original = json.dumps(row)
+    assert _kitchen_status(row) == {
+        "status": "changed_setup",
+        "assets_revision": CURRENT,
+        "recipe_fields": ["produce"],
+        "design_fields": ["recipe"],
+    }
+
+    def missing():
+        raise ValueError("The playback environment lacks recording dependencies")
+
+    monkeypatch.setattr(recordings, "pickup_runtime", missing)
+    assert _kitchen_status(row) == {"status": "unavailable"}
+    assert json.dumps(row) == original
+
+
 def test_cli_checks_all_frames_keeps_archive_unchanged_and_refuses_overwrite(tmp_path, installed):
     root = _save(tmp_path)
     original = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}

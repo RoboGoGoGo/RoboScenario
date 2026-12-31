@@ -328,6 +328,25 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     assert detail["instruction"] == saved["instruction"]
     assert detail["activity_caption"]["instruction"] == instruction
     assert detail["activity_caption"]["steps"][0] == "Pick up the honey jar"
+
+    from roboscenario import recordings
+
+    original = dict(
+        tasks.shuffle(307, "lift", object_key="tomato"),
+        task="lift",
+        id=uid,
+        vla=True,
+        steps=25,
+        runtime={"roboassets": {"commit": "a" * 40}},
+    )
+    original["design"]["recipe"].pop("produce")
+    monkeypatch.setattr(recordings, "pickup_runtime", lambda: {"roboassets": {"commit": "b" * 40}})
+    monkeypatch.setattr(workspace_runs, "read", lambda *args, **kwargs: dict(original))
+    for endpoint in ("", "/player"):
+        saved_trial = json.loads(request("GET", f"/api/trials/{uid}{endpoint}", 200))
+        assert saved_trial["design"] == original["design"]
+        assert saved_trial["kitchen_status"]["status"] == "changed_setup"
+        assert saved_trial["kitchen_status"]["recipe_fields"] == ["produce"]
     image = folder / "kitchen.jpg"
     image.write_bytes(b"saved thumbnail")
     assert request("GET", route, 200) == b"saved thumbnail"
