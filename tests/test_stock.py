@@ -82,6 +82,32 @@ def test_stock_trio_changes_the_physical_task_in_fridge_coordinates():
     assert np.min(np.diff(sorted(pickup_x))) > 0.10
 
 
+@pytest.mark.parametrize(
+    "seed, reference, model",
+    [
+        (3406, 3408, "refrigerator_top_freezer"),
+        (3407, 3408, "refrigerator_top_freezer"),
+        (3408, 3406, "refrigerator_retro"),
+    ],
+)
+def test_retrieval_uses_the_reach_and_release_for_the_available_counter(seed, reference, model):
+    # Use one fixed kitchen. The default model for the first seed would
+    # open into the worktop. The reference seed already fits it.
+    room_seed = 3400 if model == "refrigerator_retro" else seed
+    spec = tasks.resolve("retrieve_bottle", "bottle", room_seed)
+    station = build_station(seed, **spec, rolling=True)
+    expected = build_station(reference, **spec, rolling=True)
+    unit, hinge = station.component
+    assert unit.asset.name == model
+    x = unit.root[:3, 0] @ (station.landing - unit.center)
+    assert x * hinge.axis[2] < 0
+    assert station.seed == seed and station.design == spec["design"]
+    assert station.receiver.name == expected.receiver.name
+    np.testing.assert_array_equal(station.landing, expected.landing)
+    np.testing.assert_array_equal(station.path, expected.path)
+    assert station.moves == expected.moves
+
+
 def test_retrieve_from_closed_fridge():
     seed = 2900
     st = build_station(seed, **tasks.resolve("retrieve_bottle", "bottle", seed))

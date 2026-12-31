@@ -160,6 +160,8 @@ class StockSetup:
     retreat: float
     loaded_approach: float
     grasp_height: float
+    retrieval_retreat: float
+    retrieval_roll: float
     seating_m: float = 0.0
     seating_ticks: int = 0
     rolling_reach_ticks: int = 0
@@ -178,6 +180,8 @@ STOCK_SETUPS = (
         retreat=0.665,
         loaded_approach=0.160,
         grasp_height=0.147,
+        retrieval_retreat=0.015,
+        retrieval_roll=0.019,
         seating_m=0.019,
         seating_ticks=450,
     ),
@@ -193,6 +197,8 @@ STOCK_SETUPS = (
         retreat=0.465,
         loaded_approach=0.080,
         grasp_height=0.142,
+        retrieval_retreat=0.025,
+        retrieval_roll=0.023,
         # The shoulder sweeps quickly through the retro refrigerator opening.
         # Allow 3.6 s to keep both shelf strokes below the arm speed limit.
         rolling_reach_ticks=900,
@@ -209,6 +215,8 @@ STOCK_SETUPS = (
         retreat=0.600,
         loaded_approach=0.160,
         grasp_height=0.147,
+        retrieval_retreat=0.015,
+        retrieval_roll=0.014,
         seating_m=0.013,
         seating_ticks=300,
     ),
@@ -238,7 +246,12 @@ def refrigerator(st, places, *, articulated=False):
     if articulated:
         setup = STOCK_SETUPS[st.seed % len(STOCK_SETUPS)]
         if side != setup.side:
-            raise NoWorktopError("Need the worktop opposite the refrigerator hinge")
+            # The room can put its only worktop on the hinge side of the
+            # requested model. Choose a calibrated reach for the actual
+            # side without changing the room, seed or counter.
+            setup = next((s for s in STOCK_SETUPS if s.side == side), None)
+            if setup is None:
+                raise NoWorktopError("Need the worktop opposite the refrigerator hinge")
         st.stock = setup
         model, level = setup.model, setup.shelf
         inset, depth = setup.pickup

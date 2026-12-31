@@ -98,11 +98,7 @@ class TransferPlan(HandleStation):
             if self.destination == "refrigerator_shelf":
                 head["eye_m"] = (-0.26 * self.side, -0.13, 0.75)
             fovy = 58
-            if self.articulated and (
-                self.receiver.name == "refrigerator_bottom_freezer"
-                or self.freezer
-                and self.seed % 3 == 2
-            ):
+            if self.articulated and self.stock.model == "refrigerator_bottom_freezer":
                 # Keep the open door in view as the bottle clears the far counter.
                 target[0] += 0.12
                 fovy = 60

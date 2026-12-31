@@ -128,7 +128,7 @@ class StockStation(HandleStation):
             self.landing = self.landing - roll * self.arm.base.root[:3, 1]
         if self.retrieve:
             # Allow for the forward tilt of the loaded wrist.
-            cargo[: raised + 1, :2] -= (0.025 if self.seed % 3 == 1 else 0.015) / self.drive.radius
+            cargo[: raised + 1, :2] -= plan.stock.retrieval_retreat / self.drive.radius
             if rolling:
                 # Blend the offset over the whole reach in both directions.
                 # A step at the lift point saturates the drive and steers it.
@@ -193,7 +193,7 @@ class StockStation(HandleStation):
             # releasing, to remove the tilt acquired during extraction.
             release = b - 3
             index = self.moves[release][0]
-            roll = (0.019, 0.023, 0.014)[self.seed % 3]
+            roll = plan.stock.retrieval_roll
             self.path[index:, :2] += (
                 np.interp(
                     np.arange(index, len(self.path)), [index, right, right + 1], [roll, 0, 0]
