@@ -6,7 +6,7 @@ import numpy as np
 import roboassets as ra
 from robophysics.arm import dynamics
 
-from ..asset_arm import mount_tree
+from ..asset_arm import bind_site, mount_tree
 from ..asset_inputs import load_layout
 from ..shuffle import finishes
 from ..tasks import COLD_STORAGE, COUNTER_SERVICE, CUPS, FREEZER_TASKS, TABLETOP
@@ -18,9 +18,10 @@ def _adjust(rig, pose, offset, forward=0.0):
     """Solve a small lateral change in the wrist position at fixed orientation."""
     q = dict(pose)
     axes = [j.name for j in rig.joints if j.kind == "revolute" and j.parent != "base"]
+    site = bind_site(rig, "wrist")
 
     def wrist(values):
-        return rig.site_frames(values)["wrist"][:3].ravel()
+        return site(values)[:3].ravel()
 
     target = wrist(q).copy()
     target[3] += offset

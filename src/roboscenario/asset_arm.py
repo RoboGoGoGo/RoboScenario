@@ -7,10 +7,29 @@ from xml.etree import ElementTree
 import numpy as np
 import roboassets as ra
 from roboassets import robots
+from roboassets.model import frame
 from robophysics.contact import Sphere
 from robophysics.rigid import LinkPairs
 from robophysics.urdf import Robot, load_urdf
 from robophysics.world import World
+
+
+def bind_site(rig, name):
+    """Evaluate a single RoboAssets site repeatedly in the robot's local frame."""
+    site = next((s for s in rig.asset.sites if s.name == name), None)
+    if site is None:
+        raise ValueError(f"Unknown robot site {name}")
+    part = next(p for p in rig.asset.parts if p.name == site.part)
+    link = next((j.name for j in rig.joints if site.part in j.members), "base")
+    center = frame(part.center)
+    offset = frame(part.half * site.offset)
+
+    def evaluate(positions):
+        # Keep the exact site_frames multiplication order. Reassociating
+        # the fixed translations can change the finite-difference Jacobian.
+        return rig.transforms(positions)[link] @ center @ offset
+
+    return evaluate
 
 
 @dataclass(frozen=True)

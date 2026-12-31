@@ -5,7 +5,25 @@ pytest.importorskip("roboassets")
 from roboassets import robots
 from robophysics.arm import dynamics
 
-from roboscenario.asset_arm import fixed_arm
+from roboscenario.asset_arm import bind_site, fixed_arm
+
+
+def test_single_site_matches_all_frames_exactly_for_wrist_ik():
+    rig = robots.load_robot("mobile_panda")
+    sites = {s.name: bind_site(rig, s.name) for s in rig.asset.sites}
+    assert "wrist" in sites
+    # IK estimates derivatives from small joint increments. Check the exact
+    # float values, including at offsets much smaller than a full joint move.
+    for pose in ({}, *rig.poses.values(), {"joint3": -1e-6, "joint7": 0.1}):
+        frames = rig.site_frames(pose)
+        for name, evaluate in sites.items():
+            np.testing.assert_array_equal(evaluate(pose), frames[name])
+    with pytest.raises(ValueError, match="Unknown robot joints"):
+        sites["wrist"]({"unknown": 1})
+    with pytest.raises(ValueError, match="outside its limits"):
+        sites["wrist"]({"joint1": 10.0})
+    with pytest.raises(ValueError, match="Unknown robot site"):
+        bind_site(rig, "unknown")
 
 
 @pytest.mark.parametrize("name", robots.ARMS)

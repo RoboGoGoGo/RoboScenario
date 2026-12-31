@@ -5,7 +5,7 @@ from dataclasses import replace
 import numpy as np
 import roboassets as ra
 
-from ..asset_arm import mount_tree
+from ..asset_arm import bind_site, mount_tree
 from . import DT
 from .station import track
 
@@ -22,11 +22,10 @@ def pad_reach(arm):
 
 def solve_path(arm, pose, angles, goals):
     joints = [f"joint{i}" for i in range(1, 8)]
+    site = bind_site(arm.rig, "wrist")
 
     def wrist(q):
-        return arm.rig.site_frames(dict(pose, **dict(zip(joints, q, strict=True))))["wrist"][
-            :3
-        ].ravel()
+        return site(dict(pose, **dict(zip(joints, q, strict=True))))[:3].ravel()
 
     path = []
     for goal in goals:
