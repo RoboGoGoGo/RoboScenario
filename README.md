@@ -174,7 +174,12 @@ export. Keep the original source and environment for exact resimulation.
 Under **All asset versions**, the gallery gives current kitchens priority.
 If a routine is still missing on the current release, **Earlier routines**
 links to a complete recording set and shows its original asset revision.
-Select a specific version to see only its recordings and complete routines.
+Choose [Latest](http://localhost:8766/?assets=latest) to follow the RoboAssets
+revision for new tasks. The gallery and [task counts](http://localhost:8766/?view=tasks&assets=latest)
+refresh when that revision changes, even before its first recording. This
+filter checks the asset revision only. Use **Saved kitchen** for differences
+in the recipe or sampling. Select a specific version to keep its recordings
+and complete routines in view across updates.
 Saved routine links reopen the exact trial and its original kitchen choices,
 including after changes to the stock sampled on the same asset version.
 Searching by a short commit also works. Existing recordings keep the images,
@@ -210,6 +215,8 @@ Use a fresh report path each time. Copy a trial ID from the report or a
 workspace link and use `make replay ARGS="$TRIAL_ID"` to recheck the original
 motor commands, joint observations and terminal state in place. This also
 accepts the path to a saved episode directory or an exported VLA ZIP.
+In a VLA replay, **Recording versions → Copy replay command** gives the
+corresponding command for the parent repository.
 
 Use [`./roboscenario routine all`](docs/vla-generation.md#check-all-household-recordings)
 for a read-only report of the household recordings that match the current kitchens.

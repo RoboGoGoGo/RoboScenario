@@ -14,7 +14,7 @@ from importlib.resources import files
 from pathlib import Path
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v96"
+API_REVISION = "roboscenario-workspace-v97"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -204,6 +204,19 @@ def make_server(port, workspace, server_instance=None, checkout=None):
             self.path = self.path.partition("?")[0]
             return True
 
+        def _gallery_headers(self, etag):
+            from . import runtime
+
+            self.send_header("ETag", etag)
+            # New tasks may select a new kitchen revision before anyone records
+            # another trial. Refresh this header even when the list is unchanged.
+            try:
+                revision = runtime.expected_revisions()["roboassets"]
+            except (OSError, KeyError, ValueError, subprocess.SubprocessError):
+                return  # Keep saved playback available without a working checkout.
+            if re.fullmatch("[0-9a-f]{40}", revision):
+                self.send_header("X-RoboAssets-Revision", revision)
+
         def _send(self, body, mime="application/json", status=200, download=None, etag=None):
             self.send_response(status)
             self.send_header(
@@ -213,7 +226,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 else mime + "; charset=utf-8",
             )
             if etag:
-                self.send_header("ETag", etag)
+                self._gallery_headers(etag)
             if download:
                 self.send_header("Content-Disposition", f'attachment; filename="{download}"')
             self.send_header("Content-Length", str(len(body)))
@@ -300,7 +313,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                         body, etag = listing(trial_list)
                         if self.headers.get("If-None-Match") == etag:
                             self.send_response(304)
-                            self.send_header("ETag", etag)
+                            self._gallery_headers(etag)
                             self.end_headers()
                             return
                         return self._send(body, etag=etag)

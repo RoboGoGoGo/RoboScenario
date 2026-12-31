@@ -143,6 +143,8 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 #objects code { font: 12px/1.5 monospace }
 #versions dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin-top: 6px }
 #versions dd { margin: 0; font-family: monospace; align-self: center }
+#copy-command { color: var(--accent); padding: 3px 0; font-size: 13px }
+#replay-command code { display: block; overflow-wrap: anywhere; user-select: all; margin-top: 4px; color: var(--muted) }
 #recipe, #policy-pair, #outcome p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 5px }
 .action { border-top: 1px solid var(--line); padding: 14px var(--pad) }
 #outcome { padding: 11px 13px; border-radius: 8px; background: #e9f8f2; color: #016e55; margin-bottom: 12px }
@@ -303,8 +305,8 @@ article.plan strong { color:var(--muted) }
 .search input { flex:1; height:100%; outline:none }
 .search:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--soft) }
 #filters { display:grid; grid-template-columns:minmax(110px,1fr) minmax(210px,2fr) repeat(4,minmax(145px,1.2fr)); gap:10px; margin-top:24px }
-#filters.steps-only { grid-template-columns:minmax(150px,220px) }
-#filters.steps-only select:not(#steps) { display:none }
+#filters.task-library { grid-template-columns:repeat(2, minmax(0,220px)) }
+#filters.task-library select:not(#steps, #assets) { display:none }
 #steps { font-weight:600 }
 #filters select { text-overflow:ellipsis; padding-right:5px }
 #filters select:has(option:checked:not([value=""])) {
@@ -365,7 +367,7 @@ article.plan strong { color:var(--muted) }
 @media (max-width:500px) {
   #filters { grid-template-columns:repeat(2,minmax(0,1fr)) }
   #filters #task { grid-column:auto }
-  #filters #steps { grid-column:1/-1 }
+  #filters:not(.task-library) #steps { grid-column:1/-1 }
 }
 @media (max-width:360px) {
   #back [data-icon] { display:none }

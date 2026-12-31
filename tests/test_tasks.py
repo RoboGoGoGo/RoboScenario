@@ -227,7 +227,12 @@ def test_viewer_only_reads_saved_pickups(tmp_path, monkeypatch):
     ]
     with monkeypatch.context() as patch:
         patch.setattr(workspace_runs, "history", lambda folder, **kwargs: saved)
+        patch.setattr(runtime, "expected_revisions", lambda: {"roboassets": archived})
+        old, _ = request("GET", "/api/trials", 200, include_headers=True)
+        assert f"X-RoboAssets-Revision: {archived}".encode() in old
         patch.setattr(runtime, "expected_revisions", lambda: {"roboassets": current})
+        head, body = request("GET", "/api/trials", 304, headers=conditional, include_headers=True)
+        assert not body and f"X-RoboAssets-Revision: {current}".encode() in head
         # Older recipes may have different finishes for the very same seed.
         design = saved[0]["design"]
         design["counter"] = design["recipe"]["finishes"]["counter"] = "earlier stone"

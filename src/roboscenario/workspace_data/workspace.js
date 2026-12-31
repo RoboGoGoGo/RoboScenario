@@ -259,6 +259,21 @@ function showVersions(data) {
   $("policy-pair").textContent = "Policy cameras · " + pretty(policyCameras(data));
   const versions = $("versions");
   versions.hidden = !data.runtime;
+  const command = $("replay-command");
+  command.hidden = !data.vla || data.robot !== "mobile_panda" || data.method !== "joint_effort" || !/^[0-9a-f]{32}$/.test(data.id);
+  const code = command.querySelector("code");
+  code.textContent = command.hidden ? "" : "make roboscenario/replay ARGS=" + data.id;
+  const copy = $("copy-command");
+  copy.textContent = "Copy replay command";
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copy.textContent = "Command copied";
+    } catch {
+      getSelection().selectAllChildren(code);
+      copy.textContent = "Select and copy the command below";
+    }
+  };
   const list = versions.querySelector("dl");
   list.replaceChildren();
   for (const name of ["RoboScenario", "RoboPhysics", "RoboGraphics", "RoboAssets"]) {
@@ -338,7 +353,9 @@ function showRecipe(data, section) {
   };
   if (labels[status]) summary.textContent += " · " + labels[status];
   const description = [saved ? "Recorded with RoboAssets " + saved.slice(0, 8) + "." : "No asset revision was recorded."];
-  if (current && current !== saved) description.push("New tasks use " + current.slice(0, 8) + ".");
+  const next = current || latestAssets;
+  if (next && next !== saved) description.push("New tasks use " + next.slice(0, 8) + ".");
+  if (next && status === "unavailable") description.push("Run make roboscenario/run again to refresh the comparison.");
   if (status === "changed_setup") {
     const changes = [...new Set([...recipe_fields, ...design_fields.filter(k => k !== "recipe")])];
     const fields = changes.map(k => k === "ingredients" ? "task ingredients" : k.replaceAll("_", " "));
@@ -795,6 +812,9 @@ const taskFilter = action => taskAliases.get(action) ?? action;
 if (params.has("task")) params.set("task", taskFilter(params.get("task")));
 const stepLabel = count => count === 1 ? "1 step" : count + " steps";
 let filters;
+let latestAssets = "";
+const assetRevision = value => value === "latest" ? latestAssets : value;
+const matchesAssets = (row, value) => !value || fields.assets(row) === assetRevision(value);
 const fields = {
   task: row => taskFilter(row.task),
   steps: row => row.step_count ? String(row.step_count) : "",
@@ -831,7 +851,9 @@ function selection() {
     .split(/\s+/).filter(Boolean);
   const rows = recordings.filter(row => {
     for (const [key, field] of Object.entries(fields)) {
-      if (filters.has(key) && filters.get(key) !== field(row)) return false;
+      if (key === "assets") {
+        if (!matchesAssets(row, filters.get(key))) return false;
+      } else if (filters.has(key) && filters.get(key) !== field(row)) return false;
     }
     for (const [key, field] of Object.entries(bookmarkFields)) {
       if (filters.has(key) && filters.get(key) !== field(row)) return false;
@@ -898,7 +920,7 @@ function showCards() {
   const title = filters.has("task") ? $("task").selectedOptions[0].text : "VLA recordings";
   document.title = "RoboScenario · " + title;
   const library = new URLSearchParams({view: "tasks"});
-  for (const key of ["collection", "steps"]) if (filters.has(key)) library.set(key, filters.get(key));
+  for (const key of ["collection", "steps", "assets"]) if (filters.has(key)) library.set(key, filters.get(key));
   $("library").href = "/?" + library;
   const matching = filters.size > Number(filters.has("sort"));
   $("clear").hidden = !matching;
@@ -911,8 +933,15 @@ function showCards() {
   $("previews").textContent = previews ? "Pause previews" : "Play previews";
   $("previews").prepend(icon(previews ? "pause" : "play"));
   $("cards").replaceChildren(...rows.map(card));
-  if (!rows.length) $("cards").append(node("p", recordings.length
-    ? "No recordings match these filters." : "No saved recordings yet.", "empty"));
+  if (!rows.length) {
+    let message = recordings.length ? "No recordings match these filters." : "No saved recordings yet.";
+    if (filters.get("assets") === "latest" && !recordings.some(row => matchesAssets(row, "latest"))) {
+      message = latestAssets ? "No recordings yet for RoboAssets " + latestAssets.slice(0, 8) + "." :
+        "The latest RoboAssets revision is unavailable.";
+      if (recordings.length) message += " Select All asset versions to see saved trials.";
+    }
+    $("cards").append(node("p", message, "empty"));
+  }
   history.replaceState(null, "", galleryURL());
 }
 
@@ -938,12 +967,19 @@ let galleryTag;
 async function loadRecordings() {
   const headers = galleryTag ? {"If-None-Match": galleryTag} : {};
   const response = await fetch("/api/trials", {headers});
-  if (response.status === 304) return false;
-  if (!response.ok) throw Error("Could not load recordings.");
+  if (!response.ok && response.status !== 304) throw Error("Could not load recordings.");
+  const resolved = response.headers.get("X-RoboAssets-Revision");
+  const latest = /^[0-9a-f]{40}$/.test(resolved) ? resolved : "";
+  const changed = latest !== latestAssets;
+  latestAssets = latest;
+  if (response.status === 304) {
+    if (changed) updateFilterOptions();
+    return changed;
+  }
   const rows = await response.json();
   // Older viewers serve the same page without conditional requests.
   const tag = response.headers.get("ETag");
-  if (!tag && galleryTag === null && JSON.stringify(rows) === JSON.stringify(recordings)) return false;
+  if (!changed && !tag && galleryTag === null && JSON.stringify(rows) === JSON.stringify(recordings)) return false;
   galleryTag = tag;
   recordings = rows;
   updateFilterOptions();
@@ -951,10 +987,11 @@ async function loadRecordings() {
 }
 
 function updateFilterOptions() {
+  const library = $("filters").classList.contains("task-library");
   const collection = params.get("collection");
   const available = collection ? recordings.filter(row => row.collection === collection) : recordings;
   for (const [key, field] of Object.entries(fields)) {
-    if (key === "status") continue;
+    if (key === "status" || (library && key !== "assets")) continue;
     const select = $(key);
     const current = select.value;
     const values = new Map();
@@ -979,25 +1016,27 @@ function updateFilterOptions() {
       }
     }
     select.options.length = 1;
+    if (key === "assets" && (latestAssets || current === "latest" || params.get(key) === "latest")) {
+      const label = latestAssets ? "Latest · " + latestAssets.slice(0, 8) : "Latest unavailable";
+      select.add(new Option(label, "latest"));
+    }
     for (const [value, label] of [...values].sort((a, b) => a[1].localeCompare(b[1], undefined, {numeric: true}))) {
       select.add(new Option(label, value));
     }
     if ([...select.options].some(option => option.value === current)) select.value = current;
   }
+  if (library) return;
   $("filters").hidden = $("sort").hidden = $("action_mode").hidden = !recordings.length;
   $("q").disabled = !recordings.length;
 }
 
-function watchGallery() {
+function watchGallery(render) {
   let updating = false;
   async function refresh() {
     if (updating || document.hidden) return;
     updating = true;
     try {
-      if (await loadRecordings()) {
-        showCards();
-        showRoutines();
-      }
+      if (await loadRecordings()) render();
     } catch {
       // Keep the last working gallery through a viewer restart.
     } finally {
@@ -1017,11 +1056,13 @@ async function openTaskLibrary() {
   $("q").placeholder = "Search tasks or steps";
   $("q").setAttribute("aria-label", "Search tasks or steps");
   $("filters").hidden = false;
-  $("filters").classList.add("steps-only");
+  $("filters").classList.add("task-library");
   $("sort").hidden = true;
   $("q").disabled = false;
   const catalog = await api("/api/task-plans");
   const collection = params.get("collection");
+  $("assets").value = params.get("assets") || "";
+  if ($("assets").selectedIndex === -1) $("assets").selectedIndex = 0;
   const plans = [...catalog.actions, ...catalog.planned].filter(plan => !collection || plan.collection === collection);
   if (collection) $("page-title").textContent = pretty(collection);
   const sizes = [...new Set(plans.map(plan => plan.step_count))].sort((a, b) => a - b);
@@ -1031,6 +1072,8 @@ async function openTaskLibrary() {
   if ($("steps").selectedIndex === -1) $("steps").selectedIndex = 0;
   $("q").value = params.get("q") || "";
   function renderPlans() {
+    const assets = $("assets").value;
+    const subset = recordings.filter(row => matchesAssets(row, assets));
     const query = new URLSearchParams({view: "tasks"});
     const search = $("q").value.trim().toLowerCase();
     const count = $("steps").value;
@@ -1038,6 +1081,10 @@ async function openTaskLibrary() {
     if (collection) {
       gallery.set("collection", collection);
       query.set("collection", collection);
+    }
+    if (assets) {
+      gallery.set("assets", assets);
+      query.set("assets", assets);
     }
     if (count) gallery.set("steps", count);
     $("library").href = gallery.size ? "/?" + gallery : "/";
@@ -1055,11 +1102,12 @@ async function openTaskLibrary() {
       shown += group.length;
       list.append(node("h2", stepLabel(size) + " · " + group.length + (group.length === 1 ? " task" : " tasks"), "plan-group"));
       for (const plan of group) {
-        const n = recordings.filter(row => row.task === plan.action && row.step_count === size).length;
+        const n = subset.filter(row => row.task === plan.action && row.step_count === size).length;
         const tile = node(n ? "a" : "article", null, "record-card details plan");
         if (n) {
           const link = new URLSearchParams({task: taskFilter(plan.action), steps: size});
           if (collection) link.set("collection", collection);
+          if (assets) link.set("assets", assets);
           tile.href = "/?" + link;
         }
         const sequence = node("ol");
@@ -1079,8 +1127,9 @@ async function openTaskLibrary() {
     $("count").textContent = shown + " of " + plans.length + " tasks";
     if (!shown) list.append(node("p", "No tasks match these filters.", "empty"));
   }
-  $("steps").oninput = $("q").oninput = renderPlans;
+  $("steps").oninput = $("q").oninput = $("assets").oninput = renderPlans;
   renderPlans();
+  watchGallery(renderPlans);
 }
 
 let activeRoutine = "";
@@ -1093,7 +1142,9 @@ async function showRoutines(id) {
   if (!id && params.has("collection")) return;
   // Follow the saved trial when opening a bookmarked routine after an upgrade.
   const saved = id && recordings.find(row => row.id === id);
-  const revision = saved ? fields.assets(saved) : $("assets").value;
+  const selected = saved ? fields.assets(saved) : $("assets").value;
+  const revision = assetRevision(selected);
+  if (selected === "latest" && !revision) return;
   if (revision && !/^[a-f0-9]{40}$/.test(revision)) return;
   const bookmark = saved ? "/" + saved.id : "";
   const groups = revision
@@ -1167,7 +1218,10 @@ async function openWorkspace() {
   }
   if (!replay) {
     showRoutines();
-    watchGallery();
+    watchGallery(() => {
+      showCards();
+      showRoutines();
+    });
     for (const key of controls) $(key).oninput = showCards;
     $("assets").addEventListener("input", () => showRoutines());
     $("previews").onclick = () => {
