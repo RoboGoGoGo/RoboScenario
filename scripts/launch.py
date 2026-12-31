@@ -209,6 +209,19 @@ def sensor_profile(args):
     return "sensors"
 
 
+def local_asset_paths(root, env):
+    """Share installed mesh packs with managed environments without copying them."""
+    assets = root.parent / "roboassets"
+    if not (assets / ".git").exists():
+        return
+    packs = assets / "docs"
+    if packs.is_dir():
+        env.setdefault("ROBOASSETS_PACKS", str(packs))
+    imports = assets / "build/casa"
+    if (imports / "index.json").is_file() and (imports / "models").is_dir():
+        env.setdefault("ROBOASSETS_ROBOCASA", str(imports))
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     args = sys.argv[1:]
@@ -223,6 +236,8 @@ def main():
         python = replay_interpreter(root, args[2])
     if not python:
         python = interpreter(root, "workspace" if launching else command)
+    if launching or command in ("python", "room", "sensors", "mobile-camera", "collect", "routine"):
+        local_asset_paths(root, os.environ)
     if command == "python":
         os.execvp(python, [python, *args[1:]])
     if command in ("test", "lint"):

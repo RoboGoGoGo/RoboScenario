@@ -194,6 +194,31 @@ Check grasp success, camera coverage, observation shapes and sample timing
 against the previous run. Refresh saved videos only when you want new visuals.
 Revalidate the motion if contacts, joints or dynamics changed.
 
+## Add an Extended model to a kitchen
+
+The [spoon example](examples/extended_kitchen.py) places a RoboCasa utensil
+beside the mug, saves a separate layout and checks for a 10 cm lift goal.
+The layout keeps the original kitchen and its robot. It uses the utensil's
+mesh for cameras and a box with estimated mass for physics. The goal is
+a candidate for a new task. The example does not train or record a grasp.
+
+```sh
+./roboscenario python examples/extended_kitchen.py spoon.zip --preview spoon.png
+./roboscenario room home_kitchen --archive spoon.zip --payload-kg 0.2
+```
+
+Omit `--preview spoon.png` to skip rendering. The checkout launcher finds
+the adjacent RoboAssets `docs` packs and any [local RoboCasa
+conversion](https://github.com/RoboGoGoGo/RoboAssets/blob/main/docs/reviews/robocasa.md#install-the-local-models)
+in `build/casa`. Set `ROBOASSETS_PACKS` or `ROBOASSETS_ROBOCASA` before launch
+to use your own directories. Physics definitions travel in the ZIP. Textured
+camera views need the matching models installed locally.
+
+The serving spoon is by Lightwheel AI via RoboCasa365 under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Inspect
+`object-sources.json` in the ZIP for source links, conversion notes and
+individual license warnings before sharing a layout.
+
 ## Prepare recordings offline
 
 [Choose a tomato or shuffle compatible produce](docs/produce.md) independently

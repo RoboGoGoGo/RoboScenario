@@ -201,6 +201,36 @@ def test_laser_only_profile_without_graphics(tmp_path):
     assert profile(["verify", "raw", str(tmp_path)]) == "sensors"
 
 
+def test_checkout_uses_installed_mesh_packs_and_respects_explicit_paths(tmp_path):
+    import runpy
+    from pathlib import Path
+
+    configure = runpy.run_path(str(Path(__file__).parents[1] / "scripts/launch.py"))[
+        "local_asset_paths"
+    ]
+    root = tmp_path / "roboscenario"
+    assets = tmp_path / "roboassets"
+    imports = assets / "build/casa"
+    (assets / "docs").mkdir(parents=True)
+    (imports / "models").mkdir(parents=True)
+    env = {}
+    configure(root, env)
+    assert "ROBOASSETS_PACKS" not in env
+    assert "ROBOASSETS_ROBOCASA" not in env
+
+    (assets / ".git").touch()
+    configure(root, env)
+    assert env["ROBOASSETS_PACKS"] == str(assets / "docs")
+    assert "ROBOASSETS_ROBOCASA" not in env
+    (imports / "index.json").write_text("[]")
+    configure(root, env)
+    assert env["ROBOASSETS_ROBOCASA"] == str(imports)
+    for key in ("ROBOASSETS_PACKS", "ROBOASSETS_ROBOCASA"):
+        env[key] = "another-location"
+    configure(root, env)
+    assert env["ROBOASSETS_PACKS"] == env["ROBOASSETS_ROBOCASA"] == "another-location"
+
+
 def test_local_asset_archive_uses_exact_pin_and_excludes_studio(tmp_path):
     import runpy
     import tarfile
