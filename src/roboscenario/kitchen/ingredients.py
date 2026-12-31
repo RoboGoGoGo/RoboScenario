@@ -1,4 +1,4 @@
-"""Resolve whole fruit before building a robot scene, then record the exact choices."""
+"""Resolve kitchen replacements and record exact stock and workpiece choices."""
 
 import roboassets as ra
 
@@ -129,8 +129,60 @@ def placed_produce(places, design):
     return result
 
 
-def check_pins(places, design):
+def swap_stock(recipe, swaps):
+    """Keep exact saved varieties except at placements whose food changed."""
+    installed = ra.kitchen_options(**recipe)
+    stock = {**recipe.get("swaps", {}), **swaps}
+    resolved = ra.kitchen_recipe(**{**recipe, "swaps": stock, "produce": True})
+    pins = dict(recipe.get("produce", {}))
+    defaults = resolved.pop("produce", {})
+    for name, model in swaps.items():
+        if installed[name]["installed"] == model:
+            continue
+        pins.pop(name, None)
+        if name in defaults:
+            pins[name] = defaults[name]
+    if pins:
+        resolved["produce"] = pins
+    return resolved
+
+
+def placed_swaps(places, design):
+    """Describe the selected models as instantiated, including any fresh variant."""
+    requested = design.get("recipe", {}).get("swaps")
+    if not requested:
+        return {}
+    from roboassets.kitchen_stock import item_info
+
+    options = ra.kitchen_options(**design["recipe"])
+    result = {}
+    for place in places:
+        if place.name in requested:
+            result[place.name] = dict(
+                **item_info(place.asset),
+                support=options[place.name]["support"],
+                carrier=options[place.name]["carrier"],
+                specimen=getattr(place.asset, "specimen", None),
+                origin_m=list(map(float, place.center)),
+                yaw_rad=float(place.yaw),
+            )
+    return result
+
+
+def check_pins(places, design, *, target=None):
     """An explicit background request must survive the work area setup."""
+    requested = design.get("recipe", {}).get("swaps", {})
+    if requested:
+        present = placed_swaps(places, design)
+        varieties = design["recipe"].get("produce", {})
+        for name, model in requested.items():
+            actual = present.get(name, {})
+            if (
+                name == target
+                or actual.get("model") != model
+                or actual.get("specimen") != varieties.get(name)
+            ):
+                raise ValueError(f"Kitchen placement {name!r} is occupied by this task")
     pins = overrides(design).get("produce")
     if not pins:
         return
@@ -141,13 +193,14 @@ def check_pins(places, design):
             raise ValueError(f"Kitchen placement {name!r} is occupied by this task")
 
 
-def parse_pins(values):
+def parse_pins(values, flag="--produce"):
     """Parse independent named placements without silently discarding duplicate flags."""
     result = {}
     for raw in values or ():
         name, _, key = raw.partition("=")
         if not name.isidentifier() or not key.isidentifier() or name in result:
-            raise ValueError("Expected one --produce SLOT=KEY per kitchen placement")
+            kind = "MODEL" if flag == "--swap" else "KEY"
+            raise ValueError(f"Expected one {flag} SLOT={kind} per kitchen placement")
         result[name] = key
     return result or None
 
@@ -157,6 +210,6 @@ def overrides(design):
     if not isinstance(design, dict):
         return {}
     value = design.get("overrides", {})
-    if not isinstance(value, dict) or value.keys() - {"specimen", "produce", "kitchen"}:
-        raise ValueError("Invalid produce overrides")
+    if not isinstance(value, dict) or value.keys() - {"specimen", "produce", "swaps", "kitchen"}:
+        raise ValueError("Invalid kitchen overrides")
     return value

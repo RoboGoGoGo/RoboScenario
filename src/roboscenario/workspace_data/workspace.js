@@ -291,6 +291,16 @@ function fruitDetails(row) {
   return selected.label + " · Ø " + width + " × " + height + " mm · " + selected.mass_g + " g (est.)";
 }
 
+function stockDetails(row) {
+  const stock = Object.entries(row.design?.recipe?.swaps || {});
+  if (!stock.length) return "";
+  const labels = stock.slice(0, 3).map(([slot, model]) =>
+    row.placed_produce?.[slot]?.label || pretty(model.replace(/^pbr_/, ""))
+  );
+  if (stock.length > 3) labels.push("+" + (stock.length - 3));
+  return "Kitchen stock · " + labels.join(", ");
+}
+
 function counterDetails(row, showModel = true) {
   const finishes = pretty(row.design.fronts) + " cabinets · " + pretty(row.design.counter) + " counter";
   const fridge = refrigeratorName(row);
@@ -329,7 +339,7 @@ function showTrial(data, requested, tick) {
     line.append(jump);
     return line;
   }));
-  $("recipe").textContent = [fruitDetails(data), counterDetails(data)].filter(Boolean).join(" · ");
+  $("recipe").textContent = [fruitDetails(data), counterDetails(data), stockDetails(data)].filter(Boolean).join(" · ");
   const effects = $("effects");
   effects.hidden = !data.effects;
   if (data.effects) {
@@ -746,7 +756,9 @@ function selection() {
     if (!terms.length) return true;
     const text = searchText([row.instruction, row.episode_instruction, refrigeratorName(row), ...(row.task_steps || []), row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
       actionMode(row), actionDetail(row), row.placement_side, fields.assets(row), fruitDetails(row),
-      row.design?.ingredients?.[row.item] && "fresh produce",
+      Object.keys(row.design?.ingredients || {}).length > 0 && "fresh produce",
+      stockDetails(row), ...Object.values(row.design?.recipe?.swaps || {}),
+      ...Object.values(row.placed_produce || {}).flatMap(f => [f.key, f.label]),
       ...Object.values(row.design?.ingredients || {}).flatMap(f => [f.food, f.key, f.shape, f.color, f.label]),
       row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" "));
     const searchable = text + " " + text.replaceAll("_", " ");

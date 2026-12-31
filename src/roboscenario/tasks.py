@@ -730,12 +730,20 @@ def _saved_kitchen(kitchen, action):
 
 
 def shuffle(
-    seed, action="lift", *, legacy=False, object_key=None, specimen=None, produce=None, kitchen=None
+    seed,
+    action="lift",
+    *,
+    legacy=False,
+    object_key=None,
+    specimen=None,
+    produce=None,
+    swaps=None,
+    kitchen=None,
 ):
     """Resolve kitchen stock and reachable task objects independently.
 
-    A specimen pins the active object. The produce mapping is keyed by
-    background kitchen placements, including repeated fruit on other shelves.
+    A specimen pins the active object. A swap selects a catalog model for
+    one occupied stock placement. Produce pins its variety independently.
     """
     if type(seed) is not int or not 0 <= seed < 2**32:
         raise ValueError("Expected a uint32 seed")
@@ -747,6 +755,10 @@ def shuffle(
         template, size, target = draw_target(seed, action, object_key)
         fresh = hasattr(ra, "pick_specimen")
         overrides = {}
+        if swaps is not None:
+            if not isinstance(swaps, dict) or not hasattr(ra, "kitchen_options"):
+                raise ValueError("Expected kitchen placements mapped to compatible stock models")
+            overrides["swaps"] = dict(swaps)
         if kitchen is None:
             recipe = ra.kitchen_recipe(
                 seed * 751 % VARIATIONS,
@@ -754,12 +766,16 @@ def shuffle(
                 size=size,
                 robot="mobile_panda",
                 **({"produce": True} if fresh else {}),
+                **({"swaps": swaps} if swaps else {}),
             )
         else:
             recipe = _saved_kitchen(kitchen, action)
-            # Save the input independently of any additional --produce overrides.
             overrides["kitchen"] = recipe
             recipe = dict(recipe)
+            if swaps:
+                from .kitchen.ingredients import swap_stock
+
+                recipe = swap_stock(recipe, swaps)
         if produce is not None:
             if not fresh or not isinstance(produce, dict):
                 raise ValueError("Expected a mapping of kitchen placements to fruit")
@@ -771,7 +787,8 @@ def shuffle(
         design = dict(**recipe["finishes"], recipe=recipe)
         ingredients = selection(action, target, seed, specimen)
         if ingredients:
-            if produce and (overlap := ingredients.keys() & produce.keys()):
+            pins = set(produce or ()) | set(recipe.get("swaps", ()))
+            if overlap := ingredients.keys() & pins:
                 raise ValueError(
                     f"Placement {min(overlap)!r} is reserved for the task. Use --specimen for the target."
                 )
@@ -779,8 +796,8 @@ def shuffle(
         if overrides:
             design["overrides"] = overrides
         return dict(seed=seed, scene=recipe["template"], object=target.key, design=design)
-    if specimen is not None or produce is not None or kitchen is not None:
-        raise ValueError("Legacy kitchens cannot substitute produce")
+    if any(v is not None for v in (specimen, produce, swaps, kitchen)):
+        raise ValueError("Legacy kitchens cannot substitute produce or stock")
     return dict(
         seed=seed,
         scene=choose(seed, "kitchen", LEGACY_KITCHENS),
@@ -792,7 +809,15 @@ def shuffle(
 
 
 def resolve(
-    action, object_key, seed=100, *, legacy=False, specimen=None, produce=None, kitchen=None
+    action,
+    object_key,
+    seed=100,
+    *,
+    legacy=False,
+    specimen=None,
+    produce=None,
+    swaps=None,
+    kitchen=None,
 ):
     recipe = shuffle(
         seed,
@@ -801,6 +826,7 @@ def resolve(
         object_key=object_key,
         specimen=specimen,
         produce=produce,
+        swaps=swaps,
         kitchen=kitchen,
     )
     for target in _task(action).targets:
@@ -831,14 +857,22 @@ def resolve(
     raise ValueError("Unknown pickup object")
 
 
-def setup(action, object_key, seed, *, specimen=None, produce=None, kitchen=None):
+def setup(action, object_key, seed, *, specimen=None, produce=None, swaps=None, kitchen=None):
     """Build the requested start directly, including the arm's actual reset pose."""
     from . import workspace
     from .kitchen.station import build_station
 
     station = build_station(
         seed,
-        **resolve(action, object_key, seed, specimen=specimen, produce=produce, kitchen=kitchen),
+        **resolve(
+            action,
+            object_key,
+            seed,
+            specimen=specimen,
+            produce=produce,
+            swaps=swaps,
+            kitchen=kitchen,
+        ),
     )
     arm = station.arm
     reset = dict(zip(station.model.joint_names, station.start, strict=True))
@@ -881,13 +915,20 @@ def record(
     object_key=None,
     specimen=None,
     produce=None,
+    swaps=None,
     kitchen=None,
 ):
     """Save the policy capture and four HD views unless explicitly collecting data only."""
     from . import workspace_runs
 
     recipe = shuffle(
-        seed, action, object_key=object_key, specimen=specimen, produce=produce, kitchen=kitchen
+        seed,
+        action,
+        object_key=object_key,
+        specimen=specimen,
+        produce=produce,
+        swaps=swaps,
+        kitchen=kitchen,
     )
     settings = dict(seed=seed, demo=demo, design=recipe["design"], object=recipe["object"])
     if object_key is not None:
@@ -910,6 +951,7 @@ def run(
     preview=False,
     specimen=None,
     produce=None,
+    swaps=None,
     kitchen=None,
 ):
     """Simulate and score one pickup without cameras."""
@@ -918,7 +960,9 @@ def run(
     from .kitchen.station import build_station
     from .kitchen.trials import run_controller
 
-    spec = resolve(action, object_key, seed, specimen=specimen, produce=produce, kitchen=kitchen)
+    spec = resolve(
+        action, object_key, seed, specimen=specimen, produce=produce, swaps=swaps, kitchen=kitchen
+    )
     if control not in ("teacher", "weak", "stationary"):
         raise ValueError("Choose teacher, weak or stationary control")
     playback = {}
@@ -971,6 +1015,12 @@ def main(argv=None):
             "--kitchen", metavar="JSON", help="Use a recipe saved in RoboAssets Studio"
         )
         command.add_argument(
+            "--swap",
+            metavar="SLOT=MODEL",
+            action="append",
+            help="Replace a kitchen item, e.g. soup_tin=lentil_soup_tin. Repeat for multiple slots.",
+        )
+        command.add_argument(
             "--produce",
             metavar="SLOT=KEY",
             action="append",
@@ -1003,6 +1053,7 @@ def main(argv=None):
                 control=args.control,
                 specimen=getattr(args, "specimen", None),
                 produce=parse_pins(args.produce),
+                swaps=parse_pins(args.swap, "--swap"),
                 kitchen=read_recipe(args.kitchen) if args.kitchen else None,
             )
     except (ValueError, OSError) as exc:

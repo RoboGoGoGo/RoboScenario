@@ -54,7 +54,7 @@ def build_station(
         transfer=transfer,
         rolling=rolling,
     )
-    check_pins(station.places, design)
+    check_pins(station.places, design, target=getattr(station, "item", None))
     if targets := stage_targets(transfer, station):
         station.step_targets = targets
     return station

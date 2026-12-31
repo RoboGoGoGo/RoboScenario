@@ -1,4 +1,4 @@
-# Changing produce in a kitchen task
+# Changing kitchen objects and produce in a task
 
 In [RoboAssets Studio](http://localhost:3019/kitchens/produce/?specimen=roma), compare tomatoes at the same scale. In the [recording browser](http://localhost:8766/?q=fresh+produce), search for a specimen such as `Roma` or a shape such as `ribbed`. The setup lists estimated dimensions and mass. The recording browser only reads saved episodes.
 
@@ -34,6 +34,19 @@ Open [the furnished townhouse](http://localhost:3019/kitchens/?seed=706812&templ
 
 The kitchen file fixes the room, stock and materials across the three trials. The task seed still varies the work area and target. The second command changes one background placement and leaves the original file untouched. A room without a robot gets a Mobile Panda. A saved room must accommodate the task, including its appliances and a clear approach.
 
+## Change individual items
+
+Open the [townhouse with saved stock](http://localhost:3019/kitchens/?seed=706812&template=townhouse_bar&size=standard&stock=breakfast&density=tidy&household=87&placement=19&fronts=white_oak&uppers=white_oak&counter=quartz&floor=limestone&tile=mist&hardware=black&appliances=graphite&swap.apple=plum&pick.apple=ruby_plum&pick.tomato=roma&swap.soup_tin=lentil_soup_tin&swap.drawers__drawer_2_bottom__m124_m80=dinner_fork). In Studio, expand **Swap an object**, look up an item, then select one of the full-size models that fit that position. **Find item** opens the relevant drawer or door. Each saved swap uses a stable placement name. In this kitchen the slot called `apple` initially holds a pear. A slot name stays the same when the model changes.
+
+```sh
+./roboscenario task lift tomato --seed 45000 --kitchen kitchen.json --specimen fluted \
+  --swap apple=plum --produce apple=ruby_plum --swap soup_tin=lentil_soup_tin
+```
+
+Use the same flags with `collect`. A saved kitchen preserves every selection except for the slots you change. A swap chooses the catalog model before any produce pin applies. It can change a pear into a plum while keeping the same tomato. A position in a moving drawer follows its drawer. An empty, occupied-by-task or incompatible slot fails setup. Use `--specimen` for a workpiece. The stock choices do not qualify an object for a robot grasp. [Inspect per-placement alternatives and dimensions](https://github.com/RoboGoGoGo/RoboAssets/blob/c4f69cb491444e2aa95f60a31d3d94f7f9251a37/docs/kitchen-swaps.md) with `ra.kitchen_options(**recipe)`.
+
+Search for [kitchen stock](http://localhost:8766/?q=kitchen+stock) or a specific name such as `lentil soup tin` to find recorded swaps. This also finds stock inside closed appliances.
+
 ## See which choices fit
 
 ```python
@@ -62,12 +75,12 @@ RoboScenario also checks the intended operation. A cherry tomato fits this board
 | `sort_produce` | One of three tomatoes and one of two limes with room for the fingers above the dishes. |
 | `select_apple` | One of two red apples beside a non-red pear and a lime. |
 
-The robot uses the specimen's own shape, mass and grasp height. Dry friction, a rigid convex contact surface and hand-estimated dimensions are approximations. The fingers do not deform the fruit, individual stems are visual, and the rinse does not model changing friction. [RoboAssets reference photos and size guidance](https://github.com/RoboGoGoGo/RoboAssets/blob/92d4d45570fe41da2f3fa68392a8238a2becfd92/docs/fresh.md) document those estimates. Other tasks keep their original workpieces.
+The robot uses the specimen's own shape, mass and grasp height. Dry friction, a rigid convex contact surface and hand-estimated dimensions are approximations. The fingers do not deform the fruit, individual stems are visual, and the rinse does not model changing friction. [RoboAssets reference photos and size guidance](https://github.com/RoboGoGoGo/RoboAssets/blob/c4f69cb491444e2aa95f60a31d3d94f7f9251a37/docs/fresh.md) document those estimates. Other tasks keep their original workpieces.
 
 ## Replaying a recorded choice
 
 The native ZIP stores the complete design under `manifest.json`. LeRobot v3 preserves it at `episodes[i].source.design` in `meta/roboscenario.json`. Read `recipe.produce` for kitchen selections, `ingredients` for the specimen metadata of loose task objects and `overrides` for any explicit requests. For a list of the actual produce **after** task setup, read `placed_produce` beside `design` in the native manifest or LeRobot source. It maps instance names to the specimen metadata, role (`task` or `stock`), initial placement origin in metres and yaw in radians. It includes items behind closed doors. Camera labels and visibility tell you which ones can be seen.
 
-Stock, geometry and mass are tied to the recorded RoboAssets revision.
+Read `recipe.swaps` for the chosen catalog IDs. If present, `placed_swaps` beside `design` records each replacement's model, optional fresh specimen key, model bounds in millimetres, estimated mass in grams, placement origin, yaw, supporting part, moving carrier and catalog details. Stock, geometry and mass are tied to the recorded RoboAssets revision.
 
 Use `./roboscenario task replay PATH_TO_EPISODE.zip` on the matching revisions. Replay resolves the original requests against the seed, checks the design and executes the saved efforts. A previously saved video or training example keeps its original models and camera streams when the catalog changes.

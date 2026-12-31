@@ -10,7 +10,7 @@ from .. import lerobot_export, tasks
 from ..runtime import pickup_runtime
 from . import action_info, trials
 from .goals import step_metadata
-from .ingredients import overrides, placed_produce
+from .ingredients import overrides, placed_produce, placed_swaps
 from .outcomes import score
 from .station import build_station
 
@@ -25,7 +25,7 @@ def _recorded_spec(meta):
         # Some RoboAssets revisions supported named produce before RoboScenario
         # began sampling it. Reconstruct the old sampler's complete design from
         # the seed. Never discard a recorded choice or accept a partial recipe.
-        if not choices and "placed_produce" not in meta:
+        if not choices and "placed_produce" not in meta and "placed_swaps" not in meta:
             original = dict(spec["design"])
             recipe = dict(original["recipe"])
             recipe.pop("produce", None)
@@ -69,6 +69,8 @@ def verify_pairs(path):
         and placed_produce(station.places, meta["design"]) != meta["placed_produce"]
     ):
         raise ValueError("The recorded produce placements differ from the kitchen reset")
+    if placed_swaps(station.places, meta["design"]) != meta.get("placed_swaps", {}):
+        raise ValueError("The recorded stock replacements differ from the kitchen reset")
     if list(station.model.joint_names) != meta["joints"]:
         raise ValueError("The recording uses a different joint order")
     data = trials.execute(station, efforts=commands)

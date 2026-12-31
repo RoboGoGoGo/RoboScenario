@@ -75,6 +75,12 @@ def main(argv=None):
     )
     parser.add_argument("--specimen", help="Exact fruit for a compatible --object, e.g. roma")
     parser.add_argument(
+        "--swap",
+        metavar="SLOT=MODEL",
+        action="append",
+        help="Use a compatible catalog model at one kitchen placement. Repeat for more items.",
+    )
+    parser.add_argument(
         "--produce",
         metavar="SLOT=KEY",
         action="append",
@@ -104,6 +110,8 @@ def main(argv=None):
             options["specimen"] = args.specimen
         if args.produce:
             options["produce"] = parse_pins(args.produce)
+        if args.swap:
+            options["swaps"] = parse_pins(args.swap, "--swap")
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     if args.object is not None:

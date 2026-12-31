@@ -140,6 +140,7 @@ def test_replay_refuses_a_different_kitchen_before_actuation(episode):
         ),
         (dict(scene="other"), "saved kitchen"),
         (dict(placed_produce={"tomato": {"key": "roma"}}), "produce placements"),
+        (dict(placed_swaps={"apple": {"model": "plum"}}), "stock replacements"),
         (dict(active_indices=list(range(12))), "Active command columns"),
     ]:
         with pytest.raises(ValueError, match=message):

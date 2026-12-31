@@ -177,7 +177,7 @@ def run(workspace, scene, task, control, record):
         # station rollout can take long enough for the checkout to change.
         from .kitchen import action_info
         from .kitchen.cameras import POLICY_CAMERAS, POLICY_OVERSCAN_PX, covered, save_thumbnail
-        from .kitchen.ingredients import placed_produce
+        from .kitchen.ingredients import placed_produce, placed_swaps
         from .lerobot_export import DEPTH_LIMIT_M, DEPTH_MIN_M
 
         if demo:
@@ -251,6 +251,8 @@ def run(workspace, scene, task, control, record):
             summary["task_steps"] = list(task_steps(task))
             if produce := placed_produce(s.places, spec["design"]):
                 summary["placed_produce"] = produce
+            if swaps := placed_swaps(s.places, spec["design"]):
+                summary["placed_swaps"] = swaps
             summary.update(action_info(s.bench, s.arrays["q"]))
             if "expert" in outcome:
                 summary["expert"] = outcome["expert"]
@@ -563,6 +565,7 @@ def export(workspace, uid, kind):
                         "seed",
                         "design",
                         "placed_produce",
+                        "placed_swaps",
                         "object",
                         "destination",
                         "destination_position_m",
