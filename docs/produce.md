@@ -43,7 +43,7 @@ The collector tracks the available varieties for each target as it skips duplica
 ./roboscenario task select_tomato tomato --seed 57017 --specimen fluted
 ```
 
-The sampler shuffles the positions separately from the varieties. It excludes pairs that would share the same description. For example, two different round red varieties cannot appear together. All three must be visible in the first onboard image. The robot uses its arm to lift and hold the requested tomato without moving either neighbor more than 5 mm.
+The sampler shuffles the positions separately from the varieties. It excludes pairs that would share the same description. For example, two different round red varieties cannot appear together. All three must be visible in the first onboard image. For the HD demonstration, the fixed front camera checks five poses from reset through the final hold. It favors an angle distinct from the room camera that keeps all three in view. The robot uses its arm to lift and hold the requested tomato without moving either neighbor more than 5 mm.
 
 The instruction names a color or a color and shape. Specimen IDs, poses and segmentation masks are available for evaluation. Keep them out of the policy input when testing visual selection.
 

@@ -25,6 +25,60 @@ def _lens(parent, eye, target, fovy):
     return lens
 
 
+def _choice_front(root, world, data, trial, room):
+    """Keep every alternative in view while the arm reaches, grasps and lifts."""
+    from robographics import Renderer
+    from robographics.profiles import resized
+    from robographics.sensors import calibrated_camera
+
+    size = (320, 180)
+    renderer = Renderer(*size, quality="training")
+    labels = trial["instances"]
+    outcome = trial["outcome"]
+    masks = [
+        [v for k, v in labels.items() if k == name or k.startswith(name + ".")]
+        for name in outcome["candidates"]
+    ]
+    grasp, end = outcome["step_ticks"]
+    ticks = (0, grasp // 2, grasp, grasp + (end - grasp) // 3, end)
+    poses = [pose_at(data, tick) for tick in ticks]
+    forward = np.asarray(room["camera_to_world_cv"])[:3, 2]
+    best, score = None, None
+    # Look past either shoulder or down the short edge of the counter. A
+    # cabinet or the approaching wrist can hide a neighbor at just one pose.
+    for offset, y, z in (
+        (0.36, 0.05, 1.35),
+        (0.25, -0.10, 1.42),
+        (0.32, 0.06, 1.47),
+        (0.55, 0.10, 1.36),
+        (0.36, -0.10, 1.48),
+    ):
+        for x in (-offset, offset):
+            lens = _lens(root, (x, y, z), (0, -0.52, 1.02), 50)
+            camera = calibrated_camera(resized(lens, size))
+            least = size[0] * size[1]
+            for pose in poses:
+                frame = renderer.render_worlds(world, camera, transforms=pose)
+                if np.mean(frame.depth < 0.05) > 0.1:
+                    least = 0
+                    break
+                pixels = min(np.count_nonzero(np.isin(frame.instance, ids)) for ids in masks)
+                least = min(least, pixels)
+                if least < 16:
+                    break
+            if least < 16:
+                continue
+            distinct = forward @ np.asarray(lens["camera_to_world_cv"])[:3, 2] < np.cos(
+                np.deg2rad(25)
+            )
+            rank = (distinct, least)
+            if score is None or rank > score:
+                best, score = lens, rank
+    if best is None:
+        raise ValueError("No clear front view of the choices during pickup")
+    return best
+
+
 def front_lens(root, world, pose, labels, items, places=(), destination=None, *, room=None):
     """Keep the original fixed view unless cabinetry or the arm hides the pickup."""
     from robographics import Renderer
@@ -270,7 +324,10 @@ def render(folder):
             destination=trial["outcome"].get("destination"),
             frames=trial["frames"],
         )
-        if "onboard" in names:
+        if "onboard" in names and trial["outcome"].get("candidates") and trial["outcome"]["passed"]:
+            plate = None
+            front = _choice_front(base.root, world, data, trial, room)
+        elif "onboard" in names:
             plate = None
             front = front_lens(
                 base.root,

@@ -103,3 +103,43 @@ def test_a_late_or_wrist_only_view_does_not_disambiguate_the_first_frame():
     assert not covered(trial, "target", ("target",))
     del pixels["b"]
     assert not covered(trial, "target", ("target",))
+
+
+def test_review_ranks_the_least_visible_choice_through_contact_and_hold(monkeypatch):
+    from types import SimpleNamespace
+
+    rg = pytest.importorskip("robographics")
+    from roboscenario.kitchen import review
+
+    group = ["a", "picked", "b"]
+    trial = {
+        "instances": {name + ".body": i + 1 for i, name in enumerate(group)},
+        "outcome": {"step_ticks": [600, 1200], "candidates": group},
+    }
+    room = review._lens(np.eye(4), (0.36, 0.05, 1.35), (0, -0.52, 1.02), 50)
+    visited = set()
+    clear = True
+
+    def render(world, camera, *, transforms):
+        visited.add(transforms)
+        labels = np.zeros((180, 320), dtype=np.uint32)
+        x = camera.eye[0]
+        # The room side has larger masks. On the opposite side the best
+        # reset view loses a neighbor to the forearm during the grasp.
+        count = (
+            200 if x > 0 else 150 if np.isclose(x, -0.36) else 80 if np.isclose(x, -0.25) else 40
+        )
+        labels[:3, :count] = [[1], [2], [3]]
+        if not clear or (np.isclose(x, -0.36) and transforms == 600):
+            labels[2] = 0
+        return SimpleNamespace(depth=np.ones_like(labels), instance=labels)
+
+    monkeypatch.setattr(review, "pose_at", lambda data, tick: tick)
+    monkeypatch.setattr(rg, "Renderer", lambda *a, **kw: SimpleNamespace(render_worlds=render))
+    args = np.eye(4), None, None, trial, room
+    lens = review._choice_front(*args)
+    assert visited == {0, 300, 600, 800, 1200}
+    np.testing.assert_allclose(np.asarray(lens["camera_to_world_cv"])[:3, 3], [-0.25, -0.1, 1.42])
+    clear = False
+    with pytest.raises(ValueError, match="No clear front"):
+        review._choice_front(*args)
