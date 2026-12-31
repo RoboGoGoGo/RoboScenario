@@ -218,6 +218,12 @@ accepts the path to a saved episode directory or an exported VLA ZIP.
 In a VLA replay, **Recording versions → Copy replay command** gives the
 corresponding command for the parent repository.
 
+To try that request again in the latest kitchen, use **Copy command for a
+new recording** or run `make vla ARGS="--repeat-trial $TRIAL_ID"` here.
+This [records one new attempt](docs/vla-generation.md#repeat-a-saved-request-in-the-current-kitchen).
+The original recording retains its cameras, commands and score. Eligible pairs
+link to each other at the selected tick in the viewer.
+
 Use [`./roboscenario routine all`](docs/vla-generation.md#check-all-household-recordings)
 for a read-only report of the household recordings that match the current kitchens.
 Add `--collect-missing` to record missing episodes and render missing HD views.

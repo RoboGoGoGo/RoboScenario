@@ -143,8 +143,8 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 #objects code { font: 12px/1.5 monospace }
 #versions dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin-top: 6px }
 #versions dd { margin: 0; font-family: monospace; align-self: center }
-#copy-command { color: var(--accent); padding: 3px 0; font-size: 13px }
-#replay-command code { display: block; overflow-wrap: anywhere; user-select: all; margin-top: 4px; color: var(--muted) }
+#versions button { color: var(--accent); padding: 3px 0; font-size: 13px }
+#versions code { display: block; overflow-wrap: anywhere; user-select: all; margin-top: 4px; color: var(--muted) }
 #recipe, #policy-pair, #outcome p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 5px }
 .action { border-top: 1px solid var(--line); padding: 14px var(--pad) }
 #outcome { padding: 11px 13px; border-radius: 8px; background: #e9f8f2; color: #016e55; margin-bottom: 12px }

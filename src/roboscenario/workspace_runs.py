@@ -158,7 +158,39 @@ def history(workspace, *, cache=None):
     return sorted((r for r in ready.values() if r), key=lambda r: r["created"], reverse=True)
 
 
-def run(workspace, scene, task, control, record):
+def repeat_trial(workspace, uid, *, demo=True):
+    """Rerun the teacher on the current kitchen using the exact saved request."""
+    from . import recordings, tasks
+    from .kitchen.ingredients import overrides
+
+    root = _path(workspace, uid)
+    row = _summary(root)
+    if not row["vla"] or row["robot"] != "mobile_panda" or row["method"] != "joint_effort":
+        raise ValueError("Expected a VLA-ready Mobile Panda recording")
+    trial = recordings._checked_trial(root, row)
+    if trial["outcome"]["passed"] is not True:
+        raise ValueError("The recorded task did not pass")
+    source = dict(
+        trial=uid,
+        capture_sha256=row["capture_sha256"],
+        assets_revision=((row.get("runtime") or {}).get("roboassets") or {}).get("commit"),
+    )
+    # New stock and layout choices use today's sampler. An explicit kitchen,
+    # specimen or model substitution belongs to the original task request.
+    recipe = tasks.shuffle(
+        row["seed"], row["task"], object_key=row["object"], **overrides(row["design"])
+    )
+    settings = dict(
+        seed=row["seed"],
+        object=row["object"],
+        fixed_object=True,
+        design=recipe["design"],
+        demo=demo,
+    )
+    return run(workspace, recipe["scene"], row["task"], "teacher", settings, _repeat_of=source)
+
+
+def run(workspace, scene, task, control, record, *, _repeat_of=None):
     if not isinstance(record, dict) or record.keys() - {
         "seed",
         "object",
@@ -221,6 +253,8 @@ def run(workspace, scene, task, control, record):
         from .sensor_demo import render
 
     provenance = {"runtime": pickup_runtime()} if kitchen else {}
+    if _repeat_of is not None:
+        provenance["repeat_of"] = _repeat_of
     episode = recording(spec)
     s, row, actions, outcome = episode
     diagnostic = s.action == "fixture_effort"
@@ -604,8 +638,9 @@ def vla_pairs(workspace, uid):
         pairs=pairs,
     )
     source = _read(root, "source/manifest.json", doc["source_sha256"])
-    if "runtime" in source:
-        meta["runtime"] = source["runtime"]
+    for key in ("runtime", "repeat_of"):
+        if key in source:
+            meta[key] = source[key]
     if "action_mode" in meta:
         meta.update(
             action_columns(

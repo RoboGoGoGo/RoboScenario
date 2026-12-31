@@ -64,9 +64,23 @@ def collection_seeds(
             raise ValueError("No unused kitchen, object and size combination")
 
 
+def _publish(collection, uid, output):
+    row = workspace_runs.summary(collection, uid)
+    if output and row["vla"]:
+        with (output / f"{uid}.zip").open("xb") as stream:
+            stream.write(workspace_runs.export(collection, uid, "vla"))
+    print(json.dumps(row), flush=True)
+    return row
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="roboscenario collect", description=__doc__)
-    parser.add_argument("--task", choices=[t.action for t in tasks.TASKS], default="lift")
+    parser.add_argument(
+        "--repeat-trial",
+        metavar="ID",
+        help="Record one saved task and seed in a new episode using the current kitchen generator",
+    )
+    parser.add_argument("--task", choices=[t.action for t in tasks.TASKS])
     parser.add_argument("--object", help="Keep one task target while varying the kitchen and size")
     parser.add_argument(
         "--kitchen",
@@ -86,10 +100,8 @@ def main(argv=None):
         action="append",
         help="Pin a kitchen placement across all rounds. Repeat for multiple slots.",
     )
-    parser.add_argument("--rounds", type=int, default=3, help="Recordings per task (default 3)")
-    parser.add_argument(
-        "--seed", type=int, default=randbits(32), help="First seed (default random)"
-    )
+    parser.add_argument("--rounds", type=int, help="Recordings per task (default 3)")
+    parser.add_argument("--seed", type=int, help="First seed (default random)")
     parser.add_argument(
         "--demo",
         action=argparse.BooleanOptionalAction,
@@ -100,6 +112,31 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, help="Write one VLA ZIP per eligible recording")
     parser.add_argument("--checkout", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    default = (
+        args.checkout / "runs/workspace"
+        if args.checkout
+        else Path.home() / ".local/share/roboscenario"
+    )
+    collection = (args.workspace or default).expanduser().resolve() / "pickups"
+    if args.repeat_trial is not None:
+        setup = ("task", "object", "kitchen", "specimen", "swap", "produce", "seed", "rounds")
+        if any(getattr(args, name) is not None for name in setup):
+            parser.error(
+                "--repeat-trial supplies the task, target, kitchen options and one exact seed"
+            )
+        try:
+            if args.output:
+                if args.output.resolve().is_relative_to(collection / "episodes"):
+                    parser.error("Choose an output outside the episode directory")
+                args.output.mkdir(parents=True, exist_ok=True)
+            uid = workspace_runs.repeat_trial(collection, args.repeat_trial, demo=args.demo)
+            row = _publish(collection, uid, args.output)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            parser.error(str(exc))
+        return 0 if row["vla"] else 1
+    args.task = args.task or "lift"
+    args.seed = randbits(32) if args.seed is None else args.seed
+    args.rounds = 3 if args.rounds is None else args.rounds
     if args.specimen is not None and not args.object:
         parser.error("--specimen requires --object")
     options = {}
@@ -125,12 +162,6 @@ def main(argv=None):
             tasks.shuffle(args.seed, args.task, object_key=args.object, **options)
         except ValueError as exc:
             parser.error(str(exc))
-    default = (
-        args.checkout / "runs/workspace"
-        if args.checkout
-        else Path.home() / ".local/share/roboscenario"
-    )
-    collection = (args.workspace or default).expanduser().resolve() / "pickups"
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
     # A furnished counter can be full on both sides of the range. Allow one
@@ -182,11 +213,7 @@ def main(argv=None):
             if not limited:
                 raise
             continue
-        row = workspace_runs.summary(collection, uid)
-        if args.output and row["vla"]:
-            with (args.output / f"{uid}.zip").open("xb") as stream:
-                stream.write(workspace_runs.export(collection, uid, "vla"))
-        print(json.dumps(row), flush=True)
+        _publish(collection, uid, args.output)
         collected += 1
         if collected == args.rounds:
             return 0

@@ -59,8 +59,8 @@ def test_same_release_can_have_an_earlier_sampler():
     assert recordings._comparison(row, CURRENT)["status"] == "unavailable"
 
 
-def _save(workspace, *, frame_name=None):
-    row = _row()
+def _save(workspace, *, frame_name=None, row=None):
+    row = row or _row()
     root = workspace / "pickups/episodes" / row["id"]
 
     def write(name, data):
@@ -70,7 +70,10 @@ def _save(workspace, *, frame_name=None):
         return sha256(p.read_bytes()).hexdigest()
 
     spec = {k: row[k] for k in ("scene", "task", "seed", "design", "object")}
-    source = write("source/manifest.json", dict(id=row["id"], spec=spec, runtime=row["runtime"]))
+    meta = dict(id=row["id"], spec=spec, runtime=row["runtime"])
+    if "repeat_of" in row:
+        meta["repeat_of"] = row["repeat_of"]
+    source = write("source/manifest.json", meta)
     frames = []
     for i in (0, 25):
         name = f"000/{i}.npz"
@@ -82,7 +85,11 @@ def _save(workspace, *, frame_name=None):
                 evaluation_sha256=write("evaluation/" + name, i + 1),
             )
         )
-    trial = dict(trajectory_sha256=write("trajectory/000.npz", [1, 2, 3]), frames=frames)
+    trial = dict(
+        trajectory_sha256=write("trajectory/000.npz", [1, 2, 3]),
+        frames=frames,
+        outcome=dict(passed=row["passed"]),
+    )
     row["capture_sha256"] = write("manifest.json", dict(source_sha256=source, trials=[trial]))
     row["replay_sha256"] = write("replay.json", {})
     write("summary.json", row)
@@ -161,3 +168,81 @@ def test_rejects_escaping_or_reused_frame_paths(tmp_path, installed, name, capsy
     _save(tmp_path, frame_name=name)
     assert recordings.main(["--workspace", str(tmp_path), "--verify-files"]) == 1
     assert "distinct relative frame" in json.loads(capsys.readouterr().out)["errors"][0]["reason"]
+
+
+def test_repeat_collects_a_separate_trial_with_the_latest_sampler(tmp_path, monkeypatch, capsys):
+    from roboscenario import collect, workspace_runs
+
+    old = _row(specimen="roma")
+    old["runtime"]["roboassets"]["commit"] = EARLIER
+    old["design"]["recipe"].pop("produce")
+    root = _save(tmp_path, row=old)
+    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    new_id = "2" * 32
+    requests = []
+
+    def record(workspace, scene, task, control, settings, *, _repeat_of):
+        assert workspace == tmp_path / "pickups"
+        assert control == "teacher" and task == "lift"
+        expected = _row(specimen="roma")
+        assert settings == dict(
+            seed=307, demo=False, object="tomato", fixed_object=True, design=expected["design"]
+        )
+        assert scene == expected["scene"]
+        assert _repeat_of == {
+            "trial": old["id"],
+            "assets_revision": EARLIER,
+            "capture_sha256": old["capture_sha256"],
+        }
+        requests.append(settings)
+        _save(tmp_path, row=dict(expected, id=new_id, repeat_of=_repeat_of))
+        return new_id
+
+    monkeypatch.setattr(workspace_runs, "run", record)
+    args = ["--workspace", str(tmp_path), "--repeat-trial", old["id"], "--no-demo"]
+    for other in (
+        ["--seed", "0"],
+        ["--task", "lift"],
+        ["--rounds", "1"],
+        ["--object", "tomato"],
+        ["--swap", "a=b"],
+        ["--specimen", "roma"],
+        ["--kitchen", "x"],
+        ["--produce", "a=b"],
+        ["--output", str(root)],
+    ):
+        with pytest.raises(SystemExit, match="2"):
+            collect.main(args + other)
+    assert not requests
+    assert collect.main(args) == 0
+    saved = json.loads(capsys.readouterr().out)
+    assert len(requests) == 1 and saved["id"] == new_id
+    assert recordings._comparison(saved, CURRENT)["repeat_of"]["trial"] == old["id"]
+    updated = root.parent / new_id
+    assert recordings._verify(updated, saved) == 2
+    saved["repeat_of"]["trial"] = new_id
+    with pytest.raises(ValueError, match="Summary and source disagree"):
+        recordings._verify(updated, saved)
+    assert before == {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def test_repeat_does_not_skip_a_blocked_seed_or_trust_a_changed_source(tmp_path, monkeypatch):
+    from roboscenario import collect, workspace_runs
+    from roboscenario.kitchen.layout import NoWorktopError
+
+    root = _save(tmp_path)
+    attempts = []
+
+    def blocked(workspace, scene, task, control, settings, **kwargs):
+        attempts.append(settings["seed"])
+        raise NoWorktopError("No worktop on this release")
+
+    monkeypatch.setattr(workspace_runs, "run", blocked)
+    args = ["--workspace", str(tmp_path), "--repeat-trial", root.name]
+    with pytest.raises(SystemExit, match="2"):
+        collect.main(args)
+    assert attempts == [307]
+    (root / "source/manifest.json").write_text("{}")
+    with pytest.raises(SystemExit, match="2"):
+        collect.main(args)
+    assert attempts == [307]

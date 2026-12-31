@@ -14,7 +14,7 @@ from importlib.resources import files
 from pathlib import Path
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v97"
+API_REVISION = "roboscenario-workspace-v98"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),
@@ -81,6 +81,28 @@ def _kitchen_status(row):
         recipe_fields=result.get("changed_recipe_fields", []),
         design_fields=result.get("changed_design_fields", []),
     )
+
+
+def _link_repeats(rows):
+    """A repeat keeps the request even when the resolved scene or design changes."""
+    by_id = {row["id"]: row for row in rows if row.get("vla")}
+    for row in by_id.values():
+        origin = row.get("repeat_of")
+        if not isinstance(origin, dict) or not isinstance(origin.get("trial"), str):
+            continue
+        source = by_id.get(origin["trial"])
+        if not source or source is row:
+            continue
+        revision = ((source.get("runtime") or {}).get("roboassets") or {}).get("commit")
+        if (
+            not source.get("capture_sha256")
+            or origin.get("capture_sha256") != source["capture_sha256"]
+            or origin.get("assets_revision") != revision
+            or any(source.get(k) != row.get(k) for k in ("task", "seed", "object", "robot"))
+        ):
+            continue
+        row["original_trial"] = source["id"]
+        source.setdefault("repeated_trials", []).append(row["id"])
 
 
 def _link_revisions(rows):
@@ -180,6 +202,7 @@ def make_server(port, workspace, server_instance=None, checkout=None):
                 if caption := describe(row):
                     row["episode_instruction"] = caption["instruction"]
         _link_revisions(rows)
+        _link_repeats(rows)
         body = _encode(rows)
         return body, f'"{sha256(body).hexdigest()}"'
 

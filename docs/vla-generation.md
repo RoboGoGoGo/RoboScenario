@@ -145,6 +145,34 @@ saved images without re-simulation.
 The command verifies physics and joint observations. It does not render or
 compare RGB-D images.
 
+### Repeat a saved request in the current kitchen
+
+Set `TRIAL_ID` to the ID in a gallery link or the recordings report. Run
+this from the RoboScenario checkout with both recordings in the same workspace.
+
+```sh
+make vla ARGS="--repeat-trial $TRIAL_ID --output runs/pairs"
+```
+
+The source must be a passed, VLA-ready Mobile Panda recording. The command
+checks its manifests, playback and trajectory hashes. Use
+`./roboscenario recordings --verify-files` for a separate audit of the
+original camera files. The teacher uses the current generator, the exact task,
+target and seed, and any explicitly pinned kitchen, specimen or substitutions.
+Unpinned choices can change. A blocked placement stops this request. It never
+advances to another seed. Omit `--output` to skip the ZIP or add `--no-demo` to
+skip the HD views.
+
+The attempt receives its own ID, sensor frames, commands and score. A
+review-only result exits with status 1 and has no VLA ZIP. The new summary,
+source manifest and eligible VLA manifest include `repeat_of` with the
+original trial ID, capture SHA-256 and RoboAssets revision. In the gallery,
+**Repeated from** and **New recordings** link the two eligible trials while
+they share a workspace and the source ID and capture hash match. A link
+preserves the playback tick. Progress may differ at the same tick.
+
+### Interpret the recorded motion
+
 For straight-line episodes, `base_travel_m` gives net forward travel.
 For routes with turns, it gives the distance driven, including reverse travel. Lid placements
 also include `placement_side` and the trivet origin `destination_position_m` in

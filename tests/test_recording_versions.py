@@ -2,7 +2,7 @@
 
 import pytest
 
-from roboscenario.viewer import _link_revisions
+from roboscenario.viewer import _link_repeats, _link_revisions
 
 
 def sample(revision, uid):
@@ -107,3 +107,22 @@ def test_no_produce_links_for_changed_task_ingredients_or_ineligible_retries():
     rows = [failed, different, fixed]
     _link_revisions(rows)
     assert all("produce_variant" not in row for row in rows)
+
+
+def test_explicit_repeat_tracks_a_verified_source_across_recipe_changes_and_retries():
+    original = dict(sample("a" * 40, "original"), capture_sha256="1" * 64)
+    origin = dict(trial="original", capture_sha256="1" * 64, assets_revision="a" * 40)
+    first = dict(sample("b" * 40, "first"), repeat_of=origin)
+    second = dict(first, id="second", scene="galley", design=dict(counter="stone"))
+    mismatches = [
+        dict(first, id="changed", repeat_of=dict(origin, capture_sha256="2" * 64)),
+        dict(first, id="bad", repeat_of=dict(origin, assets_revision="b" * 40)),
+        dict(first, id="absent", repeat_of=dict(origin, trial="deleted")),
+        dict(first, id="malformed", repeat_of=dict(origin, trial=[])),
+        dict(first, id="seed", seed=1501),
+        dict(first, id="failed", vla=False),
+    ]
+    _link_repeats([second, first, original, *mismatches])
+    assert original["repeated_trials"] == ["second", "first"]
+    assert second["original_trial"] == first["original_trial"] == original["id"]
+    assert not any("original_trial" in r for r in mismatches)

@@ -259,21 +259,26 @@ function showVersions(data) {
   $("policy-pair").textContent = "Policy cameras · " + pretty(policyCameras(data));
   const versions = $("versions");
   versions.hidden = !data.runtime;
-  const command = $("replay-command");
-  command.hidden = !data.vla || data.robot !== "mobile_panda" || data.method !== "joint_effort" || !/^[0-9a-f]{32}$/.test(data.id);
-  const code = command.querySelector("code");
-  code.textContent = command.hidden ? "" : "make roboscenario/replay ARGS=" + data.id;
-  const copy = $("copy-command");
-  copy.textContent = "Copy replay command";
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(code.textContent);
-      copy.textContent = "Command copied";
-    } catch {
-      getSelection().selectAllChildren(code);
-      copy.textContent = "Select and copy the command below";
-    }
-  };
+  const eligible = data.vla && data.robot === "mobile_panda" && data.method === "joint_effort" && /^[0-9a-f]{32}$/.test(data.id);
+  function setCommand(id, label, text) {
+    const command = $(id);
+    command.hidden = !eligible;
+    const code = command.querySelector("code");
+    code.textContent = eligible ? text : "";
+    const copy = command.querySelector("button");
+    copy.textContent = label;
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        copy.textContent = "Command copied";
+      } catch {
+        getSelection().selectAllChildren(code);
+        copy.textContent = "Select and copy the command below";
+      }
+    };
+  }
+  setCommand("replay-command", "Copy replay command", "make roboscenario/replay ARGS=" + data.id);
+  setCommand("repeat-command", "Copy command for a new recording", 'make roboscenario/vla ARGS="--repeat-trial ' + data.id + '"');
   const list = versions.querySelector("dl");
   list.replaceChildren();
   for (const name of ["RoboScenario", "RoboPhysics", "RoboGraphics", "RoboAssets"]) {
@@ -495,23 +500,37 @@ function showTrial(data, requested, tick) {
   const alternates = $("alternates");
   alternates.replaceChildren();
   const variant = saved?.produce_variant;
-  alternates.hidden = !saved?.other_revisions && !variant;
-  function addMatches(label, versions) {
+  const linked = new Set();
+  function addMatches(label, matches) {
     const group = node("div", "", "routine-group");
     group.append(node("span", label));
-    for (const [revision, id] of Object.entries(versions)) {
-      const a = node("a", "Assets " + revision.slice(0, 8));
-      a.title = revision;
-      a.href = "/?" + new URLSearchParams({trial: id, seed: saved.seed, mode: "policy", assets: revision});
+    for (const [revision, id] of matches) {
+      if (linked.has(id)) continue;
+      const a = node("a", revision ? "Assets " + revision.slice(0, 8) : "Saved trial");
+      if (matches.length > 1 && matches.some(([v, other]) => v === revision && other !== id)) {
+        a.textContent += " · " + id.slice(0, 6);
+      }
+      a.title = [revision, id].filter(Boolean).join(" · ");
+      const params = new URLSearchParams({trial: id, seed: saved.seed, mode: "policy"});
+      if (revision) params.set("assets", revision);
+      a.href = "/?" + params;
       group.append(a);
+      linked.add(id);
     }
-    alternates.append(group);
+    if (group.childElementCount > 1) alternates.append(group);
   }
-  if (saved?.other_revisions) addMatches("Same setup on other revisions", saved.other_revisions);
+  function entry(id) {
+    const row = recordings.find(r => r.id === id);
+    return [row?.runtime?.roboassets?.commit, id];
+  }
+  if (saved?.original_trial) addMatches("Repeated from", [entry(saved.original_trial)]);
+  if (saved?.repeated_trials) addMatches("New recordings", saved.repeated_trials.map(entry));
+  if (saved?.other_revisions) addMatches("Same setup on other revisions", Object.entries(saved.other_revisions));
   if (variant) {
     const label = variant.sampled ? "Same seed with sampled produce" : "Same seed before produce sampling";
-    addMatches(label, {[variant.assets]: variant.id});
+    addMatches(label, [[variant.assets, variant.id]]);
   }
+  alternates.hidden = !alternates.childElementCount;
   const notice = $("demo-notice");
   notice.hidden = true;
   if (!hd && (saved?.has_demo || saved?.has_preview)) {

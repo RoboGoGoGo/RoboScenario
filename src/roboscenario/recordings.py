@@ -36,6 +36,8 @@ def _comparison(row, revision):
         control_ticks=row["steps"],
         replay_url="/?" + urlencode(query),
     )
+    if "repeat_of" in row:
+        entry["repeat_of"] = row["repeat_of"]
     try:
         now = tasks.shuffle(row["seed"], row["task"], object_key=row["object"], **overrides(design))
     except (ValueError, KeyError) as exc:
@@ -78,6 +80,7 @@ def _checked_trial(root, row):
     if (
         source["id"] != row["id"]
         or source.get("runtime") != row.get("runtime")
+        or source.get("repeat_of") != row.get("repeat_of")
         or any(source["spec"][k] != row[k] for k in ("scene", "task", "seed", "design", "object"))
     ):
         raise ValueError("Summary and source disagree")
