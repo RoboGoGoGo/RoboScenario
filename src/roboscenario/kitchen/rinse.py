@@ -210,10 +210,12 @@ class StagePlate(TransferPlan):
         low = crossing[-1].copy()
         low[2] = 0.11
         forward = low.copy()
-        # The held plate pitches forward as the base brakes. Stop 10 mm
-        # short to land the bottom edge inside the stand's crossbars.
-        # Complete the approach while withdrawing the open hand.
-        forward[:2] = -0.010 / self.drive.radius
+        # The plate pitches as the base brakes. The arm's rightward
+        # sweep leaves the rim slightly farther back on the crossbars.
+        # Finish the last few millimeters as the open hand withdraws.
+        right = (self.landing - self.plate.center) @ sink.root[:3, 0] > 0
+        stop_short = 0.008 if right else 0.010
+        forward[:2] = -stop_short / self.drive.radius
         lower = self.path[97:121].copy()
         lower[:, :2] = forward[:2]
         withdraw = self.path[121:].copy()

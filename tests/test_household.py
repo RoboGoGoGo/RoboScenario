@@ -65,6 +65,8 @@ def test_one_drive_and_three_bodies_in_the_selected_room(name):
         assert rinse.plate.name == wash.plate.name
         assert wash.plate not in route.places
         np.testing.assert_allclose(carry.landing, wash.plate.center)
+        release = carry.moves[-3][0]
+        np.testing.assert_allclose(carry.path[release, :2] * carry.drive.radius, -0.010)
         # The nominal path reaches the unloaded extension. The teacher
         # corrects this after the plate shifts the rim.
         extension = wash.moves[len(wash.opening_moves) + 3][0]
@@ -119,6 +121,12 @@ def test_basin_reach_keeps_the_elbow_above_the_dishwasher(seed, blocked, u_shape
     poses = list(_plate_parking(sink, np.array(carry.plate.center), carry.landing))
     parked = np.linalg.inv(sink.root) @ [*carry.arm.base.center, 1]
     np.testing.assert_allclose(parked[:2], poses[blocked + 1])
+    # Both stands are to the right. Finish braking before lowering the
+    # plate and recover the remaining travel after opening the gripper.
+    lower = carry.moves[-5][0]
+    release = carry.moves[-3][0]
+    np.testing.assert_allclose(carry.path[lower : release + 1, :2] * carry.drive.radius, -0.008)
+    np.testing.assert_allclose(carry.path[-1, :2], 0.0)
 
     # The loft midpoint and the U-shaped room's balanced reach both solve
     # wrist IK. Each puts an arm link through the raised top at the grasp.
