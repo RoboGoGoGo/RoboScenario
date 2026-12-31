@@ -107,12 +107,44 @@ def test_dish_stand_uses_drawer_worktop_only_when_needed():
     assert np.all(abs(local[:2]) + wash.plate.asset.bounds[1, :2] <= cap.half[:2])
     assert bank.asset.joints == installed.asset.joints
     assert sum(p.name.startswith("plate_guide_") for p in installed.asset.parts) == 4
+    # The seeded stand used to put the rim through the machine at the back.
+    coffee = next(p for p in original.values() if p.asset.name == "espresso_machine")
+    assert next(p for p in route.places if p.name == coffee.name) == coffee
+    np.testing.assert_allclose(wash.plate.center, carry.landing)
+    assert np.any(wash.plate.bounds[1] < coffee.bounds[0])
+    assert cap.half[0] + local[0] == pytest.approx(0.103)
 
     # A drawer bank can come first in the room order. A previously
     # reachable cabinet still takes priority for recorded kitchen resets.
     case = replace(bank, name="case", asset=original["cabinet"].asset)
     support, _, _ = _counter({bank.name: bank, case.name: case}, dishwasher)
     assert support is case
+
+
+def test_drying_stand_keeps_clear_seeded_sites_and_rejects_a_blocked_counter():
+    from dataclasses import replace
+
+    import roboassets as ra
+
+    from roboscenario.kitchen.layout import NoWorktopError
+    from roboscenario.kitchen.loading import _counter, plate_stand
+
+    recipe = tasks.shuffle(3400, "clean_after_dinner")["design"]["recipe"]
+    original = {p.name: p for p in ra.kitchen(**recipe).places}
+    bank, cap, side = _counter(original, original["dishwasher"])
+    for seed, inset in enumerate((0.142, 0.215, 0.103)):
+        _, point = plate_stand({bank.name: bank}, bank, cap, side, seed)
+        local = (np.linalg.inv(bank.root) @ [*point, 1])[:3] - cap.center
+        assert cap.half[0] + side * local[0] == pytest.approx(inset)
+
+    block = ra.Part("base", (0, 0, 0.10), (*cap.size[:2], 0.20), cap.finish)
+    obstacle = ra.Place("obstacle", ra.Asset("obstacle", (block,)), tuple(point), bank.yaw)
+    cup = replace(next(p for p in original.values() if p.asset.movable), center=tuple(point))
+    places = {p.name: p for p in (bank, obstacle, cup)}
+    before = places.copy()
+    with pytest.raises(NoWorktopError, match="drying stand"):
+        plate_stand(places, bank, cap, side, 3400)
+    assert places == before
 
 
 def test_no_counter_skips_appliance_layout():

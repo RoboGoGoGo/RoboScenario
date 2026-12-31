@@ -625,6 +625,10 @@ of their initial position or their position when the robot finished
 handling them. Driving to another station never resets this check.
 Layouts need a clear aisle and reachable worktops.
 The cleanup transfer also requires the sink and stand to face the same aisle.
+The robot uses the original stand position when the rails and lifted plate
+fit. If a fixed appliance overhangs that spot, setup tries the other two
+tested positions on the same worktop. A fully blocked worktop rejects the
+setup before any robot motion.
 These demonstrations use known geometry. They do not test a learned navigator.
 
 Each continuous manifest has one episode with `reset_between_stages` false.

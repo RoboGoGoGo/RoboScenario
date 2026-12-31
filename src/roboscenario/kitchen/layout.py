@@ -24,9 +24,12 @@ def _fits(base, places, travel=(0, 0)):
     low += offsets.min(axis=0)
     high += offsets.max(axis=0)
     low[2] = 0.01
+    return box_clear((p for p in places if p.name != base.name), low, high)
+
+
+def box_clear(places, low, high):
+    """Check a world-aligned volume against the individual parts of nearby objects."""
     for p in places:
-        if p.name == base.name:
-            continue
         a, b = p.bounds
         if np.any(a >= high) or np.any(b <= low):
             continue

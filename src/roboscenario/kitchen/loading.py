@@ -7,7 +7,7 @@ import roboassets as ra
 from roboassets import refrigerators
 
 from .finishes import BLUE, DARK, STEEL, WHITE
-from .layout import NoWorktopError
+from .layout import NoWorktopError, box_clear
 from .racks import rack_asset
 from .tabletop import prop
 from .transfers import _frozen, _park, _point
@@ -81,11 +81,27 @@ def dishwasher(st, places):
 
 
 def plate_stand(places, counter, cap, side, seed):
-    inset = (0.142, 0.215, 0.103)[seed % 3]
-    xy = (-side * (cap.half[0] - inset), -cap.half[1] + 0.124)
-    local = np.array(cap.center) + (*xy, cap.half[2])
-    point = _point(counter, local)
-    _clear_pickup(places, counter, point, (0.09, 0.12))
+    # Keep the seeded position whenever it fits. A countertop appliance can
+    # overhang the rails or the upright plate even when its origin is clear.
+    offsets = (0.142, 0.215, 0.103)
+    reach = abs(counter.root[:3, :3]) @ [0.038, 0.094, 0.0]
+    preferred = offsets[seed % len(offsets)]
+    for inset in dict.fromkeys((preferred, *sorted(offsets))):
+        xy = (-side * (cap.half[0] - inset), -cap.half[1] + 0.124)
+        if np.any(np.abs(xy) + [0.038, 0.094] > cap.half[:2]):
+            continue
+        local = np.array(cap.center) + (*xy, cap.half[2])
+        point = _point(counter, local)
+        candidate = places.copy()
+        _clear_pickup(candidate, counter, point, (0.09, 0.12))
+        low = point - reach + [0, 0, 1e-5]
+        high = point + reach + [0, 0, 0.27]  # 162 mm plate plus the lift
+        if box_clear(candidate.values(), low, high):
+            break
+    else:
+        raise NoWorktopError("No space for the drying stand and upright plate")
+    for name in places.keys() - candidate.keys():
+        del places[name]
     # A dish rack rests on the existing counter.
     parts = _tines(local)
     for side in (-1, 1):
