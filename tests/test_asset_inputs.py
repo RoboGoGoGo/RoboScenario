@@ -94,6 +94,41 @@ def _archive(path, *, units="metres, radians", asset="cup", names=("cup", "cup_2
     return path
 
 
+def test_kitchen_keeps_left_and_right_cabinet_definitions_separate(tmp_path):
+    path = tmp_path / "kitchen.zip"
+    rows = []
+    with ZipFile(path, "w") as archive:
+        for i, side in enumerate(("left", "right", "left")):
+            key = f"cabinet_{side}_694mm"
+            if i < 2:
+                model = ra.create("cabinet", hinge=side, pull_height=0.694)
+                archive.writestr(f"objects/{key}.ggg", ra.ggg.dumps(model, inline=True))
+            rows.append(
+                dict(name=f"unit_{i}", asset="cabinet", object=key, center=[i, 1, 0], yaw=0)
+            )
+        index = dict(units="metres, radians", coordinates="Z up", sets={"home_kitchen": rows})
+        archive.writestr("index.json", json.dumps(index))
+    left, right, other_left = load_layout("home_kitchen", archive=path)
+    assert left.asset is other_left.asset
+    assert left.asset.name == right.asset.name == "cabinet"
+    assert left.asset.joints[0].handle[0] > 0 > right.asset.joints[0].handle[0]
+    assert right.asset.joints[0].handle[2] == pytest.approx(0.694)
+
+
+@pytest.mark.parametrize("definition", ["missing", "../cup", None, "different", "corrupt"])
+def test_explicit_definition_requires_the_declared_model(tmp_path, definition):
+    path = tmp_path / "kitchen.zip"
+    row = dict(name="object", asset="cup", object=definition, center=[0, 0, 0], yaw=0)
+    index = dict(units="metres, radians", coordinates="Z up", sets={"kitchen": [row]})
+    with ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps(index))
+        archive.writestr("objects/cup.ggg", ra.ggg.dumps(ra.load("cup"), inline=True))
+        archive.writestr("objects/different.ggg", ra.ggg.dumps(ra.load("cabinet"), inline=True))
+        archive.writestr("objects/corrupt.ggg", b"missing definition")
+    with pytest.raises(ValueError):
+        load_layout("kitchen", archive=path)
+
+
 def test_archive_keeps_the_exact_models_and_composes_poses(tmp_path, capsys):
     path = _archive(tmp_path / "layout.zip")
     room = from_environment("cafe", archive=path, center=(1, 2, 0), yaw=np.pi / 2, payload_kg=1)

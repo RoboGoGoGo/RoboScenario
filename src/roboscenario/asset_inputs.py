@@ -93,6 +93,11 @@ def load_layout(name, *, archive=None, center=(0, 0, 0), yaw=0.0):
                 key = row["asset"]
                 if not isinstance(key, str) or not key.isidentifier():
                     raise ValueError("Expected a native asset ID")
+                # A placement can name a specific GGG definition of the same
+                # catalog asset, e.g. cabinets with opposite hinge sides.
+                definition = row.get("object", key)
+                if not isinstance(definition, str) or not definition.isidentifier():
+                    raise ValueError("Expected a native object ID")
                 digest = row.get("sha256")
                 if "sha256" in row and (
                     not isinstance(digest, str)
@@ -100,11 +105,11 @@ def load_layout(name, *, archive=None, center=(0, 0, 0), yaw=0.0):
                     or any(c not in "0123456789abcdef" for c in digest)
                 ):
                     raise ValueError("Invalid native asset digest")
-                identity = key, digest
+                identity = key, definition, digest
                 if identity not in models:
-                    path = f"objects/{key}.ggg"
+                    path = f"objects/{definition}.ggg"
                     if digest and path not in paths:
-                        path = f"objects/{key}/{digest}.ggg"
+                        path = f"objects/{definition}/{digest}.ggg"
                     data = _read(source, path, 16 << 20)
                     if digest and sha256(data).hexdigest() != digest:
                         raise ValueError(f"Layout definition mismatch for {key}")
