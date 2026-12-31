@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 PORT ?= 8766
 ARGS ?=
-.PHONY: help roboscenario run foreground stop setup check describe generate vla lerobot test lint
+.PHONY: help roboscenario run foreground stop setup check describe versions recordings routine generate vla replay lerobot test lint
 
 help:
 	@printf '%s\n' \
@@ -13,6 +13,10 @@ help:
 	    'make check       Check the scenario catalog without opening a browser' \
 	    './roboscenario task lift mug    Simulate and score a mug lift' \
 	    'make describe    List kitchen layouts and pickup targets' \
+	    'make versions    Show installed and expected kitchen dependencies' \
+	    'make recordings  Compare saved trials with the current kitchen release' \
+	    'make routine     Check household recordings or set ARGS="make_coffee --continuous"' \
+	    'make replay      Check a saved VLA with ARGS="runs/pairs/prepare_breakfast-3501.zip"' \
 	    'make generate    Record three shuffled trials or set ARGS="--rounds 1 --seed 102"' \
 	    'make vla         Record pickups and export eligible ZIPs with ARGS="--output runs/pairs"' \
 	    'make lerobot     Export the saved kitchen collection with ARGS="--output runs/lerobot-v3"' \
@@ -36,8 +40,12 @@ describe:
 	@./roboscenario tasks $(ARGS)
 generate vla:
 	@./roboscenario collect $(ARGS)
-lerobot:
-	@./roboscenario lerobot $(ARGS)
+versions recordings lerobot:
+	@./roboscenario $@ $(ARGS)
+routine:
+	@./roboscenario routine $(or $(ARGS),all)
+replay:
+	@./roboscenario task replay $(ARGS)
 test:
 	@PYTHON="$(or $(TEST_PYTHON),$(PYTHON))" ./roboscenario test $(ARGS)
 lint:
