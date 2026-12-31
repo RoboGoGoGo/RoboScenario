@@ -146,6 +146,10 @@ def rinsing(station, name):
 
 
 def load(design, name, *, slot=None):
+    if name.startswith("robocasa_"):
+        from . import extended
+
+        return extended.load(name, design.get("extended_model"))
     record = design.get("ingredients", {}).get(slot or name)
     if record is None:
         return ra.load(name, fidelity="L1")

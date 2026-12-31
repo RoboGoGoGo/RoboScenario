@@ -40,6 +40,39 @@ size. Use `--task lift --object pot_lid` for straight lid lifts and
 `--task place_lid_on_counter` to set a lid down on the bare worktop. The default
 lift shuffle keeps the original six-object sequence for reproducible replays.
 
+### Extended lifts
+
+Use `./roboscenario tasks --json` to find lift targets with `scope` set to
+`extended`. Select one by its RoboAssets ID. The last column gives a tested
+starting seed for a single recording.
+
+| Object | Catalog ID | Seed |
+| --- | --- | ---: |
+| Small spoon | `robocasa_lightwheel_wooden_spoon_woodenspoon003` | 342 |
+| Cinnamon jar | `robocasa_lightwheel_cinnamon_cinnamon004` | 342 |
+| Cinnamon jar | `robocasa_lightwheel_cinnamon_cinnamon012` | 346 |
+| Turmeric jar | `robocasa_lightwheel_turmeric_turmeric010` | 344 |
+| Paprika jar | `robocasa_lightwheel_paprika_paprika002` | 346 |
+| Drinking glass | `robocasa_lightwheel_glass_cup_glasscup023` | 345 |
+| Juice container | `robocasa_lightwheel_juice_juice006` | 344 |
+| Mustard bottle | `robocasa_lightwheel_mustard_mustard006` | 345 |
+
+```sh
+make vla ARGS="--task lift --object robocasa_lightwheel_juice_juice006 --seed 344 --rounds 1 --output runs/pairs"
+```
+
+The spoon uses the shared RoboAssets pack and a 12-section contact model
+for the handle and bowl. The seven containers use the [local RoboCasa
+import](../README.md#add-an-extended-model-to-a-kitchen) and box contacts.
+All eight use textured meshes and estimated masses. The recording and VLA
+manifest retain the model ID, file hashes, contact description and source
+under `design.extended_model`. These models are credited to Lightwheel AI
+via RoboCasa365 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Keep that credit and disclose modifications when sharing. Check the
+individual source notice for other Extended models.
+
+### Review recordings
+
 Review the motion before including a new task in training. Verify that the
 fixture belongs in the scene, the gripper touches the intended surface and
 the result is visible from a policy camera. A successful simulator score

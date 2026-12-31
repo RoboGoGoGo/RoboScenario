@@ -14,7 +14,7 @@ from importlib.resources import files
 from pathlib import Path
 from threading import Lock
 
-API_REVISION = "roboscenario-workspace-v98"
+API_REVISION = "roboscenario-workspace-v99"
 _STATIC = {
     "/": ("index.html", "text/html"),
     "/sensors": ("sensors.html", "text/html"),

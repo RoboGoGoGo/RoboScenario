@@ -231,6 +231,35 @@ def test_checkout_uses_installed_mesh_packs_and_respects_explicit_paths(tmp_path
     assert env["ROBOASSETS_PACKS"] == env["ROBOASSETS_ROBOCASA"] == "another-location"
 
 
+@pytest.mark.parametrize(
+    "command", [["task", "replay", "saved.zip"], ["task", "lift"], ["collect"]]
+)
+def test_task_replay_and_collection_share_model_directories(tmp_path, monkeypatch, command):
+    import runpy
+    from pathlib import Path
+
+    path = Path(__file__).parents[1] / "scripts/launch.py"
+    script = tmp_path / "roboscenario/scripts/launch.py"
+    script.parent.mkdir(parents=True)
+    script.write_bytes(path.read_bytes())
+    assets = tmp_path / "roboassets"
+    (assets / "docs").mkdir(parents=True)
+    (assets / ".git").touch()
+    models = assets / "build/casa"
+    (models / "models").mkdir(parents=True)
+    (models / "index.json").write_text("[]")
+    monkeypatch.setattr(os, "environ", dict(os.environ))
+    monkeypatch.setenv("PYTHON", "test-interpreter")
+    monkeypatch.delenv("ROBOASSETS_ROBOCASA", raising=False)
+    monkeypatch.delenv("ROBOASSETS_PACKS", raising=False)
+    monkeypatch.setattr(sys, "argv", [str(script), *command])
+    seen = []
+    monkeypatch.setattr(os, "execvp", lambda program, args: seen.append(dict(os.environ)))
+    runpy.run_path(str(script), run_name="__main__")
+    assert seen[0]["ROBOASSETS_ROBOCASA"] == str(models)
+    assert seen[0]["ROBOASSETS_PACKS"] == str(assets / "docs")
+
+
 def test_local_asset_archive_uses_exact_pin_and_excludes_studio(tmp_path):
     import runpy
     import tarfile

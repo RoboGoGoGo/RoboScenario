@@ -36,6 +36,8 @@ def _comparison(row, revision):
         control_ticks=row["steps"],
         replay_url="/?" + urlencode(query),
     )
+    if "extended_model" in design:
+        entry["extended_model"] = design["extended_model"]
     if "repeat_of" in row:
         entry["repeat_of"] = row["repeat_of"]
     try:

@@ -312,6 +312,31 @@ function fruitDetails(row) {
   return selected.label + " · Ø " + width + " × " + height + " mm · " + selected.mass_g + " g (est.)";
 }
 
+function creditLabel(model) {
+  return model ? ["Extended", model.collection, model.creator, model.license].join(" · ") : "";
+}
+
+function showModelCredit(model) {
+  const panel = $("model-credit");
+  panel.replaceChildren();
+  panel.hidden = !model;
+  if (!model) return;
+  const studio = new URL("/", location.origin);
+  studio.port = "3019";
+  studio.search = new URLSearchParams({source: "robocasa", id: model.id});
+  const links = node("nav");
+  for (const [label, url] of [["Open in RoboAssets", studio.href], ["Source", model.source], ["License", model.license_url]]) {
+    if (typeof url !== "string" || (url !== studio.href && !url.startsWith("https://"))) continue;
+    const link = node("a", label + " ↗");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    links.append(link);
+  }
+  panel.append(node("summary", creditLabel(model)), node("p", "Extended model · " + model.title),
+    node("code", model.id), node("p", model.contact_model), node("p", model.note), links);
+}
+
 function stockDetails(row) {
   const stock = Object.entries(row.design?.recipe?.swaps || {});
   if (!stock.length) return "";
@@ -437,6 +462,7 @@ function showTrial(data, requested, tick) {
     return line;
   }));
   $("recipe").textContent = [fruitDetails(data), counterDetails(data), stockDetails(data)].filter(Boolean).join(" · ");
+  showModelCredit(data.design.extended_model);
   const effects = $("effects");
   effects.hidden = !data.effects;
   if (data.effects) {
@@ -552,6 +578,7 @@ function showTrial(data, requested, tick) {
   setMode(view?.dataset.view || "policy", (Number(tick) || 0) / data.hz, true);
 }
 function objectLabel(data, key) {
+  if (data.design?.extended_model?.id === key) return data.design.extended_model.title;
   const name = data.activity_caption?.objects[key];
   return name ? name.replace(/(^|\s)\S/g, part => part.toUpperCase()) : pretty(key);
 }
@@ -881,6 +908,7 @@ function selection() {
     const text = searchText([row.instruction, row.episode_instruction, refrigeratorName(row), ...(row.task_steps || []), row.task, fields.task(row), taskLabel(row), row.robot, row.item, row.object, row.scene,
       actionMode(row), actionDetail(row), row.placement_side, fields.assets(row), fruitDetails(row),
       Object.keys(row.design?.ingredients || {}).length > 0 && "fresh produce",
+      creditLabel(row.design?.extended_model), row.design?.extended_model?.title, row.design?.extended_model?.scope,
       stockDetails(row), ...Object.values(row.design?.recipe?.swaps || {}),
       ...Object.values(row.placed_produce || {}).flatMap(f => [f.key, f.label]),
       ...Object.values(row.design?.ingredients || {}).flatMap(f => [f.food, f.key, f.shape, f.color, f.label]),
@@ -924,7 +952,7 @@ function card(row) {
   const count = row.step_count ? stepLabel(row.step_count) + " · " : "";
   info.append(heading, node("p", count + pretty(row.scene) + " · Seed " + row.seed),
     node("p", actionDetail(row)),
-    node("p", fruitDetails(row) || counterDetails(row, false)),
+    node("p", creditLabel(row.design?.extended_model) || fruitDetails(row) || counterDetails(row, false)),
     ...(demo ? [node("p", "Demo · Room, Onboard, Front, Wrist")] : []),
     node("p", "Policy · " + pretty(policyCameras(row))));
   link.append(preview, info);
@@ -1018,6 +1046,7 @@ function updateFilterOptions() {
       const value = field(row);
       if (value) values.set(value, key === "task" ? taskLabel(row) :
         key === "assets" ? (value === "unknown" ? "Version unknown" : "Assets " + value.slice(0, 8)) :
+        key === "object" && row.design?.extended_model ? row.design.extended_model.title + " · RoboCasa" :
         key === "steps" ? stepLabel(row.step_count) :
         key === "action_mode" ? actionLabel(row) : pretty(value));
     }

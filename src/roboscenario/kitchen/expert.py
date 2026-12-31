@@ -7,7 +7,7 @@ from random import Random
 import numpy as np
 from roboassets.solids import body_frame
 
-from . import outcomes
+from . import extended, outcomes
 from .layout import NoWorktopError
 
 
@@ -75,6 +75,10 @@ def clear_path(plan, root):
 
 def candidates(station):
     """Prefer a reproducible path, keeping the calibrated grasp as a fallback."""
+    if station.item == extended.SPOON:
+        # The thin bridge under the handle leaves no vertical margin to jitter.
+        yield 0.0, 0.025, 0.0
+        return
     rng = Random(f"pickup/{station.item}/{station.seed}")
     direction = rng.choice((-1, 1))
     # The low-profile peeler and tall bottle have narrow stable contact bands.

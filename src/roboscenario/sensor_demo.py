@@ -128,7 +128,11 @@ def load_trajectory(root, trial, index):
     supported = getattr(ra.Visuals, "KITCHEN_DETAIL", None)
     if detail is not None and (detail != supported or not detail):
         raise ValueError("Unsupported kitchen surfaces. Use the recorded camera environment.")
-    options = {"kitchen_detail": detail is not None} if supported else {}
+    from .kitchen.extended import visual_options
+
+    options = visual_options(places)
+    if supported:
+        options["kitchen_detail"] = detail is not None
     scene = ra.Visuals(places, label_resolution=0, light=rg.Light(**layout["light"]), **options)
     if "placement_sha256" in layout and layout["placement_sha256"] != getattr(
         scene, "placement_signature", None

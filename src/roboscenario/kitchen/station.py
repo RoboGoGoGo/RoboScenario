@@ -10,8 +10,15 @@ from ..asset_arm import bind_site, mount_tree
 from ..asset_inputs import load_layout
 from ..shuffle import finishes
 from ..tasks import COLD_STORAGE, COUNTER_SERVICE, CUPS, FREEZER_TASKS, TABLETOP
-from . import DT
+from . import DT, extended
 from .appliance_jobs import HANDLING, OPERATIONS
+
+
+def _grasp_sites(item):
+    points = item.interaction_points()
+    if item.asset.name.startswith("robocasa_"):
+        return points["left"], points["right"]
+    return points["left_side"], points["right_side"]
 
 
 def _adjust(rig, pose, offset, forward=0.0):
@@ -238,6 +245,9 @@ class Station:
                 from .ingredients import load
 
                 layout[name] = ra.Place(name, load(design, name), point, mug.yaw)
+                if name == extended.SPOON:
+                    layout[name] = extended.align_spoon(layout[name])
+                    self.grip_n = 3.4
         if self.destination:
             from .placement import landing
 
@@ -260,12 +270,8 @@ class Station:
         self.support = support.name
         x = float((item.root[:3, 3] - base.root[:3, 3]) @ base.root[:3, 0])
         pose, raised = self._poses(item, x)
-        for side in ("left", "right"):
-            if not np.allclose(
-                self.arm.points(pose)[side + "_contact"],
-                item.interaction_points()[side + "_side"],
-                atol=1e-7,
-            ):
+        for side, site in zip(("left", "right"), _grasp_sites(item), strict=True):
+            if not np.allclose(self.arm.points(pose)[side + "_contact"], site, atol=1e-7):
                 raise ValueError("Finger sites do not match the placed object")
         self.jaws = [self.model.joint_names.index(k) for k in ("finger_joint1", "finger_joint2")]
         self.start = self.arm.coordinates("carry")
@@ -280,6 +286,7 @@ class Station:
             ],
             pose=dict(zip(self.model.joint_names, self.start, strict=True)),
             dt=DT,
+            **({"dense_pads": True, "iterations": 36} if self.item == extended.SPOON else {}),
         )
         self.world = session.world
         self.contact_parts = session.contact_parts
@@ -335,9 +342,9 @@ class Station:
         rig = self.arm.rig
         near, high, origin = ("grasp", "lift", -0.16) if x < 0 else ("serve", "lower", 0.16)
         low = _adjust(rig, rig.poses[near], x - origin)
-        sites = item.interaction_points()
-        half = np.linalg.norm(sites["left_side"] - sites["right_side"]) / 2
-        low["torso"] += sites["left_side"][2] - self.arm.points(low)["left_contact"][2]
+        left, right = _grasp_sites(item)
+        half = np.linalg.norm(left - right) / 2
+        low["torso"] += left[2] - self.arm.points(low)["left_contact"][2]
         low["finger_joint1"] = half - 0.038
         low["finger_joint2"] = -low["finger_joint1"]
         return low, _adjust(rig, rig.poses[high], x - origin)

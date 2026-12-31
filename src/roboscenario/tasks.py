@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from roboassets.kitchen_design import SIZES, VARIATIONS
 
-from .kitchen import DT
+from .kitchen import DT, extended
 from .kitchen.activities import ACTIVITIES
 from .kitchen.appliance_jobs import HANDLING, MUG_STEPS, OPERATIONS, RETRIEVAL_STEPS, ROUTES
 from .kitchen.jobs import JOBS
@@ -81,6 +81,17 @@ class Task:
                     key=t.key,
                     label=t.label,
                     asset=t.asset,
+                    **(
+                        {
+                            "scope": "extended",
+                            "source": "RoboCasa365",
+                            "creator": "Lightwheel AI",
+                            "license": "CC BY 4.0",
+                            "local_import": t.asset != extended.SPOON,
+                        }
+                        if t.asset in extended.LIFTS
+                        else {}
+                    ),
                     **({"destination": t.destination} if t.destination else {}),
                 )
                 for t in self.targets
@@ -91,7 +102,11 @@ class Task:
 LIFT = Task(
     "lift",
     "Lift and hold an object",
-    (*TARGETS, Target("pot_lid", "Pot lid", "lift_lid")),
+    (
+        *TARGETS,
+        Target("pot_lid", "Pot lid", "lift_lid"),
+        *(Target(name, label, name, (name,)) for name, label in extended.LIFTS.items()),
+    ),
     f"Keep the object at least {LIFT_M * 1000:g} mm above its start, held by both fingers "
     f"without counter support for the final {HOLD_TICKS * DT * 1000:g} ms.",
 )
@@ -793,6 +808,8 @@ def shuffle(
         if specimen is not None:
             overrides["specimen"] = specimen
         design = dict(**recipe["finishes"], recipe=recipe)
+        if target.asset in extended.LIFTS:
+            design["extended_model"] = extended.source(target.asset)
         ingredients = selection(action, target, seed, specimen)
         if ingredients:
             pins = set(produce or ()) | set(recipe.get("swaps", ()))

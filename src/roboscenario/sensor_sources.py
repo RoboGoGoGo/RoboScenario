@@ -147,6 +147,11 @@ class Relay:
 class KitchenArm(Relay):
     """Render all native placements, holding scenery outside the contact solver at reset."""
 
+    def visuals(self):
+        from .kitchen.extended import visual_options
+
+        return ra.Visuals(self.places, label_resolution=0, **visual_options(self.places))
+
     def __init__(self, station, arrays):
         from .kitchen import DT
 

@@ -6,6 +6,7 @@ from pathlib import Path
 from secrets import randbits
 
 from . import tasks, workspace_runs
+from .kitchen import extended
 from .kitchen.ingredients import parse_pins, selection, target_specimens
 from .kitchen.layout import NoWorktopError
 
@@ -157,7 +158,7 @@ def main(argv=None):
             parser.error(f"Unknown object for {args.task}: {args.object}")
     if args.rounds < 1 or not 0 <= args.seed < 2**32:
         parser.error("Expected a positive round count and a uint32 seed")
-    if options:
+    if options or args.object in extended.LIFTS:
         try:
             tasks.shuffle(args.seed, args.task, object_key=args.object, **options)
         except ValueError as exc:

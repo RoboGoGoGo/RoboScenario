@@ -256,6 +256,21 @@ The serving spoon is by Lightwheel AI via RoboCasa365 under
 `object-sources.json` in the ZIP for source links, conversion notes and
 individual license warnings before sharing a layout.
 
+### Record an Extended lift
+
+Eight Lightwheel AI models from RoboCasa365 support an explicit Mobile Panda
+lift. Use the full [catalog ID](docs/vla-generation.md#extended-lifts) as the
+object. The small spoon uses the shared pack. The jar needs the local import.
+
+```sh
+./roboscenario collect --task lift --object robocasa_lightwheel_wooden_spoon_woodenspoon003 --seed 342 --rounds 1 --output runs/pairs
+./roboscenario task lift robocasa_lightwheel_cinnamon_cinnamon004 --seed 342
+```
+
+Search the recordings for `Lightwheel` or the model ID. Open **Extended** in
+the replay to see the original source, CC BY 4.0 notice and contact model.
+The default lift shuffle keeps its six original targets.
+
 ## Prepare recordings offline
 
 [Choose a tomato or shuffle compatible produce](docs/produce.md) independently

@@ -128,8 +128,12 @@ input[type=range] { accent-color: var(--accent); height: 5px; flex: 1; margin: 0
 #task-steps button { display: block; text-align: left; width: 100%; border-radius: 3px }
 #task-steps button:hover { color: var(--accent); text-decoration: underline }
 #setup { padding: 18px var(--pad); margin-bottom: auto }
-#objects, #versions { margin-top: 8px; font-size: 13px }
-#objects summary, #versions summary { cursor: pointer; color: var(--accent) }
+#model-credit { overflow-wrap: anywhere }
+#model-credit a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px }
+#model-credit nav { display: flex; flex-wrap: wrap; gap: 6px 14px }
+#model-credit p { margin: 5px 0; line-height: 1.5 }
+#model-credit, #objects, #versions { margin-top: 8px; font-size: 13px }
+#model-credit summary, #objects summary, #versions summary { cursor: pointer; color: var(--accent) }
 #objects summary { scroll-margin-block-start: calc(var(--top) + 8px) }
 #objects nav { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 10px 0 6px }
 #objects a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px }
@@ -370,6 +374,7 @@ article.plan strong { color:var(--muted) }
   #filters:not(.task-library) #steps { grid-column:1/-1 }
 }
 @media (max-width:360px) {
+  .mast:has(#replay-tools:not([hidden])) .brand span { display: none }
   #back [data-icon] { display:none }
 }
 

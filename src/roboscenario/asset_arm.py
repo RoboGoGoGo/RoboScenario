@@ -58,7 +58,7 @@ class MountedArm:
             raise ValueError("Expected two compatible parallel jaw contacts")
         return tuple(probe for _, probe in pads)
 
-    def _pads(self, center_column=False, fingertip=False):
+    def _pads(self, center_column=False, fingertip=False, dense_pads=False):
         parts = {p.name: p for p in self.rig.asset.parts}
         probes = []
         for side in ("left", "right"):
@@ -84,6 +84,15 @@ class MountedArm:
             rows = (
                 (radius / pad.half[2] - 1,) if fingertip and not center_column else (-2 / 3, 2 / 3)
             )
+            if dense_pads:
+                # Thin utensil handles can pass between the ordinary pad probes.
+                # Resolve the center first to keep a balanced pinch from loading
+                # one outside edge of the pad. Keep all probes inside the rubber.
+                if fingertip or pad.half[2] < 4.5 * radius:
+                    raise ValueError("Dense pad contacts need a tall grasping face")
+                columns = (0, -2 / 3, 2 / 3)
+                inner = radius / pad.half[2]
+                rows = (-2 / 3, -inner, inner, 2 / 3)
             for y, z in product(columns, rows):
                 local = np.subtract(pad.center, joint.origin) + pad.half * (0, y, z)
                 probes.append(
@@ -99,8 +108,8 @@ class MountedArm:
                 probes.append((pad.name, Sphere(index, tuple(local), tip, friction=pad.friction)))
         return tuple(probes)
 
-    def _contacts(self, link_contacts, center_column, fingertip=False):
-        pads = self._pads(center_column, fingertip)
+    def _contacts(self, link_contacts, center_column, fingertip=False, dense_pads=False):
+        pads = self._pads(center_column, fingertip, dense_pads)
         if not link_contacts:
             if not pads:
                 raise ValueError("Expected parallel jaw contacts or link_contacts=True")
@@ -133,13 +142,14 @@ class MountedArm:
         center_column=False,
         fingertip=False,
         warm_start=False,
+        dense_pads=False,
     ):
         """Replace the rest assembly with a dynamic arm and selected collision shapes."""
         places = tuple(places)
         if [p for p in places if p.name == self.base.name] != [self.base]:
             raise ValueError("Expected exactly one matching arm placement")
         model = self.physics
-        contacts = self._contacts(link_contacts, center_column, fingertip)
+        contacts = self._contacts(link_contacts, center_column, fingertip, dense_pads)
         names, spheres = zip(*contacts, strict=True)
         if hasattr(model, "world_options"):
             options = model.world_options()
