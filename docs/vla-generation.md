@@ -269,7 +269,16 @@ pixels when using depth.
 All episodes start in the train split. Use `meta/roboscenario.json` to trace
 each episode back to its trial, kitchen, instruction and recorded runtime,
 check per-camera invalid depth counts and recover the joint order.
-When planning a holdout, group recordings with the same start together.
+When planning a holdout, keep each list of episode indices in
+`split_groups` together. These groups link recordings that share a physical
+start (`start_group`), task and seed, or a complete sequence of training
+actions. The links are transitive. An updated kitchen can change the images
+and the start hash while keeping the motor commands identical.
+`actions_sha256` covers all 12 action columns in tick order, encoded as
+little-endian float32. Export keeps every episode and its original order.
+The groups apply to that export and do not assign a validation split.
+Export old and new recordings together to group across releases.
+
 For the three recordings per activity, use the [task or layout splits](kitchen-activities.md#evaluate-a-new-recording-or-an-unseen-kitchen).
 Use the same repo ID when reading if you supplied `--repo-id` during export.
 

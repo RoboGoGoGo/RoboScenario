@@ -2,6 +2,7 @@
 
 import io
 import json
+from hashlib import sha256
 from zipfile import ZipFile
 
 import numpy as np
@@ -131,6 +132,25 @@ def test_duplicate_trial_leaves_no_partial_dataset(tmp_path, monkeypatch):
     assert not out.exists()
 
 
+def test_split_groups_join_repeats_across_assets_and_keep_independent_trials():
+    def entry(actions, **meta):
+        return dict(actions_sha256=actions, source=meta)
+
+    episodes = [
+        entry("a", task="make_coffee", seed=3402, start_group="original"),
+        entry("b", task="make_coffee", seed=3403, start_group="island"),
+        entry("c", task="make_coffee", seed=3402, start_group="new"),
+        entry("d", task="brew_espresso", seed=3402, start_group="tray"),
+        entry("e", task="other", seed=0, start_group="new"),
+        entry("d", task="another", seed=0, start_group="original"),
+        entry("f"),
+        entry("g"),
+    ]
+    assert lr._split_groups(episodes) == [[0, 2, 3, 4, 5], [1], [6], [7]]
+    assert lr._split_groups(episodes[1:5]) == [[0], [1, 3], [2]]
+    assert lr._split_groups([]) == []
+
+
 def test_sdk_reads_multi_episode_export(tmp_path):
     sdk = pytest.importorskip("lerobot.datasets.lerobot_dataset")
     bundle = tmp_path / "vla.zip"
@@ -154,6 +174,11 @@ def test_sdk_reads_multi_episode_export(tmp_path):
     ds = sdk.LeRobotDataset(meta["repo_id"], root=out, video_backend="pyav", depth_output_unit="m")
     assert len(ds) == 9 and ds.num_episodes == 3
     np.testing.assert_array_equal(ds[6]["action"].numpy().reshape(25, 12)[:, :3], 0)
+    for episode in meta["episodes"]:
+        start = episode["episode_index"] * 3
+        labels = np.stack([ds[i]["action"].numpy() for i in range(start, start + 3)])
+        assert episode["actions_sha256"] == sha256(labels.astype("<f4").tobytes()).hexdigest()
+    assert meta["split_groups"] == [[0, 1], [2]]
     assert ds[2]["task"] == "Close one" and ds[3]["task"] == "Close two"
     assert ds[3]["timestamp"].item() == 0
     np.testing.assert_array_equal(ds[2]["action"].numpy(), np.arange(600, 900))

@@ -5,6 +5,7 @@ import io
 import json
 import re
 import sys
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
@@ -236,6 +237,37 @@ def _check_video_lengths(root, frames):
                 raise ValueError(f"{key} has {count} video frames for {frames} training rows")
 
 
+def _split_groups(episodes):
+    """Keep retries, camera variants and identical action sequences in one partition."""
+    parent = list(range(len(episodes)))
+
+    def root(i):
+        while i != parent[i]:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    seen = {}
+    for i, episode in enumerate(episodes):
+        meta = episode["source"]
+        keys = [("actions", episode["actions_sha256"])]
+        start, task, seed = meta.get("start_group"), meta.get("task"), meta.get("seed")
+        if isinstance(start, str) and start:
+            keys.append(("start", start))
+        if isinstance(task, str) and task and type(seed) is int:
+            # A new recipe or asset can change the physical start hash
+            # while preserving the task and its demonstration.
+            keys.append(("recipe", task, seed))
+        for key in keys:
+            other = seen.setdefault(key, i)
+            parent[root(i)] = root(other)
+
+    groups = {}
+    for i in range(len(episodes)):
+        groups.setdefault(root(i), []).append(i)
+    return list(groups.values())
+
+
 def _write(episodes, root, repo_id):
     dataset = None
     sources = []
@@ -256,8 +288,10 @@ def _write(episodes, root, repo_id):
                 raise ValueError("Joint order differs between recordings")
             pairs = meta.pop("pairs")
             invalid = dict.fromkeys(CAMERAS, 0)
+            actions = sha256()
             for i, pair in enumerate(pairs):
                 frame = _frame(archive, meta, i, pair, active)
+                actions.update(frame["action"].astype("<f4", copy=False).tobytes())
                 for name in CAMERAS:
                     invalid[name] += int(np.count_nonzero(frame[f"observation.depth.{name}"] == 0))
                 dataset.add_frame(frame)
@@ -267,6 +301,7 @@ def _write(episodes, root, repo_id):
                     episode_index=len(sources),
                     frames=len(pairs),
                     invalid_depth_pixels=invalid,
+                    actions_sha256=actions.hexdigest(),
                     source=meta,
                 )
             )
@@ -294,6 +329,7 @@ def _write(episodes, root, repo_id):
         joints=joint_order,
         valid_depth_m=[DEPTH_MIN_M, DEPTH_LIMIT_M],
         invalid_depth_m=0,
+        split_groups=_split_groups(sources),
         episodes=sources,
     )
     (root / "meta/roboscenario.json").write_text(
