@@ -16,6 +16,8 @@ dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git
 assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@fa371fc135fba14b276a27d3a9aacd5e7961cbce"]
 asset-camera = [
     "imageio-ffmpeg>=0.6",
+    # Trimesh uses sparse face adjacency for normals on detailed kitchen meshes.
+    "scipy>=1.10",
     "roboassets[labels] @ git+https://github.com/RoboGoGoGo/RoboAssets.git@fa371fc135fba14b276a27d3a9aacd5e7961cbce",
     "robographics[assets] @ git+https://github.com/RoboGoGoGo/RoboGraphics.git@ba0237c5afe82da71cb5bf94c960acb0a330a03a",
 ]

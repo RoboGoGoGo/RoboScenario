@@ -1,6 +1,7 @@
 """Set up only the native packages requested by this checkout command."""
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -97,11 +98,22 @@ def interpreter(root, command):
     }.get(command, "")
     cache = root / "runs/launcher"
     name = extra.replace(",", "-") or "physics"
+    # The viewer and a collection can need the same new environment at
+    # once. Check the install marker under the lock, then release it before
+    # launching either process. Unrelated profiles can install concurrently.
+    cache.mkdir(parents=True, exist_ok=True)
+    with (cache / f".{name}.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _environment(root, cache, extra, name)
+
+
+def _environment(root, cache, extra, name):
     signature = hashlib.sha256(b"launcher-v2")
     project = (root / "pyproject.toml").read_bytes()
     signature.update(project)
     assets_revision = None
-    if {"assets", "asset-camera"} & set(extra.split(",")) and command != "lerobot":
+    groups = set(extra.split(","))
+    if groups & {"assets", "asset-camera"} and "lerobot" not in groups:
         from roboscenario.runtime import kitchen_revision
 
         # A managed recording environment belongs to an exact RoboAssets commit.

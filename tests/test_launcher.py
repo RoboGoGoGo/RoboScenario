@@ -276,6 +276,45 @@ def test_local_asset_archive_uses_exact_pin_and_excludes_studio(tmp_path):
     assert package.read_text() == "local edits"
 
 
+def test_concurrent_viewer_and_collection_share_one_camera_install(tmp_path, monkeypatch):
+    import fcntl
+    import runpy
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    from threading import Event
+    from types import SimpleNamespace
+
+    launch = runpy.run_path(str(Path(__file__).parents[1] / "scripts/launch.py"))
+    (tmp_path / "pyproject.toml").write_text("[project]\n")
+    installing, second = Event(), Event()
+    calls = []
+    lock = fcntl.flock
+
+    def contend(file, mode):
+        if installing.is_set():
+            second.set()
+        return lock(file, mode)
+
+    def install(command, **options):
+        calls.append(command[2])
+        if command[2] == "venv":
+            installing.set()
+            assert second.wait(5)
+            python = Path(command[-1]) / "bin/python"
+            python.parent.mkdir(parents=True)
+            python.touch()
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(fcntl, "flock", contend)
+    monkeypatch.setattr(subprocess, "run", install)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        viewer = pool.submit(launch["interpreter"], tmp_path, "workspace")
+        assert installing.wait(5)
+        collector = pool.submit(launch["interpreter"], tmp_path, "collect")
+        assert viewer.result() == collector.result()
+    assert calls == ["venv", "pip"]
+
+
 def test_kitchen_upgrade_follows_commits_and_preserves_previous_environment(tmp_path, monkeypatch):
     import runpy
     import tarfile
