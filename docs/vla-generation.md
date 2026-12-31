@@ -539,6 +539,22 @@ against fixed kitchen geometry at offsets of 32, 36, 40 and 44 cm, choosing
 the first clear offset at each end. A missed obstruction can still fail the
 executed route. This check cannot find a detour around a blocked aisle.
 
+Check paths on the current kitchen release before collecting new images.
+
+```sh
+./roboscenario python scripts/audit_kitchen_routes.py --task prepare_breakfast --seeds 3501 3503
+./roboscenario python scripts/audit_kitchen_routes.py --task clean_after_dinner --seeds 3406 --execute
+```
+
+The default check samples the planned arm and chassis poses at most ten
+control ticks apart and includes every turn endpoint. It checks the route
+against the kitchen at reset. Each JSON line gives the selected revisions,
+seed, room, size, planned drives and any failure. Without `--seeds` the audit
+uses one reproducible seed per supported template and size. This can take
+a while. Add `--execute` to run the full simulation and score contacts,
+manipulation and appliance effects. Neither mode writes gallery entries.
+Use the collector separately to check camera visibility and VLA eligibility.
+
 The wheel motors move the chassis under a differential-drive rolling
 constraint. The scorer compares measured axle motion against both wheels,
 checks parking and tests clearance against the room. Contacts reuse the

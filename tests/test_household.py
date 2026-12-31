@@ -1,5 +1,7 @@
 """Physical route assembly, interrupted movements, sensor visibility and replay."""
 
+import runpy
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -140,6 +142,33 @@ def test_basin_reach_keeps_the_elbow_above_the_dishwasher(seed, blocked, u_shape
     probe._carry(carry.plate.center, base, 0.105)
     grasp = probe.moves[1][0]
     assert not _clear(probe, dict(q=probe.path[[grasp]]), moving=(), stride=1)
+
+
+def test_route_audit_covers_each_supported_kitchen_and_checks_each_arrival(u_shaped_cleanup):
+    audit = runpy.run_path(str(Path(__file__).parents[1] / "scripts/audit_kitchen_routes.py"))
+    for action in ROUTES:
+        seeds = list(audit["matrix"](action))
+        cases = [tasks.draw_target(seed, action)[:2] for seed in seeds]
+        expected = {
+            (room, size)
+            for room in tasks.kitchen_templates(action)
+            for size in tasks.kitchen_sizes(action)
+        }
+        assert len(cases) == len(expected) and set(cases) == expected
+
+    route = u_shaped_cleanup
+    legs = list(audit["inspect_route"](route, 125))
+    assert [leg["destination"] for leg in legs] == list(route.sequence[1:])
+    assert all(leg["arrived"] and leg["clear"] and leg["distance_m"] > 0 for leg in legs)
+    # A stride longer than a move must still sample every turn and its endpoint.
+    trace = audit["samples"](route, 1, 100_000)
+    _, crossing, origin = route.segments[1]
+    np.testing.assert_allclose(trace["q"][:, :2], crossing.path[:, :2] + origin)
+    np.testing.assert_allclose(
+        route.drive.root(trace["odometry"][-1]), route.stops[1].arm.base.root, atol=1e-8
+    )
+    with pytest.raises(SystemExit, match="2"):
+        audit["main"](["--task", "prepare_breakfast", "--stride", "0"])
 
 
 def test_wrist_clears_the_raised_dishwasher_on_the_return_to_the_sink(u_shaped_cleanup):
