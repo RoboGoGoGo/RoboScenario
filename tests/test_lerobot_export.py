@@ -219,14 +219,11 @@ def test_workspace_revision_filter_skips_other_exports(monkeypatch, tmp_path):
     monkeypatch.setattr(workspace_runs, "history", lambda _: rows)
     exported = []
 
-    def export(root, uid, kind):
+    def read_pairs(root, uid):
         exported.append(uid)
-        data = io.BytesIO()
-        with ZipFile(data, "w") as archive:
-            archive.writestr("manifest.json", json.dumps({"trial": uid}))
-        return data.getvalue()
+        return {"trial": uid}, iter(())
 
-    monkeypatch.setattr(workspace_runs, "export", export)
+    monkeypatch.setattr(workspace_runs, "vla_pairs", read_pairs)
     assert len(list(lr._workspace(tmp_path, "a" * 40))) == 1
     assert exported == ["a"]
 
@@ -255,12 +252,12 @@ def test_activity_selection_uses_task_ids_and_respects_asset_revision(tmp_path, 
     monkeypatch.setattr(workspace_runs, "history", lambda _: rows)
     exported = []
 
-    def export(root, uid, kind):
+    def read_pairs(root, uid):
         exported.append(uid)
-        return (tmp_path / f"{uid}.zip").read_bytes()
+        return {"trial": uid}, iter(())
 
-    monkeypatch.setattr(workspace_runs, "export", export)
-    assert trials(lr._workspace(tmp_path, "0" * 40, activities=True)) == ["a"]
+    monkeypatch.setattr(workspace_runs, "vla_pairs", read_pairs)
+    assert [m["trial"] for m, _ in lr._workspace(tmp_path, "0" * 40, activities=True)] == ["a"]
     assert exported == ["a"]
 
 
@@ -284,16 +281,22 @@ def test_route_selection_filters_before_export_and_keeps_repeats(tmp_path, monke
     selected = []
     exported = []
 
-    def export(root, uid, kind):
+    def read_pairs(root, uid):
         exported.append(uid)
-        return (tmp_path / f"{uid}.zip").read_bytes()
+        return {"trial": uid}, iter(())
 
     def collect(episodes, output, repo_id):
-        selected.extend(json.loads(z.read("manifest.json"))["trial"] for z in episodes)
+        for episode in episodes:
+            meta = (
+                json.loads(episode.read("manifest.json"))
+                if isinstance(episode, ZipFile)
+                else episode[0]
+            )
+            selected.append(meta["trial"])
         return {"episodes": len(selected)}
 
     monkeypatch.setattr(workspace_runs, "history", lambda _: rows[::-1])
-    monkeypatch.setattr(workspace_runs, "export", export)
+    monkeypatch.setattr(workspace_runs, "vla_pairs", read_pairs)
     monkeypatch.setattr(lr, "export", collect)
     args = [
         "--task",
@@ -327,19 +330,15 @@ def test_report_export_uses_exact_trials_in_report_order(tmp_path, monkeypatch):
     monkeypatch.setattr(workspace_runs, "history", lambda _: pytest.fail("Reselected trials"))
     exported = []
 
-    def archive(root, uid, kind):
-        assert root == tmp_path / "pickups" and kind == "vla"
+    def read_pairs(root, uid):
+        assert root == tmp_path / "pickups"
         exported.append(uid)
-        buf = io.BytesIO()
-        meta = dict(trial=uid, source_sha256=uid * 64, pairs=[{}])
-        with ZipFile(buf, "w") as z:
-            z.writestr("manifest.json", json.dumps(meta))
-        return buf.getvalue()
+        return dict(trial=uid, source_sha256=uid * 64, pairs=[{}]), iter(())
 
     def consume(episodes, *_):
         return {"episodes": sum(1 for _ in episodes)}
 
-    monkeypatch.setattr(workspace_runs, "export", archive)
+    monkeypatch.setattr(workspace_runs, "vla_pairs", read_pairs)
     monkeypatch.setattr(lr, "export", consume)
     args = ["--workspace", str(tmp_path), "--routine-report", str(report), "--output", "unused"]
     assert lr.main(args) == 0
@@ -353,3 +352,79 @@ def test_report_export_uses_exact_trials_in_report_order(tmp_path, monkeypatch):
     entries[-1]["capture_sha256"] = "a" * 64
     with pytest.raises(ValueError, match="changed"):
         list(lr._reported(tmp_path, report, None, ()))
+
+
+def test_workspace_stream_matches_zip_and_checks_delayed_observations(tmp_path, monkeypatch):
+    from roboscenario import workspace_runs
+
+    uid = "b" * 32
+    folder = tmp_path / "pickups"
+    root = folder / "episodes" / uid
+
+    def write(name, data):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data))
+        return sha256(path.read_bytes()).hexdigest()
+
+    path = tmp_path / "basis.zip"
+    _episode(path, uid, mode="arm_and_base")
+    with ZipFile(path) as archive:
+        basis = json.loads(archive.read("manifest.json"))
+        trial = {k: basis[k] for k in ("robot", "action", "instruction", "control_hz", "joints")}
+        frames = []
+        actions = np.empty((0, 12))
+        for i in range(4):
+            tick = 25 * i
+            name = f"000/{tick:06}.npz"
+            file = root / "observations" / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            if i < 3:
+                pair = basis["pairs"][i]
+                with np.load(io.BytesIO(archive.read(pair["observation"]))) as state:
+                    obs = dict(state)
+            np.savez(file, previous_action=actions, **obs)
+            frames.append(
+                dict(file=name, tick=tick, observation_sha256=sha256(file.read_bytes()).hexdigest())
+            )
+            if i < 3:
+                actions = np.load(io.BytesIO(archive.read(pair["action"])))
+    trial.update(outcome=dict(passed=True), start_group="test", frames=frames)
+    source = write("source/manifest.json", {"runtime": {}})
+    capture = write("manifest.json", dict(source_sha256=source, trials=[trial]))
+    row = dict(
+        id=uid,
+        created=1,
+        channels=list(obs),
+        passed=True,
+        scene="one_wall",
+        task="fill_cup",
+        method="joint_effort",
+        robot="mobile_panda",
+        control="teacher",
+        action_mode="arm_and_base",
+        capture_sha256=capture,
+    )
+    write("summary.json", row)
+    with ZipFile(io.BytesIO(workspace_runs.export(folder, uid, "vla"))) as z:
+        expected, frames = lr._training_frames(z)
+        reference = list(frames)
+    monkeypatch.setattr(workspace_runs, "export", lambda *args: pytest.fail("Materialized a ZIP"))
+    (episode,) = lr._workspace(tmp_path)
+    meta, stream = lr._training_frames(episode)
+    assert meta == expected
+    for i, (direct, zipped) in enumerate(zip(stream, reference, strict=True)):
+        assert direct.keys() == zipped.keys()
+        for key in zipped:
+            np.testing.assert_array_equal(direct[key], zipped[key])
+        np.testing.assert_array_equal(direct["action"], np.arange(300) + i * 300)
+        np.testing.assert_array_equal(direct["observation.state"][:12], np.arange(12) + i)
+    assert len(reference) == 3
+    # A complete read must check the final observation, even though it is
+    # only used for the last action block. Earlier pairs can be read first.
+    file.write_bytes(b"changed")
+    _, stream = lr._training_frames(workspace_runs.vla_pairs(folder, uid))
+    next(stream)
+    next(stream)
+    with pytest.raises(ValueError, match="changed recording"):
+        next(stream)

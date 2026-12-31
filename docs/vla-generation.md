@@ -226,7 +226,26 @@ original recording for replay. If you collect the same task and seed with
 new geometry, give it its own episode and check contacts, task success and
 camera coverage again before using it for training.
 
-The default checkout input is `runs/workspace`. The `--pairs` option also accepts
+The default checkout input is `runs/workspace`. Workspace and routine-report
+exports stream each observation with the commands stored in the next frame.
+They check the stored observation hashes, including the last frame, without
+building an intermediate ZIP. For direct access in Python, use the same
+iterator as the exporter.
+
+```python
+from pathlib import Path
+from roboscenario import workspace_runs
+
+meta, samples = workspace_runs.vla_pairs(Path("runs/workspace/pickups"), trial_id)
+for pair, (observation, commands) in zip(meta["pairs"], samples, strict=True):
+    print(pair["tick"], observation["onboard_rgb"].shape, commands.shape)
+```
+
+Each `commands` array contains all native joints at the original precision.
+For recordings with an action mode, `commands[:, meta["active_indices"]]`
+selects only the trained outputs. Finish iterating to check every pair.
+
+The `--pairs` option also accepts
 a single episode ZIP or a collection ZIP. Use passing Mobile Panda recordings
 with onboard and wrist cameras and a consistent joint order. Duplicate trial
 IDs and gaps in the control timeline stop the export. The command writes a

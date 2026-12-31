@@ -66,9 +66,7 @@ def _workspace(workspace, revision=None, *, activities=False, tasks=()):
     collection = workspace / "pickups"
     for row in reversed(workspace_runs.history(collection)):
         if row["vla"] and _matches(row, revision, activities, tasks):
-            data = workspace_runs.export(collection, row["id"], "vla")
-            with ZipFile(io.BytesIO(data)) as archive:
-                yield archive
+            yield workspace_runs.vla_pairs(collection, row["id"])
 
 
 def _reported(workspace, path, revision, tasks):
@@ -85,16 +83,14 @@ def _reported(workspace, path, revision, tasks):
     for entry in entries:
         if tasks and entry["task"] not in tasks:
             continue
-        data = workspace_runs.export(collection, entry["episode"], "vla")
-        with ZipFile(io.BytesIO(data)) as archive:
-            meta = json.loads(archive.read("manifest.json"))
-            if (
-                meta["trial"] != entry["episode"]
-                or meta["source_sha256"] != entry["capture_sha256"]
-                or len(meta["pairs"]) != entry["observation_action_pairs"]
-            ):
-                raise ValueError("Recording changed during routine export")
-            yield archive
+        meta, samples = workspace_runs.vla_pairs(collection, entry["episode"])
+        if (
+            meta["trial"] != entry["episode"]
+            or meta["source_sha256"] != entry["capture_sha256"]
+            or len(meta["pairs"]) != entry["observation_action_pairs"]
+        ):
+            raise ValueError("Recording changed during routine export")
+        yield meta, samples
 
 
 def _contract(meta):
@@ -154,14 +150,18 @@ def _active_commands(archive, meta):
     return active
 
 
-def _efforts(archive, meta, i, pair, active=None):
-    """Read one continuous native command block without reducing its precision."""
+def _check_block(actions, meta, i, pair):
     if (pair["tick"], pair["end_tick"]) != (i * TICKS, (i + 1) * TICKS):
         raise ValueError(f"Nonconsecutive control interval at frame {i}")
     n = len(meta["joints"])
-    actions = np.load(io.BytesIO(archive.read(pair["action"])), allow_pickle=False)
     if actions.shape != (TICKS, n) or actions.dtype.kind not in "fiu":
         raise ValueError(f"Expected {TICKS} efforts per joint at frame {i}")
+
+
+def _efforts(archive, meta, i, pair, active=None):
+    """Read one continuous native command block without reducing its precision."""
+    actions = np.load(io.BytesIO(archive.read(pair["action"])), allow_pickle=False)
+    _check_block(actions, meta, i, pair)
     if active is not None and not np.array_equal(
         actions[:, meta["active_indices"]], active[pair["tick"] : pair["end_tick"]]
     ):
@@ -169,27 +169,51 @@ def _efforts(archive, meta, i, pair, active=None):
     return actions
 
 
-def _frame(archive, meta, i, pair, active=None):
+def _training_frame(meta, i, obs, actions):
     n = len(meta["joints"])
-    actions = _efforts(archive, meta, i, pair, active)
     frame = {"action": actions.astype(np.float32).ravel(), "task": meta["instruction"]}
-    with np.load(io.BytesIO(archive.read(pair["observation"])), allow_pickle=False) as obs:
-        q, v = obs["q"], obs["v"]
-        if q.shape != (n,) or v.shape != (n,):
-            raise ValueError(f"Invalid joint state at frame {i}")
-        frame["observation.state"] = np.concatenate((q, v), dtype=np.float32)
-        if not all(np.isfinite(frame[k]).all() for k in ("action", "observation.state")):
-            raise ValueError(f"Nonfinite state or effort at frame {i}")
-        for name in CAMERAS:
-            rgb, depth = obs[name + "_rgb"], obs[name + "_depth_m"]
-            if rgb.shape != (HEIGHT, WIDTH, 3) or rgb.dtype != np.uint8:
-                raise ValueError(f"Invalid {name} RGB at frame {i}")
-            if depth.shape != (HEIGHT, WIDTH) or depth.dtype.kind != "f":
-                raise ValueError(f"Invalid {name} depth at frame {i}")
-            valid = np.isfinite(depth) & (depth >= DEPTH_MIN_M) & (depth <= DEPTH_LIMIT_M)
-            frame[f"observation.images.{name}"] = rgb
-            frame[f"observation.depth.{name}"] = np.where(valid, depth, 0).astype(np.float32)[None]
+    q, v = obs["q"], obs["v"]
+    if q.shape != (n,) or v.shape != (n,):
+        raise ValueError(f"Invalid joint state at frame {i}")
+    frame["observation.state"] = np.concatenate((q, v), dtype=np.float32)
+    if not all(np.isfinite(frame[k]).all() for k in ("action", "observation.state")):
+        raise ValueError(f"Nonfinite state or effort at frame {i}")
+    for name in CAMERAS:
+        rgb, depth = obs[name + "_rgb"], obs[name + "_depth_m"]
+        if rgb.shape != (HEIGHT, WIDTH, 3) or rgb.dtype != np.uint8:
+            raise ValueError(f"Invalid {name} RGB at frame {i}")
+        if depth.shape != (HEIGHT, WIDTH) or depth.dtype.kind != "f":
+            raise ValueError(f"Invalid {name} depth at frame {i}")
+        valid = np.isfinite(depth) & (depth >= DEPTH_MIN_M) & (depth <= DEPTH_LIMIT_M)
+        frame[f"observation.images.{name}"] = rgb
+        frame[f"observation.depth.{name}"] = np.where(valid, depth, 0).astype(np.float32)[None]
     return frame
+
+
+def _frame(archive, meta, i, pair, active=None):
+    actions = _efforts(archive, meta, i, pair, active)
+    with np.load(io.BytesIO(archive.read(pair["observation"])), allow_pickle=False) as obs:
+        return _training_frame(meta, i, obs, actions)
+
+
+def _workspace_frames(meta, samples):
+    for i, (pair, (obs, actions)) in enumerate(zip(meta["pairs"], samples, strict=True)):
+        _check_block(actions, meta, i, pair)
+        yield _training_frame(meta, i, obs, actions)
+
+
+def _training_frames(episode):
+    """Stream native observations directly, keeping ZIP-only validation on ZIP inputs."""
+    if isinstance(episode, ZipFile):
+        meta = json.loads(episode.read("manifest.json"))
+        _contract(meta)
+        active = _active_commands(episode, meta)
+        frames = (_frame(episode, meta, i, pair, active) for i, pair in enumerate(meta["pairs"]))
+    else:
+        meta, samples = episode
+        _contract(meta)
+        frames = _workspace_frames(meta, samples)
+    return meta, frames
 
 
 def _writer(root, repo_id, joints):
@@ -274,10 +298,9 @@ def _write(episodes, root, repo_id):
     seen = set()
     frames = 0
     try:
-        for archive in episodes:
-            meta = json.loads(archive.read("manifest.json"))
-            joints = _contract(meta)
-            active = _active_commands(archive, meta)
+        for episode in episodes:
+            meta, training = _training_frames(episode)
+            joints = meta["joints"]
             if meta["trial"] in seen:
                 raise ValueError(f"Duplicate trial {meta['trial']}")
             seen.add(meta["trial"])
@@ -286,16 +309,15 @@ def _write(episodes, root, repo_id):
                 dataset = _writer(root, repo_id, joints)
             elif joints != joint_order:
                 raise ValueError("Joint order differs between recordings")
-            pairs = meta.pop("pairs")
             invalid = dict.fromkeys(CAMERAS, 0)
             actions = sha256()
-            for i, pair in enumerate(pairs):
-                frame = _frame(archive, meta, i, pair, active)
+            for frame in training:
                 actions.update(frame["action"].astype("<f4", copy=False).tobytes())
                 for name in CAMERAS:
                     invalid[name] += int(np.count_nonzero(frame[f"observation.depth.{name}"] == 0))
                 dataset.add_frame(frame)
             dataset.save_episode()
+            pairs = meta.pop("pairs")
             sources.append(
                 dict(
                     episode_index=len(sources),

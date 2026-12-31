@@ -6,6 +6,7 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from itertools import pairwise
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -504,133 +505,163 @@ def read(workspace, uid, sensors, *, player=False):
     return {**summary, **data, "sensors": item, "videos": videos}
 
 
-def _active_actions(archive, meta, chunks):
-    """Provide the commanded joints alongside the full native replay commands."""
-    joints = meta["joints"]
-    columns = action_columns(
-        meta["action_mode"], joints, torso_locked=meta.get("torso_locked", False)
+def _observation(root, frame):
+    if type(frame["tick"]) is not int or frame["tick"] < 0:
+        raise ValueError("Invalid observation tick")
+    name = f"000/{frame['tick']:06}.npz"
+    if frame["file"] != name:
+        raise ValueError("Invalid observation index")
+    return _file(root, "observations/" + name, frame["observation_sha256"])
+
+
+def _samples(root, frames, channels):
+    """Pair the previous observation with the efforts stored in the next frame."""
+    previous = None
+    for i, frame in enumerate(frames):
+        with np.load(_observation(root, frame), allow_pickle=False) as sample:
+            if previous is not None:
+                actions = sample["previous_action"]
+                if len(actions) != frame["tick"] - frames[i - 1]["tick"]:
+                    raise ValueError("Action length differs from tick interval")
+            current = None
+            if i + 1 < len(frames):
+                current = {k: sample[k] for k in channels if k != "previous_action"}
+        if previous is not None:
+            yield previous, actions
+        previous = current
+
+
+def vla_pairs(workspace, uid):
+    """Return one episode's manifest and a single-pass iterator of native observation/action pairs."""
+    root = _path(workspace, uid)
+    summary = _summary(root)
+    if not summary["vla"]:
+        raise ValueError("A VLA export requires a passing manipulation trial with RGB")
+    doc = _read(root, "manifest.json", summary["capture_sha256"])
+    trial = doc["trials"][0]
+    frames = trial["frames"]
+    if len(frames) < 2:
+        raise ValueError("A VLA recording needs an observation and a following command")
+    summary.update(step_metadata(trial["outcome"]))
+    pairs = [
+        dict(
+            observation=f"observations/{i:06}.npz",
+            action=f"actions/{i:06}.npy",
+            tick=before["tick"],
+            end_tick=after["tick"],
+        )
+        for i, (before, after) in enumerate(pairwise(frames))
+    ]
+    meta = dict(
+        format="roboscenario.vla-pairs/1",
+        trial=uid,
+        **{
+            k: summary[k]
+            for k in (
+                "scene",
+                "task",
+                "task_steps",
+                "step_ticks",
+                "route",
+                "bodies",
+                "step_targets",
+                "payload",
+                "appliance",
+                "controls",
+                "effects",
+                "base_excursion_m",
+                "step_count",
+                "item",
+                "seed",
+                "design",
+                "placed_produce",
+                "placed_swaps",
+                "object",
+                "destination",
+                "destination_position_m",
+                "placement_side",
+                "action_mode",
+                "expert",
+                "torso_locked",
+                "base_travel_m",
+                "station",
+                "pickup_position_m",
+                "handle_position_m",
+                "initial_opening_m",
+                "initial_angle_rad",
+            )
+            if k in summary
+        },
+        source_sha256=summary["capture_sha256"],
+        instruction=trial["instruction"],
+        robot=trial["robot"],
+        action=trial["action"],
+        joints=trial.get("joints", []),
+        control_hz=trial["control_hz"],
+        passed=trial["outcome"]["passed"],
+        start_group=trial["start_group"],
+        cameras=[k.removesuffix("_rgb") for k in summary["channels"] if k.endswith("_rgb")],
+        pairs=pairs,
     )
-    meta.update(columns, active_actions="active_actions.npy")
-    values = np.concatenate(chunks)
-    if values.shape != (meta["pairs"][-1]["end_tick"], len(joints)):
-        raise ValueError("Invalid action sequence")
-    with archive.open(meta["active_actions"], "w") as stream:
-        np.save(stream, values[:, meta["active_indices"]], allow_pickle=False)
+    source = _read(root, "source/manifest.json", doc["source_sha256"])
+    if "runtime" in source:
+        meta["runtime"] = source["runtime"]
+    if "action_mode" in meta:
+        meta.update(
+            action_columns(
+                meta["action_mode"], meta["joints"], torso_locked=meta.get("torso_locked", False)
+            )
+        )
+    return meta, _samples(root, frames, summary["channels"])
+
+
+def _write_pairs(archive, meta, samples):
+    chunks = []
+    for pair, (observation, actions) in zip(meta["pairs"], samples, strict=True):
+        buf = io.BytesIO()
+        np.savez_compressed(buf, **observation)
+        archive.writestr(pair["observation"], buf.getvalue())
+        with archive.open(pair["action"], "w") as stream:
+            np.save(stream, actions, allow_pickle=False)
+        if "action_mode" in meta:
+            chunks.append(actions)
+    if chunks:
+        values = np.concatenate(chunks)
+        if values.shape != (meta["pairs"][-1]["end_tick"], len(meta["joints"])):
+            raise ValueError("Invalid action sequence")
+        meta["active_actions"] = "active_actions.npy"
+        with archive.open(meta["active_actions"], "w") as stream:
+            np.save(stream, values[:, meta["active_indices"]], allow_pickle=False)
+    archive.writestr("manifest.json", json.dumps(meta, allow_nan=False))
+
+
+def _write_capture(archive, root):
+    summary = _summary(root)
+    doc = _read(root, "manifest.json", summary["capture_sha256"])
+    trial = doc["trials"][0]
+    for name, digest in [
+        ("source/manifest.json", doc["source_sha256"]),
+        ("manifest.json", summary["capture_sha256"]),
+        ("trajectory/000.npz", trial["trajectory_sha256"]),
+        ("replay.json", summary["replay_sha256"]),
+    ]:
+        archive.write(_file(root, name, digest), name)
+    for frame in trial["frames"]:
+        name = frame["file"]
+        archive.write(_observation(root, frame), "observations/" + name)
+        archive.write(
+            _file(root, "evaluation/" + name, frame["evaluation_sha256"]), "evaluation/" + name
+        )
 
 
 def export(workspace, uid, kind):
     """Export verification files or consecutive observation and next-command pairs."""
-    root = _path(workspace, uid)
-    summary = _summary(root)
-    doc = _read(root, "manifest.json", summary["capture_sha256"])
-    trial = doc["trials"][0]
-    frames = trial["frames"]
-    if kind not in ("vla", "capture") or (kind == "vla" and not summary["vla"]):
-        raise ValueError("A VLA export requires a passing manipulation trial with RGB")
-    if kind == "vla":
-        summary.update(step_metadata(trial["outcome"]))
     output = io.BytesIO()
     with ZipFile(output, "w") as archive:
-        if kind == "capture":
-            for name, digest in [
-                ("source/manifest.json", doc["source_sha256"]),
-                ("manifest.json", summary["capture_sha256"]),
-                ("trajectory/000.npz", trial["trajectory_sha256"]),
-                ("replay.json", summary["replay_sha256"]),
-            ]:
-                archive.write(_file(root, name, digest), name)
-        pairs, chunks = [], []
-        for i, f in enumerate(frames):
-            name = f"000/{f['tick']:06}.npz"
-            if f["file"] != name:
-                raise ValueError("Invalid observation index")
-            obs = _file(root, "observations/" + name, f["observation_sha256"])
-            if kind == "capture":
-                archive.write(obs, "observations/" + name)
-                archive.write(
-                    _file(root, "evaluation/" + name, f["evaluation_sha256"]), "evaluation/" + name
-                )
-                continue
-            with np.load(obs, allow_pickle=False) as sample:
-                if i > 0:
-                    before = frames[i - 1]
-                    actions = sample["previous_action"]
-                    if len(actions) != f["tick"] - before["tick"]:
-                        raise ValueError("Action length differs from tick interval")
-                    with archive.open(f"actions/{i - 1:06}.npy", "w") as stream:
-                        np.save(stream, actions, allow_pickle=False)
-                    if "action_mode" in summary:
-                        chunks.append(actions)
-                    pairs.append(
-                        dict(
-                            observation=f"observations/{i - 1:06}.npz",
-                            action=f"actions/{i - 1:06}.npy",
-                            tick=before["tick"],
-                            end_tick=f["tick"],
-                        )
-                    )
-                if i + 1 < len(frames):
-                    buf = io.BytesIO()
-                    np.savez_compressed(
-                        buf, **{k: sample[k] for k in summary["channels"] if k != "previous_action"}
-                    )
-                    archive.writestr(f"observations/{i:06}.npz", buf.getvalue())
         if kind == "vla":
-            meta = dict(
-                format="roboscenario.vla-pairs/1",
-                trial=uid,
-                **{
-                    k: summary[k]
-                    for k in (
-                        "scene",
-                        "task",
-                        "task_steps",
-                        "step_ticks",
-                        "route",
-                        "bodies",
-                        "step_targets",
-                        "payload",
-                        "appliance",
-                        "controls",
-                        "effects",
-                        "base_excursion_m",
-                        "step_count",
-                        "item",
-                        "seed",
-                        "design",
-                        "placed_produce",
-                        "placed_swaps",
-                        "object",
-                        "destination",
-                        "destination_position_m",
-                        "placement_side",
-                        "action_mode",
-                        "expert",
-                        "torso_locked",
-                        "base_travel_m",
-                        "station",
-                        "pickup_position_m",
-                        "handle_position_m",
-                        "initial_opening_m",
-                        "initial_angle_rad",
-                    )
-                    if k in summary
-                },
-                source_sha256=summary["capture_sha256"],
-                instruction=trial["instruction"],
-                robot=trial["robot"],
-                action=trial["action"],
-                joints=trial.get("joints", []),
-                control_hz=trial["control_hz"],
-                passed=trial["outcome"]["passed"],
-                start_group=trial["start_group"],
-                cameras=[k.removesuffix("_rgb") for k in summary["channels"] if k.endswith("_rgb")],
-                pairs=pairs,
-            )
-            source = _read(root, "source/manifest.json", doc["source_sha256"])
-            if "runtime" in source:
-                meta["runtime"] = source["runtime"]
-            if "action_mode" in meta:
-                _active_actions(archive, meta, chunks)
-            archive.writestr("manifest.json", json.dumps(meta, allow_nan=False))
+            _write_pairs(archive, *vla_pairs(workspace, uid))
+        elif kind == "capture":
+            _write_capture(archive, _path(workspace, uid))
+        else:
+            raise ValueError("Unknown recording export")
     return output.getvalue()
