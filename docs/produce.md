@@ -9,6 +9,12 @@ Open a [produce recording](http://localhost:8766/?q=fresh+produce) and expand **
 * **Kitchen JSON** downloads the saved base recipe for `--kitchen`. It includes the selected finishes, placement, stock and produce pins. Task objects, cleared work surfaces and the robot's approach are separate.
 * **Open in RoboAssets** opens that base recipe in [local Studio](http://localhost:3019/kitchens/). Start Studio on port 3019. Use **Find item** or **Find in kitchen** to check the placement, make changes, then choose **Save recipe**. The recording stays unchanged. Studio uses its installed models. To reproduce a recording, match the asset revision under **Recording versions**.
 
+## What the cameras see
+
+The managed camera environment uses the [authored kitchen meshes](https://github.com/RoboGoGoGo/RoboAssets/blob/fa371fc135fba14b276a27d3a9aacd5e7961cbce/docs/kitchen-swaps.md#kitchen-cameras) and [filtered surface detail](https://github.com/RoboGoGoGo/RoboGraphics/tree/ba0237c5afe82da71cb5bf94c960acb0a330a03a) for new recordings. A pepper has lobes, a carrot tapers and a skillet has an open bowl. The camera observes the detailed surface while the dynamics use the original contact model. Normal maps affect the RGB shading. A different silhouette can also change depth and which object is visible.
+
+A saved trajectory records the kitchen mesh version and a signature of the initial placement order. Rebuilding with a different mesh grouping can place one object's movement on another, even if both versions contain the same number of parts. The demo renderer checks the signature before animating. Older trajectories use their previous grouping. Keep the original package versions for pixel reproduction. Existing movies and training pairs remain unchanged.
+
 ## Reproduce one choice
 
 This seed gives the robot a Roma tomato. A separate placement named `tomato` holds a cherry tomato. Changing this placement leaves the robot's target alone.
@@ -50,7 +56,7 @@ Open the [townhouse with saved stock](http://localhost:3019/kitchens/?seed=70681
   --swap apple=plum --produce apple=ruby_plum --swap soup_tin=lentil_soup_tin
 ```
 
-Use the same flags with `collect`. A saved kitchen preserves every selection except for the slots you change. A swap chooses the catalog model before any produce pin applies. It can change a pear into a plum while keeping the same tomato. A position in a moving drawer follows its drawer. An empty, occupied-by-task or incompatible slot fails setup. Use `--specimen` for a workpiece. The stock choices do not qualify an object for a robot grasp. [Inspect per-placement alternatives and dimensions](https://github.com/RoboGoGoGo/RoboAssets/blob/c4f69cb491444e2aa95f60a31d3d94f7f9251a37/docs/kitchen-swaps.md) with `ra.kitchen_options(**recipe)`.
+Use the same flags with `collect`. A saved kitchen preserves every selection except for the slots you change. A swap chooses the catalog model before any produce pin applies. It can change a pear into a plum while keeping the same tomato. A position in a moving drawer follows its drawer. An empty, occupied-by-task or incompatible slot fails setup. Use `--specimen` for a workpiece. The stock choices do not qualify an object for a robot grasp. [Inspect per-placement alternatives and dimensions](https://github.com/RoboGoGoGo/RoboAssets/blob/fa371fc135fba14b276a27d3a9aacd5e7961cbce/docs/kitchen-swaps.md) with `ra.kitchen_options(**recipe)`.
 
 Search for [kitchen stock](http://localhost:8766/?q=kitchen+stock) or a specific name such as `lentil soup tin` to find recorded swaps. This also finds stock inside closed appliances.
 
@@ -82,7 +88,7 @@ RoboScenario also checks the intended operation. A cherry tomato fits this board
 | `sort_produce` | One of three tomatoes and one of two limes with room for the fingers above the dishes. |
 | `select_apple` | One of two red apples beside a non-red pear and a lime. |
 
-The robot uses the specimen's own shape, mass and grasp height. Dry friction, a rigid convex contact surface and hand-estimated dimensions are approximations. The fingers do not deform the fruit, individual stems are visual, and the rinse does not model changing friction. [RoboAssets reference photos and size guidance](https://github.com/RoboGoGoGo/RoboAssets/blob/c4f69cb491444e2aa95f60a31d3d94f7f9251a37/docs/fresh.md) document those estimates. Other tasks keep their original workpieces.
+The robot uses the specimen's own shape, mass and grasp height. Dry friction, a rigid convex contact surface and hand-estimated dimensions are approximations. The fingers do not deform the fruit, individual stems are visual, and the rinse does not model changing friction. [RoboAssets reference photos and size guidance](https://github.com/RoboGoGoGo/RoboAssets/blob/fa371fc135fba14b276a27d3a9aacd5e7961cbce/docs/fresh.md) document those estimates. Other tasks keep their original workpieces.
 
 ## Replaying a recorded choice
 

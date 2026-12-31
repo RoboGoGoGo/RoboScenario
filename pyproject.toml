@@ -13,11 +13,11 @@ license-files = ["LICENSE", "LICENSE-CONTENT", "NOTICE"]
 dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@20748c50d83843fab566fc1e761c4d1e442db429"]
 
 [project.optional-dependencies]
-assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@70e025e714e79bf60b50b354bc9a82316c5ebdb9"]
+assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@fa371fc135fba14b276a27d3a9aacd5e7961cbce"]
 asset-camera = [
     "imageio-ffmpeg>=0.6",
-    "roboassets[labels] @ git+https://github.com/RoboGoGoGo/RoboAssets.git@70e025e714e79bf60b50b354bc9a82316c5ebdb9",
-    "robographics[assets] @ git+https://github.com/RoboGoGoGo/RoboGraphics.git@75290e85f04de56eb79c62f14f3e1d7f1bf25528",
+    "roboassets[labels] @ git+https://github.com/RoboGoGoGo/RoboAssets.git@fa371fc135fba14b276a27d3a9aacd5e7961cbce",
+    "robographics[assets] @ git+https://github.com/RoboGoGoGo/RoboGraphics.git@ba0237c5afe82da71cb5bf94c960acb0a330a03a",
 ]
 lerobot = ["lerobot[dataset]==0.7.0"]
 physics = []

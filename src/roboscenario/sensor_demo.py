@@ -53,6 +53,10 @@ def trajectory(rig, steps):
         light=asdict(scene.light),
         cameras=list(rig.views or external),
     )
+    if getattr(rig.view, "kitchen_detail", False):
+        layout["kitchen_surfaces"] = rig.view.KITCHEN_DETAIL
+    if signature := getattr(rig.view, "placement_signature", None):
+        layout["placement_sha256"] = signature
     offsets, indices, changes, cameras = [0], [], [], []
     for tick in range(steps + 1):
         parents, _ = rig.scene.pose(tick, rig.view)
@@ -117,7 +121,19 @@ def load_trajectory(root, trial, index):
         ra.Place(name, ra.Asset.loads(asset), center, yaw)
         for name, asset, center, yaw in layout["places"]
     ]
-    scene = ra.Visuals(places, label_resolution=0, light=rg.Light(**layout["light"]))
+    # Before kitchen/1, packaged groceries and cookware used simpler camera
+    # meshes. Different batching can reorder poses even with identical IDs and
+    # part counts. A historical trajectory must keep the original ordering.
+    detail = layout.get("kitchen_surfaces")
+    supported = getattr(ra.Visuals, "KITCHEN_DETAIL", None)
+    if detail is not None and (detail != supported or not detail):
+        raise ValueError("Unsupported kitchen surfaces. Use the recorded camera environment.")
+    options = {"kitchen_detail": detail is not None} if supported else {}
+    scene = ra.Visuals(places, label_resolution=0, light=rg.Light(**layout["light"]), **options)
+    if "placement_sha256" in layout and layout["placement_sha256"] != getattr(
+        scene, "placement_signature", None
+    ):
+        raise ValueError("Recorded placement order differs. Use the recorded camera environment.")
     world = rg.WorldBatch([scene.scene])
     if scene.labels != trial["instances"] or world.transforms().shape != data["initial"].shape:
         raise ValueError("Incompatible visual scene layout")
