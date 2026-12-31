@@ -96,11 +96,20 @@ def test_retrieve_from_closed_fridge():
     support = data["support_n"].copy()
     support[lift:placed] = 0
     assert not outcomes.score(st, dict(data, support_n=support))["passed"]
+    assert result["step_targets"] == [st.item, "bottle", "bottle", "bottle", st.item]
+    # The bottle can stay hidden until the door opens. Each goal still needs
+    # its own recent view, including the approach and the final door closure.
     frames = [
-        dict(tick=t, sensors={"wrist": {"visible_pixels": {st.item: 50, "bottle": count}}})
-        for t, count in [(0, 0), (lift, 25), (placed, 25), (closed, 25)]
+        dict(
+            tick=t,
+            sensors={"wrist": {"visible_pixels": {st.item: 50, "bottle": 25 if t >= lift else 0}}},
+        )
+        for t in (0, opened, lift, approach, placed, closed)
     ]
-    trial = dict(frames=frames, frames_without_coverage={st.item: 0}, outcome=result)
+    trial = dict(frames=frames, frames_without_coverage={st.item: 0, "bottle": 2}, outcome=result)
     assert covered(trial, st.item, st.items)
-    frames[1]["sensors"]["wrist"]["visible_pixels"]["bottle"] = 0
-    assert not covered(trial, st.item, st.items)
+    for frame, target in zip(frames[1:], result["step_targets"], strict=True):
+        pixels = frame["sensors"]["wrist"]["visible_pixels"]
+        pixels[target] = 0
+        assert not covered(trial, st.item, st.items), (frame["tick"], target)
+        pixels[target] = 25
