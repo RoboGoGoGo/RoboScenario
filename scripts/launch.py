@@ -171,16 +171,27 @@ def _environment(root, cache, extra, name):
 
 def replay_interpreter(root, pairs):
     """Reuse a managed environment with the two recorded simulation packages."""
-    from roboscenario.runtime import package_commit, recorded_physics
+    from roboscenario.runtime import package_commit, recorded_physics, replay_path
 
     try:
-        with ZipFile(pairs) as archive:
-            expected = recorded_physics(json.loads(archive.read("manifest.json")))
+        source = replay_path(pairs, root)
+        if source.is_dir():
+            summary = source / "summary.json"
+            if (
+                source.parent.name != "episodes"
+                or not re.fullmatch("[0-9a-f]{32}", source.name)
+                or any(path.is_symlink() for path in (source.parent, source, summary))
+            ):
+                return None
+            expected = recorded_physics(json.loads(summary.read_bytes()))
+        else:
+            with ZipFile(source) as archive:
+                expected = recorded_physics(json.loads(archive.read("manifest.json")))
     except (BadZipFile, OSError, ValueError, KeyError, TypeError, AttributeError):
         return None  # The CLI reports malformed or unversioned recordings.
 
     # Only inspect environments already installed by this checkout. No path,
-    # program or package source from the ZIP is executed or installed.
+    # program or package source from the recording is executed or installed.
     cache = root / "runs/launcher"
     for env in sorted(cache.glob("asset*")):
         if env.is_symlink() or not re.fullmatch("asset(?:s|-camera)(?:-[0-9a-f]{12})?", env.name):

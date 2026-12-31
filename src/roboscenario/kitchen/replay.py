@@ -8,7 +8,7 @@ import numpy as np
 
 from .. import lerobot_export, tasks
 from ..runtime import pickup_runtime
-from . import action_info, trials
+from . import action_columns, action_info, trials
 from .goals import step_metadata
 from .ingredients import overrides, placed_produce, placed_swaps
 from .outcomes import score
@@ -36,23 +36,31 @@ def _recorded_spec(meta):
     raise ValueError("The saved kitchen differs from the current task setup")
 
 
-def _read(archive):
-    meta = json.loads(archive.read("manifest.json"))
-    joints = lerobot_export._contract(meta)
+def _setup(meta):
     runtime = pickup_runtime(replay=meta)
     if type(meta["seed"]) is not int or not 0 <= meta["seed"] < 2**32:
         raise ValueError("Expected a recorded kitchen seed")
-    spec = _recorded_spec(meta)
+    return runtime, _recorded_spec(meta)
+
+
+def _state(obs, joints, i):
+    state = np.stack((obs["q"], obs["v"]))
+    if state.shape != (2, len(joints)) or not np.isfinite(state).all():
+        raise ValueError(f"Invalid joint observation at frame {i}")
+    return state
+
+
+def _read(archive):
+    meta = json.loads(archive.read("manifest.json"))
+    joints = lerobot_export._contract(meta)
+    runtime, spec = _setup(meta)
 
     active = lerobot_export._active_commands(archive, meta)
     commands, states = [], []
     for i, pair in enumerate(meta["pairs"]):
         commands.append(lerobot_export._efforts(archive, meta, i, pair, active))
         with np.load(io.BytesIO(archive.read(pair["observation"])), allow_pickle=False) as obs:
-            state = np.stack((obs["q"], obs["v"]))
-            if state.shape != (2, len(joints)) or not np.isfinite(state).all():
-                raise ValueError(f"Invalid joint observation at frame {i}")
-            states.append(state)
+            states.append(_state(obs, joints, i))
     return runtime, meta, spec, np.concatenate(commands), np.stack(states)
 
 
@@ -82,6 +90,74 @@ def verify_pairs(path):
             runtime, meta, spec, commands, states = _read(archive)
     except (BadZipFile, EOFError, KeyError, TypeError, AttributeError, IndexError) as exc:
         raise ValueError(f"Invalid kitchen VLA episode: {exc}") from exc
+    return _verify(runtime, meta, spec, commands, states)
+
+
+def _read_recording(path):
+    from .. import recordings, workspace_runs
+
+    if path.parent.name != "episodes":
+        raise ValueError("Expected a saved trial under pickups/episodes")
+    root = workspace_runs._path(path.parent.parent, path.name)
+    row = workspace_runs._summary(root)
+    if not row["vla"] or row["robot"] != "mobile_panda" or row["method"] != "joint_effort":
+        raise ValueError("Expected a VLA-ready Mobile Panda recording")
+    trial = recordings._checked_trial(root, row)
+    frames = trial["frames"]
+    if (
+        trial["robot"] != row["robot"]
+        or trial["action"] != row["method"]
+        or trial["outcome"]["passed"] is not True
+        or trial["control_hz"] != lerobot_export.CONTROL_HZ
+        or len(frames) < 2
+        or (len(frames) - 1) * lerobot_export.TICKS != row["steps"]
+    ):
+        raise ValueError("Inconsistent kitchen recording or frame range")
+    joints = trial["joints"]
+    action_columns(row["action_mode"], joints, torso_locked=row.get("torso_locked", False))
+    meta = dict(row, trial=row["id"], joints=joints)
+    outcome = trial["outcome"]
+    labels = step_metadata(outcome)
+    for key in ("route", "effects"):
+        if key in outcome:
+            labels[key] = outcome[key]
+    for key, value in labels.items():
+        if key in row and row[key] != value:
+            raise ValueError(f"Summary and measured {key} disagree")
+        meta[key] = value
+    runtime, spec = _setup(meta)
+    commands, states = [], []
+    for i, frame in enumerate(frames):
+        tick = i * lerobot_export.TICKS
+        name = f"000/{tick:06}.npz"
+        if type(frame["tick"]) is not int or frame["tick"] != tick or frame["file"] != name:
+            raise ValueError(f"Nonconsecutive recording at frame {i}")
+        file = recordings._checked_file(root, "observations/" + name, frame["observation_sha256"])
+        with np.load(file, allow_pickle=False) as obs:
+            states.append(_state(obs, joints, i))
+            # The final observation carries the commands after the last policy input.
+            block = obs["previous_action"]
+            size = lerobot_export.TICKS if i else 0
+            if (
+                block.shape != (size, len(joints))
+                or block.dtype.kind not in "fiu"
+                or not np.isfinite(block).all()
+            ):
+                raise ValueError(f"Invalid recorded efforts at frame {i}")
+            commands.append(block)
+    return runtime, meta, spec, np.concatenate(commands), np.stack(states)
+
+
+def verify_recording(path):
+    """Recheck the original workspace frames, including the terminal state, without a ZIP."""
+    try:
+        inputs = _read_recording(path)
+    except (BadZipFile, EOFError, KeyError, TypeError, AttributeError, IndexError) as exc:
+        raise ValueError(f"Invalid saved kitchen recording: {exc}") from exc
+    return _verify(*inputs)
+
+
+def _verify(runtime, meta, spec, commands, states):
     recorded = meta["runtime"].get("roboscenario") or {}
     if not isinstance(recorded, dict):
         raise ValueError("Invalid recorded RoboScenario version")

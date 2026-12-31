@@ -420,6 +420,13 @@ def test_replay_finds_both_original_packages_in_one_managed_environment(tmp_path
     assert select(tmp_path, path) is None
     matching = environment("asset-camera-123456abcdef", assets, physics)
     assert select(tmp_path, path) == str(matching)
+    saved = tmp_path / "runs/workspace/pickups/episodes" / ("c" * 32)
+    saved.mkdir(parents=True)
+    with ZipFile(path) as z:
+        (saved / "summary.json").write_bytes(z.read("manifest.json"))
+    assert select(tmp_path, saved.name) == select(tmp_path, saved) == str(matching)
+    (saved / "summary.json").write_text("{}")
+    assert select(tmp_path, saved.name) is None
     assert select(tmp_path, recording(tmp_path / "bad.zip", str(matching))) is None
     assert select(tmp_path, tmp_path / "missing.zip") is None
     (matching.parents[1] / ".roboscenario-installed").unlink()

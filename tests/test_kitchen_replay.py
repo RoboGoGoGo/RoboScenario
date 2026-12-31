@@ -2,6 +2,7 @@
 
 import io
 import json
+from hashlib import sha256
 from types import SimpleNamespace
 from zipfile import ZipFile
 
@@ -93,6 +94,82 @@ def test_replay_preserves_full_precision_and_parked_efforts(episode, capsys):
     assert result["control"] == "recorded_efforts" and result["observations_checked"] == 2
     assert result["control_ticks"] == 50 and calls == [50]
     assert path.read_bytes() == original
+
+
+def _save_recording(episode, tmp_path, *, drift=False, skipped=False):
+    root = tmp_path / "pickups" / "episodes" / ("c" * 32)
+
+    def save(name, data):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data))
+        return sha256(path.read_bytes()).hexdigest()
+
+    with ZipFile(episode[0]()) as z:
+        meta = json.loads(z.read("manifest.json"))
+        actions = np.concatenate([np.load(io.BytesIO(z.read(p["action"]))) for p in meta["pairs"]])
+    row = {k: meta[k] for k in ("scene", "task", "seed", "object", "design", "runtime", "robot")}
+    row.update(
+        id=root.name,
+        control="teacher",
+        method="joint_effort",
+        channels=["onboard_rgb", "wrist_rgb"],
+        passed=True,
+        steps=50,
+    )
+    source = save("source/manifest.json", dict(id=root.name, spec=row, runtime=row["runtime"]))
+    frames = []
+    q = np.arange(51 * 12).reshape(51, 12) * 1e-5
+    for tick in (0, 25, 50):
+        name = f"000/{tick:06}.npz"
+        path = root / "observations" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(
+            path,
+            q=q[tick],
+            v=-q[tick] + (1e-9 if drift and tick == 50 else 0),
+            previous_action=actions[max(0, tick - 25) : tick],
+        )
+        frames.append(
+            dict(file=name, tick=tick, observation_sha256=sha256(path.read_bytes()).hexdigest())
+        )
+    if skipped:
+        frames[1]["tick"] += 1
+    trial = {k: meta[k] for k in ("robot", "control_hz", "action", "joints")}
+    trial.update(
+        frames=frames,
+        outcome=dict(passed=True, step_ticks=meta["step_ticks"], effects=meta["effects"]),
+        trajectory_sha256=save("trajectory/000.npz", {}),
+    )
+    row["capture_sha256"] = save("manifest.json", dict(source_sha256=source, trials=[trial]))
+    row["replay_sha256"] = save("replay.json", {})
+    save("summary.json", row)
+    return root
+
+
+def test_replay_workspace_checks_terminal_state_and_never_exports(episode, tmp_path, capsys):
+    root = _save_recording(episode, tmp_path)
+    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    assert tasks.main(["replay", str(root)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["observations_checked"] == 3 and result["control_ticks"] == 50
+    assert result["trial"] == root.name and episode[1] == [50]
+    assert before == {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def test_replay_workspace_refuses_discontinuous_and_changed_frames(episode, tmp_path):
+    root = _save_recording(episode, tmp_path, skipped=True)
+    with pytest.raises(ValueError, match="Nonconsecutive"):
+        replay.verify_recording(root)
+    root = _save_recording(episode, tmp_path)
+    (root / "observations/000/000025.npz").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="Missing or changed file observations"):
+        replay.verify_recording(root)
+    assert not episode[1]
+    root = _save_recording(episode, tmp_path, drift=True)
+    with pytest.raises(ValueError, match="observation tick 50"):
+        replay.verify_recording(root)
+    assert episode[1] == [50]
 
 
 def test_replay_reconstructs_unsampled_stock_without_changing_new_tasks(episode, monkeypatch):

@@ -16,7 +16,7 @@ help:
 	    'make versions    Show installed and expected kitchen dependencies' \
 	    'make recordings  Compare saved trials with the current kitchen release' \
 	    'make routine     Check household recordings or set ARGS="make_coffee --continuous"' \
-	    'make replay      Check a saved VLA with ARGS="runs/pairs/prepare_breakfast-3501.zip"' \
+	    'make replay      Recheck a trial with ARGS=trial_id or ARGS=runs/pairs/trial.zip' \
 	    'make generate    Record three shuffled trials or set ARGS="--rounds 1 --seed 102"' \
 	    'make vla         Record pickups and export eligible ZIPs with ARGS="--output runs/pairs"' \
 	    'make lerobot     Export the saved kitchen collection with ARGS="--output runs/lerobot-v3"' \

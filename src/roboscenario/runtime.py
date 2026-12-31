@@ -59,6 +59,16 @@ def kitchen_revision(root, pinned):
     return head if ancestry.returncode == 0 else pinned
 
 
+def replay_path(source, checkout=ROOT if CHECKOUT else None):
+    """Resolve gallery IDs consistently before and after choosing the replay environment."""
+    if not re.fullmatch("[0-9a-f]{32}", str(source)):
+        return Path(source).expanduser()
+    workspace = (
+        checkout / "runs/workspace" if checkout else Path.home() / ".local/share/roboscenario"
+    )
+    return workspace / "pickups/episodes" / source
+
+
 def recorded_physics(meta):
     """Require both simulator packages before replaying an archived kitchen."""
     recorded = meta.get("runtime") or {}

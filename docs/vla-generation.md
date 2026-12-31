@@ -109,11 +109,23 @@ Forces are in newtons and torques are in newton metres. A parked wheel can
 have holding torque. Use `active_joints` to identify the commanded joints.
 Straight lid lifts and fixed-torso placements require zero wheel and torso efforts throughout the recording.
 The full 12-channel efforts in `actions/*.npy` remain available for exact replay.
-Use a single native ZIP from the VLA download to recheck a recording.
+Use the trial ID from the gallery link or the `episode` field in a
+recordings report. The checkout looks under `runs/workspace/pickups/episodes`.
+You can also supply the episode directory in another workspace or a native
+VLA ZIP from the gallery.
 
 ```sh
-./roboscenario task replay runs/pairs/prepare_breakfast-3501.zip
+make replay ARGS="$TRIAL_ID"
+./roboscenario task replay "runs/other-workspace/pickups/episodes/$TRIAL_ID"
+./roboscenario task replay "runs/pairs/$TRIAL_ID.zip"
 ```
+
+Direct replay checks the stored file hashes for the source, capture, replay,
+trajectory and policy observations. It uses each observation's preceding
+motor commands and checks the terminal joint state as well. A ZIP includes
+only observations with a following command, so its count is one lower.
+Neither path needs to export a fresh copy. Use `recordings --verify-files`
+to check the evaluation frames too.
 
 This runs the saved 250 Hz commands from reset with the teacher disabled.
 It checks the registered RoboAssets and RoboPhysics commits, kitchen design,
@@ -127,7 +139,7 @@ For older recordings the checkout launcher looks for a previously installed
 environment with both the recorded RoboAssets and RoboPhysics commits.
 Replay uses the current task code and verifies the results. If neither the
 cache nor the current stack matches, set `PYTHON` to an environment with those
-original packages. The launcher never installs code named in an episode ZIP.
+original packages. The launcher never installs code named in a recording.
 New recordings keep using the current stack. The gallery can still play
 saved images without re-simulation.
 The command verifies physics and joint observations. It does not render or

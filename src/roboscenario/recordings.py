@@ -60,28 +60,36 @@ def _comparison(row, revision):
     )
 
 
-def _verify(root, row):
-    """Follow the stored hashes from the summary through every captured frame."""
+def _checked_file(root, name, digest):
+    if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError(f"Missing or invalid SHA-256 for {name}")
+    try:
+        return workspace_runs._file(root, name, digest)
+    except ValueError as exc:
+        raise ValueError(f"Missing or changed file {name}") from exc
 
-    def check(name, digest):
-        if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
-            raise ValueError(f"Missing or invalid SHA-256 for {name}")
-        try:
-            return workspace_runs._file(root, name, digest)
-        except ValueError as exc:
-            raise ValueError(f"Missing or changed file {name}") from exc
 
-    capture = json.loads(check("manifest.json", row["capture_sha256"]).read_bytes())
-    source = json.loads(check("source/manifest.json", capture["source_sha256"]).read_bytes())
+def _checked_trial(root, row):
+    """Check the source, capture, playback and trajectory before reading observations."""
+    capture = json.loads(_checked_file(root, "manifest.json", row["capture_sha256"]).read_bytes())
+    source = json.loads(
+        _checked_file(root, "source/manifest.json", capture["source_sha256"]).read_bytes()
+    )
     if (
         source["id"] != row["id"]
         or source.get("runtime") != row.get("runtime")
         or any(source["spec"][k] != row[k] for k in ("scene", "task", "seed", "design", "object"))
     ):
         raise ValueError("Summary and source disagree")
-    check("replay.json", row["replay_sha256"])
+    _checked_file(root, "replay.json", row["replay_sha256"])
     (trial,) = capture["trials"]
-    check("trajectory/000.npz", trial["trajectory_sha256"])
+    _checked_file(root, "trajectory/000.npz", trial["trajectory_sha256"])
+    return trial
+
+
+def _verify(root, row):
+    """Follow the stored hashes from the summary through every captured frame."""
+    trial = _checked_trial(root, row)
     frames = trial["frames"]
     seen = set()
     tick = -1
@@ -93,8 +101,8 @@ def _verify(root, row):
             raise ValueError("Frame ticks must increase")
         tick = frame["tick"]
         seen.add(path)
-        check("observations" / path, frame["observation_sha256"])
-        check("evaluation" / path, frame["evaluation_sha256"])
+        _checked_file(root, "observations" / path, frame["observation_sha256"])
+        _checked_file(root, "evaluation" / path, frame["evaluation_sha256"])
     if not frames or frames[0]["tick"] != 0 or tick != row["steps"]:
         raise ValueError("Incomplete frame range")
     return len(frames)

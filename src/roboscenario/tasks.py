@@ -1014,7 +1014,7 @@ def main(argv=None):
     replay = actions.add_parser(
         "replay", help="Recheck a VLA episode using its saved motor commands"
     )
-    replay.add_argument("pairs", help="Single native VLA episode ZIP")
+    replay.add_argument("source", help="Saved trial ID, episode directory or native VLA ZIP")
     for task in TASKS:
         command = actions.add_parser(task.action, help=task.label, description=task.criteria)
         command.add_argument("object", nargs="?", choices=[t.key for t in task.targets])
@@ -1051,9 +1051,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.action == "replay":
-            from .kitchen.replay import verify_pairs
+            from .kitchen.replay import verify_pairs, verify_recording
+            from .runtime import replay_path
 
-            result = verify_pairs(args.pairs)
+            source = replay_path(args.source)
+            result = verify_recording(source) if source.is_dir() else verify_pairs(source)
         else:
             result = run(
                 args.action,

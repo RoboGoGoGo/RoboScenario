@@ -206,8 +206,10 @@ Add `--verify-files` to check the stored hashes for each replay, trajectory,
 capture, source manifest and every observation and evaluation frame.
 This reads the full dataset and can take hours. Reported errors give a
 nonzero exit status. Changed recipes and earlier assets remain available.
-Use a fresh report path each time. Use `./roboscenario task replay pairs.zip`
-to verify an exported recording by applying the original motor commands.
+Use a fresh report path each time. Copy a trial ID from the report or a
+workspace link and use `make replay ARGS="$TRIAL_ID"` to recheck the original
+motor commands, joint observations and terminal state in place. This also
+accepts the path to a saved episode directory or an exported VLA ZIP.
 
 Use [`./roboscenario routine all`](docs/vla-generation.md#check-all-household-recordings)
 for a read-only report of the household recordings that match the current kitchens.
