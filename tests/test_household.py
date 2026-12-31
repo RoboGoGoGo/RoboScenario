@@ -264,6 +264,41 @@ def test_plate_must_settle_between_the_stand_crossbars(monkeypatch):
     assert not rinse.StagePlate.score(station, data)["passed"]
 
 
+def test_breakfast_keeps_the_bottle_clear_of_the_microwave_and_its_door():
+    from dataclasses import replace
+
+    import roboassets as ra
+
+    from roboscenario.kitchen.microwave import _clear, park_microwave
+    from roboscenario.kitchen.microwave_storage import _bay, _transfer_bay
+
+    seed = 3401
+    row = tasks.shuffle(seed, "prepare_breakfast")
+    assert row["scene"] == "one_wall"
+    room = ra.cooking_setup(ra.kitchen(**row["design"]["recipe"]).places)
+    pickup = (0.391, -0.078)
+    # The first opening position has no space for the bowl. The next one
+    # fits the standalone task but occupies the refrigerator landing.
+    places, _, first, _, _ = park_microwave(room, wide=True)
+    assert _transfer_bay(places, first, pickup, None) is None
+    _, _, standalone, _, _, _ = _bay(room, pickup)
+    route = build_station(seed, **tasks.resolve("prepare_breakfast", row["object"], seed))
+    stock, _, heat = route.stops
+    bottle = replace(stock.bottle, center=tuple(stock.landing))
+    oven, _ = heat.component
+    assert not _clear(standalone, [bottle])
+    assert _clear(oven, [bottle])
+    assert np.linalg.norm(heat.landing - stock.landing) >= 0.15
+
+    # A wide prep counter supports both the offset housing and the bowl.
+    counter = next(p for p in room if p.name == heat.pickup_support)
+    for item in (oven, heat.bowl):
+        low, high = item.bounds
+        assert low[2] == pytest.approx(counter.bounds[1, 2])
+        assert np.all(low[:2] >= counter.bounds[0, :2])
+        assert np.all(high[:2] <= counter.bounds[1, :2])
+
+
 def test_corner_microwave_leaves_wrist_clearance_on_both_passes():
     seed = 3503
     recipe = tasks.shuffle(seed, "prepare_breakfast")

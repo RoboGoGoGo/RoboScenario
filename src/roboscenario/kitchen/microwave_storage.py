@@ -10,7 +10,7 @@ from .drive import StraightDrive
 from .handle import HandleStation, solve_path
 from .layout import NoWorktopError, _fits
 from .loading import _clear_pickup, scaled
-from .microwave import _clear, park_microwave
+from .microwave import _clear, microwave_bays
 from .transfers import _frozen, _park, _point
 
 
@@ -35,14 +35,25 @@ def _opposite(unit):
     return replace(unit, asset=replace(unit.asset, parts=parts, joints=joints))
 
 
-def _bay(places, pickup):
-    try:
-        room, _, oven, _, _ = park_microwave(places, wide=True)
-    except ValueError as exc:
-        raise NoWorktopError(str(exc)) from exc
+def _bay(places, pickup, reserved=None):
+    # Opening an empty appliance only needs door clearance. For a loaded
+    # transfer, check the ramekin support and retreat on both sides of
+    # each candidate before moving on to the next counter.
+    for offset in (False, True):
+        for room, _, oven, _, _ in microwave_bays(places, wide=True, offset=offset):
+            if bay := _transfer_bay(room, oven, pickup, reserved):
+                return bay
+    raise NoWorktopError("No clear microwave swing with an adjacent counter")
+
+
+def _transfer_bay(room, oven, pickup, reserved):
     for side in (1, -1):
         unit = oven if side > 0 else _opposite(oven)
         point = _point(unit, (side * pickup[0], pickup[1], 0))
+        if reserved is not None:
+            # Clear the open jaws at pickup as well as the entire door arc.
+            if np.linalg.norm(point - reserved.center) < 0.15 or not _clear(unit, (reserved,)):
+                continue
         layout = {p.name: p for p in room if p.name not in {"microwave", "ramekin"}}
         if side < 0 and not _clear(unit, tuple(layout.values())):
             continue
@@ -65,7 +76,7 @@ def _bay(places, pickup):
                 continue
             _clear_pickup(layout, counter, point, (0.085, 0.10))
             return layout, base, unit, counter, side, point
-    raise NoWorktopError("No clear microwave swing with an adjacent counter")
+    return None
 
 
 class MicrowaveStorage(HandleStation):
@@ -76,7 +87,7 @@ class MicrowaveStorage(HandleStation):
     destination = "microwave"
     instruction = "Open the microwave, pick up the ramekin from the counter, carry it to the opening, set it inside and close the door."
 
-    def __init__(self, seed, room, target, design, *, retrieve=False, rolling=False):
+    def __init__(self, seed, room, target, design, *, retrieve=False, rolling=False, reserved=None):
         self.retrieve = retrieve
         self.fixture = self.destination
         if retrieve:
@@ -93,7 +104,7 @@ class MicrowaveStorage(HandleStation):
             # with a steering base, keeping the bowl on the turntable.
             land = (land[0], min(land[1], -0.097))
         kitchen = ra.cooking_setup(ra.kitchen(**design["recipe"]).places)
-        places, base, unit, counter, side, point = _bay(kitchen, pickup)
+        places, base, unit, counter, side, point = _bay(kitchen, pickup, reserved)
         self.support, self.pickup_support = unit.name, counter.name
         self.receiver = self.pad = unit
         joint = unit.asset.joints[0]

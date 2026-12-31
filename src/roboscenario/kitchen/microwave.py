@@ -40,6 +40,14 @@ def _clear(oven, places):
 
 
 def park_microwave(places, *, wide):
+    bay = next(microwave_bays(places, wide=wide), None)
+    if bay is None:
+        raise ValueError("No accessible counter with a clear microwave door swing")
+    return bay
+
+
+def microwave_bays(places, *, wide, offset=False):
+    """Yield accessible bays, preferring counters with fewer items to relocate."""
     robot = next(p for p in places if p.name == "mobile_panda")
     appliance = ra.appliances.microwave()
     joint = appliance.joints[0]
@@ -50,7 +58,8 @@ def park_microwave(places, *, wide):
             continue
         height = bounds[case.name][1, 2]
         size = abs(case.root[:3, :3].T) @ np.ptp(bounds[case.name], axis=0)
-        if size[0] / 2 < abs(appliance.bounds[:, 0]).max() or size[1] / 2 < 0.288:
+        margin = size[0] / 2 - abs(appliance.bounds[:, 0]).max()
+        if margin < 0 or size[1] / 2 < 0.288:
             continue
         # Replace only loose items on this section of the counter.
         cleared = set()
@@ -60,13 +69,21 @@ def park_microwave(places, *, wide):
                 x, y, _ = case.root[:3, :3].T @ (np.array(p.center) - case.center)
                 if abs(x) < size[0] / 2 and abs(y) < 0.31:
                     cleared.add(p.name)
-        oven = replace(
-            case,
-            name="microwave",
-            asset=appliance,
-            center=tuple((case.root @ [0, -0.04, height, 1])[:3]),
-        )
-        candidates.append((oven, cleared))
+        # On a wide counter the appliance and bowl can share one top.
+        # Keep at least 10 mm under the housing at the outside edge.
+        offsets = (0.0,)
+        if offset:
+            if margin <= 0.01:
+                continue
+            offsets = (0.01 - margin, margin - 0.01)
+        for x in offsets:
+            oven = replace(
+                case,
+                name="microwave",
+                asset=appliance,
+                center=tuple((case.root @ [x, -0.04, height, 1])[:3]),
+            )
+            candidates.append((oven, cleared))
     for oven, cleared in sorted(candidates, key=lambda c: len(c[1])):
         base = replace(robot, yaw=(oven.yaw + pi) % (2 * pi))
         handle = (oven.root @ [*joint.handle, 1])[:3]
@@ -75,5 +92,4 @@ def park_microwave(places, *, wide):
         base = replace(base, center=tuple(center))
         remaining = tuple(p for p in places if p.name not in cleared)
         if _fits(base, remaining) and _clear(oven, remaining):
-            return remaining + (oven,), base, oven, joint, handle
-    raise ValueError("No accessible counter with a clear microwave door swing")
+            yield remaining + (oven,), base, oven, joint, handle

@@ -1,5 +1,7 @@
 """Multi-station household routines with persistent objects and appliance state."""
 
+from dataclasses import replace
+
 import numpy as np
 
 from .. import tasks
@@ -32,18 +34,20 @@ class Household(Route):
         self.action = action
         self.instruction = ROUTES[action].label + "."
 
-        def plan(name):
+        def plan(name, **options):
             key = tasks.shuffle(seed, name)["object"]
             request = tasks.resolve(name, key, seed)
             # Each station uses the same furnished room, including its finishes
             # and dimensions, regardless of the single-task recipe defaults.
             request.update(room=room, design=design)
-            return build_station(seed, **request, rolling=True)
+            return build_station(seed, **request, rolling=True, **options)
 
         if action == "prepare_breakfast":
-            stock, fill, heat = (
-                plan(name) for name in ("retrieve_bottle", "fill_cup", "heat_breakfast")
-            )
+            stock = plan("retrieve_bottle")
+            fill = plan("fill_cup")
+            # The bottle will already be here when the microwave opens.
+            bottle = replace(stock.bottle, center=tuple(stock.landing))
+            heat = plan("heat_breakfast", reserved=bottle)
             self.sequence = ("retrieve_bottle", "fill_cup", "heat_breakfast")
             fill.bodies = (fill.load.name,)
             self._build(

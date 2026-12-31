@@ -49,6 +49,7 @@ def build_station(
     closing=False,
     transfer=None,
     rolling=False,
+    reserved=None,
     recorded_revision=None,
 ):
     from .goals import stage_targets
@@ -63,6 +64,7 @@ def build_station(
         closing=closing,
         transfer=transfer,
         rolling=rolling,
+        reserved=reserved,
         recorded_revision=recorded_revision,
     )
     check_pins(station.places, design, target=getattr(station, "item", None))
@@ -72,7 +74,7 @@ def build_station(
 
 
 def _build_station(
-    seed, room, target, design, *, cooking, closing, transfer, rolling, recorded_revision
+    seed, room, target, design, *, cooking, closing, transfer, rolling, reserved, recorded_revision
 ):
     if transfer in ("stock_refrigerator", "retrieve_bottle", *FREEZER_TASKS):
         from .stock import StockStation
@@ -111,7 +113,7 @@ def _build_station(
         from .cycles import HotBreakfast, QuickWash
 
         if transfer == "heat_breakfast":
-            return HotBreakfast(seed, room, target, design, rolling=rolling)
+            return HotBreakfast(seed, room, target, design, rolling=rolling, reserved=reserved)
         return QuickWash(seed, room, target, design)
     if transfer == "make_coffee":
         from .coffee import CoffeeStation
