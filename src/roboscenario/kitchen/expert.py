@@ -88,6 +88,10 @@ def candidates(station):
             direction * 0.025 if hasattr(station, "path") else 0.0,
         )
     yield 0.0, 0.0, 0.0
+    if whole and station.destination:
+        # Clearance changes the carry path, not the contact band. The pads
+        # can squeeze a rounded fruit out if shifted above its equator.
+        yield 0.0, 0.032, 0.0
     yield 0.002, 0.032, 0.0
     yield -0.002, 0.012, -direction * 0.035 if hasattr(station, "path") else 0.0
 

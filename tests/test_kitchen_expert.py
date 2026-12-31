@@ -31,7 +31,9 @@ def test_plan_around_obstacle_or_reject_before_motion():
     block(0.167)
     data = trials.execute(st)
     assert outcomes.score(st, data)["passed"]
-    assert data["expert"]["attempts"][0]["extra_lift_m"] > 0.025
+    attempt = data["expert"]["attempts"][0]
+    assert attempt["extra_lift_m"] > 0.025
+    assert attempt["grasp_shift_m"] == 0.0
     block(0.4)
     with pytest.raises(NoWorktopError, match="clear grasp"):
         trials.execute(st)
