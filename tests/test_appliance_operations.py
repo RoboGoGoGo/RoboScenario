@@ -36,6 +36,42 @@ def test_each_control_must_be_visible_on_approach():
     assert not covered(trial, keys[0], keys)
 
 
+@pytest.mark.parametrize("action", ["make_coffee", "brew_espresso"])
+@pytest.mark.parametrize("seed, blocked", [(3402, False), (3406, True)])
+def test_espresso_parking_follows_the_actual_reach(action, seed, blocked):
+    import roboassets as ra
+
+    from roboscenario.kitchen.controls import countertop_bays
+    from roboscenario.kitchen.layout import NoWorktopError, _fits
+    from roboscenario.kitchen.transfers import _park
+
+    row = tasks.shuffle(seed, action)
+    station = build_station(seed, **tasks.resolve(action, row["object"], seed))
+    unit, switch = station.component
+    room = ra.cooking_setup(ra.kitchen(**row["design"]["recipe"]).places)
+    original, first = next(countertop_bays(room, "espresso_machine"))
+    offset = (
+        (-0.325, -0.75)
+        if action == "make_coffee"
+        else (switch.handle[0] - 0.21, switch.handle[1] - 0.61)
+    )
+    if blocked:
+        with pytest.raises(NoWorktopError):
+            _park({p.name: p for p in original}, first, offset)
+        assert not np.allclose(unit.root, first.root)
+    else:
+        np.testing.assert_array_equal(unit.root, first.root)
+    base = station.arm.base
+    local = np.linalg.inv(unit.root) @ [*base.center, 1]
+    np.testing.assert_allclose(local[:2], offset)
+    assert _fits(base, station.places)
+    if action == "make_coffee":
+        top = next(p for p in station.places if p.name == station.pickup_support)
+        assert top.bounds[1, 2] == pytest.approx(station.landing[2])
+        assert np.all(top.bounds[0, :2] < station.landing[:2] - 0.04)
+        assert np.all(top.bounds[1, :2] > station.landing[:2] + 0.04)
+
+
 def test_press_the_far_program_key_after_loading_from_the_right():
     seed, action = 3404, "load_and_start_dishwasher"
     row = tasks.shuffle(seed, action)

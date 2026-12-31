@@ -399,6 +399,12 @@ command to reuse or collect one uninterrupted episode for seed 3402.
 ./roboscenario routine make_coffee --continuous --collect-missing --output runs/routines/coffee-continuous.json
 ```
 
+The planner checks space for the cup on the counter and for the robot
+beside the tray. If the first counter blocks that approach, it tries the
+next suitable counter in the same kitchen. The separate brew task checks
+parking at the switch. A counter that already works keeps its original
+placement.
+
 The parked Mobile Panda carries one demitasse to the tray, presses the
 machine switch, waits for a 40 mL shot and grasps the same cup again to
 serve it. The manifest has one episode and `reset_between_stages` is false.

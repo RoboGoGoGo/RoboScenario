@@ -11,7 +11,7 @@ from . import DT
 from .appliance_jobs import OPERATIONS
 from .handle import HandleStation, solve_path
 from .layout import NoWorktopError
-from .microwave import park_microwave
+from .microwave import microwave_bays
 from .transfers import _park, _point
 
 # Order is significant: select a duration or program before pressing start.
@@ -39,21 +39,21 @@ def espresso_cycle(device, start, length):
     return volume, None
 
 
-def countertop(places, name):
-    try:
-        room, _, unit, _, _ = park_microwave(places, wide=True)
-    except ValueError as error:
-        raise NoWorktopError(str(error)) from error
-    if name == "espresso_machine":
-        # The clear microwave bay also fits the narrower coffee machine.
-        unit = replace(
-            unit,
-            name=name,
-            asset=Device(name).place.asset,
-            center=tuple(_point(unit, (0, -0.065, 0))),
-        )
-        room = tuple(p for p in room if p.name != "microwave") + (unit,)
-    return room, unit
+def countertop_bays(places, name):
+    """Try the original worktop first, then alternatives with a clear approach."""
+    machine = Device(name).place.asset if name == "espresso_machine" else None
+    for room, _, unit, _, _ in microwave_bays(places, wide=True):
+        if machine is not None:
+            # The narrower machine fits the microwave bay. Its cup and
+            # switch each need a different parking pose in front of it.
+            unit = replace(
+                unit,
+                name=name,
+                asset=machine,
+                center=tuple(_point(unit, (0, -0.065, 0))),
+            )
+            room = tuple(p for p in room if p.name != "microwave") + (unit,)
+        yield room, unit
 
 
 def _staged(unit, action):
@@ -146,25 +146,16 @@ class LiquidDisplay:
         return places, (rendered, joint), channels
 
 
-class ControlStation(LiquidDisplay, HandleStation):
-    sample_spacing = 1.0
-    approach = 0.0
-    grip_n = 6.0
-
-    def __init__(self, seed, room, target, design, action):
-        self.seed, self.room, self.design = seed, room, design
-        self.action = action
-        job = OPERATIONS[action]
-        self.instruction = job.label + "."
-        name = self.name = job.fixture
-        places = ra.cooking_setup(ra.kitchen(**design["recipe"]).places)
-        if name in ("microwave", "espresso_machine"):
-            places, unit = countertop(places, name)
-        else:
-            unit = next(p for p in places if p.asset.name == name)
+def _control_setup(places, name, action):
+    """Check parking at the switch or handle before committing to an appliance bay."""
+    if name in ("microwave", "espresso_machine"):
+        candidates = countertop_bays(places, name)
+    else:
+        candidates = ((places, next(p for p in places if p.asset.name == name)),)
+    for room, unit in candidates:
         layout = {
             p.name: p
-            for p in places
+            for p in room
             if not p.name.startswith(unit.name + "__")
             and not (name == "sink" and p.name.startswith("wash_sink_"))
         }
@@ -180,11 +171,35 @@ class ControlStation(LiquidDisplay, HandleStation):
             unit, asset=ra.Asset(name, a.parts, joints, markings=a.markings, sites=a.sites)
         )
         layout[unit.name] = unit
-        self.load = _staged(unit, action)
-        if self.load:
-            layout[self.load.name] = self.load
+        load = _staged(unit, action)
+        if load:
+            layout[load.name] = load
         controls = CONTROLS[name]
-        self.links = [next(j for j in joints if j.name == k) for k, _ in controls]
+        links = [next(j for j in joints if j.name == k) for k, _ in controls]
+        first = links[0]
+        dx, dy = (0, 0.84) if name == "sink" else (-0.21, 0.61)
+        try:
+            base = _park(layout, unit, (first.handle[0] + dx, first.handle[1] - dy))
+        except NoWorktopError:
+            continue
+        return layout, unit, base, load, links
+    raise NoWorktopError(f"No clear approach to the {name} controls")
+
+
+class ControlStation(LiquidDisplay, HandleStation):
+    sample_spacing = 1.0
+    approach = 0.0
+    grip_n = 6.0
+
+    def __init__(self, seed, room, target, design, action):
+        self.seed, self.room, self.design = seed, room, design
+        self.action = action
+        job = OPERATIONS[action]
+        self.instruction = job.label + "."
+        name = self.name = job.fixture
+        places = ra.cooking_setup(ra.kitchen(**design["recipe"]).places)
+        layout, unit, base, self.load, self.links = _control_setup(places, name, action)
+        controls = CONTROLS[name]
         first = self.links[0]
         self.component = unit, first
         self.items = tuple(unit.name + "." + j.name for j in self.links)
@@ -195,8 +210,6 @@ class ControlStation(LiquidDisplay, HandleStation):
         self.closing = action == "turn_off_faucet"
         self.opening = 1.1 if self.closing else 0.0
         self.initial_handle = _point(unit, (first.transform(self.opening) @ [*first.handle, 1])[:3])
-        dx, dy = (0, 0.84) if name == "sink" else (-0.21, 0.61)
-        base = _park(layout, unit, (first.handle[0] + dx, first.handle[1] - dy))
         # Look past the wrist at the control face.
         mount = next(p for p in base.asset.parts if p.name == "mount_plate")
         self.torso = {"sink": 0.23, "microwave": 0.24, "espresso_machine": 0.31}.get(name, 0.16)

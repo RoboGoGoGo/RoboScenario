@@ -7,7 +7,7 @@ import roboassets as ra
 
 from . import DT
 from .appliance_jobs import HANDLING
-from .controls import countertop
+from .controls import countertop_bays
 from .handle import solve_path
 from .layout import NoWorktopError
 from .transfers import TransferPlan, _frozen, _park, _point
@@ -49,26 +49,8 @@ class ApplianceTransfer(TransferPlan):
             self.torso_locked = True
             contacts = [base, fridge, item]
         else:
-            room_places, unit = countertop(room_places, "espresso_machine")
-            places = {p.name: p for p in room_places if p.name != self.item}
-            unit = replace(unit, asset=self._machine(unit.asset))
-            places[unit.name] = unit
+            places, unit, base, counter, source = self._cup_bay(room_places)
             self.landing = _point(unit, (0, -0.055, 0.04))
-            source = _point(unit, (-0.20, -0.070, 0))
-            counter = next(
-                (
-                    p
-                    for p in places.values()
-                    if p.asset.name in ("cabinet", "drawers")
-                    and abs(p.bounds[1, 2] - source[2]) < 0.001
-                    and np.all(p.bounds[0, :2] < source[:2] - 0.04)
-                    and np.all(p.bounds[1, :2] > source[:2] + 0.04)
-                ),
-                None,
-            )
-            if not counter:
-                raise NoWorktopError("No counter beside drip tray")
-            base = _park(places, unit, (-0.325, -0.75))
             self.support = counter.name
             self.receiver = self.pad = unit
             self.destination = "drip_tray"
@@ -134,6 +116,33 @@ class ApplianceTransfer(TransferPlan):
         )
         self.world, self.contact_parts = session.world, session.contact_parts
         self.initial = self.world.state_dict()
+
+    def _cup_bay(self, room_places):
+        """Require support for the demitasse and space for the offset tray grasp."""
+        for room, unit in countertop_bays(room_places, "espresso_machine"):
+            places = {p.name: p for p in room if p.name != self.item}
+            unit = replace(unit, asset=self._machine(unit.asset))
+            places[unit.name] = unit
+            source = _point(unit, (-0.20, -0.070, 0))
+            counter = next(
+                (
+                    p
+                    for p in places.values()
+                    if p.asset.name in ("cabinet", "drawers")
+                    and abs(p.bounds[1, 2] - source[2]) < 0.001
+                    and np.all(p.bounds[0, :2] < source[:2] - 0.04)
+                    and np.all(p.bounds[1, :2] > source[:2] + 0.04)
+                ),
+                None,
+            )
+            if counter is None:
+                continue
+            try:
+                base = _park(places, unit, (-0.325, -0.75))
+            except NoWorktopError:
+                continue
+            return places, unit, base, counter, source
+        raise NoWorktopError("No accessible counter beside the drip tray")
 
     @staticmethod
     def _machine(asset):
