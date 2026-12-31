@@ -30,8 +30,11 @@ def _tines(center):
 
 def _counter(places, unit):
     """Use the adjacent real worktop. Never create a support in the aisle."""
-    for p in places.values():
-        if p.asset.name != "cabinet" or not np.allclose(p.root[:3, :3], unit.root[:3, :3]):
+    # Preserve the counter choice of saved trials. In some layouts a
+    # drawer bank has the only worktop next to the appliance.
+    counters = (p for p in places.values() if p.asset.name in ("cabinet", "drawers"))
+    for p in sorted(counters, key=lambda p: p.asset.name == "drawers"):
+        if not np.allclose(p.root[:3, :3], unit.root[:3, :3]):
             continue
         cap = next(part for part in p.asset.parts if part.name == "cap")
         if p.bounds[1, 2] > 1.0:

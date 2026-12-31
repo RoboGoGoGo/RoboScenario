@@ -83,6 +83,38 @@ def test_load_from_original_kitchen_counter(seed):
     assert np.all(abs(local[:2]) + item.asset.bounds[1, :2] <= cap.half[:2])
 
 
+def test_dish_stand_uses_drawer_worktop_only_when_needed():
+    from dataclasses import replace
+
+    import roboassets as ra
+
+    from roboscenario.kitchen.loading import _counter
+
+    seed, action = 3400, "clean_after_dinner"
+    row = tasks.shuffle(seed, action)
+    assert row["scene"] == "ranch_corner"
+    original = {p.name: p for p in ra.kitchen(**row["design"]["recipe"]).places}
+    dishwasher = original["dishwasher"]
+    bank, cap, side = _counter(original, dishwasher)
+    assert bank.asset.name == "drawers" and side == 1
+    route = build_station(seed, **tasks.resolve(action, row["object"], seed))
+    _, carry, _, wash = route.stops
+    assert wash.pickup_support == bank.name
+    installed = next(p for p in route.places if p.name == bank.name)
+    np.testing.assert_array_equal(installed.root, bank.root)
+    local = (np.linalg.inv(bank.root) @ [*carry.landing, 1])[:3] - cap.center
+    assert local[2] == pytest.approx(cap.half[2])
+    assert np.all(abs(local[:2]) + wash.plate.asset.bounds[1, :2] <= cap.half[:2])
+    assert bank.asset.joints == installed.asset.joints
+    assert sum(p.name.startswith("plate_guide_") for p in installed.asset.parts) == 4
+
+    # A drawer bank can come first in the room order. A previously
+    # reachable cabinet still takes priority for recorded kitchen resets.
+    case = replace(bank, name="case", asset=original["cabinet"].asset)
+    support, _, _ = _counter({bank.name: bank, case.name: case}, dishwasher)
+    assert support is case
+
+
 def test_no_counter_skips_appliance_layout():
     from roboscenario.kitchen.layout import NoWorktopError
     from roboscenario.kitchen.loading import _counter
