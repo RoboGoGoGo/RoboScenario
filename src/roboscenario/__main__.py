@@ -23,6 +23,11 @@ def main(argv=None):
 
         return lerobot_main(args_in[1:])
 
+    if args_in and args_in[0] == "recordings":
+        from .recordings import main as recordings_main
+
+        return recordings_main(args_in[1:])
+
     if args_in and args_in[0] == "routine":
         from .routines import main as routine_main
 
@@ -81,6 +86,7 @@ def main(argv=None):
     sub.add_parser("physics", help="Collect and replay RoboPhysics batches")
     sub.add_parser("versions", help="Check installed pickup dependencies against pinned commits")
     sub.add_parser("lerobot", help="Export saved kitchen recordings as a LeRobot v3 dataset")
+    sub.add_parser("recordings", help="Compare saved kitchen setups with this RoboAssets release")
     sub.add_parser("routine", help="Build a household routine from current kitchen recordings")
     sub.add_parser("collect", help="Record shuffled pickups with onboard and wrist cameras")
     sub.add_parser("task", help="Run an action on an object, e.g. task lift mug")

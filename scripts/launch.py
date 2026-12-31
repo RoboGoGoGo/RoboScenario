@@ -79,6 +79,7 @@ def interpreter(root, command):
         "workspace": "asset-camera",
         "collect": "asset-camera",
         "routine": "asset-camera",
+        "recordings": "asset-camera",
         "lerobot": "assets,lerobot",
         "versions": "asset-camera",
         "room": "assets",
@@ -236,7 +237,15 @@ def main():
         python = replay_interpreter(root, args[2])
     if not python:
         python = interpreter(root, "workspace" if launching else command)
-    if launching or command in ("python", "room", "sensors", "mobile-camera", "collect", "routine"):
+    if launching or command in (
+        "python",
+        "room",
+        "sensors",
+        "mobile-camera",
+        "collect",
+        "routine",
+        "recordings",
+    ):
         local_asset_paths(root, os.environ)
     if command == "python":
         os.execvp(python, [python, *args[1:]])
@@ -247,7 +256,7 @@ def main():
         paths = ["src", "tests", "scripts"]
         subprocess.run([python, "-m", "ruff", "check", *paths], check=True)
         os.execvp(python, [python, "-m", "ruff", "format", "--check", *paths])
-    if command in ("collect", "lerobot", "routine"):
+    if command in ("collect", "lerobot", "routine", "recordings"):
         args.extend(["--checkout", str(root)])
     if launching:
         args = ["--checkout", str(root), *args]

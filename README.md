@@ -187,6 +187,21 @@ collect the same task and seed into a separate workspace and check its result.
 ./roboscenario collect --seed 102 --workspace runs/upgrade-check --output runs/upgrade-check/pairs
 ```
 
+Use `./roboscenario recordings --output runs/kitchen-comparison.json` for a
+read-only comparison across the workspace. It keeps each saved task, seed,
+target and explicit choices when resolving the new kitchen. The report
+includes the original replay links, dependency revisions, VLA eligibility
+and any changes to the design and recipe. A `current` entry has a matching
+recipe, design, scene and RoboAssets revision. Robot dynamics, task code
+and camera output can change independently.
+
+Add `--verify-files` to check the stored hashes for each replay, trajectory,
+capture, source manifest and every observation and evaluation frame.
+This reads the full dataset and can take hours. Reported errors give a
+nonzero exit status. Changed recipes and earlier assets remain available.
+Use a fresh report path each time. Use `./roboscenario task replay pairs.zip`
+to verify an exported recording by applying the original motor commands.
+
 Use [`./roboscenario routine all`](docs/vla-generation.md#check-all-household-recordings)
 for a read-only report of the household recordings that match the current kitchens.
 Add `--collect-missing` to record missing episodes and render missing HD views.

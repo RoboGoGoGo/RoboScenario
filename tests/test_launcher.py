@@ -336,6 +336,7 @@ def test_kitchen_upgrade_follows_commits_and_preserves_previous_environment(tmp_
     second = launch["interpreter"](root, "collect")
     assert second != first and Path(first).is_file()
     assert launch["interpreter"](root, "versions") == second
+    assert launch["interpreter"](root, "recordings") == second
     assert installed == [b"first", b"second"]
 
 
