@@ -34,6 +34,22 @@ def covered(trial, item, items):
     outcome = trial["outcome"]
     if not outcome["passed"]:
         return False
+    if "candidates" in outcome:
+        # The initial onboard frame must contain the entire choice at once.
+        # A wrist close-up after committing to a grasp is too late.
+        choices = outcome["candidates"]
+        if (
+            not trial["frames"]
+            or not isinstance(choices, (list, tuple))
+            or len(choices) != 3
+            or not all(isinstance(name, str) for name in choices)
+            or len(set(choices)) != 3
+            or item not in choices
+        ):
+            return False
+        initial = trial["frames"][0]["sensors"].get("onboard", {}).get("visible_pixels", {})
+        if any(initial.get(name, 0) < 16 for name in choices):
+            return False
     continuous = "route" in outcome or "loaded_payload" in outcome or "served_cup" in outcome
     if continuous or "step_targets" in outcome:
         if "served_cup" in outcome and (

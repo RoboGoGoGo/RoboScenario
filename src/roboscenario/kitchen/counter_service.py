@@ -301,7 +301,7 @@ class CounterService(TransferPlan):
         self.receiver = self.pad = counter
         self.distractors = []
         self.processes = {}
-        self.hold = action == "select_apple"
+        self.hold = action in ("select_apple", "select_tomato")
         if activity:
             from .service import arrange_service
 
@@ -403,6 +403,22 @@ class CounterService(TransferPlan):
                     (dest + dx, side * 0.075, 0.006),
                     0.029 * size,
                 )
+        elif action == "select_tomato":
+            from .ingredients import tomato_description, tomato_positions
+
+            fruit = ingredients[self.item]
+            cue = tomato_description(fruit["color"], fruit["shape"])
+            self.instruction = (
+                f"Pick up the {cue} tomato from the three on the counter and hold it up. "
+                "Leave the other two in place."
+            )
+            positions = tomato_positions(seed)
+            self.candidates = tuple(positions)
+            source = positions.pop(self.item)
+            carry(self.item, load("salad_tomato"), source, source, fruit["grip_height_mm"] / 1000)
+            for name, pos in positions.items():
+                asset = load("salad_tomato", slot=name)
+                self.distractors.append(ra.Place(name, asset, tuple(point(*pos)), base.yaw))
         elif action == "select_apple":
             self.instruction = "Pick the red apple from the mixed fruit and hold it up. Leave the other fruit in place."
             carry(self.item, load("apple", 0.8), (x, y), (dest, 0), 0.031)
@@ -556,7 +572,10 @@ class CounterService(TransferPlan):
             paths.append(self.path)
             steps = self.moves
             if self.hold:
-                steps = steps[:5] + [(steps[4][0], 250, True)]
+                # Hold a selected tomato directly over its starting point.
+                # Moving across the row can roll a heavy fruit out of the pads.
+                end = 4 if self.action == "select_tomato" else 5
+                steps = steps[:end] + [(steps[end - 1][0], 250, True)]
             moves.extend((begin + i, t, g) for i, t, g in steps)
         self.path = np.vstack(paths)
         self.moves = moves
@@ -580,6 +599,7 @@ class CounterService(TransferPlan):
                 step_ticks=ticks,
                 destination=self.destination,
                 workpieces=list(self.items),
+                **({"candidates": list(self.candidates)} if hasattr(self, "candidates") else {}),
                 errors_m=errors,
                 **(
                     {

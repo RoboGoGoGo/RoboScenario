@@ -126,6 +126,7 @@ function describeResult(data) {
       serve_coffee: "Both cups on coasters",
       stack_plates: "Plates stacked", nest_bowls: "Small bowl nested",
       select_apple: "Apple held up · Other fruit undisturbed",
+      select_tomato: "Tomato held up · Both other tomatoes undisturbed",
       basket_tomatoes: "Three tomatoes in bowl", set_place: "Place set at counter",
     }[data.task] || o.result_label;
     return result + (o.errors_m.length ? " · Placement error " + o.errors_m.map(mm).join(", ") : "");

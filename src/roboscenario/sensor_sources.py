@@ -198,7 +198,9 @@ class KitchenArm(Relay):
         ]
         # The staged cup or plate is visible during dispensing, even though
         # only the appliance controls are actuated in this episode.
-        self.focus = list(dict.fromkeys((*station.items, *getattr(station, "step_targets", ()))))
+        # A choice requires observing the alternatives before reaching.
+        targets = getattr(station, "candidates", station.items)
+        self.focus = list(dict.fromkeys((*targets, *getattr(station, "step_targets", ()))))
         self.inverse = {
             p.name: np.linalg.inv(body_frame(p.asset)[0])
             for p in self.places

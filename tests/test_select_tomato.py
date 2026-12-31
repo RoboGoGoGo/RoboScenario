@@ -1,0 +1,105 @@
+"""The spoken cue, sampled workpiece, contact scoring and replay describe the same tomato."""
+
+import json
+
+import numpy as np
+import pytest
+
+pytest.importorskip("roboassets")
+
+import roboassets as ra
+
+from roboscenario import tasks
+from roboscenario.kitchen import ingredients, trials
+from roboscenario.kitchen.cameras import covered
+from roboscenario.kitchen.station import build_station
+
+ACTION = "select_tomato"
+
+
+def test_no_ambiguous_descriptions_or_fixed_pick_position():
+    target = tasks._task(ACTION).targets[0]
+    seen, positions = set(), set()
+    for seed in range(60):
+        group = ingredients.selection(ACTION, target, seed, None)
+        cue = [ingredients.tomato_description(r["color"], r["shape"]) for r in group.values()]
+        assert len(set(cue)) == len(group) == 3
+        assert all(r["food"] == "tomato" and r["state"] == "whole" for r in group.values())
+        seen.add(group[target.asset]["key"])
+        layout = ingredients.tomato_positions(seed)
+        assert layout.keys() == group.keys()
+        positions.add(list(layout).index(target.asset))
+        points = np.asarray(list(layout.values()))
+        assert np.all(np.diff(points[:, 0]) > 0.12)
+    assert seen == {s.key for s in ingredients.target_specimens(ACTION, target.asset)}
+    assert positions == {0, 1, 2}
+
+
+def test_pinning_one_tomato_keeps_the_kitchen_and_slots():
+    seed = 57004
+    original = tasks.resolve(ACTION, "tomato", seed)
+    alternate = tasks.resolve(ACTION, "tomato", seed, specimen="fluted")
+    assert original["design"]["recipe"] == alternate["design"]["recipe"]
+    changes = json.loads(json.dumps(alternate["design"]))
+    assert tasks.resolve(ACTION, "tomato", seed, **ingredients.overrides(changes)) == alternate
+    assert changes["ingredients"]["salad_tomato"]["key"] == "fluted"
+    for key in ("cherry", "beefsteak", "persian"):
+        with pytest.raises(ValueError, match="incompatible"):
+            tasks.resolve(ACTION, "tomato", seed, specimen=key)
+
+
+@pytest.mark.parametrize("seed", [57003, 57004, 57031])
+def test_selected_tomato_matches_all_three_native_meshes_and_motions(seed):
+    spec = tasks.resolve(ACTION, "tomato", seed)
+    selected = spec["design"]["ingredients"]
+    station = build_station(seed, **spec)
+    assert station.hold and station.torso_locked and station.items == (station.item,)
+    assert set(station.bodies) == set(selected) and len(station.distractors) == 2
+    placed = {p.name: p for p in station.places}
+    for name, info in selected.items():
+        cue = ingredients.tomato_description(info["color"], info["shape"])
+        assert (cue in station.instruction) == (name == station.item)
+        assert placed[name].asset == ra.specimen_info(info["key"]).build(as_name="salad_tomato")
+    data = trials.execute(station)
+    outcome = station.score(data)
+    assert outcome["passed"], outcome
+    assert np.linalg.norm(data["position"][-1, 0, :2] - data["position"][0, 0, :2]) < 0.005
+    assert set(outcome["candidates"]) == set(station.bodies)
+    assert len(outcome["step_ticks"]) == len(tasks.task_steps(ACTION)) == 2
+    for i in (1, 2):
+        moved = data["position"].copy()
+        moved[len(moved) // 2, i, 0] += 0.01
+        wrong = station.score({**data, "position": moved})
+        assert wrong["failure"] == "disturbed_" + station.bodies[i]
+    # Only the requested tomato has a jaw channel. A single pad is insufficient.
+    jaw = data["jaw_n"].copy()
+    jaw[:, 0, 1] = 0
+    assert not station.score({**data, "jaw_n": jaw})["passed"]
+
+
+def test_a_late_or_wrist_only_view_does_not_disambiguate_the_first_frame():
+    names = ["a", "target", "b"]
+    pixels = dict.fromkeys(names, 42)
+    wrist = dict.fromkeys(names, 58)
+    trial = {
+        "outcome": {"passed": True, "candidates": names, "workpieces": ["target"]},
+        "frames_without_coverage": dict.fromkeys(names, 0),
+        "frames": [
+            {
+                "sensors": {
+                    "onboard": {"visible_pixels": pixels},
+                    "wrist": {"visible_pixels": wrist},
+                }
+            },
+            {"sensors": {"onboard": {"visible_pixels": wrist}}},
+        ],
+    }
+    assert covered(trial, "target", ("target",))
+    for malformed in ([], None, names + ["a"], ["target", "a", "a"], ["target", "a", {}]):
+        trial["outcome"]["candidates"] = malformed
+        assert not covered(trial, "target", ("target",))
+    trial["outcome"]["candidates"] = names
+    pixels["b"] = 2
+    assert not covered(trial, "target", ("target",))
+    del pixels["b"]
+    assert not covered(trial, "target", ("target",))

@@ -35,6 +35,18 @@ To draw a different kitchen, size and compatible tomato in each of three trials,
 
 The collector tracks the available varieties for each target as it skips duplicate rooms and sizes. Each accepted seed stands alone. A batch can start in the middle of a shuffle. The exact choices are retained for every episode.
 
+## Select by appearance
+
+[Watch three tomato choices](http://localhost:8766/?task=select_tomato). In seed 57017 all three tomatoes are red. The instruction asks for the ribbed one. In another kitchen the robot may need to distinguish a golden yellow tomato from two red ones.
+
+```sh
+./roboscenario task select_tomato tomato --seed 57017 --specimen fluted
+```
+
+The sampler shuffles the positions separately from the varieties. It excludes pairs that would share the same description. For example, two different round red varieties cannot appear together. All three must be visible in the first onboard image. The robot uses its arm to lift and hold the requested tomato without moving either neighbor more than 5 mm.
+
+The instruction names a color or a color and shape. Specimen IDs, poses and segmentation masks are available for evaluation. Keep them out of the policy input when testing visual selection.
+
 ## Use a kitchen from Studio
 
 Open [the furnished townhouse](http://localhost:3019/kitchens/?seed=706812&template=townhouse_bar&size=standard&household=87&placement=19&stock=breakfast&density=tidy&pick.tomato=roma). Select **Fresh produce** → **Fits this space**, then **Save recipe**. Pass the saved JSON file to the task or collector.
@@ -86,6 +98,7 @@ RoboScenario also checks the intended operation. A cherry tomato fits this board
 | `put_tomato_in_bowl` | Four short tomatoes that clear the bowl during a straight descent. |
 | `basket_tomatoes` | Three different cocktail tomatoes. The first tomato is the primary target. |
 | `sort_produce` | One of three tomatoes and one of two limes with room for the fingers above the dishes. |
+| `select_tomato` | One of eight tomatoes beside two other whole tomatoes with different visual descriptions. |
 | `select_apple` | One of two red apples beside a non-red pear and a lime. |
 
 The robot uses the specimen's own shape, mass and grasp height. Dry friction, a rigid convex contact surface and hand-estimated dimensions are approximations. The fingers do not deform the fruit, individual stems are visual, and the rinse does not model changing friction. [RoboAssets reference photos and size guidance](https://github.com/RoboGoGoGo/RoboAssets/blob/fa371fc135fba14b276a27d3a9aacd5e7961cbce/docs/fresh.md) document those estimates. Other tasks keep their original workpieces.

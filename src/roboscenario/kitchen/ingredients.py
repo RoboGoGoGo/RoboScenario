@@ -17,8 +17,42 @@ _RINSE = {
 _MIXED = {
     "sort_produce": ("tomato", "lime"),
     "select_apple": ("apple", "lime", "pear"),
+    "select_tomato": ("salad_tomato", "other_tomato_a", "other_tomato_b"),
     "basket_tomatoes": ("tomato_1", "tomato_2", "tomato_3"),
 }
+
+
+def tomato_description(color, shape):
+    """One visible cue for every eligible tomato, independent of its location."""
+    if color == "gold":
+        return "golden yellow"
+    if color == "brown":
+        return "dark brown"
+    if color == "red":
+        if shape == "roma":
+            return "oblong red"
+        if shape == "ribbed":
+            return "ribbed red"
+        if shape in ("round", "cocktail"):
+            return "round red"
+    raise ValueError("No selection cue for this tomato")
+
+
+def tomato_positions(seed):
+    """Shuffle the three positions separately from size, shape and color."""
+    from itertools import permutations
+
+    order = choose(seed, "tomato/positions", tuple(permutations(_MIXED["select_tomato"])))
+    row = choose(
+        seed,
+        "tomato/spacing",
+        (
+            ((-0.176, 0.025), (-0.008, -0.038), (0.147, 0.039)),
+            ((-0.148, -0.024), (0.032, 0.044), (0.195, -0.012)),
+            ((-0.206, 0.030), (-0.041, -0.013), (0.128, -0.049)),
+        ),
+    )
+    return dict(zip(order, row, strict=True))
 
 
 def pinch_force(record):
@@ -42,6 +76,8 @@ def target_specimens(action, name):
     if action == "put_tomato_in_bowl" and name == "salad_tomato":
         return _short_tomatoes()
     if name in _MIXED.get(action, ()):
+        if action == "select_tomato":
+            return ra.alternatives("tomato", grasp_mm=(38, 65), max_mass_g=110)
         if action == "select_apple":
             if name == "apple":
                 return ra.alternatives("apple", color="red", grasp_mm=(38, 69))
@@ -76,6 +112,13 @@ def selection(action, target, seed, specimen):
     names = _MIXED.get(action, (target.asset,) if target.destination else target.companions)
     for name in names:
         options = target_specimens(action, name)
+        if action == "select_tomato":
+            # Two distinct catalog keys can both be "round red". The words
+            # heard by the policy must identify exactly one of the three.
+            seen = {tomato_description(s["color"], s["shape"]) for s in result.values()}
+            options = tuple(s for s in options if tomato_description(s.color, s.shape) not in seen)
+            if not options:
+                raise ValueError("Selecting a tomato needs three distinguishable whole tomatoes")
         if action == "basket_tomatoes":
             used = {s["key"] for s in result.values()}
             options = tuple(f for f in options if f.key not in used)

@@ -475,6 +475,13 @@ TASKS = (
         ("Lift the small bowl", "Center it over the large bowl", "Lower and release it inside"),
     ),
     Task(
+        "select_tomato",
+        "Pick the specified tomato from three",
+        (Target("tomato", "Tomato", "salad_tomato"),),
+        "Hold up the requested tomato while leaving both other tomatoes in place.",
+        ("Grasp the specified tomato", "Lift and hold it up"),
+    ),
+    Task(
         "select_apple",
         "Pick the red apple from mixed fruit",
         (Target("apple", "Red apple", "apple"),),
@@ -624,6 +631,7 @@ COUNTER_SERVICE = (
     "set_place",
     "basket_tomatoes",
     "select_apple",
+    "select_tomato",
     "stack_plates",
     "nest_bowls",
 )
@@ -1032,6 +1040,7 @@ def main(argv=None):
             "wash_tomato",
             "put_tomato_in_bowl",
             "select_apple",
+            "select_tomato",
             "sort_produce",
             "basket_tomatoes",
         ):
