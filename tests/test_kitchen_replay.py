@@ -291,3 +291,28 @@ def test_old_tea_setting_restores_the_original_spoon_side():
         return next(p.center for p in station.places if p.name == "spoon")
 
     assert np.linalg.norm(np.subtract(spoon(None), spoon(_WIDE_CADDY))) == pytest.approx(0.222)
+
+
+@pytest.mark.parametrize(
+    "action, seed, item, radius, height",
+    [
+        ("select_short_tin", 8002, "green_tea_tin", 0.032, 0.077),
+        ("serve_cream", 7000, "cream_jug", 0.030, 0.068),
+    ],
+)
+def test_first_pantry_replay_restores_contact_geometry_and_load(action, seed, item, radius, height):
+    from roboscenario.kitchen.pantry import _FIRST_PANTRY
+
+    spec = tasks.resolve(action, item, seed)
+
+    def contact(revision):
+        station = replay.build_station(seed, **spec, recorded_revision=revision)
+        asset = next(p.asset for p in station.places if p.name == item)
+        envelope = next(p for p in asset.parts if p.name == "envelope")
+        return (*envelope.size, envelope.mass, station.offset[2])
+
+    mass = 0.12 * (radius / 0.03) ** 2 * (height / 0.08)
+    assert contact(_FIRST_PANTRY) == pytest.approx((radius, height, mass, height * 0.45))
+    current = (0.030, height, 0.085, height * 0.46)
+    assert contact(None) == pytest.approx(current)
+    assert contact("04c100846a1dd3c144b8e38e6cb0fe781be3e938") == pytest.approx(current)

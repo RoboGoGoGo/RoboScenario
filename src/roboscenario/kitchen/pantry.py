@@ -1,6 +1,7 @@
 """Crockery and pantry stations with local clearances for a parallel gripper."""
 
 from dataclasses import replace
+from functools import partial
 from math import cos, sin, tau
 
 import roboassets as ra
@@ -12,14 +13,17 @@ from .loading import scaled
 from .prep import AMBER, BERRY, COLORS, CORK, SAGE, WOOD, _fixture, _tray
 from .tabletop import prop
 
+# The first pantry release used full tins and jugs and a narrower tea chest.
+_FIRST_PANTRY = "5b47f44177b6616a70fc983625c044fd203dd685"
 
-def _package(key, v):
+
+def _package(key, v, *, original=False):
     """Return the body and height of the widest opposed grasp surfaces."""
     tint = COLORS[v]
     if key in CUPS:
         if v == 1:
             return _tableware(ra.load("tea_cup", fidelity="L1"), v, 0.70), 0.025
-        size = (0.91, 1, 0.97)[v]
+        size = (0.91, 1, 1.04 if original else 0.97)[v]
         return _tableware(ra.load("espresso_cup", fidelity="L1"), v, size), 0.030 * size
     parts = []
 
@@ -65,7 +69,8 @@ def _package(key, v):
             disk(f"stripe_{i}", r + 0.0003, 0.017 + i * 0.005, 0.002, WHITE)
         disk("band", r + 0.0003, h * 0.65, h * 0.14, (AMBER, WHITE, CORK)[v])
     elif key in TINS:
-        r, h = (0.029, 0.030, 0.027)[v], (0.072, 0.077, 0.084)[v]
+        r = (0.029, 0.032 if original else 0.030, 0.027)[v]
+        h = (0.072, 0.077, 0.084)[v]
         disk("tin", r, h / 2, h, tint)
         disk("lid", r + 0.001, h - 0.006, 0.012, CORK)
         disk("seam", r + 0.0004, 0.002, 0.004, STEEL)
@@ -196,7 +201,7 @@ def _package(key, v):
         parts.append(ra.Part("spout", (0, r, 0.94 * h), (0.014, 0.014, 0.009), tint, bevel=0.004))
     else:
         raise ValueError(key)
-    if key in BOTTLES + SAUCES + CANS + TINS or key.endswith("_jug"):
+    if key in BOTTLES + SAUCES + CANS or (not original and (key in TINS or key.endswith("_jug"))):
         # Model a light, partly filled package. Pinch below the shoulder.
         mass, grip = 0.085, h * 0.46
     else:
@@ -205,6 +210,8 @@ def _package(key, v):
 
 
 def arrange_pantry(st, job, places, base, point, rest, carry, fixed, v, sign):
+    original = st.recorded_revision == _FIRST_PANTRY
+    package = partial(_package, original=original)
     x = sign * (0.118, 0.152, 0.186)[v]
     dest = -sign * (0.13, 0.167, 0.123)[v]
     y = (0.032, -0.030, 0.0)[v]
@@ -245,7 +252,8 @@ def arrange_pantry(st, job, places, base, point, rest, carry, fixed, v, sign):
             "spice_rack": 0.021,
         }.get(name, 0.013)
         # Reserve insertion clearance around each jar for the settling motion.
-        bay = 0.046 if name == "tea_chest" or job.cue == "to_row" else 0.04
+        wide = not original and (name == "tea_chest" or job.cue == "to_row")
+        bay = 0.046 if wide else 0.04
         tray = _tray(name, 0.164, max(0.25, 6 * bay), tint, lip)
         if name in {"spice_rack", "tea_chest"}:
             dividers = tuple(
@@ -279,7 +287,7 @@ def arrange_pantry(st, job, places, base, point, rest, carry, fixed, v, sign):
             # The wrist lens sits 84 mm behind the pinch point. Stagger
             # the two smaller containers along a diagonal through the slot
             # so neither lid is directly below the lens during insertion.
-            obj = scaled(_package(keys[j], j)[0], 0.70)
+            obj = scaled(package(keys[j], j)[0], 0.70)
             center = x if cue == "from_row" else dest
             rest(
                 "neighbor_" + str(i + 1),
@@ -304,7 +312,7 @@ def arrange_pantry(st, job, places, base, point, rest, carry, fixed, v, sign):
         # so the raised elbow clears the upper cabinets.
         side = -1 if v == 1 or (cue == "sauce" and v == 2) else 1
         partner = partners[cue]
-        other = _package(partner, 1 if partner == "tea_cup" else v)[0]
+        other = package(partner, 1 if partner == "tea_cup" else v)[0]
         rest("companion", _fixed(other), (x if source else dest, side * 0.056, 0.006))
         if source:
             y = -side * 0.052
@@ -312,11 +320,11 @@ def arrange_pantry(st, job, places, base, point, rest, carry, fixed, v, sign):
             dy = -side * 0.052
     if cue == "height":
         for i, xx in enumerate((-sign * 0.159, 0)):
-            obj = scaled(_package(TINS[i], i)[0], 1.32)
+            obj = scaled(package(TINS[i], i)[0], 1.32)
             st.distractors.append(
                 ra.Place(
                     f"tall_tin_{i}", obj, tuple(point(xx, 0.045 if i == 0 else -0.066)), base.yaw
                 )
             )
-    item, grip = _package(st.item, v)
+    item, grip = package(st.item, v)
     carry(st.item, item, (x, y, z), (dest, dy, h), grip)
