@@ -623,7 +623,12 @@ previous tick's impulses so objects can rest on a surface for several
 minutes. Unattended objects must stay supported and upright within 3 mm
 of their initial position or their position when the robot finished
 handling them. Driving to another station never resets this check.
-Layouts need a clear aisle and reachable worktops.
+Layouts need a clear aisle and reachable worktops. Between worktops the
+planner checks the folded robot through turns and straight drives. If a
+cabinet blocks the turn at the next station, it tries turning earlier and
+entering at a shallow angle. It checks both driving directions and the
+remaining wheel travel. The scorer independently checks the measured path
+against the furniture and the objects where the robot left them.
 The cleanup transfer also requires the sink and stand to face the same aisle.
 The robot uses the original stand position when the rails and lifted plate
 fit. If a fixed appliance overhangs that spot, setup tries the other two

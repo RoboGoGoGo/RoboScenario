@@ -32,6 +32,49 @@ def _fold_distance(room, base, extended, carry):
     raise NoWorktopError("Insufficient aisle clearance to fold the arm")
 
 
+def _connections(delta, initial, final):
+    """Straight axle travel between two turns, in either driving direction."""
+    distance = np.linalg.norm(delta)
+    heading = np.arctan2(delta[0], -delta[1])
+    for sign in (1, -1):
+        angle = heading if sign == 1 else heading + np.pi
+        yield ((_wrap(angle - initial), sign * distance), (_wrap(final - angle), 0.0))
+
+
+def _aisle_paths(delta, initial, following):
+    yield from _connections(delta, initial, following.yaw)
+    # A long rectangular base can park next to a cabinet but clip it while
+    # pivoting. Turn farther out in the aisle, then enter at a shallow angle.
+    for run in (1.0, 0.75, 0.5):
+        for slope in (0.15, -0.15):
+            entry = following.root[:2, :2] @ np.array([slope, -1.0]) * run
+            heading = following.yaw + np.arctan(slope)
+            for first, (turn, _) in _connections(delta - entry, initial, heading):
+                yield first, (turn, np.linalg.norm(entry)), (_wrap(following.yaw - heading), 0.0)
+
+
+def _sweep_clear(room, carry, axle, yaw, path):
+    """Sample the folded robot around its axle through each turn and straight."""
+    poses = []
+    for angle, distance in path:
+        count = max(1, int(np.ceil(abs(angle) / 0.04)))
+        poses.extend((*axle, a) for a in np.linspace(yaw, yaw + angle, count + 1))
+        yaw += angle
+        if distance:
+            end = axle + distance * np.array([np.sin(yaw), -np.cos(yaw)])
+            count = int(np.ceil(abs(distance) / 0.035))
+            poses.extend((*xy, yaw) for xy in np.linspace(axle, end, count + 1)[1:])
+            axle = end
+    x, y, angles = np.array(poses).T
+    roots = np.tile(np.eye(4), (len(poses), 1, 1))
+    roots[:, 0, 0] = roots[:, 1, 1] = np.cos(angles)
+    roots[:, 1, 0] = np.sin(angles)
+    roots[:, 0, 1] = -roots[:, 1, 0]
+    roots[:, :2, 3] = np.column_stack((x, y)) - roots[:, :2, :2] @ room.drive.axle[:2]
+    q = np.broadcast_to(carry, (len(poses), len(carry)))
+    return _clear(room, dict(q=q, base_root=roots), moving=(), stride=1)
+
+
 class Crossing(HandleStation):
     """Retract, fold, roll between two axle poses and approach the next station."""
 
@@ -88,23 +131,38 @@ class Crossing(HandleStation):
         a = previous.root @ [*drive.axle, 1]
         b = following.root @ [*drive.axle, 1]
         delta = b[:2] + following.root[:2, 1] * approach - a[:2] - previous.root[:2, 1] * retreat
-        distance = np.linalg.norm(delta)
-        heading = np.arctan2(delta[0], -delta[1])
-        # Both directions are feasible for a differential drive. Prefer the
-        # smaller turns, then the route with more wheel travel left in reserve.
-        options = []
-        for sign in (1, -1):
-            angle = heading if sign == 1 else heading + np.pi
-            first = _wrap(angle - previous.yaw)
-            last = _wrap(following.yaw - angle)
+        start_axle = a[:2] + previous.root[:2, 1] * retreat
+
+        def cost(steps):
+            turns, lengths = zip(*steps, strict=True)
             ticks = wheels + ra.robots.wheel_angles(
-                self.arm.base.asset, sign * distance - retreat + approach, first + last
+                self.arm.base.asset, sum(lengths) - retreat + approach, sum(turns)
             )
-            options.append((abs(first) + abs(last) + 0.02 * max(abs(ticks)), first, sign, last))
-        _, first, sign, last = min(options)
-        roll(0, first)
-        roll(sign * distance, 0)
-        roll(0, last)
+            # Keep the original preference between forward and reverse.
+            return len(steps), sum(map(abs, turns)) + 0.02 * max(abs(ticks))
+
+        def within_limits(steps):
+            # Check intermediate turns as well as the final parking pose.
+            low, high = self.model.limits[:2].T
+            position = wheels + path[-1][:2]
+            for angle, distance in (*steps, (0, approach)):
+                turn = position + ra.robots.wheel_angles(self.arm.base.asset, 0, angle)
+                position = turn + distance / drive.radius
+                if np.any(np.minimum(turn, position) < low) or np.any(
+                    np.maximum(turn, position) > high
+                ):
+                    return False
+            return True
+
+        options = sorted(_aisle_paths(delta, previous.yaw, following), key=cost)
+        for steps in options:
+            if within_limits(steps) and _sweep_clear(room, carry, start_axle, previous.yaw, steps):
+                for angle, distance in steps:
+                    roll(0, angle)
+                    roll(distance, 0)
+                break
+        else:
+            raise NoWorktopError("No clear turn into the next worktop")
         fold(finish)
         roll(approach, 0)
         move(path[-1])

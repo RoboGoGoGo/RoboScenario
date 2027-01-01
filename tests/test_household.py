@@ -171,6 +171,22 @@ def test_route_audit_covers_each_supported_kitchen_and_checks_each_arrival(u_sha
         audit["main"](["--task", "prepare_breakfast", "--stride", "0"])
 
 
+def test_compact_peninsula_turns_before_reaching_the_cabinet():
+    audit = runpy.run_path(str(Path(__file__).parents[1] / "scripts/audit_kitchen_routes.py"))
+    route = _cleanup_route(3522)
+    assert route.room == "family_peninsula" and route.design["recipe"]["size"] == "compact"
+    # The bumper clipped a cabinet when the chassis pivoted directly at
+    # the last approach. The extra straight leg brings it in at a shallow angle.
+    _, crossing, origin = route.segments[-2]
+    assert isinstance(crossing, Crossing)
+    assert len(crossing.moves) == 10
+    wheels = crossing.path[:, :2] + origin
+    low, high = route.model.limits[:2].T
+    assert np.all((low <= wheels) & (wheels <= high))
+    legs = list(audit["inspect_route"](route, 10))
+    assert len(legs) == 3 and all(leg["arrived"] and leg["clear"] for leg in legs)
+
+
 def test_wrist_clears_the_raised_dishwasher_on_the_return_to_the_sink(u_shaped_cleanup):
     from roboscenario.kitchen.outcomes import _clear
 
