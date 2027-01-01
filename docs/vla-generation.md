@@ -452,7 +452,7 @@ readout follows the playhead. Reload the gallery after collecting a new set.
 
 ### Check all household recordings
 
-Run `./roboscenario routine all` for a read-only inventory of 23 recordings.
+Run `./roboscenario routine all` for a read-only inventory of 36 recordings.
 Each must match the selected RoboAssets commit and the complete recipe for
 its task and seed. The report lists missing kitchens separately from the
 passing VLA episodes. `with_demo` counts the latter with an HD manifest.
@@ -460,12 +460,17 @@ The command checks source and replay hashes before listing an episode.
 
 | Recording | Seeds |
 | --- | --- |
-| Continuous breakfast | 3501, 3503, 3403 |
-| Continuous cleanup | 3401, 3407, 3403 |
-| Continuous coffee | 3402, 3403 |
-| Twelve separate stages | Each stage uses its own starting setup and seed |
+| Continuous breakfast | 3501, 3503, 3403, 3401, 3406 |
+| Continuous cleanup | 3401, 3407, 3403, 3404, 3406, 3400 |
+| Continuous coffee | 3402, 3403, 3406, 3407, 3408, 3409 |
+| Nine separate breakfast and cleanup stages | Each stage uses its own starting setup and seed |
+| Position, brew and retrieve espresso separately | 3402 and 3406 for each stage |
 | Heat breakfast | 3501 |
-| Load and start dishwasher, wash dinner plate | 3401 |
+| Load and start dishwasher | 3401, 3404 |
+| Wash dinner plate | 3401 |
+
+Completed reports keep their saved episode IDs and order. You can still export
+a previous 23-recording report without collecting the additional kitchens.
 
 To fill gaps, run the offline collection command in a separate terminal.
 It can take hours for a new release. Progress goes to standard error. Each

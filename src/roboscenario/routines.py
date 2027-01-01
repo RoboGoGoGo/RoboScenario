@@ -287,9 +287,9 @@ def _episode(folder, rows, revision, action, seed, setup, collect_missing):
 
 def _household_plan():
     alternatives = {
-        "prepare_breakfast": (3503, 3403),
-        "clean_after_dinner": (3407, 3403),
-        "make_coffee": (3403,),
+        "prepare_breakfast": (3503, 3403, 3401, 3406),
+        "clean_after_dinner": (3407, 3403, 3404, 3406, 3400),
+        "make_coffee": (3403, 3406, 3407, 3408, 3409),
     }
     for name, ((action, preferred, setup),) in CONTINUOUS.items():
         for seed in (preferred, *alternatives[name]):
@@ -297,8 +297,11 @@ def _household_plan():
     for stages in ROUTINES.values():
         for action, seed, setup in stages:
             yield "stage", action, seed, setup
+    for action, _, setup in ROUTINES["make_coffee"]:
+        yield "stage", action, 3406, setup
     yield "appliance", "heat_breakfast", 3501, "Ramekin on the counter"
-    yield "appliance", "load_and_start_dishwasher", 3401, "Plate in the counter stand"
+    for seed in (3401, 3404):
+        yield "appliance", "load_and_start_dishwasher", seed, "Plate in the counter stand"
     yield "appliance", "wash_dinner_plate", 3401, "Plate in the counter stand"
 
 
