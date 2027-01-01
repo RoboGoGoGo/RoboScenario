@@ -11,7 +11,7 @@ Open a [produce recording](http://localhost:8766/?q=fresh+produce) and expand **
 
 ## What the cameras see
 
-The managed camera environment uses the [authored kitchen meshes](https://github.com/RoboGoGoGo/RoboAssets/blob/fa371fc135fba14b276a27d3a9aacd5e7961cbce/docs/kitchen-swaps.md#kitchen-cameras) and [filtered surface detail](https://github.com/RoboGoGoGo/RoboGraphics/tree/ba0237c5afe82da71cb5bf94c960acb0a330a03a) for new recordings. A pepper has lobes, a carrot tapers and a skillet has an open bowl. The camera observes the detailed surface while the dynamics use the original contact model. Normal maps affect the RGB shading. A different silhouette can also change depth and which object is visible.
+The managed camera environment uses the [authored kitchen meshes](https://github.com/RoboGoGoGo/RoboAssets/blob/1d8fff2e17c729914e500c11f3adafd8608a8e52/docs/kitchen-swaps.md#kitchen-cameras) and [filtered surface detail](https://github.com/RoboGoGoGo/RoboGraphics/tree/ba0237c5afe82da71cb5bf94c960acb0a330a03a) for new recordings. A pepper has lobes, a carrot tapers and a skillet has an open bowl. The camera observes the detailed surface while the dynamics use the original contact model. Normal maps affect the RGB shading. A different silhouette can also change depth and which object is visible.
 
 A saved trajectory records the kitchen mesh version and a signature of the initial placement order. Rebuilding with a different mesh grouping can place one object's movement on another, even if both versions contain the same number of parts. The demo renderer checks the signature before animating. Older trajectories use their previous grouping. Keep the original package versions for pixel reproduction. Existing movies and training pairs remain unchanged.
 
@@ -68,9 +68,46 @@ Open the [townhouse with saved stock](http://localhost:3019/kitchens/?seed=70681
   --swap apple=plum --produce apple=ruby_plum --swap soup_tin=lentil_soup_tin
 ```
 
-Use the same flags with `collect`. A saved kitchen preserves every selection except for the slots you change. A swap chooses the catalog model before any produce pin applies. It can change a pear into a plum while keeping the same tomato. A position in a moving drawer follows its drawer. An empty, occupied-by-task or incompatible slot fails setup. Use `--specimen` for a workpiece. The stock choices do not qualify an object for a robot grasp. [Inspect per-placement alternatives and dimensions](https://github.com/RoboGoGoGo/RoboAssets/blob/fa371fc135fba14b276a27d3a9aacd5e7961cbce/docs/kitchen-swaps.md) with `ra.kitchen_options(**recipe)`.
+The same townhouse has a front-left pan. In Studio, search for `burner` under **Swap an object**. To use the wok here, save that choice or specify it when starting the task.
+
+```sh
+./roboscenario task lift tomato --seed 45000 --kitchen kitchen.json --specimen fluted \
+  --swap pbr_frying_pan=pbr_steel_wok
+```
+
+For other kitchens use the placement on support `["oven", "zone_0"]` from `ra.kitchen_options(**recipe)`. RoboScenario keeps the bowl on the burner, even when a longer handle shifts the model origin. The saved item data includes the model, grip width, contact points, cooking depth and opening. The [cookware guide](https://github.com/RoboGoGoGo/RoboAssets/blob/1d8fff2e17c729914e500c11f3adafd8608a8e52/docs/cookware.md) explains how to filter these dimensions. A swap changes the furnished room. The lift task still targets the fluted tomato.
+
+Use the same flags with `collect`. A saved kitchen preserves every selection except for the slots you change. A swap chooses the catalog model before any produce pin applies. It can change a pear into a plum while keeping the same tomato. A position in a moving drawer follows its drawer. An empty, occupied-by-task or incompatible slot fails setup. Use `--specimen` for a workpiece. The stock choices do not qualify an object for a robot grasp. [Inspect per-placement alternatives and dimensions](https://github.com/RoboGoGoGo/RoboAssets/blob/1d8fff2e17c729914e500c11f3adafd8608a8e52/docs/kitchen-swaps.md) with `ra.kitchen_options(**recipe)`.
 
 Search for [kitchen stock](http://localhost:8766/?q=kitchen+stock) or a specific name such as `lentil soup tin` to find recorded swaps. This also finds stock inside closed appliances.
+
+## Find a placement by specimen
+
+Choose a variety first in the [produce gallery](http://localhost:3019/kitchens/produce/?specimen=gold_kiwi). **View in sample kitchen** finds one full-size placement. From an existing kitchen, open **Compare sizes in 3D** in the Fresh produce panel and use **Use in this kitchen** to return to the same placement. Save the resulting recipe for RoboScenario.
+
+```python
+import json
+from pathlib import Path
+import roboassets as ra
+
+base = json.loads(Path("../roboassets/examples/townhouse-market.json").read_text())
+print(ra.specimen_slots(base, "white_peach"))
+kitchen = ra.swap_specimen(base, "white_peach", slot="apple")
+kitchen = ra.sample_scans(kitchen, count=4)
+Path("peach-kitchen.json").write_text(json.dumps(kitchen, indent=2))
+```
+
+```sh
+./roboscenario task lift tomato --seed 45000 --specimen fluted --kitchen peach-kitchen.json
+```
+
+The fridge shelf named `apple` now holds a peach. The fluted tomato remains the robot's target. The 71 whole specimens cover 27 foods, with a smaller set qualified for each manipulation. The 93 mm beefsteak is too large for the existing tomato placements.
+
+In the recording browser, **Find in Studio** opens the pinned position and keeps the rest of the kitchen.
+
+**Add scans** in Studio and `ra.sample_scans` in Python preserve current pins. The [stock guide](https://github.com/RoboGoGoGo/RoboAssets/blob/1d8fff2e17c729914e500c11f3adafd8608a8e52/docs/kitchen-swaps.md#photo-scans-in-a-kitchen) lists the object-library packs. The launcher uses the sibling RoboAssets checkout's `docs` folder when available. For a standalone install, set `ROBOASSETS_PACKS` to the folder containing the selected ZIP files before rendering.
+
+These scans use solid contact boxes and estimated masses. Openings, handles and lids are visual details. Use scans as background stock. Retain each scan's credit, source, license and conversion information with exported video. The native manifest and the LeRobot episode source store the model information under `placed_swaps[slot].scan`.
 
 ## See which choices fit
 
@@ -101,7 +138,7 @@ RoboScenario also checks the intended operation. A cherry tomato fits this board
 | `select_tomato` | One of eight tomatoes beside two other whole tomatoes with different visual descriptions. |
 | `select_apple` | One of two red apples beside a non-red pear and a lime. |
 
-The robot uses the specimen's own shape, mass and grasp height. Dry friction, a rigid convex contact surface and hand-estimated dimensions are approximations. The fingers do not deform the fruit, individual stems are visual, and the rinse does not model changing friction. [RoboAssets reference photos and size guidance](https://github.com/RoboGoGoGo/RoboAssets/blob/fa371fc135fba14b276a27d3a9aacd5e7961cbce/docs/fresh.md) document those estimates. Other tasks keep their original workpieces.
+The robot uses the specimen's own shape, mass and grasp height. Dry friction, a rigid convex contact surface and hand-estimated dimensions are approximations. The fingers do not deform the fruit, individual stems are visual, and the rinse does not model changing friction. [RoboAssets reference photos and size guidance](https://github.com/RoboGoGoGo/RoboAssets/blob/1d8fff2e17c729914e500c11f3adafd8608a8e52/docs/fresh.md) document those estimates. Other tasks keep their original workpieces.
 
 ## Replaying a recorded choice
 

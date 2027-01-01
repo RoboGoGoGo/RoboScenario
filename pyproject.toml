@@ -13,12 +13,12 @@ license-files = ["LICENSE", "LICENSE-CONTENT", "NOTICE"]
 dependencies = ["robophysics @ git+https://github.com/RoboGoGoGo/RoboPhysics.git@20748c50d83843fab566fc1e761c4d1e442db429"]
 
 [project.optional-dependencies]
-assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@fa371fc135fba14b276a27d3a9aacd5e7961cbce"]
+assets = ["roboassets @ git+https://github.com/RoboGoGoGo/RoboAssets.git@1d8fff2e17c729914e500c11f3adafd8608a8e52"]
 asset-camera = [
     "imageio-ffmpeg>=0.6",
     # Trimesh uses sparse face adjacency for normals on detailed kitchen meshes.
     "scipy>=1.10",
-    "roboassets[labels] @ git+https://github.com/RoboGoGoGo/RoboAssets.git@fa371fc135fba14b276a27d3a9aacd5e7961cbce",
+    "roboassets[labels] @ git+https://github.com/RoboGoGoGo/RoboAssets.git@1d8fff2e17c729914e500c11f3adafd8608a8e52",
     "robographics[assets] @ git+https://github.com/RoboGoGoGo/RoboGraphics.git@ba0237c5afe82da71cb5bf94c960acb0a330a03a",
 ]
 lerobot = ["lerobot[dataset]==0.7.0"]

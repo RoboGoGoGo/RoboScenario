@@ -341,7 +341,7 @@ function stockDetails(row) {
   const stock = Object.entries(row.design?.recipe?.swaps || {});
   if (!stock.length) return "";
   const labels = stock.slice(0, 3).map(([slot, model]) =>
-    row.placed_produce?.[slot]?.label || pretty(model.replace(/^pbr_/, ""))
+    row.placed_produce?.[slot]?.label || row.placed_swaps?.[slot]?.scan?.name || pretty(model.replace(/^pbr_/, ""))
   );
   if (stock.length > 3) labels.push("+" + (stock.length - 3));
   return "Kitchen stock · " + labels.join(", ");
@@ -418,7 +418,7 @@ function showObjects(data) {
     const fruit = produce[slot];
     const object = fruit || stock[slot];
     const label = fruit ? fruit.label + (fruit.label.toLowerCase().includes(fruit.food) ? "" : " " + fruit.food)
-      : pretty(object.model.replace(/^pbr_/, ""));
+      : object.scan?.name || pretty(object.model.replace(/^pbr_/, ""));
     const entry = node("dt", label);
     entry.append(node("span", task(slot) ? "Task" : "Kitchen"));
     const info = node("dd");
@@ -428,6 +428,29 @@ function showObjects(data) {
     info.append(node("div", [size, object.mass_g + " g (est.)"].join(" · ")),
       node("div", form.join(" · ")), node("code", slot + " → " + (fruit?.key || object.model)));
     if (location) info.append(node("div", location));
+    const recipe = data.design?.recipe;
+    if (recipe && !task(slot) && (recipe.swaps?.[slot] || recipe.produce?.[slot])) {
+      const url = kitchenURL(recipe);
+      url.searchParams.set("focus", slot);
+      const link = node("a", "Find in Studio ↗");
+      link.href = url.href;
+      link.target = "_blank";
+      link.rel = "noreferrer";
+      info.append(link);
+    }
+    if (object.scan) {
+      const scan = object.scan;
+      const source = node("div", "3D scan · © 2020 " + scan.credit);
+      for (const [title, url] of [["Source", scan.source], [scan.license, scan.license_url]]) {
+        if (typeof url !== "string" || !url.startsWith("https://")) continue;
+        const link = node("a", title);
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noreferrer";
+        source.append(" · ", link);
+      }
+      info.append(source, node("div", "Reoriented mesh · compressed textures · box contact"));
+    }
     list.append(entry, info);
   }
 }
@@ -910,6 +933,7 @@ function selection() {
       Object.keys(row.design?.ingredients || {}).length > 0 && "fresh produce",
       creditLabel(row.design?.extended_model), row.design?.extended_model?.title, row.design?.extended_model?.scope,
       stockDetails(row), ...Object.values(row.design?.recipe?.swaps || {}),
+      ...Object.values(row.placed_swaps || {}).flatMap(m => m.scan ? ["3D scan", m.scan.name, m.scan.credit] : []),
       ...Object.values(row.placed_produce || {}).flatMap(f => [f.key, f.label]),
       ...Object.values(row.design?.ingredients || {}).flatMap(f => [f.food, f.key, f.shape, f.color, f.label]),
       row.design.fronts, row.design.counter, row.design.recipe?.size, row.station, row.destination, policyCameras(row), "seed", row.seed].join(" "));
