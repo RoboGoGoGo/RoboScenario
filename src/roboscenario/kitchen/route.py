@@ -45,12 +45,18 @@ def _aisle_paths(delta, initial, following):
     yield from _connections(delta, initial, following.yaw)
     # A long rectangular base can park next to a cabinet but clip it while
     # pivoting. Turn farther out in the aisle, then enter at a shallow angle.
-    for run in (1.0, 0.75, 0.5):
-        for slope in (0.15, -0.15):
-            entry = following.root[:2, :2] @ np.array([slope, -1.0]) * run
-            heading = following.yaw + np.arctan(slope)
-            for first, (turn, _) in _connections(delta - entry, initial, heading):
-                yield first, (turn, np.linalg.norm(entry)), (_wrap(following.yaw - heading), 0.0)
+    # In a narrow galley there may be no turning room on the far side
+    # of the folding pose. Pivot closer to the worktop and reverse out.
+    # Straighten before backing the last few centimetres to avoid sweeping
+    # the rear corners through the cabinets on the opposite wall.
+    entries = [(run, slope, 0.0) for run in (1.0, 0.75, 0.5) for slope in (0.15, -0.15)]
+    entries.extend([(-0.4, 0.0, 0.0), (-0.36, 0.29, -0.06), (-0.36, -0.29, -0.06)])
+    for run, slope, reverse in entries:
+        entry = following.root[:2, :2] @ [slope * run, -run - reverse]
+        heading = following.yaw + np.arctan(slope)
+        for first, (turn, _) in _connections(delta - entry, initial, heading):
+            travel = run * np.hypot(1.0, slope)
+            yield first, (turn, travel), (_wrap(following.yaw - heading), reverse)
 
 
 def _sweep_clear(room, carry, axle, yaw, path):
@@ -139,7 +145,8 @@ class Crossing(HandleStation):
                 self.arm.base.asset, sum(lengths) - retreat + approach, sum(turns)
             )
             # Keep the original preference between forward and reverse.
-            return len(steps), sum(map(abs, turns)) + 0.02 * max(abs(ticks))
+            # A reversing entry is a fallback for narrow aisles.
+            return len(steps), lengths[1] < 0, sum(map(abs, turns)) + 0.02 * max(abs(ticks))
 
         def within_limits(steps):
             # Check intermediate turns as well as the final parking pose.

@@ -626,8 +626,9 @@ handling them. Driving to another station never resets this check.
 Layouts need a clear aisle and reachable worktops. Between worktops the
 planner checks the folded robot through turns and straight drives. If a
 cabinet blocks the turn at the next station, it tries turning earlier and
-entering at a shallow angle. It checks both driving directions and the
-remaining wheel travel. The scorer independently checks the measured path
+entering at a shallow angle. In narrow aisles it can also turn closer to
+the worktop and back up before unfolding the arm. It checks both driving
+directions and the remaining wheel travel. The scorer independently checks the measured path
 against the furniture and the objects where the robot left them.
 The cleanup transfer also requires the sink and stand to face the same aisle.
 The robot uses the original stand position when the rails and lifted plate
